@@ -73,6 +73,14 @@ export function drawMenu(): void {
     }
   });
 
+  drawPanel(
+    middleX - menuLayout.helpPanelWidth / 2,
+    menuLayout.helpY - menuLayout.helpPadding,
+    menuLayout.helpPanelWidth,
+    help.length * menuLayout.helpStep + menuLayout.helpPadding,
+    colors.panelBackground,
+    colors.scoreBorder,
+  );
   help.forEach((line, index) => {
     const color = index === helpHighlightIndex ? colors.textSoft : colors.textDim;
     drawText(line, middleX, menuLayout.helpY + index * menuLayout.helpStep, color, 1, 'center');

@@ -70,7 +70,8 @@ export type Player = {
   chaseTarget: Intercept | null;
 };
 
-export type Phase = 'serve' | 'rally' | 'pointOver' | 'gameOver';
+/** replay — the end of a long rally in slow motion, before the point is awarded. */
+export type Phase = 'serve' | 'rally' | 'pointOver' | 'replay' | 'gameOver';
 
 /** What happens when the pause after a rally ends. */
 export type PendingResult = { kind: 'point'; winner: Team } | { kind: 'secondServe' };

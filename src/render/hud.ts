@@ -1,10 +1,10 @@
 import { difficulties } from '../config/ai.js';
-import { colors, hudHeight, screenHeight, screenWidth } from '../config/render.js';
+import { colors, screenHeight, screenWidth } from '../config/render.js';
 import { goldenPoint, pointLabels, setLengths, timing } from '../config/rules.js';
 import { drawText, textWidth } from '../gfx/font.js';
-import { drawPanel, drawRectangle } from '../gfx/primitives.js';
+import { drawPanel, drawRectangle, fillCircle } from '../gfx/primitives.js';
 import { displayState, matchState, menuState, requireServer } from '../game/state.js';
-import { GameMode } from '../game/types.js';
+import { GameMode, type Team } from '../game/types.js';
 import {
   bannerLayout,
   gameOverLayout,
@@ -12,65 +12,107 @@ import {
   hudLayout,
   lineHeight,
   middleX,
-  padding,
   pauseLayout,
   pointMessageLayout,
+  replayLayout,
 } from './layout.js';
 
-const dotGap = 4;
-const bannerTextOffset = 7;
-const reasonOffset = 6;
-const headlineWithReasonOffset = 18;
-const headlineOffset = 7;
-const titleOffset = 12;
-const gamesOffset = 38;
-const hintOffset = 58;
-const pauseTextOffset = 7;
-
 function drawAccentPanel(x: number, y: number, width: number, height: number): void {
-  drawPanel(x, y, width, height, colors.panelBackground, colors.accent);
+  drawPanel(x, y, width, height, colors.panelBackground, colors.panelBorder);
+}
+
+/** Small ball: marks the serving team. */
+function drawServeBall(x: number, y: number): void {
+  const radius = hudLayout.serveBallRadius;
+  fillCircle(x, y, radius, colors.outline);
+  fillCircle(x, y, radius - 1, colors.ball);
+  drawRectangle(x - 1, y - 1, 1, 1, colors.ballGlint);
+}
+
+function teamName(team: Team): string {
+  if (team === 1) {
+    return 'CPU';
+  }
+  return matchState.mode === GameMode.DoublesTwoHumans ? 'PLAYERS' : 'YOU';
+}
+
+/** Team pill in its top corner: name and games; the serve ball beside it; a caption below. */
+function drawTeamPill(team: Team, caption: string): void {
+  const layout = hudLayout;
+  const name = teamName(team);
+  const games = String(matchState.games[team]);
+  const gamesWidth = textWidth(games, layout.scoreScale);
+  const width = Math.max(
+    layout.minPillWidth,
+    layout.pillPadding * 2 + textWidth(name) + layout.nameGap + gamesWidth,
+  );
+  const isLeft = team === 0;
+  const x = isLeft ? layout.sideMargin : screenWidth - layout.sideMargin - width;
+  const y = layout.y;
+  drawPanel(x, y, width, layout.height, colors.teamDark[team], colors.team[team]);
+  drawText(name, x + layout.pillPadding, y + layout.nameY, colors.white);
+  drawText(
+    games,
+    x + width - layout.pillPadding,
+    y + layout.scoreY,
+    colors.white,
+    layout.scoreScale,
+    'right',
+  );
+  if (matchState.servingTeam === team) {
+    const ballX = isLeft ? x + width + layout.serveBallGap : x - layout.serveBallGap;
+    drawServeBall(ballX, y + layout.height / 2);
+  }
+  // A dark chip keeps the caption readable over clouds and trees.
+  const captionWidth = textWidth(caption) + layout.captionPadding * 2;
+  const captionX = isLeft ? x : x + width - captionWidth;
+  const captionY = y + layout.height + layout.captionGap;
+  drawPanel(
+    captionX,
+    captionY,
+    captionWidth,
+    layout.captionHeight,
+    colors.scoreBackground,
+    colors.scoreBorder,
+  );
+  drawText(
+    caption,
+    captionX + layout.captionPadding,
+    captionY + layout.captionPadding,
+    colors.textSoft,
+    1,
+    'left',
+    false,
+  );
 }
 
 export function drawHud(): void {
-  drawRectangle(0, 0, screenWidth, hudHeight, colors.hudBackground);
-  drawRectangle(0, hudHeight, screenWidth, 1, colors.standsEdge);
+  drawTeamPill(0, `TO ${setLengths[menuState.setLengthIndex]}`);
+  drawTeamPill(1, difficulties[menuState.difficultyIndex].name);
 
-  const leftLabel = matchState.mode === GameMode.DoublesTwoHumans ? 'PLAYERS' : 'YOU';
-  const rightLabel = 'CPU';
-  drawText(leftLabel, padding, hudLayout.row1, colors.team[0]);
-  drawText(rightLabel, screenWidth - padding, hudLayout.row1, colors.team[1], 1, 'right');
-  drawText(
-    difficulties[menuState.difficultyIndex].name,
-    screenWidth - padding,
-    hudLayout.row2,
-    colors.textMuted,
-    1,
-    'right',
+  const layout = hudLayout;
+  const [leftPoints, rightPoints] = matchState.points;
+  const isGolden = leftPoints === goldenPoint && rightPoints === goldenPoint;
+  const pointsText = isGolden
+    ? 'GOLDEN POINT'
+    : `${pointLabels[leftPoints]} - ${pointLabels[rightPoints]}`;
+  const width = textWidth(pointsText, layout.scoreScale) + layout.pointsPadding * 2;
+  drawPanel(
+    Math.round(middleX - width / 2),
+    layout.y,
+    width,
+    layout.height,
+    colors.scoreBackground,
+    colors.scoreBorder,
   );
-  drawText(`TO ${setLengths[menuState.setLengthIndex]}`, padding, hudLayout.row2, colors.textMuted);
-
-  // Ball next to the serving team.
-  const dotSize = hudLayout.serveDotSize;
-  const dotX =
-    matchState.servingTeam === 0
-      ? padding + textWidth(leftLabel) + dotGap
-      : screenWidth - padding - textWidth(rightLabel) - dotGap - dotSize;
-  drawRectangle(dotX, hudLayout.serveDotY, dotSize, dotSize, colors.ball);
-
   drawText(
-    `${matchState.games[0]} : ${matchState.games[1]}`,
+    pointsText,
     middleX,
-    hudLayout.row1,
-    colors.white,
-    1,
+    layout.y + layout.scoreY,
+    isGolden ? colors.warning : colors.accent,
+    layout.scoreScale,
     'center',
   );
-  const [leftPoints, rightPoints] = matchState.points;
-  const pointsText =
-    leftPoints === goldenPoint && rightPoints === goldenPoint
-      ? 'GOLDEN POINT'
-      : `${pointLabels[leftPoints]} : ${pointLabels[rightPoints]}`;
-  drawText(pointsText, middleX, hudLayout.row2, colors.accent, 1, 'center');
 }
 
 export function drawServeHint(): void {
@@ -101,18 +143,15 @@ export function drawBanner(): void {
   if (displayState.bannerRemaining <= 0 || matchState.phase !== 'serve') {
     return;
   }
-  drawAccentPanel(
-    middleX - bannerLayout.width / 2,
-    bannerLayout.y,
-    bannerLayout.width,
-    bannerLayout.height,
-  );
+  const layout = bannerLayout;
+  const width = textWidth(displayState.banner, layout.scale) + layout.padding * 2;
+  drawAccentPanel(Math.round(middleX - width / 2), layout.y, width, layout.height);
   drawText(
     displayState.banner,
     middleX,
-    bannerLayout.y + bannerTextOffset,
-    colors.white,
-    1,
+    layout.y + layout.textOffset,
+    colors.accent,
+    layout.scale,
     'center',
   );
 }
@@ -130,19 +169,27 @@ export function drawPointMessage(): void {
   if (matchState.phase !== 'pointOver') {
     return;
   }
+  const layout = pointMessageLayout;
   const hasReason = displayState.pointReason.length > 0;
-  const height = hasReason ? pointMessageLayout.heightWithReason : pointMessageLayout.height;
-  const y = pointMessageLayout.y;
-  drawAccentPanel(middleX - pointMessageLayout.width / 2, y, pointMessageLayout.width, height);
+  const height = hasReason ? layout.heightWithReason : layout.height;
+  const y = layout.y;
+  drawAccentPanel(middleX - layout.width / 2, y, layout.width, height);
   if (hasReason) {
-    drawText(displayState.pointReason, middleX, y + reasonOffset, colors.warning, 1, 'center');
+    drawText(
+      displayState.pointReason,
+      middleX,
+      y + layout.reasonOffset,
+      colors.warning,
+      1,
+      'center',
+    );
   }
   drawText(
     displayState.pointHeadline,
     middleX,
-    hasReason ? y + headlineWithReasonOffset : y + headlineOffset,
+    y + (hasReason ? layout.headlineWithReasonOffset : layout.headlineOffset),
     headlineColor(),
-    1,
+    layout.headlineScale,
     'center',
   );
 }
@@ -152,27 +199,28 @@ export function drawGameOver(): void {
     return;
   }
   drawRectangle(0, 0, screenWidth, screenHeight, colors.gameOverOverlay);
-  const { width, y, height } = gameOverLayout;
-  drawAccentPanel(middleX - width / 2, y, width, height);
+  const layout = gameOverLayout;
+  const y = layout.y;
+  drawAccentPanel(middleX - layout.width / 2, y, layout.width, layout.height);
   const isVictory = matchState.winner === 0;
   drawText(
     isVictory ? 'VICTORY!' : 'DEFEAT',
     middleX,
-    y + titleOffset,
+    y + layout.titleOffset,
     isVictory ? colors.accent : colors.team[1],
-    2,
+    layout.titleScale,
     'center',
   );
   drawText(
     `GAMES ${matchState.games[0]} : ${matchState.games[1]}`,
     middleX,
-    y + gamesOffset,
+    y + layout.gamesOffset,
     colors.white,
-    1,
+    layout.gamesScale,
     'center',
   );
   if (matchState.gameOverElapsed > timing.gameOverInputDelay) {
-    drawText('SPACE - MENU', middleX, y + hintOffset, colors.textSoft, 1, 'center');
+    drawText('SPACE - MENU', middleX, y + layout.hintOffset, colors.textSoft, 1, 'center');
   }
 }
 
@@ -180,11 +228,33 @@ export function drawPause(): void {
   if (!matchState.isPaused) {
     return;
   }
-  drawAccentPanel(
-    middleX - pauseLayout.width / 2,
-    pauseLayout.y,
-    pauseLayout.width,
-    pauseLayout.height,
+  const layout = pauseLayout;
+  drawAccentPanel(middleX - layout.width / 2, layout.y, layout.width, layout.height);
+  drawText('PAUSE', middleX, layout.y + layout.textOffset, colors.white, layout.scale, 'center');
+}
+
+/** Letterbox bars, a blinking "recording" dot and how to skip. */
+export function drawReplayOverlay(): void {
+  const layout = replayLayout;
+  drawRectangle(0, 0, screenWidth, layout.barHeight, colors.replayBars);
+  drawRectangle(
+    0,
+    screenHeight - layout.barHeight,
+    screenWidth,
+    layout.barHeight,
+    colors.replayBars,
   );
-  drawText('PAUSE', middleX, pauseLayout.y + pauseTextOffset, colors.white, 2, 'center');
+  if (Math.floor(matchState.time * layout.blinkFps) % 2 === 0) {
+    fillCircle(layout.dotX, layout.dotY, layout.dotRadius, colors.replayDot);
+  }
+  drawText('REPLAY', layout.labelX, layout.labelY, colors.white, 1, 'left', false);
+  drawText(
+    'SPACE/ENTER - SKIP',
+    screenWidth - layout.hintMargin,
+    screenHeight - layout.hintY,
+    colors.textDim,
+    1,
+    'right',
+    false,
+  );
 }

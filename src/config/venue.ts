@@ -1,7 +1,5 @@
-// The surroundings of the court: stands, spectators, boards, benches. Distances are in meters
-// unless stated otherwise.
-import { courtLength } from './court.js';
-import { hudHeight } from './render.js';
+// The surroundings of the court: an outdoor club with stands along the side walls.
+// Distances are in meters unless stated otherwise.
 
 /** Spectator animation. */
 export const crowdView = {
@@ -23,96 +21,76 @@ export const crowdView = {
 };
 
 export const backgroundSeed = 4242;
-export const floorSpeckleCount = 1100;
-/** The strip around the court is slightly lighter than the floor. */
-export const runoff = 1.6;
-/** How far the runoff strip extends beyond the back lines. */
-export const surfaceMargin = 0.5;
+export const standsSeed = 7;
 
-/** Pixel sizes of the spectators. */
-export const spectatorSprite = {
-  bodyWidth: 3,
-  standingBodyHeight: 4,
-  seatedBodyHeight: 3,
-  armHeight: 3,
+/** Paved area around the court. */
+export const paving = {
+  sideMargin: 1.3,
+  farMargin: 0.7,
+  /** Far beyond the near back line, below the screen edge. */
+  nearMargin: 3,
+  jointStart: 1,
+  jointStep: 2.5,
+  /** Joints run from the outer edge to this distance from the side wall. */
+  jointInnerGap: 0.2,
 };
-
-/** Stand behind the far wall, pixels. Visible through the glass too. */
-export const farStands = {
-  top: hudHeight,
-  bottom: 64,
-  rowHeight: 4,
-  seatStep: 4,
-  emptySeatChance: 0.15,
-  headroom: 3,
-};
-
-/** How far the side stands extend beyond the far back line. */
-const sideStandEndMargin = 0.9;
 
 /**
- * Side stands: tiered rows along the side walls.
- * firstGap — from the wall to the first row, rowDepth/rowRise — depth and height of a step.
+ * Wooden stands along both side walls, with a gap at the net for the umpire and the bench.
+ * Each row is a step: firstOffset from the wall, rowDepth deep, rowRise higher than the previous.
  */
-export const sideStands = {
-  rows: 14,
-  firstGap: 1.9,
-  rowDepth: 0.36,
-  rowRise: 0.3,
-  minY: -0.6,
-  maxY: courtLength + sideStandEndMargin,
-  seatStep: 0.55,
-  emptySeatChance: 0.12,
-  seatInset: 0.3,
+export const stands = {
+  rows: 5,
+  firstOffset: 1.9,
+  rowDepth: 0.7,
+  rowRise: 0.36,
+  baseHeight: 0.4,
+  segments: [
+    { fromY: 0.3, toY: 8.6 },
+    { fromY: 11.4, toY: 21 },
+  ],
+  seatStep: 0.5,
+  seatInset: 0.35,
   seatEndMargin: 0.2,
+  seatJitter: 0.05,
+  /** Where on the step the spectators sit: 0 — its front edge, 1 — its back edge. */
+  seatDepth: 0.6,
+  emptySeatChance: 0.18,
 };
 
-/** Advertising boards along the side walls. */
-export const adBoards = {
-  nearOffset: 0.35,
-  farOffset: 0.85,
-  z: 0.3,
-  length: 2.4,
-  gap: 0.15,
-  startY: 0.2,
-  textHalfWidth: 0.06,
-  textInset: 0.4,
-  textStripe: 3,
-};
+/** Spectator sprites are scaled by depth within these limits. */
+export const spectatorScale = { min: 0.65, max: 1.1, boost: 1.05 };
 
-/** Player benches by the net (left side). */
+/** Umpire chair by the net, on the right. */
+export const umpire = { wallOffset: 1.7, scale: 1.1 };
+
+/** Players' bench with bags by the net, on the left. */
 export const bench = {
-  nearOffset: 1.0,
-  farOffset: 1.4,
+  innerOffset: 2.0,
+  outerOffset: 2.6,
+  fromY: 9.1,
+  toY: 10.9,
   z: 0.45,
-  halfGap: 0.9,
-  length: 2.2,
-  legInset: 0.1,
-  towelY: 0.5,
-  towelWidth: 3,
-  bottleY: 0.6,
+  bags: [
+    { wallOffset: 2.3, y: 9.6, width: 12, height: 6 },
+    { wallOffset: 2.3, y: 10.5, width: 10, height: 5 },
+  ],
 };
 
-/** Umpire chair by the net (right side); sizes of the umpire are in pixels. */
-export const umpire = {
-  nearOffset: 1.0,
-  farOffset: 1.5,
-  halfWidth: 0.35,
-  seatZ: 1.8,
-  ladderStart: 0.4,
-  ladderStep: 0.45,
-  bodyHeight: 5,
-  bodyWidth: 4,
-  headY: 8,
-  headSize: 3,
-};
+/** Court surface: darker bands across it and speckles. */
+export const courtTexture = { bandStep: 4, bandWidth: 2, speckles: 2600 };
+export const grassTexture = { speckles: 4000, tufts: 260 };
 
-/** Court surface texture and walls. */
-export const courtTexture = { stepX: 7, stepY: 13, period: 11 };
-export const glare = { count: 3, step: 3.3, bottomZ: 0.6, width: 0.8, topZ: 3.4 };
+/** Walls: glare stripes on the far glass and frame posts. */
+export const glare = {
+  count: 3,
+  startX: 1.2,
+  step: 3.1,
+  width: 0.5,
+  lean: 0.8,
+  bottomZ: 0.6,
+  topZ: 3.6,
+};
 export const meshPeriod = 3;
-/** Frame post spacing. */
 export const backPostStep = 2.5;
 export const sidePostStep = 2;
-/** Length of the tick marks at the center of the back lines, pixels. */
-export const baselineTick = 2;

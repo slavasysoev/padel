@@ -1,3 +1,4 @@
+import { colors } from '../config/render.js';
 import type { Point } from '../utils/geometry.js';
 import { drawingContext } from './canvas.js';
 
@@ -15,8 +16,8 @@ export function drawRectangle(
   drawingContext.fillRect(Math.round(x), Math.round(y), width, height);
 }
 
-/** Bresenham line — no anti-aliasing. */
-export function drawLine(from: Point, to: Point, color: string): void {
+/** Bresenham line — no anti-aliasing; `thickness` grows it right and down. */
+export function drawLine(from: Point, to: Point, color: string, thickness = 1): void {
   let x = Math.round(from[0]);
   let y = Math.round(from[1]);
   const endX = Math.round(to[0]);
@@ -28,7 +29,7 @@ export function drawLine(from: Point, to: Point, color: string): void {
   const stepY = y < endY ? 1 : -1;
   let error = deltaX + deltaY;
   for (;;) {
-    drawingContext.fillRect(x, y, 1, 1);
+    drawingContext.fillRect(x, y, thickness, thickness);
     if (x === endX && y === endY) {
       break;
     }
@@ -132,7 +133,7 @@ export function drawBitmap(
   }
 }
 
-/** Framed panel for messages. */
+/** Framed panel: a dark outline, a colored border and the background inside. */
 export function drawPanel(
   x: number,
   y: number,
@@ -141,9 +142,58 @@ export function drawPanel(
   background: string,
   border: string,
 ): void {
-  drawRectangle(x, y, width, height, background);
-  drawRectangle(x, y, width, 1, border);
-  drawRectangle(x, y + height - 1, width, 1, border);
-  drawRectangle(x, y, 1, height, border);
-  drawRectangle(x + width - 1, y, 1, height, border);
+  drawRectangle(x - 1, y - 1, width + 2, height + 2, colors.outline);
+  drawRectangle(x, y, width, height, border);
+  drawRectangle(x + 1, y + 1, width - 2, height - 2, background);
+}
+
+/** Pixel disc of radius `radius` around (centerX, centerY). */
+export function fillCircle(centerX: number, centerY: number, radius: number, color: string): void {
+  fillEllipse(centerX, centerY, radius, radius, color);
+}
+
+/** Pixel ellipse with half-axes radiusX and radiusY. */
+export function fillEllipse(
+  centerX: number,
+  centerY: number,
+  radiusX: number,
+  radiusY: number,
+  color: string,
+): void {
+  drawingContext.fillStyle = color;
+  const x = Math.round(centerX);
+  const y = Math.round(centerY);
+  for (let row = -radiusY; row <= radiusY; row++) {
+    const halfWidth = Math.round(
+      radiusX * Math.sqrt(Math.max(0, 1 - (row * row) / (radiusY * radiusY))),
+    );
+    drawingContext.fillRect(x - halfWidth, y + row, halfWidth * 2 + 1, 1);
+  }
+}
+
+/** A round lump of foliage (or cloud): center and radius, pixels. */
+export type Blob = { x: number; y: number; radius: number };
+
+// Foliage shading: each layer is a shifted, shrunk copy of the blobs.
+const foliageShadow = { x: 2, y: 3, shrink: 0 };
+const foliageMiddle = { x: 1, y: 1, shrink: 1 };
+const foliageLight = { x: -1, y: -1, shrink: 3 };
+const foliageHighlight = { x: -3, y: -3, shrink: 7 };
+
+/**
+ * Layered blobs lit from the top left: trees, bushes and clouds.
+ * palette: shadow, middle, light, highlight.
+ */
+export function drawFoliage(blobs: readonly Blob[], palette: readonly string[]): void {
+  const layers = [foliageShadow, foliageMiddle, foliageLight, foliageHighlight];
+  layers.forEach((layer, layerIndex) => {
+    for (const blob of blobs) {
+      const radius = blob.radius - layer.shrink;
+      // The light layer is never dropped: small blobs keep a 1-pixel highlight.
+      const shownRadius = layer === foliageLight ? Math.max(1, radius) : radius;
+      if (shownRadius > 0) {
+        fillCircle(blob.x + layer.x, blob.y + layer.y, shownRadius, palette[layerIndex]);
+      }
+    }
+  });
 }

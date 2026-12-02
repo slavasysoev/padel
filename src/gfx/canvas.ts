@@ -10,11 +10,7 @@ export function initCanvas(id: string): HTMLCanvasElement {
   }
   canvas.width = screenWidth;
   canvas.height = screenHeight;
-  const context = canvas.getContext('2d');
-  if (!context) {
-    throw new Error('2d context is not available');
-  }
-  drawingContext = context;
+  drawingContext = contextOf(canvas);
 
   const fit = (): void => {
     const fitRatio = Math.min(window.innerWidth / screenWidth, window.innerHeight / screenHeight);
@@ -28,21 +24,41 @@ export function initCanvas(id: string): HTMLCanvasElement {
   return canvas;
 }
 
-/** Creates a canvas of screen size and draws into it via draw. */
-export function renderOffscreen(draw: () => void): HTMLCanvasElement {
-  const offscreen = document.createElement('canvas');
-  offscreen.width = screenWidth;
-  offscreen.height = screenHeight;
-  const previousContext = drawingContext;
-  const context = offscreen.getContext('2d');
+export function contextOf(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const context = canvas.getContext('2d');
   if (!context) {
     throw new Error('2d context is not available');
   }
+  context.imageSmoothingEnabled = false;
+  return context;
+}
+
+export function createCanvas(width: number, height: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+/** Makes all primitives draw into `context` while `draw` runs. */
+export function drawInto(context: CanvasRenderingContext2D, draw: () => void): void {
+  const previousContext = drawingContext;
   drawingContext = context;
   try {
     draw();
   } finally {
     drawingContext = previousContext;
   }
+}
+
+/**
+ * Creates a canvas of screen size plus `marginX`/`marginY` on each side and draws into it via draw.
+ * Screen coordinates stay the same: (0, 0) is `margin` pixels in from the canvas corner.
+ */
+export function renderOffscreen(draw: () => void, marginX = 0, marginY = 0): HTMLCanvasElement {
+  const offscreen = createCanvas(screenWidth + 2 * marginX, screenHeight + 2 * marginY);
+  const context = contextOf(offscreen);
+  context.translate(marginX, marginY);
+  drawInto(context, draw);
   return offscreen;
 }

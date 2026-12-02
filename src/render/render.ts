@@ -1,24 +1,33 @@
+import { cameraPan, replay } from '../config/camera.js';
 import { netY } from '../config/court.js';
+import { screenHeight, screenWidth } from '../config/render.js';
 import { crowdView } from '../config/venue.js';
-import { drawingContext } from '../gfx/canvas.js';
+import { contextOf, createCanvas, drawingContext, drawInto } from '../gfx/canvas.js';
 import { ball, displayState, matchState, menuState, rallyState } from '../game/state.js';
 import { buildBackground, crowdFrames, crowdModes, type CrowdMode } from './background.js';
+import { replayCrop, updateCamera, type CameraView } from './camera.js';
 import {
   drawBanner,
   drawGameOver,
   drawHud,
   drawPause,
   drawPointMessage,
+  drawReplayOverlay,
   drawServeHint,
 } from './hud.js';
 import { drawMenu } from './menu.js';
-import { drawBall, drawGroundLayer, drawNearWall, drawNet, drawPlayer } from './scene.js';
+import { drawBall, drawForeground, drawGroundLayer, drawNet, drawPlayer } from './scene.js';
+import { drawSky } from './sky.js';
 
 /** Baked background frames by stand mood; built on first request. */
 const backgrounds = new Map<string, HTMLCanvasElement>();
 
 /** The ball is slightly "closer" than a player at the same depth — drawn on top. */
 const ballDepthBias = 0.01;
+
+/** The world is drawn here first, so a replay can show a zoomed-in part of it. */
+const sceneCanvas = createCanvas(screenWidth, screenHeight);
+const sceneContext = contextOf(sceneCanvas);
 
 function currentCrowdMode(): CrowdMode {
   if (displayState.cheerRemaining > 0) {
@@ -49,10 +58,11 @@ function currentBackground(): HTMLCanvasElement {
   return frameCanvas;
 }
 
-export function render(): void {
-  drawingContext.imageSmoothingEnabled = false;
-  drawingContext.drawImage(currentBackground(), 0, 0);
-
+function drawWorld(view: CameraView): void {
+  drawingContext.setTransform(1, 0, 0, 1, 0, 0);
+  drawSky(matchState.time, view.x);
+  drawingContext.setTransform(1, 0, 0, 1, -view.x, -view.y);
+  drawingContext.drawImage(currentBackground(), -cameraPan.marginX, -cameraPan.marginY);
   drawGroundLayer();
 
   // Depth sorting: far objects first, the net between the halves.
@@ -71,7 +81,36 @@ export function render(): void {
     layer.draw();
   }
 
-  drawNearWall();
+  drawForeground();
+  drawingContext.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+export function render(): void {
+  const view = updateCamera();
+  drawInto(sceneContext, () => {
+    drawWorld(view);
+  });
+
+  if (matchState.phase === 'replay') {
+    const crop = replayCrop(view);
+    const width = screenWidth / replay.zoom;
+    const height = screenHeight / replay.zoom;
+    drawingContext.drawImage(
+      sceneCanvas,
+      crop.x,
+      crop.y,
+      width,
+      height,
+      0,
+      0,
+      screenWidth,
+      screenHeight,
+    );
+    drawReplayOverlay();
+    drawPause();
+    return;
+  }
+  drawingContext.drawImage(sceneCanvas, 0, 0);
 
   if (menuState.isOpen) {
     drawMenu();

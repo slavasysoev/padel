@@ -1,17 +1,25 @@
 import { centerX, courtLength, courtWidth } from '../config/court.js';
-import { perspective } from '../config/render.js';
+import { camera, screenWidth } from '../config/render.js';
 import type { Point } from '../utils/geometry.js';
+
+const horizonY = camera.nearBaselineY - (camera.focalLength * camera.height) / camera.distance;
+
+function distanceFromCamera(y: number): number {
+  return camera.distance + courtLength - y;
+}
 
 /** World coordinates (meters) → screen pixels. */
 export function projectToScreen(x: number, y: number, z: number): Point {
-  const depthScale = perspective.farScale + (1 - perspective.farScale) * (y / courtLength);
+  const distance = distanceFromCamera(y);
   return [
-    perspective.centerX +
-      (x - centerX) * perspective.pixelsPerMeterX * depthScale * (1 + perspective.heightWiden * z),
-    perspective.top +
-      y * perspective.pixelsPerMeterY -
-      z * perspective.pixelsPerMeterY * depthScale,
+    screenWidth / 2 + ((x - centerX) * camera.focalLength) / distance,
+    horizonY + (camera.focalLength * (camera.height - z)) / distance,
   ];
+}
+
+/** How much smaller things are drawn at depth y than at the near back line (1 there). */
+export function depthScale(y: number): number {
+  return camera.distance / distanceFromCamera(y);
 }
 
 /**

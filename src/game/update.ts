@@ -1,4 +1,5 @@
 import { updateCrowd } from '../audio/crowd.js';
+import { replay } from '../config/camera.js';
 import { sim } from '../config/physics.js';
 import { bounceMarkFadeRate } from '../config/render.js';
 import { rallyTimeout, timing } from '../config/rules.js';
@@ -11,6 +12,7 @@ import { openMenu, updateMenu } from './menu.js';
 import { predictLanding, stepBall } from './physics.js';
 import { updatePlayer } from './players.js';
 import { endPoint, onBallEvent } from './rally.js';
+import { clearRecording, recordFrame, shouldReplay, startReplay, updateReplay } from './replay.js';
 import { resolvePending } from './scoring.js';
 import { updateServe } from './serve.js';
 import { checkHits } from './shots.js';
@@ -55,7 +57,12 @@ export function update(rawDeltaTime: number): void {
   displayState.marks = displayState.marks.filter((mark) => mark.life > 0);
 
   if (matchState.phase === 'serve') {
+    clearRecording();
     updateServe(deltaTime);
+  } else if (matchState.phase === 'replay') {
+    if (updateReplay(deltaTime) || tapped(menuKeys.confirm)) {
+      resolvePending();
+    }
   } else if (matchState.phase === 'rally' || matchState.phase === 'pointOver') {
     updatePlay(deltaTime);
   } else {
@@ -93,11 +100,22 @@ function updatePlay(deltaTime: number): void {
   ) {
     displayState.landing = predictLanding(ball);
   }
+  // The replay shows the rally and a moment after the point, not the whole pause.
+  if (
+    matchState.phase === 'rally' ||
+    timing.pointPause - matchState.pointPauseRemaining < replay.tail
+  ) {
+    recordFrame(deltaTime);
+  }
 
   if (matchState.phase === 'pointOver') {
     matchState.pointPauseRemaining -= deltaTime;
     if (matchState.pointPauseRemaining <= 0) {
-      resolvePending();
+      if (shouldReplay()) {
+        startReplay();
+      } else {
+        resolvePending();
+      }
     }
   }
 }
