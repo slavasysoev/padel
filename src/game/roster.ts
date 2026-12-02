@@ -1,0 +1,64 @@
+// Who plays in each game mode: human or bot, and how skilled.
+import { difficulties, partnerDifficultyIndex } from '../config/ai.js';
+import {
+  controlsPlayerOne,
+  controlsPlayerTwo,
+  controlsSolo,
+  type Controls,
+} from '../input/controls.js';
+import { teams } from './geometry.js';
+import { makePlayer } from './players.js';
+import { menuState } from './state.js';
+import { GameMode, type Player } from './types.js';
+
+/** A place in a team. The skill of a human seat is unused: humans move and hit by their own rules. */
+type Seat = {
+  controls: Controls | null;
+  humanNumber: number;
+  skill: 'partner' | 'opponent';
+};
+
+function botSeat(skill: Seat['skill']): Seat {
+  return { controls: null, humanNumber: 0, skill };
+}
+
+function humanSeat(controls: Controls, humanNumber: number): Seat {
+  return { controls, humanNumber, skill: 'partner' };
+}
+
+/** Seats of each team, in the order of the pair. */
+type Roster = [Seat[], Seat[]];
+
+const demoRoster: Roster = [
+  [botSeat('partner'), botSeat('partner')],
+  [botSeat('partner'), botSeat('partner')],
+];
+
+const rosters: Record<GameMode, Roster> = {
+  [GameMode.Singles]: [[humanSeat(controlsSolo, 1)], [botSeat('opponent')]],
+  [GameMode.DoublesWithBot]: [
+    [humanSeat(controlsSolo, 1), botSeat('partner')],
+    [botSeat('opponent'), botSeat('opponent')],
+  ],
+  [GameMode.DoublesTwoHumans]: [
+    [humanSeat(controlsPlayerOne, 1), humanSeat(controlsPlayerTwo, 2)],
+    [botSeat('opponent'), botSeat('opponent')],
+  ],
+};
+
+export function buildPlayers(mode: GameMode, isDemo: boolean): Player[] {
+  const roster = isDemo ? demoRoster : rosters[mode];
+  return teams.flatMap((team) =>
+    roster[team].map((seat, indexInTeam) => {
+      const difficultyIndex =
+        seat.skill === 'partner' ? partnerDifficultyIndex : menuState.difficultyIndex;
+      return makePlayer(
+        team,
+        indexInTeam,
+        seat.controls,
+        seat.humanNumber,
+        difficulties[difficultyIndex],
+      );
+    }),
+  );
+}

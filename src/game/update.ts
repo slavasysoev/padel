@@ -1,0 +1,110 @@
+import { updateCrowd } from '../audio/crowd.js';
+import { sim } from '../config/physics.js';
+import { bounceMarkFadeRate } from '../config/render.js';
+import { rallyTimeout, timing } from '../config/rules.js';
+import { backKeys, menuKeys, pauseKeys } from '../input/controls.js';
+import { tapped } from '../input/keyboard.js';
+import { planBots } from './bots.js';
+import { crowdMood } from './crowdMood.js';
+import { startDemo } from './match.js';
+import { openMenu, updateMenu } from './menu.js';
+import { predictLanding, stepBall } from './physics.js';
+import { updatePlayer } from './players.js';
+import { endPoint, onBallEvent } from './rally.js';
+import { resolvePending } from './scoring.js';
+import { updateServe } from './serve.js';
+import { checkHits } from './shots.js';
+import { ball, displayState, matchState, menuState, rallyState } from './state.js';
+
+export function update(rawDeltaTime: number): void {
+  if (menuState.isOpen) {
+    updateMenu();
+  } else {
+    if (tapped(backKeys)) {
+      openMenu();
+      return;
+    }
+    if (tapped(pauseKeys)) {
+      matchState.isPaused = !matchState.isPaused;
+    }
+    if (
+      matchState.phase === 'gameOver' &&
+      matchState.gameOverElapsed > timing.gameOverInputDelay &&
+      tapped(menuKeys.confirm)
+    ) {
+      openMenu();
+      return;
+    }
+  }
+  updateCrowd(crowdMood(), rawDeltaTime);
+  if (matchState.isPaused) {
+    return;
+  }
+
+  const deltaTime = rawDeltaTime * sim.gameSpeed;
+  matchState.time += deltaTime;
+  if (displayState.bannerRemaining > 0) {
+    displayState.bannerRemaining -= deltaTime;
+  }
+  if (displayState.cheerRemaining > 0) {
+    displayState.cheerRemaining -= deltaTime;
+  }
+  for (const mark of displayState.marks) {
+    mark.life -= deltaTime * bounceMarkFadeRate;
+  }
+  displayState.marks = displayState.marks.filter((mark) => mark.life > 0);
+
+  if (matchState.phase === 'serve') {
+    updateServe(deltaTime);
+  } else if (matchState.phase === 'rally' || matchState.phase === 'pointOver') {
+    updatePlay(deltaTime);
+  } else {
+    updateGameOver(deltaTime);
+  }
+}
+
+function updatePlay(deltaTime: number): void {
+  rallyState.elapsed += deltaTime;
+  if (matchState.phase === 'rally' && rallyState.elapsed > rallyTimeout) {
+    endPoint(rallyState.lastHitTeam, '');
+  }
+
+  planBots();
+  for (const player of matchState.players) {
+    updatePlayer(player, deltaTime);
+  }
+
+  for (let substep = 0; substep < sim.substeps; substep++) {
+    for (const event of stepBall(ball, deltaTime / sim.substeps)) {
+      onBallEvent(event);
+    }
+    if (matchState.phase === 'rally') {
+      checkHits();
+    }
+  }
+
+  // Hint for the player: where the opponent's ball will land.
+  displayState.landing = null;
+  if (
+    matchState.phase === 'rally' &&
+    !matchState.isDemo &&
+    rallyState.lastHitTeam === 1 &&
+    rallyState.bounces === 0
+  ) {
+    displayState.landing = predictLanding(ball);
+  }
+
+  if (matchState.phase === 'pointOver') {
+    matchState.pointPauseRemaining -= deltaTime;
+    if (matchState.pointPauseRemaining <= 0) {
+      resolvePending();
+    }
+  }
+}
+
+function updateGameOver(deltaTime: number): void {
+  matchState.gameOverElapsed += deltaTime;
+  if (matchState.isDemo && matchState.gameOverElapsed > timing.demoRestart) {
+    startDemo();
+  }
+}

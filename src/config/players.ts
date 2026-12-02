@@ -1,0 +1,39 @@
+/** Maximum distance from player to ball at which a hit is possible. */
+export const reach = 1.15;
+/** Balls above this height can't be reached. */
+export const hitMaxZ = 2.6;
+/** Ideal distance to the ball: the further from it, the less accurate the hit. */
+export const sweetSpot = 0.55;
+export const swingTime = 0.3;
+/** Time to charge a hit to full power, s. Holding the key builds power; releasing it hits. */
+export const chargeTime = 0.6;
+
+export const human = {
+  speed: 5.2,
+  /** Base shot spread for human players, meters. */
+  aimError: 0.35,
+  /** Extra spread per meter of deviation from sweetSpot. */
+  offCenterError: 0.45,
+};
+
+/** How close a player can get to the wall and the net. */
+export const wallMargin = 0.3;
+export const netMargin = 0.4;
+
+/** Player positions. Y distances are measured from the net or the back line. */
+export const positions = {
+  startFromNet: 6,
+  homeFromNetSingles: 6.5,
+  homeFromNetDoubles: 5.5,
+  /** Lanes for the pair's players: left and right. */
+  laneLow: 2.5,
+  laneHigh: 7.5,
+
+  serverFromCenter: 1.6,
+  serverFromBaseline: 1.8,
+  serverPartnerFromNet: 3.2,
+
+  receiverFromCenter: 2.3,
+  receiverFromBaseline: 1.2,
+  receiverPartnerFromNet: 5.5,
+};

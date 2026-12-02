@@ -1,0 +1,80 @@
+import { difficulties } from '../config/ai.js';
+import { colors, screenHeight, screenWidth } from '../config/render.js';
+import { setLengths } from '../config/rules.js';
+import { drawText, textWidth } from '../gfx/font.js';
+import { drawPanel, drawRectangle } from '../gfx/primitives.js';
+import { menuItems, type MenuItem } from '../game/menu.js';
+import { matchState, menuState } from '../game/state.js';
+import { menuLayout, middleX } from './layout.js';
+
+const cursorBlinkFps = 3;
+
+const help = [
+  'PLAYER 1: WASD, SPACE - HIT',
+  'LEFT SHIFT - LOB',
+  'PLAYER 2: ARROWS, ENTER - HIT',
+  'RIGHT SHIFT - LOB',
+  'A SINGLE PLAYER CAN USE BOTH',
+  'LEFT/RIGHT WHEN HITTING - DIRECTION',
+  'UP - DEEPER, DOWN - SHORTER',
+  'HOLD HIT - POWER, RELEASE - SWING',
+  'P - PAUSE, ESC - MENU',
+];
+/** Help line highlighted in a different color. */
+const helpHighlightIndex = 4;
+
+function menuLabel(item: MenuItem): string {
+  if (item.kind === 'mode') {
+    return item.label;
+  }
+  if (item.kind === 'setLength') {
+    return `SET: TO ${setLengths[menuState.setLengthIndex]} GAMES`;
+  }
+  return `DIFFICULTY: ${difficulties[menuState.difficultyIndex].name}`;
+}
+
+export function drawMenu(): void {
+  drawRectangle(0, 0, screenWidth, screenHeight, colors.menuOverlay);
+  drawText('PADEL', middleX, menuLayout.titleY, colors.accent, menuLayout.titleScale, 'center');
+  drawText('PIXEL TOURNAMENT', middleX, menuLayout.subtitleY, colors.textSoft, 1, 'center');
+
+  drawPanel(
+    middleX - menuLayout.panelWidth / 2,
+    menuLayout.panelY,
+    menuLayout.panelWidth,
+    menuLayout.panelHeight,
+    colors.panelBackground,
+    colors.accent,
+  );
+  let settingsStarted = false;
+  menuItems.forEach((item, index) => {
+    const isSetting = item.kind !== 'mode';
+    if (isSetting) {
+      settingsStarted = true;
+    }
+    const y =
+      menuLayout.itemsY +
+      index * menuLayout.itemStep +
+      (settingsStarted ? menuLayout.settingsGap : 0);
+    const isSelected = index === menuState.selectedIndex;
+    let label = menuLabel(item);
+    if (isSelected && isSetting) {
+      label = '< ' + label + ' >';
+    }
+    drawText(label, middleX, y, isSelected ? colors.accent : colors.text, 1, 'center');
+    if (isSelected && !isSetting) {
+      const blink = Math.floor(matchState.time * cursorBlinkFps) % 2;
+      drawText(
+        '>',
+        middleX - textWidth(label) / 2 - menuLayout.cursorGap + blink,
+        y,
+        colors.accent,
+      );
+    }
+  });
+
+  help.forEach((line, index) => {
+    const color = index === helpHighlightIndex ? colors.textSoft : colors.textDim;
+    drawText(line, middleX, menuLayout.helpY + index * menuLayout.helpStep, color, 1, 'center');
+  });
+}
