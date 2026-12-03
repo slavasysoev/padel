@@ -73,7 +73,9 @@ export const shotNoise = { speedMultiplier: 0.04, liftMultiplier: 0.3 };
 
 /** Where the human aims depending on the held left/right. */
 export const humanAim = {
-  sideX: 3.2,
+  /** Left/right turn the shot by this angle from straight down the court, wherever the hitter stands; degrees. */
+  sideAngle: 20,
+  /** With no left/right held, the aim point wanders this much around the center line, m. */
   randomSpread: 3,
   /** Depth of the aim point: it sets only the direction, power and trajectory set the length. */
   depth: 6,

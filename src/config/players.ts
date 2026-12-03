@@ -19,6 +19,8 @@ export const human = {
   speedX: 5.2,
   /** Speed along the court: faster than sideways, since perspective shrinks depth on screen. */
   speedY: 7,
+  /** Time to reach full speed from a standstill, or to stop from it, s. */
+  accelerationTime: 0.08,
   /** Base shot spread for human players, meters. */
   aimError: 0.35,
   /** Extra spread per meter of deviation from sweetSpot. */

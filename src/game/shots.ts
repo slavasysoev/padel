@@ -25,6 +25,7 @@ import { SoundName } from '../config/sounds.js';
 import { playSound } from '../audio/effects.js';
 import { aimAxes, type Controls } from '../input/controls.js';
 import { held } from '../input/keyboard.js';
+import { degreesToRadians } from '../utils/math.js';
 import { courtHalfOf, distanceFrom, distanceToNet, forwardOf, yFromBaseline } from './geometry.js';
 import { stepBall } from './physics.js';
 import { botPower, launchBall, type ShotPlan } from './power.js';
@@ -116,17 +117,25 @@ function rallyPlan(
   };
 }
 
-/** The shot a human plays from `from` with the keys held now. */
+/**
+ * The shot a human plays from `from` with the keys held now.
+ * Left/right turn it by `humanAim.sideAngle`; with neither held it goes toward `neutralAimX`.
+ */
 function humanPlan(
   player: Player,
   controls: Controls,
   from: Ball,
   isLob: boolean,
-  aimX: number,
+  neutralAimX: number,
 ): ShotPlan {
-  const arc = aimAxes(controls).y;
-  const trajectory = shotTrajectory(isLob, arc, from.z, held(controls.slice) > 0);
-  return rallyPlan(from, player, trajectory, aimX, humanAim.depth);
+  const aim = aimAxes(controls);
+  const trajectory = shotTrajectory(isLob, aim.y, from.z, held(controls.slice) > 0);
+  const plan = rallyPlan(from, player, trajectory, neutralAimX, humanAim.depth);
+  if (aim.x !== 0) {
+    const sideSlope = Math.tan(degreesToRadians(humanAim.sideAngle));
+    plan.aimX = from.x + aim.x * sideSlope * Math.abs(plan.aimY - from.y);
+  }
+  return plan;
 }
 
 /**
@@ -203,11 +212,7 @@ function humanHit(player: Player): void {
   if (!player.controls) {
     return;
   }
-  const aim = aimAxes(player.controls);
-  const targetX =
-    aim.x === 0
-      ? centerX + (Math.random() - 1 / 2) * humanAim.randomSpread
-      : centerX + aim.x * humanAim.sideX;
+  const targetX = centerX + (Math.random() - 1 / 2) * humanAim.randomSpread;
   const error =
     human.aimError + Math.abs(distanceToBall(player) - sweetSpot) * human.offCenterError;
   const plan = humanPlan(player, player.controls, ball, player.swingIsLob, targetX);
@@ -231,8 +236,7 @@ function expectedContact(player: Player): Ball {
 
 /** The rally hit the player is charging, from where they will likely meet the ball. */
 export function chargingRallyPlan(player: Player, controls: Controls): ShotPlan {
-  const aimX = centerX + aimAxes(controls).x * humanAim.sideX;
-  return humanPlan(player, controls, expectedContact(player), player.chargeIsLob, aimX);
+  return humanPlan(player, controls, expectedContact(player), player.chargeIsLob, centerX);
 }
 
 function botHit(player: Player): void {

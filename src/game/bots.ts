@@ -104,6 +104,12 @@ export function planBots(): void {
       continue;
     }
     rallyState.teamIsReturning[team] = true;
+    // A human runs there on their own once they press hit.
+    for (const player of players) {
+      if (player.controls) {
+        player.chaseTarget = chooseIntercept(player, intercepts);
+      }
+    }
 
     // The one on whose half the ball will arrive runs.
     const reference = intercepts.find((intercept) => intercept.bounces >= 1) ?? intercepts[0];

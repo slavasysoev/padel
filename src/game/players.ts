@@ -8,7 +8,7 @@ import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
 import { forwardOf, handSignOf, yFromNet } from './geometry.js';
 import { aimLunge, chargingRallyPlan, swingStyleOf } from './shots.js';
 import { ball, matchState } from './state.js';
-import { BotState, Phase, SwingStyle, type Player, type Team } from './types.js';
+import { BotState, Phase, SwingStyle, type Intercept, type Player, type Team } from './types.js';
 
 /** Velocity of a step, m/s. */
 type Move = { velocityX: number; velocityY: number };
@@ -43,8 +43,11 @@ export function makePlayer(
     swingHasHit: false,
     walkAnimationElapsed: 0,
     isMoving: false,
+    velocityX: 0,
+    velocityY: 0,
     previousDistance: Infinity,
-    speed: difficulty.speed,
+    // A human runs on their own only to the ball after pressing hit, at their usual sideways speed.
+    speed: controls ? human.speedX : difficulty.speed,
     aimError: difficulty.aimError,
     reactionDelay: difficulty.reactionDelay,
     botState: BotState.Home,
@@ -58,6 +61,8 @@ export function resetForPoint(player: Player): void {
   player.isCharging = false;
   player.swingHasHit = false;
   player.isMoving = false;
+  player.velocityX = 0;
+  player.velocityY = 0;
   player.previousDistance = Infinity;
   player.botState = BotState.Home;
   player.chaseTarget = null;
@@ -91,6 +96,8 @@ function humanInput(
   deltaTime: number,
 ): Move | null {
   if (!canMove) {
+    player.velocityX = 0;
+    player.velocityY = 0;
     return null;
   }
   if (!player.isCharging && player.swingRemaining <= 0 && tapped(controls.hitOrLob)) {
@@ -110,30 +117,65 @@ function humanInput(
     aimLunge(player, plan.from.x, plan.from.y);
     player.swingHasHit = false;
   }
+  // From pressing hit until the contact the arrows only aim the shot: the player runs to the ball on their own.
+  if (player.isCharging || (player.swingRemaining > 0 && !player.swingHasHit)) {
+    const move = player.chaseTarget ? moveToChaseSpot(player, player.chaseTarget, deltaTime) : null;
+    player.velocityX = move?.velocityX ?? 0;
+    player.velocityY = move?.velocityY ?? 0;
+    return move;
+  }
   const aim = aimAxes(controls);
-  if (aim.x === 0 && aim.y === 0) {
+  const length = Math.hypot(aim.x, aim.y) || 1;
+  // "Up" on screen means decreasing y.
+  const targetX = (aim.x / length) * human.speedX;
+  const targetY = (-aim.y / length) * human.speedY;
+  player.velocityX = approach(
+    player.velocityX,
+    targetX,
+    (human.speedX / human.accelerationTime) * deltaTime,
+  );
+  player.velocityY = approach(
+    player.velocityY,
+    targetY,
+    (human.speedY / human.accelerationTime) * deltaTime,
+  );
+  if (player.velocityX === 0 && player.velocityY === 0) {
     return null;
   }
-  const length = Math.hypot(aim.x, aim.y);
-  // "Up" on screen means decreasing y.
-  return {
-    velocityX: (aim.x / length) * human.speedX,
-    velocityY: (-aim.y / length) * human.speedY,
-  };
+  return { velocityX: player.velocityX, velocityY: player.velocityY };
+}
+
+/** Moves `value` toward `target` by at most `maxStep`. */
+function approach(value: number, target: number, maxStep: number): number {
+  return value + clamp(target - value, -maxStep, maxStep);
 }
 
 function botMove(player: Player, deltaTime: number): Move | null {
-  let targetX: number;
-  let targetY: number;
   if (player.botState === BotState.Chase && player.chaseTarget) {
-    targetX = player.chaseTarget.x - handSignOf(player) * botBehavior.chaseSide;
-    targetY = player.chaseTarget.y - forwardOf(player.team) * botBehavior.chaseBehind;
-  } else if (player.botState === BotState.Wait) {
-    return null;
-  } else {
-    targetX = player.homeX + (ball.x - centerX) * botBehavior.followBall;
-    targetY = player.homeY;
+    return moveToChaseSpot(player, player.chaseTarget, deltaTime);
   }
+  if (player.botState === BotState.Wait) {
+    return null;
+  }
+  return moveTo(
+    player,
+    player.homeX + (ball.x - centerX) * botBehavior.followBall,
+    player.homeY,
+    deltaTime,
+  );
+}
+
+/** Runs to the side of the ball (on the hitting-arm side) and slightly behind it. */
+function moveToChaseSpot(player: Player, target: Intercept, deltaTime: number): Move | null {
+  return moveTo(
+    player,
+    target.x - handSignOf(player) * botBehavior.chaseSide,
+    target.y - forwardOf(player.team) * botBehavior.chaseBehind,
+    deltaTime,
+  );
+}
+
+function moveTo(player: Player, targetX: number, targetY: number, deltaTime: number): Move | null {
   const deltaX = targetX - player.x;
   const deltaY = targetY - player.y;
   const distance = Math.hypot(deltaX, deltaY);

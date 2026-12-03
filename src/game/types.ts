@@ -88,6 +88,9 @@ export type Player = {
   swingHasHit: boolean;
   walkAnimationElapsed: number;
   isMoving: boolean;
+  /** Current velocity of a human player, m/s: it builds up and dies down over `human.accelerationTime`. */
+  velocityX: number;
+  velocityY: number;
   /** Distance to the ball on the previous step — the bot hits when the ball starts moving away. */
   previousDistance: number;
 
