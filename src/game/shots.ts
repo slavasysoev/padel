@@ -1,7 +1,15 @@
-import { botBehavior, botError } from '../config/ai.js';
+import { botBehavior, botError } from '../config/bots.js';
 import { centerX, netY } from '../config/court.js';
 import { prediction } from '../config/physics.js';
-import { hitMaxZ, human, reach, sweetSpot, swingTime } from '../config/players.js';
+import {
+  hitMaxZ,
+  human,
+  lunge,
+  reach,
+  sweetSpot,
+  swingContact,
+  swingTime,
+} from '../config/players.js';
 import {
   bandeja,
   chargeHint,
@@ -13,18 +21,19 @@ import {
   smashSpec,
   type Trajectory,
 } from '../config/shots.js';
+import { SoundName } from '../config/sounds.js';
 import { playSound } from '../audio/effects.js';
 import { aimAxes, type Controls } from '../input/controls.js';
 import { held } from '../input/keyboard.js';
-import { courtHalfOf, distanceToNet, forwardOf, yFromBaseline } from './geometry.js';
+import { courtHalfOf, distanceFrom, distanceToNet, forwardOf, yFromBaseline } from './geometry.js';
 import { stepBall } from './physics.js';
 import { botPower, launchBall, type ShotPlan } from './power.js';
 import { registerHit } from './rally.js';
-import { ball, distanceToBall, matchState, rallyState } from './state.js';
-import type { Ball, Player } from './types.js';
+import { ball, displayState, distanceToBall, matchState, rallyState } from './state.js';
+import { BotState, ImpactKind, Phase, SwingStyle, type Ball, type Player } from './types.js';
 
 export function canHit(player: Player): boolean {
-  if (matchState.phase !== 'rally') {
+  if (matchState.phase !== Phase.Rally) {
     return false;
   }
   if (player.team === rallyState.lastHitTeam) {
@@ -63,7 +72,7 @@ export function shotTrajectory(
   if (isLob && arc < 0) {
     return contrapared.trajectory;
   }
-  if (!isLob && contactZ > smashSpec.minZ) {
+  if (!isLob && isOverheadHeight(contactZ)) {
     return isSlice ? bandeja : smashSpec.trajectory;
   }
   if (isLob) {
@@ -131,15 +140,63 @@ function strike(
   error: number,
   power: number,
 ): void {
+  aimLunge(player, ball.x, ball.y);
   launchBall(ball, plan, power, error);
   registerHit(player.team, false);
   player.swingHasHit = true;
+  const style = swingStyleOf(plan.trajectory);
   if (player.swingRemaining <= 0) {
-    player.swingRemaining = swingTime;
+    // A bot that had no time to wind up: the swing shows from the contact on.
+    player.swingRemaining = swingTime * (1 - swingContact);
     player.swingIsLob = isLob;
+    player.swingStyle = style;
+  } else if (isOverheadStyle(style) !== isOverheadStyle(player.swingStyle)) {
+    // The swing began expecting the ball at another height.
+    player.swingStyle = style;
   }
-  const isOverhead = plan.trajectory === smashSpec.trajectory || plan.trajectory === bandeja;
-  playSound(isOverhead ? 'smash' : 'hit');
+  displayState.impacts.push({
+    kind: style === SwingStyle.Smash ? ImpactKind.Smash : ImpactKind.Hit,
+    x: ball.x,
+    y: ball.y,
+    z: ball.z,
+  });
+  playSound(style === SwingStyle.Ground ? SoundName.Hit : SoundName.Smash);
+}
+
+export function swingStyleOf(trajectory: Trajectory): SwingStyle {
+  if (trajectory === smashSpec.trajectory) {
+    return SwingStyle.Smash;
+  }
+  return trajectory === bandeja ? SwingStyle.Bandeja : SwingStyle.Ground;
+}
+
+export function isOverheadStyle(style: SwingStyle): boolean {
+  return style === SwingStyle.Smash || style === SwingStyle.Bandeja;
+}
+
+/** A ball this high is hit overhead: smashed or played as a bandeja. */
+export function isOverheadHeight(z: number): boolean {
+  return z > smashSpec.minZ;
+}
+
+/** A bot's overhead stroke, picked at random. */
+export function botOverheadStyle(): SwingStyle {
+  return Math.random() < botBehavior.bandejaChance ? SwingStyle.Bandeja : SwingStyle.Smash;
+}
+
+/** Leans the swing toward a ball at (x, y) when it is too far for a comfortable hit. */
+export function aimLunge(player: Player, x: number, y: number): void {
+  const deltaX = x - player.x;
+  const deltaY = y - player.y;
+  const distance = Math.hypot(deltaX, deltaY);
+  if (distance < lunge.minDistance) {
+    player.lungeX = 0;
+    player.lungeY = 0;
+    return;
+  }
+  const offset = Math.min(lunge.maxOffset, distance - sweetSpot);
+  player.lungeX = (deltaX / distance) * offset;
+  player.lungeY = (deltaY / distance) * offset;
 }
 
 function humanHit(player: Player): void {
@@ -165,7 +222,7 @@ function expectedContact(player: Player): Ball {
   const probe = { ...ball };
   for (let step = 0; step < prediction.interceptSteps && !probe.isOut; step++) {
     stepBall(probe, prediction.stepTime);
-    if (probe.z <= hitMaxZ && Math.hypot(probe.x - player.x, probe.y - player.y) < reach) {
+    if (probe.z <= hitMaxZ && distanceFrom(player, probe.x, probe.y) < reach) {
       return probe;
     }
   }
@@ -182,7 +239,7 @@ function botHit(player: Player): void {
   const opponents = matchState.players.filter((other) => other.team !== player.team);
 
   // Lob more often if the opponent is at the net.
-  const opponentAtNet = opponents.some(
+  const isOpponentAtNet = opponents.some(
     (opponent) => distanceToNet(opponent.y) < botBehavior.opponentNearNet,
   );
   // The ball got past the bot and flies into its glass: play it off the glass.
@@ -192,14 +249,15 @@ function botHit(player: Player): void {
   const isLob =
     isOffOwnGlass ||
     (ball.z < botBehavior.lobMaxZ &&
-      Math.random() < (opponentAtNet ? botBehavior.lobChanceVsNet : botBehavior.lobChance));
-  const sliceChance = ball.z > smashSpec.minZ ? botBehavior.bandejaChance : botBehavior.sliceChance;
-  const trajectory = shotTrajectory(
-    isLob,
-    isOffOwnGlass ? -1 : 0,
-    ball.z,
-    Math.random() < sliceChance,
-  );
+      Math.random() < (isOpponentAtNet ? botBehavior.lobChanceVsNet : botBehavior.lobChance));
+  let isSlice = Math.random() < botBehavior.sliceChance;
+  if (isOverheadHeight(ball.z)) {
+    // An overhead swing begun at the wind-up keeps its choice of bandeja or smash.
+    const isSwingPlanned = player.swingRemaining > 0 && isOverheadStyle(player.swingStyle);
+    const style = isSwingPlanned ? player.swingStyle : botOverheadStyle();
+    isSlice = style === SwingStyle.Bandeja;
+  }
+  const trajectory = shotTrajectory(isLob, isOffOwnGlass ? -1 : 0, ball.z, isSlice);
 
   // Direction — away from opponents, with some randomness.
   let bestX = centerX;
@@ -217,13 +275,13 @@ function botHit(player: Player): void {
   }
 
   // Shortened if all opponents are back.
-  const allDeep = opponents.every(
+  const areOpponentsDeep = opponents.every(
     (opponent) => distanceToNet(opponent.y) > botBehavior.opponentAllDeep,
   );
   let depth: number;
   if (isLob) {
     depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
-  } else if (allDeep && Math.random() < botBehavior.dropChance) {
+  } else if (areOpponentsDeep && Math.random() < botBehavior.dropChance) {
     depth = botBehavior.dropDepth;
   } else {
     depth = botBehavior.depthMin + Math.random() * botBehavior.depthRandom;
@@ -249,7 +307,9 @@ function botWantsBall(player: Player): boolean {
     return true;
   }
   return (
-    player.botState === 'chase' && player.chaseTarget !== null && player.chaseTarget.bounces === 0
+    player.botState === BotState.Chase &&
+    player.chaseTarget !== null &&
+    player.chaseTarget.bounces === 0
   );
 }
 

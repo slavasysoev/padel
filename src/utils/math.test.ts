@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { degreesToRadians, linearInterpolation, radiansToDegrees } from './math.js';
+import {
+  blinkFrame,
+  clamp,
+  degreesToRadians,
+  linearInterpolation,
+  radiansToDegrees,
+} from './math.js';
 
 describe('math', () => {
   it('converts degrees and radians both ways', () => {
@@ -12,5 +18,17 @@ describe('math', () => {
     expect(linearInterpolation(2, 6, 0)).toBe(2);
     expect(linearInterpolation(2, 6, 1)).toBe(6);
     expect(linearInterpolation(2, 6, 0.5)).toBe(4);
+  });
+
+  it('clamp keeps a value within the bounds', () => {
+    expect(clamp(-1, 0, 10)).toBe(0);
+    expect(clamp(5, 0, 10)).toBe(5);
+    expect(clamp(11, 0, 10)).toBe(10);
+  });
+
+  it('blinkFrame switches between 0 and 1 fps times a second', () => {
+    expect(blinkFrame(0, 2)).toBe(0);
+    expect(blinkFrame(0.6, 2)).toBe(1);
+    expect(blinkFrame(1.1, 2)).toBe(0);
   });
 });

@@ -23,10 +23,14 @@ export const serve = {
   humanError: 0.3,
   botErrorBase: 0.22,
   botErrorPerSkill: 0.15,
-  /** Ball toss before the serve. */
-  tossBase: 0.2,
+  /** The server bounces the ball off the floor while waiting: bounce height, m, and rate. */
   tossAmplitude: 0.7,
   tossFrequency: 5,
+  /** Height of the ball held at the hip while the serve charges, m. */
+  holdZ: 0.9,
+  /** After the release the ball drops to the floor, then rises to `height`, where it is struck; s. */
+  dropTime: 0.22,
+  riseTime: 0.18,
   holdSide: 0.35,
   holdFront: 0.25,
 };
@@ -80,4 +84,6 @@ export const chargeHint = {
   /** Assumed contact height for a rally hit, m. */
   contactHeight: 1,
   samples: 50,
+  /** The hint simulates `samples` shots: it is recomputed this often while charging, s. */
+  refreshInterval: 0.1,
 };

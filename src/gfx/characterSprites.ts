@@ -10,7 +10,25 @@ export const spriteGrid = { width: 50, height: 56, originX: 25, originY: 52 };
 /** Top of the head (headband included) at scale 1, sprite units above the feet. */
 export const characterHeight = 38;
 
-export type SwingPose = 'rest' | 'back' | 'hit' | 'follow';
+/** Low… — the underhand serve swing, over… — the overhead bandeja and smash. */
+export const SwingPose = {
+  Rest: 'rest',
+  Back: 'back',
+  Hit: 'hit',
+  Follow: 'follow',
+  LowBack: 'lowBack',
+  LowHit: 'lowHit',
+  OverBack: 'overBack',
+  OverHit: 'overHit',
+} as const;
+export type SwingPose = (typeof SwingPose)[keyof typeof SwingPose];
+
+export const Stance = {
+  Stand: 'stand',
+  Crouch: 'crouch',
+  Lunge: 'lunge',
+} as const;
+export type Stance = (typeof Stance)[keyof typeof Stance];
 
 export type CharacterPose = {
   /** Depth scale: 1 near the camera, smaller farther away. */
@@ -18,6 +36,7 @@ export type CharacterPose = {
   /** Walk cycle frame 0..3: 1 — left foot up, 3 — right foot up. */
   legPhase: number;
   swing: SwingPose;
+  stance: Stance;
   /** Seen from the front (the far team) or from the back (the near team). */
   facesCamera: boolean;
   /** Screen side of the racket arm: 1 right, -1 left. */
@@ -36,7 +55,16 @@ const legs = [
   { x: -4.5, shoeShift: -1, liftPhase: 1 },
   { x: 1.5, shoeShift: 0, liftPhase: 3 },
 ];
-const leg = { top: -11, width: 3, length: 7, shadeX: 2, shadeWidth: 1 };
+const leg = { top: -11, width: 3, shadeX: 2, shadeWidth: 1 };
+/**
+ * Knees bent: everything above the legs drops by `drop` and the feet spread apart by `spread`;
+ * in a lunge the foot opposite the racket steps forward by `step`.
+ */
+const stances: Record<Stance, { drop: number; spread: number; step: number }> = {
+  stand: { drop: 0, spread: 0, step: 0 },
+  crouch: { drop: 2, spread: 1, step: 0 },
+  lunge: { drop: 1.5, spread: 1, step: 3 },
+};
 const sock = { top: -4, height: 2 };
 const shoe = { top: -2, width: 4, height: 2, soleTop: -1, soleHeight: 1 };
 
@@ -105,6 +133,26 @@ const racketPoses: Record<SwingPose, RacketPose> = {
     gripEnd: { x: -4.5, y: -28 },
     racketHead: { x: -6, y: -31, radiusX: 2.8, radiusY: 3.6 },
   },
+  lowBack: {
+    handPoint: { x: 10, y: -15 },
+    gripEnd: { x: 11.5, y: -11 },
+    racketHead: { x: 13, y: -7.5, radiusX: 2.8, radiusY: 3.6 },
+  },
+  lowHit: {
+    handPoint: { x: 10, y: -16 },
+    gripEnd: { x: 11.5, y: -15.5 },
+    racketHead: { x: 15, y: -15, radiusX: 3.8, radiusY: 2.6 },
+  },
+  overBack: {
+    handPoint: { x: 10, y: -31 },
+    gripEnd: { x: 11, y: -34 },
+    racketHead: { x: 12, y: -37.5, radiusX: 2.8, radiusY: 3.6 },
+  },
+  overHit: {
+    handPoint: { x: 8, y: -34 },
+    gripEnd: { x: 8.5, y: -37 },
+    racketHead: { x: 9, y: -41, radiusX: 2.8, radiusY: 3.6 },
+  },
 };
 
 const cache = new WeakMap<PlayerPalette, Map<string, HTMLCanvasElement>>();
@@ -115,7 +163,7 @@ export function characterSprite(palette: PlayerPalette, pose: CharacterPose): HT
     sprites = new Map();
     cache.set(palette, sprites);
   }
-  const key = `${pose.scale}|${pose.legPhase}|${pose.swing}|${pose.facesCamera}|${pose.hand}`;
+  const key = `${pose.scale}|${pose.legPhase}|${pose.swing}|${pose.stance}|${pose.facesCamera}|${pose.hand}`;
   let sprite = sprites.get(key);
   if (!sprite) {
     sprite = buildCharacter(palette, pose);
@@ -129,14 +177,19 @@ class SpriteCanvas {
   readonly pixels: (string | null)[] = new Array<string | null>(
     spriteGrid.width * spriteGrid.height,
   ).fill(null);
+  /** Added to the y of every shape drawn from now on, sprite units. */
+  shiftY = 0;
 
   constructor(private readonly scale: number) {}
 
   box(shape: Shape, color: string): void {
     const left = Math.round(shape.x * this.scale);
     const right = Math.max(Math.round((shape.x + shape.width) * this.scale), left + 1);
-    const top = Math.round(shape.y * this.scale);
-    const bottom = Math.max(Math.round((shape.y + shape.height) * this.scale), top + 1);
+    const top = Math.round((shape.y + this.shiftY) * this.scale);
+    const bottom = Math.max(
+      Math.round((shape.y + this.shiftY + shape.height) * this.scale),
+      top + 1,
+    );
     for (let y = top; y < bottom; y++) {
       for (let x = left; x < right; x++) {
         this.set(spriteGrid.originX + x, spriteGrid.originY + y, color);
@@ -147,7 +200,7 @@ class SpriteCanvas {
   /** Filled oval; colorAt picks the color by the position inside it (u, v in -1..1). */
   oval(oval: Oval, colorAt: (u: number, v: number) => string): void {
     const centerX = oval.x * this.scale;
-    const centerY = oval.y * this.scale;
+    const centerY = (oval.y + this.shiftY) * this.scale;
     const radiusX = oval.radiusX * this.scale;
     const radiusY = oval.radiusY * this.scale;
     for (let y = Math.floor(centerY - radiusY); y <= Math.ceil(centerY + radiusY); y++) {
@@ -222,25 +275,34 @@ function buildCharacter(palette: PlayerPalette, pose: CharacterPose): HTMLCanvas
   const sprite = new SpriteCanvas(pose.scale);
   const armSwing = armSwingByLegPhase[pose.legPhase];
 
-  for (const { x, shoeShift, liftPhase } of legs) {
-    const lift = pose.legPhase === liftPhase ? stepLift : 0;
-    sprite.box({ x, y: leg.top - lift, width: leg.width, height: leg.length }, palette.skin);
+  const stance = stances[pose.stance];
+  // A step forward goes up the screen when seen from the back, down when facing the camera.
+  const stepY = (pose.facesCamera ? 1 : -1) * stance.step;
+  for (const { x: legX, shoeShift, liftPhase } of legs) {
+    const isLeftLeg = legX < 0;
+    const x = legX + (isLeftLeg ? -stance.spread : stance.spread);
+    const isFrontLeg = isLeftLeg === pose.hand > 0;
+    const footY = (pose.legPhase === liftPhase ? -stepLift : 0) + (isFrontLeg ? stepY : 0);
+    const top = leg.top + stance.drop;
+    const length = footY + sock.top - top;
+    sprite.box({ x, y: top, width: leg.width, height: length }, palette.skin);
     sprite.box(
-      { x: x + leg.shadeX, y: leg.top - lift, width: leg.shadeWidth, height: leg.length },
+      { x: x + leg.shadeX, y: top, width: leg.shadeWidth, height: length },
       palette.skinShade,
     );
-    sprite.box({ x, y: sock.top - lift, width: leg.width, height: sock.height }, palette.socks);
+    sprite.box({ x, y: footY + sock.top, width: leg.width, height: sock.height }, palette.socks);
     const shoeX = x + shoeShift;
     sprite.box(
-      { x: shoeX, y: shoe.top - lift, width: shoe.width, height: shoe.height },
+      { x: shoeX, y: footY + shoe.top, width: shoe.width, height: shoe.height },
       palette.shoes,
     );
     sprite.box(
-      { x: shoeX, y: shoe.soleTop - lift, width: shoe.width, height: shoe.soleHeight },
+      { x: shoeX, y: footY + shoe.soleTop, width: shoe.width, height: shoe.soleHeight },
       palette.shoesShade,
     );
   }
 
+  sprite.shiftY = stance.drop;
   sprite.box(shorts, palette.shorts);
   sprite.box(shortsShade, palette.shortsShade);
   sprite.box(shortsSeam, palette.shortsShade);
@@ -261,7 +323,7 @@ function buildCharacter(palette: PlayerPalette, pose: CharacterPose): HTMLCanvas
     const x = side < 0 ? arm.leftX : arm.rightX;
     const sleeveColor = side < 0 ? palette.shirtLight : palette.shirtShade;
     sprite.box({ x, y: arm.sleeveTop, width: arm.width, height: arm.sleeveHeight }, sleeveColor);
-    if (side !== pose.hand || pose.swing === 'rest') {
+    if (side !== pose.hand || pose.swing === SwingPose.Rest) {
       const swing = side * -armSwing;
       sprite.box(
         { x, y: forearm.top + swing, width: arm.width, height: forearm.height },
@@ -319,14 +381,14 @@ function drawRacket(
   const racket = racketPoses[pose.swing];
   const mirror = (spot: Spot): Spot => ({ x: spot.x * hand, y: spot.y });
   const handPoint = mirror(racket.handPoint);
-  if (pose.swing === 'rest') {
+  if (pose.swing === SwingPose.Rest) {
     // The racket hangs from the hand, which swings with the walk.
     handPoint.y -= hand * armSwing;
   }
   const racketHead: Oval = { ...racket.racketHead, x: racket.racketHead.x * hand };
   const armColor = hand > 0 ? palette.skinShade : palette.skin;
   const drawArm = (): void => {
-    if (pose.swing !== 'rest') {
+    if (pose.swing !== SwingPose.Rest) {
       sprite.stroke(mirror(shoulder), handPoint, armColor);
     }
   };
@@ -342,7 +404,7 @@ function drawRacket(
     });
   };
   // On the follow-through the racket is behind the arm that crosses the body.
-  if (pose.swing === 'follow') {
+  if (pose.swing === SwingPose.Follow) {
     drawRacketItself();
     drawArm();
   } else {

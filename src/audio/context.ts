@@ -1,5 +1,5 @@
 let sharedContext: AudioContext | null = null;
-let gameMuted = false;
+let isGameMuted = false;
 
 /** Browsers only allow audio after a user gesture — called on key press. */
 export function initAudio(): void {
@@ -20,10 +20,10 @@ export function getAudioContext(): AudioContext | null {
 }
 
 /** Mutes game sounds (e.g. in the demo behind the menu). UI sounds always play. */
-export function setGameSoundMuted(muted: boolean): void {
-  gameMuted = muted;
+export function setGameSoundMuted(isMuted: boolean): void {
+  isGameMuted = isMuted;
 }
 
 export function isGameSoundMuted(): boolean {
-  return gameMuted;
+  return isGameMuted;
 }

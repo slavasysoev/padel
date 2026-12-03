@@ -4,26 +4,40 @@ import { playSound } from '../audio/effects.js';
 import { crowd } from '../config/crowd.js';
 import { bodyHit } from '../config/players.js';
 import { servesPerPoint, timing } from '../config/rules.js';
+import { SoundName } from '../config/sounds.js';
 import { crowdView } from '../config/venue.js';
 import { opponentOf } from './geometry.js';
 import { judgeBallEvent } from './judge.js';
-import { ball, displayState, distanceToBall, matchState, rallyState } from './state.js';
-import type { PendingResult, PhysEvent, Team } from './types.js';
+import {
+  ball,
+  displayState,
+  distanceToBall,
+  matchState,
+  rallyState,
+  timeSinceLastHit,
+} from './state.js';
+import {
+  ImpactKind,
+  Phase,
+  PhysicsEventType,
+  type PendingResult,
+  type PhysicsEvent,
+  type Team,
+} from './types.js';
 
 /** Resets the rally counters for a new hit by `team`; a serve starts a fresh rally. */
 export function registerHit(team: Team, isServe: boolean): void {
   rallyState.lastHitTeam = team;
   rallyState.bounces = 0;
   rallyState.isServe = isServe;
-  rallyState.netTouched = false;
+  rallyState.isNetTouched = false;
   rallyState.lastHitTime = matchState.time;
-  rallyState.elapsed = 0;
   rallyState.hits = isServe ? 0 : rallyState.hits + 1;
 }
 
 /** Applause and the winner's/loser's jingle. */
 export function celebratePoint(winner: Team, rallyHits: number): void {
-  playSound(winner === 0 ? 'win' : 'lose');
+  playSound(winner === 0 ? SoundName.Win : SoundName.Lose);
   crowdReactToPoint(rallyHits);
 }
 
@@ -33,7 +47,7 @@ function beginPointPause(
   headline: string,
   duration: number,
 ): void {
-  matchState.phase = 'pointOver';
+  matchState.phase = Phase.PointOver;
   matchState.pendingResult = result;
   displayState.pointReason = reason;
   displayState.pointHeadline = headline;
@@ -42,7 +56,7 @@ function beginPointPause(
 }
 
 export function endPoint(winner: Team, reason: string): void {
-  if (matchState.phase !== 'rally') {
+  if (matchState.phase !== Phase.Rally) {
     return;
   }
   beginPointPause(
@@ -57,7 +71,7 @@ export function endPoint(winner: Team, reason: string): void {
 }
 
 function fault(team: Team, reason: string): void {
-  if (matchState.phase !== 'rally') {
+  if (matchState.phase !== Phase.Rally) {
     return;
   }
   if (!rallyState.isServe) {
@@ -70,33 +84,35 @@ function fault(team: Team, reason: string): void {
     return;
   }
   beginPointPause({ kind: 'secondServe' }, 'FAULT', 'SECOND SERVE', timing.secondServePause);
-  playSound('net');
+  playSound(SoundName.Net);
   crowdReactToNet(crowd.faultOoh);
 }
 
 /** Reaction to the ball's physical events: sound, marks and rules. */
-export function onBallEvent(event: PhysEvent): void {
-  if (event.type === 'floor') {
+export function onBallEvent(event: PhysicsEvent): void {
+  if (event.type === PhysicsEventType.Floor) {
     displayState.marks.push({ x: ball.x, y: ball.y, life: 1 });
-    playSound('bounce');
-  } else if (event.type === 'wall') {
-    playSound('wall');
-  } else if (event.type === 'net') {
-    playSound('net');
+    displayState.impacts.push({ kind: ImpactKind.Floor, x: ball.x, y: ball.y, z: 0 });
+    playSound(SoundName.Bounce);
+  } else if (event.type === PhysicsEventType.Wall) {
+    displayState.impacts.push({ kind: ImpactKind.Wall, x: ball.x, y: ball.y, z: ball.z });
+    playSound(SoundName.Wall);
+  } else if (event.type === PhysicsEventType.Net) {
+    playSound(SoundName.Net);
   }
 
-  if (matchState.phase !== 'rally') {
+  if (matchState.phase !== Phase.Rally) {
     return;
   }
-  if (event.type === 'net') {
+  if (event.type === PhysicsEventType.Net) {
     // The ball clipped the cable during a rally — the stands gasp.
-    if (!rallyState.netTouched && !rallyState.isServe) {
+    if (!rallyState.isNetTouched && !rallyState.isServe) {
       crowdReactToNet();
     }
-    rallyState.netTouched = true;
+    rallyState.isNetTouched = true;
     return;
   }
-  if (event.type === 'floor') {
+  if (event.type === PhysicsEventType.Floor) {
     rallyState.bounces++;
   }
   const judgement = judgeBallEvent(event, ball, rallyState);
@@ -111,12 +127,12 @@ export function onBallEvent(event: PhysEvent): void {
 
 /** The ball touched a player's body: their team loses the point. */
 export function checkBodyHits(): void {
-  if (matchState.phase !== 'rally' || ball.isOut) {
+  if (matchState.phase !== Phase.Rally || ball.isOut) {
     return;
   }
   for (const player of matchState.players) {
     const isHitterSafe =
-      player.team === rallyState.lastHitTeam && rallyState.elapsed < bodyHit.hitterGrace;
+      player.team === rallyState.lastHitTeam && timeSinceLastHit() < bodyHit.hitterGrace;
     if (!isHitterSafe && ball.z < bodyHit.height && distanceToBall(player) < bodyHit.radius) {
       endPoint(opponentOf(player.team), 'HIT BY BALL');
       return;

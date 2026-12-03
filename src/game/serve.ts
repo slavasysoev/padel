@@ -1,8 +1,9 @@
-import { botBehavior } from '../config/ai.js';
+import { botBehavior } from '../config/bots.js';
 import { centerX, courtWidth, netY, serviceDistance } from '../config/court.js';
 import { positions, swingTime } from '../config/players.js';
 import { timing } from '../config/rules.js';
 import { serve } from '../config/shots.js';
+import { SoundName } from '../config/sounds.js';
 import { playSound } from '../audio/effects.js';
 import type { Controls } from '../input/controls.js';
 import { held, tapped } from '../input/keyboard.js';
@@ -14,18 +15,18 @@ import { resetForPoint, updatePlayer } from './players.js';
 import { botPower, launchBall, type ShotPlan } from './power.js';
 import { registerHit } from './rally.js';
 import { ball, displayState, matchState, rallyState, requireServer, teamPlayers } from './state.js';
-import type { Player, Team } from './types.js';
+import { ImpactKind, Phase, SwingStyle, type Player, type Team } from './types.js';
 
 function homeY(team: Team, isDoubles: boolean): number {
   return yFromNet(team, isDoubles ? positions.homeFromNetDoubles : positions.homeFromNetSingles);
 }
 
-function lane(highX: boolean): number {
-  return highX ? positions.laneHigh : positions.laneLow;
+function lane(isHighX: boolean): number {
+  return isHighX ? positions.laneHigh : positions.laneLow;
 }
 
-function offsetFromCenter(highX: boolean, distance: number): number {
-  return centerX + (highX ? distance : -distance);
+function offsetFromCenter(isHighX: boolean, distance: number): number {
+  return centerX + (isHighX ? distance : -distance);
 }
 
 /** Places the players for the next serve and puts the ball in the server's hand. */
@@ -36,39 +37,39 @@ export function setupServe(): void {
   const receiverTeamPlayers = teamPlayers(receivingTeam);
   const server =
     serverTeamPlayers[matchState.serverIndexByTeam[servingTeam] % serverTeamPlayers.length];
-  const serverOnRight = (matchState.points[0] + matchState.points[1]) % 2 === 0;
+  const isServerOnRight = (matchState.points[0] + matchState.points[1]) % 2 === 0;
   // Server's right side: for the bottom team it is x > center, for the top team x < center.
-  const serverOnHighX = servingTeam === 0 ? serverOnRight : !serverOnRight;
-  const receiverOnHighX = !serverOnHighX;
+  const isServerOnHighX = servingTeam === 0 ? isServerOnRight : !isServerOnRight;
+  const isReceiverOnHighX = !isServerOnHighX;
   const isDoubles = serverTeamPlayers.length > 1;
 
-  server.x = offsetFromCenter(serverOnHighX, positions.serverFromCenter);
+  server.x = offsetFromCenter(isServerOnHighX, positions.serverFromCenter);
   server.y = yFromBaseline(servingTeam, positions.serverFromBaseline);
-  server.homeX = isDoubles ? lane(serverOnHighX) : centerX;
+  server.homeX = isDoubles ? lane(isServerOnHighX) : centerX;
   server.homeY = homeY(servingTeam, isDoubles);
   for (const partner of serverTeamPlayers) {
     if (partner === server) {
       continue;
     }
-    partner.homeX = lane(!serverOnHighX);
+    partner.homeX = lane(!isServerOnHighX);
     partner.homeY = homeY(servingTeam, isDoubles);
     partner.x = partner.homeX;
     partner.y = yFromNet(servingTeam, positions.serverPartnerFromNet);
   }
 
   const receiver =
-    receiverTeamPlayers.find((player) => player.playsHighX === receiverOnHighX) ??
+    receiverTeamPlayers.find((player) => player.playsHighX === isReceiverOnHighX) ??
     receiverTeamPlayers[0];
   for (const player of receiverTeamPlayers) {
     const isReceiver = player === receiver || receiverTeamPlayers.length === 1;
-    const highX = isReceiver ? receiverOnHighX : !receiverOnHighX;
-    player.homeX = isDoubles ? lane(highX) : centerX;
+    const isHighX = isReceiver ? isReceiverOnHighX : !isReceiverOnHighX;
+    player.homeX = isDoubles ? lane(isHighX) : centerX;
     player.homeY = homeY(receivingTeam, isDoubles);
     if (isReceiver) {
-      player.x = offsetFromCenter(highX, positions.receiverFromCenter);
+      player.x = offsetFromCenter(isHighX, positions.receiverFromCenter);
       player.y = yFromBaseline(receivingTeam, positions.receiverFromBaseline);
     } else {
-      player.x = lane(highX);
+      player.x = lane(isHighX);
       player.y = yFromNet(receivingTeam, positions.receiverPartnerFromNet);
     }
   }
@@ -77,30 +78,44 @@ export function setupServe(): void {
   }
 
   rallyState.server = server;
-  rallyState.serveBox = receiverOnHighX
+  rallyState.serveBox = isReceiverOnHighX
     ? { minX: centerX, maxX: courtWidth }
     : { minX: 0, maxX: centerX };
-  matchState.phase = 'serve';
+  matchState.phase = Phase.Serve;
   rallyState.serveElapsed = 0;
+  rallyState.serveRelease = null;
   rallyState.botServeDelay = botBehavior.serveDelay + Math.random() * botBehavior.serveDelayRandom;
   rallyState.serveAimAngle = angleTowardBox(server.x, server.y, 0);
   rallyState.lastHitTeam = servingTeam;
   rallyState.bounces = 0;
   rallyState.isServe = true;
-  rallyState.netTouched = false;
+  rallyState.isNetTouched = false;
   displayState.landing = null;
   ball.isOut = false;
 }
 
-/** One frame of the serve phase: the ball is tossed, the server charges and serves. */
+/**
+ * One frame of the serve phase: the server bounces the ball, charges and releases;
+ * the dropped ball bounces and is struck below the waist, as the padel rules require.
+ */
 export function updateServe(deltaTime: number): void {
   rallyState.serveElapsed += deltaTime;
   const server = requireServer();
-  holdServeBall(server, rallyState.serveElapsed);
+  const release = rallyState.serveRelease;
+  if (release) {
+    release.elapsed += deltaTime;
+    placeServeBall(server, droppedBallZ(release.elapsed));
+  } else {
+    placeServeBall(server, server.isCharging ? serve.holdZ : bouncedBallZ(rallyState.serveElapsed));
+  }
   for (const player of matchState.players) {
     updatePlayer(player, deltaTime);
   }
-  if (server.controls) {
+  if (release) {
+    if (release.elapsed >= serve.dropTime + serve.riseTime) {
+      doServe(server, release.power, release.error);
+    }
+  } else if (server.controls) {
     updateHumanServe(server, server.controls, deltaTime);
   } else if (rallyState.serveElapsed > rallyState.botServeDelay) {
     botServe(server);
@@ -118,22 +133,36 @@ function updateHumanServe(server: Player, controls: Controls, deltaTime: number)
       beginCharge(server, false);
     }
   } else if (advanceCharge(server, controls.hitOrLob, deltaTime)) {
-    // Serve on key release or at full charge.
+    // Release on key release or at full charge.
     server.isCharging = false;
-    doServe(server, chargeFraction(server), serve.humanError);
+    releaseServe(chargeFraction(server), serve.humanError);
   }
 }
 
-/** Ball in the server's hand, tossed up. */
-function holdServeBall(server: Player, serveTime: number): void {
+/** The ball beside the server at height z, not flying. */
+function placeServeBall(server: Player, z: number): void {
   ball.x = server.x + handSignOf(server) * serve.holdSide;
   ball.y = server.y + forwardOf(server.team) * serve.holdFront;
-  ball.z =
-    serve.tossBase + Math.abs(Math.sin(serveTime * serve.tossFrequency)) * serve.tossAmplitude;
+  ball.z = z;
   ball.velocityX = 0;
   ball.velocityY = 0;
   ball.velocityZ = 0;
   ball.spin = 0;
+}
+
+/** The server bouncing the ball off the floor while waiting. */
+function bouncedBallZ(serveElapsed: number): number {
+  return Math.abs(Math.sin(serveElapsed * serve.tossFrequency)) * serve.tossAmplitude;
+}
+
+/** The released ball: falls from the hip to the floor, then rises to the contact height. */
+export function droppedBallZ(elapsed: number): number {
+  if (elapsed < serve.dropTime) {
+    const fall = elapsed / serve.dropTime;
+    return serve.holdZ * (1 - fall * fall);
+  }
+  const rise = 1 - Math.min(1, (elapsed - serve.dropTime) / serve.riseTime);
+  return serve.height * (1 - rise * rise);
 }
 
 /** Aim angle from (fromX, fromY) toward the middle of the service box, shifted along x by offsetX. */
@@ -163,7 +192,12 @@ function botServe(server: Player): void {
   rallyState.serveAimAngle = angleTowardBox(ball.x, ball.y, randomPick(serve.botAims));
   const depth = serve.botDepthMin + Math.random() * serve.botDepthRandom;
   const error = serve.botErrorBase + server.aimError * serve.botErrorPerSkill;
-  doServe(server, botPower(servePlan(), depth, server.aimError), error);
+  releaseServe(botPower(servePlan(), depth, server.aimError), error);
+}
+
+/** The server lets the ball drop; the aim is fixed from now on. */
+function releaseServe(power: number, error: number): void {
+  rallyState.serveRelease = { power, error, elapsed: 0 };
 }
 
 function doServe(server: Player, power: number, error: number): void {
@@ -173,8 +207,10 @@ function doServe(server: Player, power: number, error: number): void {
   ball.isOut = false;
   server.swingRemaining = swingTime;
   server.swingIsLob = false;
+  server.swingStyle = SwingStyle.Serve;
   server.swingHasHit = true;
-  matchState.phase = 'rally';
+  matchState.phase = Phase.Rally;
   registerHit(server.team, true);
-  playSound('hit');
+  displayState.impacts.push({ kind: ImpactKind.Hit, x: ball.x, y: ball.y, z: ball.z });
+  playSound(SoundName.Hit);
 }

@@ -17,6 +17,11 @@ export function forwardOf(team: Team): number {
   return team === 0 ? -1 : 1;
 }
 
+/** Distance on the floor from the player to (x, y). */
+export function distanceFrom(player: Player, x: number, y: number): number {
+  return Math.hypot(x - player.x, y - player.y);
+}
+
 export function distanceToNet(y: number): number {
   return Math.abs(y - netY);
 }

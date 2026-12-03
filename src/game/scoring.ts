@@ -6,7 +6,7 @@ import { opponentOf } from './geometry.js';
 import { celebratePoint } from './rally.js';
 import { setupServe } from './serve.js';
 import { displayState, matchState, menuState } from './state.js';
-import type { Team } from './types.js';
+import { Phase, type Team } from './types.js';
 
 /** Ends the pause after a rally: awards the point or gives a second serve. */
 export function resolvePending(): void {
@@ -39,7 +39,7 @@ function awardPoint(winner: Team): void {
 }
 
 function finishMatch(winner: Team): void {
-  matchState.phase = 'gameOver';
+  matchState.phase = Phase.GameOver;
   matchState.winner = winner;
   matchState.gameOverElapsed = 0;
   celebratePoint(winner, crowd.applause.maxHits);

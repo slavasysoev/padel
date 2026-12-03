@@ -16,9 +16,18 @@ import { clearRecording, recordFrame, shouldReplay, startReplay, updateReplay } 
 import { resolvePending } from './scoring.js';
 import { updateServe } from './serve.js';
 import { checkHits } from './shots.js';
-import { ball, displayState, matchState, menuState, rallyState } from './state.js';
+import {
+  ball,
+  displayState,
+  matchState,
+  menuState,
+  rallyState,
+  timeSinceLastHit,
+} from './state.js';
+import { Phase } from './types.js';
 
 export function update(rawDeltaTime: number): void {
+  displayState.impacts.length = 0;
   if (menuState.isOpen) {
     updateMenu();
   } else {
@@ -30,7 +39,7 @@ export function update(rawDeltaTime: number): void {
       matchState.isPaused = !matchState.isPaused;
     }
     if (
-      matchState.phase === 'gameOver' &&
+      matchState.phase === Phase.GameOver &&
       matchState.gameOverElapsed > timing.gameOverInputDelay &&
       tapped(menuKeys.confirm)
     ) {
@@ -56,14 +65,14 @@ export function update(rawDeltaTime: number): void {
   }
   displayState.marks = displayState.marks.filter((mark) => mark.life > 0);
 
-  if (matchState.phase === 'serve') {
+  if (matchState.phase === Phase.Serve) {
     clearRecording();
     updateServe(deltaTime);
-  } else if (matchState.phase === 'replay') {
+  } else if (matchState.phase === Phase.Replay) {
     if (updateReplay(deltaTime) || tapped(menuKeys.confirm)) {
       resolvePending();
     }
-  } else if (matchState.phase === 'rally' || matchState.phase === 'pointOver') {
+  } else if (matchState.phase === Phase.Rally || matchState.phase === Phase.PointOver) {
     updatePlay(deltaTime);
   } else {
     updateGameOver(deltaTime);
@@ -71,8 +80,7 @@ export function update(rawDeltaTime: number): void {
 }
 
 function updatePlay(deltaTime: number): void {
-  rallyState.elapsed += deltaTime;
-  if (matchState.phase === 'rally' && rallyState.elapsed > rallyTimeout) {
+  if (matchState.phase === Phase.Rally && timeSinceLastHit() > rallyTimeout) {
     endPoint(rallyState.lastHitTeam, '');
   }
 
@@ -85,7 +93,7 @@ function updatePlay(deltaTime: number): void {
     for (const event of stepBall(ball, deltaTime / sim.substeps)) {
       onBallEvent(event);
     }
-    if (matchState.phase === 'rally') {
+    if (matchState.phase === Phase.Rally) {
       checkHits();
       checkBodyHits();
     }
@@ -94,7 +102,7 @@ function updatePlay(deltaTime: number): void {
   // Hint for the player: where the opponent's ball will land.
   displayState.landing = null;
   if (
-    matchState.phase === 'rally' &&
+    matchState.phase === Phase.Rally &&
     !matchState.isDemo &&
     rallyState.lastHitTeam === 1 &&
     rallyState.bounces === 0
@@ -103,13 +111,13 @@ function updatePlay(deltaTime: number): void {
   }
   // The replay shows the rally and a moment after the point, not the whole pause.
   if (
-    matchState.phase === 'rally' ||
+    matchState.phase === Phase.Rally ||
     timing.pointPause - matchState.pointPauseRemaining < replay.tail
   ) {
     recordFrame(deltaTime);
   }
 
-  if (matchState.phase === 'pointOver') {
+  if (matchState.phase === Phase.PointOver) {
     matchState.pointPauseRemaining -= deltaTime;
     if (matchState.pointPauseRemaining <= 0) {
       if (shouldReplay()) {

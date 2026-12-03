@@ -19,6 +19,7 @@ import {
   grassTexture,
   meshPeriod,
   paving,
+  floodlightMasts,
   sidePostStep,
 } from '../config/venue.js';
 import { drawingContext, renderOffscreen } from '../gfx/canvas.js';
@@ -33,7 +34,8 @@ import {
 import { crossCourtWall, projectToScreen, sideWall } from '../gfx/projection.js';
 import type { Point } from '../utils/geometry.js';
 import { seededRandom } from '../utils/random.js';
-import { drawStands, type CrowdMode } from './stands.js';
+import { lampTopOf, lampXs } from './lighting.js';
+import { CrowdMode, drawStands } from './stands.js';
 
 const marginX = cameraPan.marginX;
 const marginY = cameraPan.marginY;
@@ -94,8 +96,7 @@ const frameThickness = 2;
 const thickPostFromY = 12;
 
 /** Stand mood; 2 background frames are baked for each. */
-export type { CrowdMode } from './stands.js';
-export const crowdModes: readonly CrowdMode[] = ['calm', 'tense', 'cheer'];
+export const crowdModes: readonly CrowdMode[] = [CrowdMode.Calm, CrowdMode.Tense, CrowdMode.Cheer];
 export const crowdFrames = 2;
 
 let landscape: HTMLCanvasElement | null = null;
@@ -164,6 +165,7 @@ function drawLandscape(): void {
   drawLines();
   drawFarWall();
   drawSideWalls();
+  drawFloodlightMasts();
   drawBigTree(integerBetween);
 }
 
@@ -368,4 +370,21 @@ function drawBigTree(integerBetween: (min: number, max: number) => number): void
   }
   blobs.sort((first, second) => first.y - second.y);
   drawFoliage(blobs, colors.tree);
+}
+
+/** The masts with their lamp banks, unlit; at night the lighting draws the lamps lit over them. */
+function drawFloodlightMasts(): void {
+  const { lampSize, lampGap } = floodlightMasts;
+  for (const mast of floodlightMasts.masts) {
+    drawRectangle(mast.x - 1, mast.topY, 2, mast.footY - mast.topY, colors.wallFrame);
+    drawRectangle(mast.x, mast.topY, 1, mast.footY - mast.topY, colors.wallFrameLight);
+    const lamps = lampXs(mast.x);
+    const bankLeft = lamps[0] - lampGap;
+    const bankWidth = lamps[lamps.length - 1] + lampSize + lampGap - bankLeft;
+    const lampTop = lampTopOf(mast);
+    drawRectangle(bankLeft, lampTop - lampGap, bankWidth, lampSize + 2 * lampGap, colors.wallFrame);
+    for (const lampX of lamps) {
+      drawRectangle(lampX, lampTop, lampSize, lampSize, colors.lampUnlit);
+    }
+  }
 }

@@ -3,7 +3,7 @@ import { pointsToWinGame, setLengths } from '../config/rules.js';
 import { buildPlayers } from './roster.js';
 import { resolvePending } from './scoring.js';
 import { matchState, menuState } from './state.js';
-import { GameMode, type Team } from './types.js';
+import { GameMode, Phase, type Team } from './types.js';
 
 function winPoint(team: Team): void {
   matchState.pendingResult = { kind: 'point', winner: team };
@@ -19,7 +19,7 @@ function winGame(team: Team): void {
 beforeEach(() => {
   menuState.setLengthIndex = 0;
   matchState.players = buildPlayers(GameMode.Singles, false);
-  matchState.phase = 'rally';
+  matchState.phase = Phase.Rally;
   matchState.servingTeam = 0;
   matchState.serverIndexByTeam = [0, 0];
   matchState.points = [0, 0];
@@ -32,7 +32,7 @@ describe('resolvePending', () => {
   it('a point goes to the winner and the next serve is set up', () => {
     winPoint(1);
     expect(matchState.points).toEqual([0, 1]);
-    expect(matchState.phase).toBe('serve');
+    expect(matchState.phase).toBe(Phase.Serve);
     expect(matchState.pendingResult).toBeNull();
   });
 
@@ -42,7 +42,7 @@ describe('resolvePending', () => {
     resolvePending();
     expect(matchState.points).toEqual([0, 0]);
     expect(matchState.faults).toBe(1);
-    expect(matchState.phase).toBe('serve');
+    expect(matchState.phase).toBe(Phase.Serve);
   });
 
   it('a point clears the faults', () => {
@@ -83,7 +83,7 @@ describe('the set', () => {
     for (let game = 0; game < target; game++) {
       winGame(0);
     }
-    expect(matchState.phase).toBe('gameOver');
+    expect(matchState.phase).toBe(Phase.GameOver);
     expect(matchState.winner).toBe(0);
   });
 
@@ -91,9 +91,9 @@ describe('the set', () => {
     matchState.games = [target - 1, target - 1];
     winGame(1);
     expect(matchState.games).toEqual([target - 1, target]);
-    expect(matchState.phase).not.toBe('gameOver');
+    expect(matchState.phase).not.toBe(Phase.GameOver);
     winGame(1);
-    expect(matchState.phase).toBe('gameOver');
+    expect(matchState.phase).toBe(Phase.GameOver);
     expect(matchState.winner).toBe(1);
   });
 
@@ -101,7 +101,7 @@ describe('the set', () => {
     matchState.games = [target, target];
     winGame(0);
     expect(matchState.games).toEqual([target + 1, target]);
-    expect(matchState.phase).toBe('gameOver');
+    expect(matchState.phase).toBe(Phase.GameOver);
     expect(matchState.winner).toBe(0);
   });
 
@@ -110,6 +110,6 @@ describe('the set', () => {
     for (let game = 0; game < target; game++) {
       winGame(0);
     }
-    expect(matchState.phase).not.toBe('gameOver');
+    expect(matchState.phase).not.toBe(Phase.GameOver);
   });
 });

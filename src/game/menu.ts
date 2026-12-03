@@ -1,5 +1,6 @@
-import { difficulties } from '../config/ai.js';
+import { difficulties } from '../config/bots.js';
 import { setLengths } from '../config/rules.js';
+import { SoundName } from '../config/sounds.js';
 import { playUiSound } from '../audio/effects.js';
 import { menuKeys } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
@@ -28,7 +29,7 @@ function cycle(index: number, count: number, step: number): number {
 }
 
 function cycleWithSound(index: number, count: number, step: number): number {
-  playUiSound('menu');
+  playUiSound(SoundName.Menu);
   return cycle(index, count, step);
 }
 
@@ -57,7 +58,7 @@ export function updateMenu(): void {
       );
     }
   } else if (tapped(menuKeys.confirm)) {
-    playUiSound('menu');
+    playUiSound(SoundName.Menu);
     menuState.isOpen = false;
     startMatch(item.mode, false);
   }

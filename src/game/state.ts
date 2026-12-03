@@ -1,12 +1,14 @@
-import { defaultDifficultyIndex } from '../config/ai.js';
+import { defaultDifficultyIndex } from '../config/bots.js';
 import { centerX, netY } from '../config/court.js';
 import type { Point } from '../utils/geometry.js';
+import { distanceFrom } from './geometry.js';
 import {
   GameMode,
   type Ball,
   type BounceMark,
+  type Impact,
+  Phase,
   type PendingResult,
-  type Phase,
   type Player,
   type Team,
 } from './types.js';
@@ -35,9 +37,11 @@ export const matchState = {
   mode: GameMode.DoublesWithBot as GameMode,
   isDemo: true,
   isPaused: false,
-  phase: 'serve' as Phase,
+  phase: Phase.Serve as Phase,
   /** Game time, s (does not advance while paused). */
   time: 0,
+  /** Game time the match started at, s. */
+  startTime: 0,
   players: [] as Player[],
 
   servingTeam: 0 as Team,
@@ -60,9 +64,9 @@ export const rallyState = {
   lastHitTeam: 0 as Team,
   bounces: 0,
   isServe: false,
-  netTouched: false,
+  isNetTouched: false,
+  /** Game time of the last hit, s. */
   lastHitTime: 0,
-  elapsed: 0,
   hits: 0,
   /** The team that will return the ball (its bot should run to the ball). */
   teamIsReturning: [false, false] as [boolean, boolean],
@@ -72,6 +76,8 @@ export const rallyState = {
   botServeDelay: 1,
   /** Serve aim, degrees from straight ahead; positive turns toward higher x. */
   serveAimAngle: 0,
+  /** Set once the server releases the charge: the ball drops, bounces and is struck. */
+  serveRelease: null as { power: number; error: number; elapsed: number } | null,
   /** The service box the serve must land in (x range). */
   serveBox: { minX: 0, maxX: centerX },
 };
@@ -84,6 +90,8 @@ export const displayState = {
   banner: '',
   bannerRemaining: 0,
   marks: [] as BounceMark[],
+  /** What the ball struck since the last update; emptied at the start of each update. */
+  impacts: [] as Impact[],
   landing: null as Point | null,
   /** How many more seconds the stands cheer after a point. */
   cheerRemaining: 0,
@@ -103,5 +111,9 @@ export function teamPlayers(team: Team): Player[] {
 }
 
 export function distanceToBall(player: Player): number {
-  return Math.hypot(ball.x - player.x, ball.y - player.y);
+  return distanceFrom(player, ball.x, ball.y);
+}
+
+export function timeSinceLastHit(): number {
+  return matchState.time - rallyState.lastHitTime;
 }

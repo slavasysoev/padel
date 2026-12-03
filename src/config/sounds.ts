@@ -7,7 +7,17 @@ export type Tone = {
   delay?: number;
 };
 
-export type SoundName = 'hit' | 'smash' | 'bounce' | 'wall' | 'net' | 'win' | 'lose' | 'menu';
+export const SoundName = {
+  Hit: 'hit',
+  Smash: 'smash',
+  Bounce: 'bounce',
+  Wall: 'wall',
+  Net: 'net',
+  Win: 'win',
+  Lose: 'lose',
+  Menu: 'menu',
+} as const;
+export type SoundName = (typeof SoundName)[keyof typeof SoundName];
 
 export const defaultVolume = 0.05;
 

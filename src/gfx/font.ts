@@ -97,7 +97,12 @@ for (const key in fontSource) {
   font[key] = fontSource[key].split('|');
 }
 
-export type Align = 'left' | 'center' | 'right';
+export const Align = {
+  Left: 'left',
+  Center: 'center',
+  Right: 'right',
+} as const;
+export type Align = (typeof Align)[keyof typeof Align];
 
 export function textWidth(text: string, scale = 1): number {
   return text.length * advance * scale - scale;
@@ -109,14 +114,14 @@ export function drawText(
   y: number,
   color: string,
   scale = 1,
-  align: Align = 'left',
+  align: Align = Align.Left,
   shadow = true,
 ): void {
   const upper = text.toUpperCase();
   let startX = x;
-  if (align === 'center') {
+  if (align === Align.Center) {
     startX = x - Math.floor(textWidth(upper, scale) / 2);
-  } else if (align === 'right') {
+  } else if (align === Align.Right) {
     startX = x - textWidth(upper, scale);
   }
   if (shadow) {

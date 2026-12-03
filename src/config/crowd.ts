@@ -11,7 +11,7 @@ export const crowd = {
   /** Voices: the frequency band widens with excitement. */
   voices: { frequencyMin: 650, frequencyMax: 1500, resonance: 1.2 },
   /** Slow "breathing" of the murmur. */
-  lfo: { frequency: 0.35, depth: 0.12 },
+  breath: { frequency: 0.35, depth: 0.12 },
 
   /** Number of hits in a rally needed for maximum murmur. */
   peakHits: 16,

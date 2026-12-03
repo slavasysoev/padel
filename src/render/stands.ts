@@ -3,19 +3,10 @@ import { courtWidth, netY } from '../config/court.js';
 import { colors } from '../config/render.js';
 import { bench, crowdView, spectatorScale, stands, standsSeed, umpire } from '../config/venue.js';
 import { drawLine, drawRectangle, fillEllipse, fillPolygon } from '../gfx/primitives.js';
-import { depthScale, projectToScreen } from '../gfx/projection.js';
+import { limitedDepthScale, projectToScreen } from '../gfx/projection.js';
 import type { Point } from '../utils/geometry.js';
-import { randomPick, seededRandom } from '../utils/random.js';
+import { integerHashRandom, randomPick, seededRandom } from '../utils/random.js';
 
-// Constants of the integer hash that gives each spectator a stable pose.
-const hashSeed = 0x9e3779b9;
-const hashMultiplierFirst = 0x85ebca6b;
-const hashSaltOffset = 0x632be5ab;
-const hashMultiplierSecond = 0xc2b2ae35;
-const hashShiftFirst = 15;
-const hashMultiplierThird = 0x2c1b3c6d;
-const hashShiftSecond = 13;
-const uint32Range = 4294967296;
 const armsSalt = 99;
 /** A standing spectator is drawn this much higher than a seated one, pixels. */
 const standingRise = 2;
@@ -60,15 +51,20 @@ const chair = {
 /** Bag: handle sizes, pixels. */
 const bagHandle = { halfWidth: 4, height: 3, glintInset: 2 };
 
-export type CrowdMode = 'calm' | 'tense' | 'cheer';
+export const CrowdMode = {
+  Calm: 'calm',
+  Tense: 'tense',
+  Cheer: 'cheer',
+} as const;
+export type CrowdMode = (typeof CrowdMode)[keyof typeof CrowdMode];
 
 type WallSide = -1 | 1;
 
 type Pose = {
   /** Lift above the seat, pixels (jumping). */
   lift: number;
-  standing: boolean;
-  arms: boolean;
+  isStanding: boolean;
+  hasArmsUp: boolean;
 };
 
 type Spectator = {
@@ -83,43 +79,34 @@ type Spectator = {
   pose: Pose;
 };
 
-/** Integer hash → [0, 1): the pose depends on the spectator's number, not on the placement generator. */
-function hash01(index: number, salt: number): number {
-  let hash =
-    Math.imul(index ^ hashSeed, hashMultiplierFirst) ^
-    Math.imul(salt + hashSaltOffset, hashMultiplierSecond);
-  hash = Math.imul(hash ^ (hash >>> hashShiftFirst), hashMultiplierThird);
-  hash ^= hash >>> hashShiftSecond;
-  return (hash >>> 0) / uint32Range;
-}
-
+/** The pose depends on the spectator's number, not on the placement generator. */
 function poseFor(spectatorIndex: number, mode: CrowdMode, frame: number): Pose {
-  const trait = hash01(spectatorIndex, 0);
-  const now = hash01(spectatorIndex, frame + 1);
-  if (mode === 'calm') {
+  const trait = integerHashRandom(spectatorIndex, 0);
+  const now = integerHashRandom(spectatorIndex, frame + 1);
+  if (mode === CrowdMode.Calm) {
     return {
       lift: trait < crowdView.calmBob && frame === 1 ? 1 : 0,
-      standing: false,
-      arms: false,
+      isStanding: false,
+      hasArmsUp: false,
     };
   }
-  if (mode === 'tense') {
+  if (mode === CrowdMode.Tense) {
     return {
       lift: now < crowdView.tenseBob ? 1 : 0,
-      standing: trait < crowdView.tenseStand,
-      arms: false,
+      isStanding: trait < crowdView.tenseStand,
+      hasArmsUp: false,
     };
   }
-  const standing = trait < crowdView.cheerStand;
-  const arms = standing && hash01(spectatorIndex, armsSalt) < crowdView.cheerArms;
+  const isStanding = trait < crowdView.cheerStand;
+  const hasArmsUp = isStanding && integerHashRandom(spectatorIndex, armsSalt) < crowdView.cheerArms;
   // Those raising their arms jump out of sync: half in one frame, half in the other.
   let lift = 0;
-  if (arms && (spectatorIndex + frame) % 2 === 0) {
+  if (hasArmsUp && (spectatorIndex + frame) % 2 === 0) {
     lift = 2;
   } else if (now < crowdView.lowLiftChance) {
     lift = 1;
   }
-  return { lift, standing, arms };
+  return { lift, isStanding, hasArmsUp };
 }
 
 /** x of a row's front (or back) edge on the given side. */
@@ -235,16 +222,13 @@ function drawStandEnd(side: WallSide, y: number): void {
 
 function drawSeatedSpectator(spectator: Spectator): void {
   const [x, y] = projectToScreen(spectator.x, spectator.y, spectator.z);
-  const scale = Math.min(
-    spectatorScale.max,
-    Math.max(spectatorScale.min, depthScale(spectator.y) * spectatorScale.boost),
-  );
+  const scale = limitedDepthScale(spectator.y, spectatorScale);
   const pose = spectator.pose;
-  drawPerson(x, y - pose.lift - (pose.standing ? standingRise : 0), scale, {
+  drawPerson(x, y - pose.lift - (pose.isStanding ? standingRise : 0), scale, {
     shirt: spectator.shirt,
     skin: spectator.skin,
     hair: spectator.hair,
-    armsUp: pose.arms,
+    armsUp: pose.hasArmsUp,
     // Spectators look toward the court.
     facing: -spectator.side,
   });

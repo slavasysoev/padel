@@ -1,10 +1,11 @@
-import { difficulties } from '../config/ai.js';
+import { difficulties } from '../config/bots.js';
 import { colors, screenHeight, screenWidth } from '../config/render.js';
 import { setLengths } from '../config/rules.js';
-import { drawText, textWidth } from '../gfx/font.js';
+import { Align, drawText, textWidth } from '../gfx/font.js';
 import { drawPanel, drawRectangle } from '../gfx/primitives.js';
 import { menuItems, type MenuItem } from '../game/menu.js';
 import { matchState, menuState } from '../game/state.js';
+import { blinkFrame } from '../utils/math.js';
 import { menuLayout, middleX } from './layout.js';
 
 const cursorBlinkFps = 3;
@@ -36,8 +37,8 @@ function menuLabel(item: MenuItem): string {
 
 export function drawMenu(): void {
   drawRectangle(0, 0, screenWidth, screenHeight, colors.menuOverlay);
-  drawText('PADEL', middleX, menuLayout.titleY, colors.accent, menuLayout.titleScale, 'center');
-  drawText('PIXEL TOURNAMENT', middleX, menuLayout.subtitleY, colors.textSoft, 1, 'center');
+  drawText('PADEL', middleX, menuLayout.titleY, colors.accent, menuLayout.titleScale, Align.Center);
+  drawText('PIXEL TOURNAMENT', middleX, menuLayout.subtitleY, colors.textSoft, 1, Align.Center);
 
   drawPanel(
     middleX - menuLayout.panelWidth / 2,
@@ -62,9 +63,9 @@ export function drawMenu(): void {
     if (isSelected && isSetting) {
       label = '< ' + label + ' >';
     }
-    drawText(label, middleX, y, isSelected ? colors.accent : colors.text, 1, 'center');
+    drawText(label, middleX, y, isSelected ? colors.accent : colors.text, 1, Align.Center);
     if (isSelected && !isSetting) {
-      const blink = Math.floor(matchState.time * cursorBlinkFps) % 2;
+      const blink = blinkFrame(matchState.time, cursorBlinkFps);
       drawText(
         '>',
         middleX - textWidth(label) / 2 - menuLayout.cursorGap + blink,
@@ -84,6 +85,6 @@ export function drawMenu(): void {
   );
   help.forEach((line, index) => {
     const color = index === helpHighlightIndex ? colors.textSoft : colors.textDim;
-    drawText(line, middleX, menuLayout.helpY + index * menuLayout.helpStep, color, 1, 'center');
+    drawText(line, middleX, menuLayout.helpY + index * menuLayout.helpStep, color, 1, Align.Center);
   });
 }

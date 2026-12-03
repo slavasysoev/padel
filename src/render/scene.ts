@@ -7,17 +7,20 @@ import {
   bigBallDepthScale,
   bounceMarkAlpha,
   colors,
+  hops,
   playerScale,
+  type ShadowCaster,
   walkAnimationFps,
 } from '../config/render.js';
 import {
   characterHeight,
   characterSprite,
   spriteGrid,
-  type SwingPose,
+  Stance,
+  SwingPose,
 } from '../gfx/characterSprites.js';
-import { drawingContext, renderOffscreen } from '../gfx/canvas.js';
-import { drawText } from '../gfx/font.js';
+import { contextOf, createCanvas, drawingContext, renderOffscreen } from '../gfx/canvas.js';
+import { Align, drawText } from '../gfx/font.js';
 import {
   drawBitmap,
   drawFoliage,
@@ -28,16 +31,25 @@ import {
   fillPolygon,
   type Blob,
 } from '../gfx/primitives.js';
-import { crossCourtWall, depthScale, projectToScreen } from '../gfx/projection.js';
+import {
+  crossCourtWall,
+  depthScale,
+  limitedDepthScale,
+  projectToScreen,
+} from '../gfx/projection.js';
 import { ballSprites, markerSprite } from '../gfx/sprites.js';
-import { serve } from '../config/shots.js';
+import { chargeHint, serve } from '../config/shots.js';
 import { chargeFraction } from '../game/charge.js';
 import { chargeHintRange } from '../game/chargeHint.js';
 import { handSignOf } from '../game/geometry.js';
 import { servePlan } from '../game/serve.js';
-import { ball, displayState, matchState, rallyState } from '../game/state.js';
-import { GameMode, type Player } from '../game/types.js';
+import { isOverheadStyle } from '../game/shots.js';
+import { ball, displayState, matchState, rallyState, timeSinceLastHit } from '../game/state.js';
+import { GameMode, Phase, SwingStyle, type Player } from '../game/types.js';
+import type { Point } from '../utils/geometry.js';
+import { blinkFrame } from '../utils/math.js';
 import { seededRandom } from '../utils/random.js';
+import { light } from './lighting.js';
 
 const markerBobFps = 4;
 const landingBlinkFps = 8;
@@ -52,8 +64,6 @@ const playerNumberGap = 10;
 const chargeBarGap = 6;
 const chargeBarWidth = 16;
 const chargeBarFrameHeight = 4;
-const playerShadowRadius = 8;
-const playerShadowHeight = 2;
 const ballShadowRadius = 2;
 const bounceMarkHalfWidth = 2;
 const landingMarkX = 3;
@@ -160,38 +170,254 @@ export function drawForeground(): void {
   drawLayer(foregroundLayer);
 }
 
-function swingPoseOf(player: Player): SwingPose {
+/**
+ * Racket and legs for the swing. The serve by the padel rules: knees bent and the racket low
+ * behind while charging and while the dropped ball falls; on its bounce a step in and an
+ * underhand swing. A bandeja and a smash are hit overhead.
+ */
+function bodyPoseOf(player: Player): { swing: SwingPose; stance: Stance } {
+  if (player === rallyState.server && matchState.phase === Phase.Serve) {
+    const release = rallyState.serveRelease;
+    if (release && release.elapsed >= serve.dropTime) {
+      return { swing: SwingPose.LowHit, stance: Stance.Lunge };
+    }
+    if (release || player.isCharging) {
+      return { swing: SwingPose.LowBack, stance: Stance.Crouch };
+    }
+    return { swing: SwingPose.Rest, stance: Stance.Stand };
+  }
   if (player.swingRemaining <= 0) {
-    return 'rest';
+    return { swing: SwingPose.Rest, stance: isReady(player) ? Stance.Crouch : Stance.Stand };
   }
-  const progress = 1 - player.swingRemaining / swingTime;
+  const progress = swingProgressOf(player);
+  const style = player.swingStyle;
+  if (style === SwingStyle.Serve) {
+    return {
+      swing: progress < followPhase ? SwingPose.LowHit : SwingPose.Follow,
+      stance: Stance.Lunge,
+    };
+  }
+  if (isOverheadStyle(style)) {
+    // The smash pushes off and lands with knees bent, and is stretched out in the air.
+    const isInAir = progress >= frontPhase && progress < followPhase;
+    const stance = style === SwingStyle.Smash && !isInAir ? Stance.Crouch : Stance.Stand;
+    if (progress < frontPhase) {
+      return { swing: SwingPose.OverBack, stance };
+    }
+    return { swing: progress < followPhase ? SwingPose.OverHit : SwingPose.Follow, stance };
+  }
   if (progress < frontPhase) {
-    return 'back';
+    return { swing: SwingPose.Back, stance: Stance.Stand };
   }
-  return progress < followPhase ? 'hit' : 'follow';
+  const hasLunge = player.lungeX !== 0 || player.lungeY !== 0;
+  return {
+    swing: progress < followPhase ? SwingPose.Hit : SwingPose.Follow,
+    stance: hasLunge ? Stance.Lunge : Stance.Stand,
+  };
 }
 
-export function drawPlayer(player: Player): void {
-  const [screenX, screenY] = projectToScreen(player.x, player.y, 0);
-  const footX = Math.round(screenX);
-  const footY = Math.round(screenY);
-  const depth = Math.min(
-    playerScale.max,
-    Math.max(playerScale.min, depthScale(player.y) * playerScale.boost),
-  );
+/** Standing still during play: knees bent, ready for the ball. */
+function isReady(player: Player): boolean {
+  return (matchState.phase === Phase.Rally || matchState.phase === Phase.Serve) && !player.isMoving;
+}
+
+function swingProgressOf(player: Player): number {
+  return 1 - player.swingRemaining / swingTime;
+}
+
+type Hop = { progress: number; shape: { height: number; squash: number; stretch: number } };
+
+/**
+ * The player's hop off the floor, if any: the smash jump, an arc over the swing, or the split
+ * step, a hop as the opponent hits. Progress runs 0..1 from takeoff to landing.
+ */
+function hopOf(player: Player): Hop | null {
+  if (player.swingRemaining > 0) {
+    return player.swingStyle === SwingStyle.Smash
+      ? { progress: swingProgressOf(player), shape: hops.smash }
+      : null;
+  }
+  const sinceOpponentHit = timeSinceLastHit();
+  const { splitStep } = hops;
+  if (
+    matchState.phase !== Phase.Rally ||
+    player.team === rallyState.lastHitTeam ||
+    sinceOpponentHit >= splitStep.duration
+  ) {
+    return null;
+  }
+  return { progress: sinceOpponentHit / splitStep.duration, shape: splitStep };
+}
+
+/** How high the hop lifts the player, sprite units. */
+function liftOf(hop: Hop | null): number {
+  return hop ? Math.sin(hop.progress * Math.PI) * hop.shape.height : 0;
+}
+
+/**
+ * Vertical scale of the body in a hop: squashed at the takeoff and the landing, stretched while
+ * rising and falling fast, as is at the top.
+ */
+function bodyStretchOf(hop: Hop | null): number {
+  if (!hop) {
+    return 1;
+  }
+  const { progress, shape } = hop;
+  const { squashWindow } = hops;
+  const fromGround = Math.min(progress, 1 - progress);
+  if (fromGround < squashWindow) {
+    return 1 - shape.squash * Math.sin((fromGround / squashWindow) * Math.PI);
+  }
+  return 1 + shape.stretch * Math.abs(Math.cos(progress * Math.PI));
+}
+
+/** Where the player is drawn: a ground stroke at a far ball leans the body toward it. */
+function bodyPositionOf(player: Player): { x: number; y: number } {
+  if (player.swingRemaining <= 0 || player.swingStyle !== SwingStyle.Ground) {
+    return player;
+  }
+  const lean = Math.sin(swingProgressOf(player) * Math.PI);
+  return { x: player.x + player.lungeX * lean, y: player.y + player.lungeY * lean };
+}
+
+/** How the player is drawn this frame: the sprite, where the feet are, the hop and the stretch. */
+export type Figure = {
+  sprite: HTMLCanvasElement;
+  footX: number;
+  footY: number;
+  scale: number;
+  /** How high the body is off the floor, pixels. */
+  lift: number;
+  /** Vertical scale of the body; it keeps its volume, so it is 1 / stretchY wide. */
+  stretchY: number;
+};
+
+/** Frame of the walk cycle, 0..3, while the player moves. */
+export function walkFrameOf(player: Player): number {
+  return Math.floor(player.walkAnimationElapsed * walkAnimationFps) % walkFrames;
+}
+
+/** Computed once a frame: both the shadows and the player are drawn from it. */
+export function figureOf(player: Player): Figure {
+  const position = bodyPositionOf(player);
+  const [screenX, screenY] = projectToScreen(position.x, position.y, 0);
+  const depth = limitedDepthScale(player.y, playerScale);
   const scale = Math.round(depth * scaleStep) / scaleStep;
   const sprite = characterSprite(playerPalettes[player.team][player.indexInTeam], {
     scale,
-    legPhase: player.isMoving
-      ? Math.floor(player.walkAnimationTime * walkAnimationFps) % walkFrames
-      : 0,
-    swing: swingPoseOf(player),
+    legPhase: player.isMoving ? walkFrameOf(player) : 0,
+    ...bodyPoseOf(player),
     facesCamera: player.team === 1,
     hand: handSignOf(player),
   });
-  drawingContext.drawImage(sprite, footX - spriteGrid.originX, footY - spriteGrid.originY);
+  const hop = hopOf(player);
+  return {
+    sprite,
+    footX: Math.round(screenX),
+    footY: Math.round(screenY),
+    scale,
+    lift: Math.round(liftOf(hop) * scale),
+    stretchY: bodyStretchOf(hop),
+  };
+}
 
-  const top = footY - Math.round(characterHeight * scale);
+/** Draws the figure's sprite (or its silhouette) with the feet at (0, 0) of the current transform. */
+function drawFigureImage(figure: Figure, image: HTMLCanvasElement): void {
+  const stretchX = 1 / figure.stretchY;
+  drawingContext.drawImage(
+    image,
+    -Math.round(spriteGrid.originX * stretchX),
+    -figure.lift - Math.round(spriteGrid.originY * figure.stretchY),
+    Math.round(image.width * stretchX),
+    Math.round(image.height * figure.stretchY),
+  );
+}
+
+const silhouettes = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+
+/** The sprite filled with the shadow color, cached per sprite. */
+function silhouetteOf(sprite: HTMLCanvasElement): HTMLCanvasElement {
+  let silhouette = silhouettes.get(sprite);
+  if (!silhouette) {
+    silhouette = createCanvas(sprite.width, sprite.height);
+    const context = contextOf(silhouette);
+    context.drawImage(sprite, 0, 0);
+    context.globalCompositeOperation = 'source-in';
+    context.fillStyle = colors.shadowSolid;
+    context.fillRect(0, 0, sprite.width, sprite.height);
+    silhouettes.set(sprite, silhouette);
+  }
+  return silhouette;
+}
+
+/**
+ * The body's shadow on the floor: the silhouette laid down from the feet, each pixel of height
+ * moving it right and down by the sun's offsets. A hop lifts the shadow away from the feet too.
+ */
+function drawPlayerShadow(figure: Figure, caster: ShadowCaster): void {
+  drawingContext.save();
+  drawingContext.translate(figure.footX, figure.footY);
+  // Up the sprite (negative y) turns into right and down along the floor.
+  drawingContext.transform(1, 0, -caster.right, -caster.down, 0, 0);
+  drawingContext.globalAlpha = caster.alpha;
+  drawFigureImage(figure, silhouetteOf(figure.sprite));
+  drawingContext.restore();
+}
+
+/** Where on the floor the shadow of a point `height` pixels above `floorPoint` falls. */
+function shadowOnFloor(floorPoint: Point, height: number, caster: ShadowCaster): Point {
+  return [floorPoint[0] + height * caster.right, floorPoint[1] + height * caster.down];
+}
+
+/** Side of the checker tile that dots the net's shadow like its mesh. */
+const meshTileSize = 2;
+let netShadowPattern: CanvasPattern | null = null;
+
+/** Every other pixel in the shadow color: one fill instead of a pixel at a time. */
+function netShadowFill(): CanvasPattern {
+  if (!netShadowPattern) {
+    const tile = createCanvas(meshTileSize, meshTileSize);
+    const context = contextOf(tile);
+    context.fillStyle = colors.shadowSolid;
+    context.fillRect(0, 0, 1, 1);
+    context.fillRect(1, 1, 1, 1);
+    netShadowPattern = drawingContext.createPattern(tile, 'repeat');
+    if (!netShadowPattern) {
+      throw new Error('canvas pattern is not available');
+    }
+  }
+  return netShadowPattern;
+}
+
+/** The net's shadow: its mesh dotted on the floor, the tape a solid line. */
+function drawNetShadow(caster: ShadowCaster): void {
+  const [bottomLeft, bottomRight, topRight, topLeft] = crossCourtWall(netY, netHeight);
+  const tapeLeft = shadowOnFloor(bottomLeft, bottomLeft[1] - topLeft[1], caster);
+  const tapeRight = shadowOnFloor(bottomRight, bottomRight[1] - topRight[1], caster);
+  drawingContext.globalAlpha = caster.alpha;
+  fillPolygon([bottomLeft, bottomRight, tapeRight, tapeLeft], netShadowFill());
+  drawLine(tapeLeft, tapeRight, colors.shadowSolid);
+  drawingContext.globalAlpha = 1;
+}
+
+/** The ball's shadow falls as far from the spot under it as the ball is high. */
+function drawBallShadow(caster: ShadowCaster): void {
+  const under = projectToScreen(ball.x, ball.y, 0);
+  const height = under[1] - projectToScreen(ball.x, ball.y, ball.z)[1];
+  const [x, y] = shadowOnFloor(under, height, caster);
+  drawingContext.globalAlpha = caster.alpha;
+  fillEllipse(x, y, ball.z > ballShadowHighZ ? 1 : ballShadowRadius, 1, colors.shadowSolid);
+  drawingContext.globalAlpha = 1;
+}
+
+export function drawPlayer(player: Player, figure: Figure): void {
+  const { footX, footY, scale, stretchY } = figure;
+  drawingContext.save();
+  drawingContext.translate(footX, footY);
+  drawFigureImage(figure, figure.sprite);
+  drawingContext.restore();
+
+  const top = footY - figure.lift - Math.round(characterHeight * scale * stretchY);
   if (player.humanNumber > 0) {
     drawHumanMarker(player, footX, top);
   }
@@ -206,7 +432,7 @@ function drawChargeBar(player: Player, footX: number, top: number): void {
   const y = top - markerGap - chargeBarGap;
   drawRectangle(x - 1, y - 1, chargeBarWidth + 2, chargeBarFrameHeight, colors.outline);
   // Under the bar: the power that lands the ball in the court.
-  const hint = chargeHintRange(player);
+  const hint = chargeHintOf(player);
   if (hint) {
     const hintStart = Math.round(chargeBarWidth * hint.min);
     const hintEnd = Math.round(chargeBarWidth * hint.max);
@@ -221,9 +447,23 @@ function drawChargeBar(player: Player, footX: number, top: number): void {
   );
 }
 
+type PowerRange = ReturnType<typeof chargeHintRange>;
+/** The last charge hint of each human and the game time it was computed at. */
+const chargeHints = new WeakMap<Player, { time: number; range: PowerRange }>();
+
+function chargeHintOf(player: Player): PowerRange {
+  const cached = chargeHints.get(player);
+  if (cached && matchState.time - cached.time < chargeHint.refreshInterval) {
+    return cached.range;
+  }
+  const range = chargeHintRange(player);
+  chargeHints.set(player, { time: matchState.time, range });
+  return range;
+}
+
 function drawHumanMarker(player: Player, footX: number, top: number): void {
   const color = colors.humanMarker[player.humanNumber - 1];
-  const bob = Math.floor(matchState.time * markerBobFps) % 2;
+  const bob = blinkFrame(matchState.time, markerBobFps);
   drawBitmap(markerSprite, color, footX - 2, top - markerGap + bob);
   if (matchState.mode === GameMode.DoublesTwoHumans) {
     drawText(
@@ -232,7 +472,7 @@ function drawHumanMarker(player: Player, footX: number, top: number): void {
       top - markerGap - playerNumberGap + bob,
       color,
       1,
-      'center',
+      Align.Center,
     );
   }
 }
@@ -250,7 +490,7 @@ export function drawBall(): void {
 
 /** Dashed line on the floor from a human server's ball in the aimed direction. */
 function drawServeAim(): void {
-  if (matchState.phase !== 'serve' || !rallyState.server?.controls) {
+  if (matchState.phase !== Phase.Serve || !rallyState.server?.controls) {
     return;
   }
   const plan = servePlan();
@@ -267,7 +507,7 @@ function drawServeAim(): void {
 }
 
 /** Shadows, bounce marks and the landing marker — everything lying on the floor. */
-export function drawGroundLayer(): void {
+export function drawGroundLayer(figures: readonly Figure[]): void {
   for (const mark of displayState.marks) {
     const [x, y] = projectToScreen(mark.x, mark.y, 0);
     drawRectangle(
@@ -279,19 +519,17 @@ export function drawGroundLayer(): void {
     );
   }
 
-  for (const player of matchState.players) {
-    const [x, y] = projectToScreen(player.x, player.y, 0);
-    const radius = Math.round(playerShadowRadius * depthScale(player.y));
-    fillEllipse(x, y, radius, playerShadowHeight, colors.shadow);
+  for (const caster of light.shadows) {
+    drawNetShadow(caster);
+    for (const figure of figures) {
+      drawPlayerShadow(figure, caster);
+    }
+    drawBallShadow(caster);
   }
-
-  const [ballX, ballY] = projectToScreen(ball.x, ball.y, 0);
-  const shadowRadius = ball.z > ballShadowHighZ ? 1 : ballShadowRadius;
-  fillEllipse(ballX, ballY, shadowRadius, 1, colors.shadow);
 
   drawServeAim();
 
-  if (displayState.landing && Math.floor(matchState.time * landingBlinkFps) % 2 === 0) {
+  if (displayState.landing && blinkFrame(matchState.time, landingBlinkFps) === 0) {
     const [x, y] = projectToScreen(displayState.landing[0], displayState.landing[1], 0);
     for (const [offsetX, offsetY] of [
       [-landingMarkX, -1],

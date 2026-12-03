@@ -11,6 +11,7 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   matchState.mode = mode;
   matchState.isDemo = isDemo;
   matchState.isPaused = false;
+  matchState.startTime = matchState.time;
   setGameSoundMuted(isDemo);
 
   matchState.players = buildPlayers(mode, isDemo);

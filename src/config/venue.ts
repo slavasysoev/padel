@@ -94,3 +94,17 @@ export const glare = {
 export const meshPeriod = 3;
 export const backPostStep = 2.5;
 export const sidePostStep = 2;
+
+/**
+ * Floodlight masts behind the far corners of the court, screen pixels: the mast's foot,
+ * and its lamp bank on top; the lamps are square and sit in a row.
+ */
+export const floodlightMasts = {
+  masts: [
+    { x: 186, footY: 96, topY: 4 },
+    { x: 454, footY: 96, topY: 4 },
+  ],
+  lamps: 3,
+  lampSize: 3,
+  lampGap: 1,
+};

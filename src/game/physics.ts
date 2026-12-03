@@ -24,15 +24,15 @@ import type { Point } from '../utils/geometry.js';
 import { degreesToRadians } from '../utils/math.js';
 import { hashRandom } from '../utils/random.js';
 import { courtHalfOf } from './geometry.js';
-import type { Ball, PhysEvent, Team } from './types.js';
+import { PhysicsEventType, type Ball, type PhysicsEvent, type Team } from './types.js';
 
-const events: PhysEvent[] = [];
+const events: PhysicsEvent[] = [];
 
 /**
  * Advances the ball by deltaTime and returns what it hit on the way.
  * The returned list is reused: it is valid only until the next call.
  */
-export function stepBall(ball: Ball, deltaTime: number): readonly PhysEvent[] {
+export function stepBall(ball: Ball, deltaTime: number): readonly PhysicsEvent[] {
   events.length = 0;
   const previousY = ball.y;
   // Magnus effect: topspin pulls the ball down, backspin holds it up.
@@ -79,19 +79,19 @@ function collideWithNet(ball: Ball, previousY: number): void {
   if (ball.velocityZ > 0) {
     ball.velocityZ *= netHit.dampUp;
   }
-  events.push({ type: 'net', courtHalf: courtHalfOf(ball.y) });
+  events.push({ type: PhysicsEventType.Net, courtHalf: courtHalfOf(ball.y) });
 }
 
 /** The ball clips the cord: it pops up, loses speed, and either rolls over or drops back. */
 function clipNetCord(ball: Ball, previousY: number): void {
-  const rollsOver = hashRandom(ball.x, ball.z) < netCord.passChance;
+  const isRollingOver = hashRandom(ball.x, ball.z) < netCord.passChance;
   const towardNet = previousY < netY ? -1 : 1;
-  ball.velocityY *= rollsOver ? netCord.keepSpeed : -netCord.keepSpeed;
+  ball.velocityY *= isRollingOver ? netCord.keepSpeed : -netCord.keepSpeed;
   ball.velocityX *= netCord.keepSpeed;
   ball.velocityZ = Math.abs(ball.velocityZ) * netCord.keepSpeed + netCord.kick;
   ball.spin = 0;
-  ball.y = netY + (rollsOver ? -towardNet : towardNet) * netHit.pushOut;
-  events.push({ type: 'net', courtHalf: courtHalfOf(ball.y) });
+  ball.y = netY + (isRollingOver ? -towardNet : towardNet) * netHit.pushOut;
+  events.push({ type: PhysicsEventType.Net, courtHalf: courtHalfOf(ball.y) });
 }
 
 function collideWithFloor(ball: Ball): void {
@@ -111,7 +111,7 @@ function collideWithFloor(ball: Ball): void {
     ball.velocityY *= grip;
     ball.spin *= spinEffect.keptOnBounce;
     if (!ball.isOut) {
-      events.push({ type: 'floor', courtHalf: courtHalfOf(ball.y) });
+      events.push({ type: PhysicsEventType.Floor, courtHalf: courtHalfOf(ball.y) });
     }
   } else {
     ball.velocityZ = 0;
@@ -126,7 +126,7 @@ function collideWithSideWalls(ball: Ball): void {
   }
   if (ball.z > sideWallHeight) {
     ball.isOut = true;
-    events.push({ type: 'out', courtHalf: courtHalfOf(ball.y) });
+    events.push({ type: PhysicsEventType.Out, courtHalf: courtHalfOf(ball.y) });
     return;
   }
   ball.x = ball.x < ballRadius ? ballRadius : courtWidth - ballRadius;
@@ -136,7 +136,7 @@ function collideWithSideWalls(ball: Ball): void {
     spinOffWall(ball, Math.abs(ball.velocityX));
     ball.velocityX = -ball.velocityX * sideWallRestitution;
   }
-  events.push({ type: 'wall', courtHalf: courtHalfOf(ball.y) });
+  events.push({ type: PhysicsEventType.Wall, courtHalf: courtHalfOf(ball.y) });
 }
 
 function collideWithBackWalls(ball: Ball): void {
@@ -145,13 +145,13 @@ function collideWithBackWalls(ball: Ball): void {
   }
   if (ball.z > backWallHeight) {
     ball.isOut = true;
-    events.push({ type: 'out', courtHalf: courtHalfOf(ball.y) });
+    events.push({ type: PhysicsEventType.Out, courtHalf: courtHalfOf(ball.y) });
     return;
   }
   ball.y = ball.y < ballRadius ? ballRadius : courtLength - ballRadius;
   spinOffWall(ball, Math.abs(ball.velocityY));
   ball.velocityY = -ball.velocityY * backWallRestitution;
-  events.push({ type: 'wall', courtHalf: courtHalfOf(ball.y) });
+  events.push({ type: PhysicsEventType.Wall, courtHalf: courtHalfOf(ball.y) });
 }
 
 /** The mesh gives: a weak rebound that wanders, and the spin is gone. */
@@ -171,18 +171,7 @@ function spinOffWall(ball: Ball, impact: number): void {
 
 /** Where the ball will first touch the floor; null if it flies out first. */
 export function predictLanding(ball: Ball): Point | null {
-  const probe = { ...ball };
-  for (let step = 0; step < prediction.landingSteps; step++) {
-    for (const event of stepBall(probe, prediction.stepTime)) {
-      if (event.type === 'floor') {
-        return [probe.x, probe.y];
-      }
-      if (event.type === 'out') {
-        return null;
-      }
-    }
-  }
-  return null;
+  return firstBounce(ball, () => false);
 }
 
 export type Velocity = { velocityX: number; velocityY: number; velocityZ: number };
@@ -215,13 +204,21 @@ export function launchVelocity(
  * The hitter's own walls are allowed: the ball flies on off them.
  */
 export function predictBounce(ball: Ball, hitter: Team): Point | null {
+  return firstBounce(
+    ball,
+    (event) => event.type === PhysicsEventType.Wall && event.courtHalf !== hitter,
+  );
+}
+
+/** Where a copy of the ball first touches the floor; null if it flies out or `isStopped` ends the flight. */
+function firstBounce(ball: Ball, isStopped: (event: PhysicsEvent) => boolean): Point | null {
   const probe = { ...ball };
   for (let step = 0; step < prediction.landingSteps; step++) {
     for (const event of stepBall(probe, prediction.stepTime)) {
-      if (event.type === 'floor') {
+      if (event.type === PhysicsEventType.Floor) {
         return [probe.x, probe.y];
       }
-      if ((event.type === 'wall' && event.courtHalf !== hitter) || event.type === 'out') {
+      if (event.type === PhysicsEventType.Out || isStopped(event)) {
         return null;
       }
     }

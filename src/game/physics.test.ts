@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { courtLength, netHeight, netY } from '../config/court.js';
 import { backWallRestitution, floor, netHit } from '../config/physics.js';
 import { launchVelocity, predictBounce, predictLanding, stepBall } from './physics.js';
-import type { Ball } from './types.js';
+import { PhysicsEventType, type Ball } from './types.js';
 
 function makeBall(overrides: Partial<Ball> = {}): Ball {
   return {
@@ -48,7 +48,7 @@ describe('stepBall: floor', () => {
   it('a falling ball bounces up with lost speed and reports the court half', () => {
     const ball = makeBall({ z: 0.01, velocityZ: -5 });
     const events = stepBall(ball, deltaTime);
-    expect(events).toEqual([{ type: 'floor', courtHalf: 0 }]);
+    expect(events).toEqual([{ type: PhysicsEventType.Floor, courtHalf: 0 }]);
     expect(ball.z).toBe(0);
     expect(ball.velocityZ).toBeGreaterThan(0);
     expect(ball.velocityZ).toBeLessThan(5 * floor.restitution + 0.1);
@@ -56,7 +56,7 @@ describe('stepBall: floor', () => {
 
   it('a bounce on the top half is reported as team 1', () => {
     const ball = makeBall({ y: 5, z: 0.01, velocityZ: -5 });
-    expect(stepBall(ball, deltaTime)).toEqual([{ type: 'floor', courtHalf: 1 }]);
+    expect(stepBall(ball, deltaTime)).toEqual([{ type: PhysicsEventType.Floor, courtHalf: 1 }]);
   });
 
   it('a slow ball rolls without a bounce event', () => {
@@ -72,7 +72,7 @@ describe('stepBall: walls', () => {
   it('the back glass reflects the ball', () => {
     const ball = makeBall({ y: courtLength - 0.04, velocityY: 5 });
     const events = stepBall(ball, deltaTime);
-    expect(events).toEqual([{ type: 'wall', courtHalf: 0 }]);
+    expect(events).toEqual([{ type: PhysicsEventType.Wall, courtHalf: 0 }]);
     expect(ball.velocityY).toBeLessThan(0);
     expect(Math.abs(ball.velocityY)).toBeCloseTo(5 * backWallRestitution, 0);
   });
@@ -80,14 +80,14 @@ describe('stepBall: walls', () => {
   it('a ball above the back wall is out', () => {
     const ball = makeBall({ y: courtLength - 0.04, z: 5, velocityY: 5 });
     const events = stepBall(ball, deltaTime);
-    expect(events).toEqual([{ type: 'out', courtHalf: 0 }]);
+    expect(events).toEqual([{ type: PhysicsEventType.Out, courtHalf: 0 }]);
     expect(ball.isOut).toBe(true);
   });
 
   it('the side glass reflects the ball', () => {
     const ball = makeBall({ x: 0.06, y: 18, velocityX: -5 });
     const events = stepBall(ball, deltaTime);
-    expect(events).toEqual([{ type: 'wall', courtHalf: 0 }]);
+    expect(events).toEqual([{ type: PhysicsEventType.Wall, courtHalf: 0 }]);
     expect(ball.velocityX).toBeGreaterThan(0);
   });
 
@@ -110,7 +110,7 @@ describe('stepBall: net', () => {
   it('a low ball hits the net and drops back on its side', () => {
     const ball = makeBall({ y: netY + 0.05, z: netHeight / 3, velocityY: -10 });
     const events = stepBall(ball, deltaTime);
-    expect(events).toEqual([{ type: 'net', courtHalf: 0 }]);
+    expect(events).toEqual([{ type: PhysicsEventType.Net, courtHalf: 0 }]);
     expect(ball.y).toBeCloseTo(netY + netHit.pushOut);
     expect(ball.velocityY).toBeGreaterThan(0);
   });

@@ -2,14 +2,14 @@
 // and by the bots (to predict whether a flying ball can still be returned).
 import { lineTolerance, netY, serviceDistance } from '../config/court.js';
 import { rallyState } from './state.js';
-import type { Ball, PhysEvent, Team } from './types.js';
+import { PhysicsEventType, type Ball, type PhysicsEvent, type Team } from './types.js';
 
 /** What the judge needs to know about the rally. `bounces` already includes a floor event being judged. */
 export type RallySituation = {
   lastHitTeam: Team;
   bounces: number;
   isServe: boolean;
-  netTouched: boolean;
+  isNetTouched: boolean;
 };
 
 export type Judgement =
@@ -31,8 +31,12 @@ export function inServiceBox(ball: Ball): boolean {
   );
 }
 
-export function judgeBallEvent(event: PhysEvent, ball: Ball, situation: RallySituation): Judgement {
-  if (event.type === 'floor') {
+export function judgeBallEvent(
+  event: PhysicsEvent,
+  ball: Ball,
+  situation: RallySituation,
+): Judgement {
+  if (event.type === PhysicsEventType.Floor) {
     if (situation.bounces > 1) {
       return {
         kind: 'pointForLastHitter',
@@ -40,17 +44,17 @@ export function judgeBallEvent(event: PhysEvent, ball: Ball, situation: RallySit
       };
     }
     if (event.courtHalf === situation.lastHitTeam) {
-      return { kind: 'fault', reason: situation.netTouched ? 'NET' : 'SHORT' };
+      return { kind: 'fault', reason: situation.isNetTouched ? 'NET' : 'SHORT' };
     }
     if (situation.isServe && !inServiceBox(ball)) {
       return { kind: 'fault', reason: 'OUT' };
     }
-    if (situation.isServe && situation.netTouched) {
+    if (situation.isServe && situation.isNetTouched) {
       return { kind: 'let' };
     }
     return inPlay;
   }
-  if (event.type === 'wall') {
+  if (event.type === PhysicsEventType.Wall) {
     // Before the bounce the ball can't hit the opponent's glass; a serve can't hit any glass.
     if (
       situation.bounces === 0 &&
@@ -60,7 +64,7 @@ export function judgeBallEvent(event: PhysEvent, ball: Ball, situation: RallySit
     }
     return inPlay;
   }
-  if (event.type === 'out') {
+  if (event.type === PhysicsEventType.Out) {
     if (situation.bounces >= 1) {
       return { kind: 'pointForLastHitter', reason: 'BALL OUT!' };
     }

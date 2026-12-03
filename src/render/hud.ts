@@ -1,10 +1,11 @@
-import { difficulties } from '../config/ai.js';
+import { difficulties } from '../config/bots.js';
 import { colors, screenHeight, screenWidth } from '../config/render.js';
 import { goldenPoint, pointLabels, setLengths, timing } from '../config/rules.js';
-import { drawText, textWidth } from '../gfx/font.js';
+import { Align, drawText, textWidth } from '../gfx/font.js';
 import { drawPanel, drawRectangle, fillCircle } from '../gfx/primitives.js';
 import { displayState, matchState, menuState, requireServer } from '../game/state.js';
-import { GameMode, type Team } from '../game/types.js';
+import { GameMode, Phase, type Team } from '../game/types.js';
+import { blinkFrame } from '../utils/math.js';
 import {
   bannerLayout,
   gameOverLayout,
@@ -31,7 +32,7 @@ function drawServeBall(x: number, y: number): void {
 
 function teamName(team: Team): string {
   if (team === 1) {
-    return 'CPU';
+    return 'BOTS';
   }
   return matchState.mode === GameMode.DoublesTwoHumans ? 'PLAYERS' : 'YOU';
 }
@@ -57,7 +58,7 @@ function drawTeamPill(team: Team, caption: string): void {
     y + layout.scoreY,
     colors.white,
     layout.scoreScale,
-    'right',
+    Align.Right,
   );
   if (matchState.servingTeam === team) {
     const ballX = isLeft ? x + width + layout.serveBallGap : x - layout.serveBallGap;
@@ -81,7 +82,7 @@ function drawTeamPill(team: Team, caption: string): void {
     captionY + layout.captionPadding,
     colors.textSoft,
     1,
-    'left',
+    Align.Left,
     false,
   );
 }
@@ -111,12 +112,12 @@ export function drawHud(): void {
     layout.y + layout.scoreY,
     isGolden ? colors.warning : colors.accent,
     layout.scoreScale,
-    'center',
+    Align.Center,
   );
 }
 
 export function drawServeHint(): void {
-  if (matchState.phase !== 'serve') {
+  if (matchState.phase !== Phase.Serve) {
     return;
   }
   const server = requireServer();
@@ -129,18 +130,18 @@ export function drawServeHint(): void {
       hintY,
       colors.white,
       1,
-      'center',
+      Align.Center,
     );
   } else {
-    drawText('OPPONENT SERVES', middleX, hintY, colors.textSoft, 1, 'center');
+    drawText('OPPONENT SERVES', middleX, hintY, colors.textSoft, 1, Align.Center);
   }
   if (matchState.faults === 1) {
-    drawText('SECOND SERVE', middleX, hintY - lineHeight, colors.warning, 1, 'center');
+    drawText('SECOND SERVE', middleX, hintY - lineHeight, colors.warning, 1, Align.Center);
   }
 }
 
 export function drawBanner(): void {
-  if (displayState.bannerRemaining <= 0 || matchState.phase !== 'serve') {
+  if (displayState.bannerRemaining <= 0 || matchState.phase !== Phase.Serve) {
     return;
   }
   const layout = bannerLayout;
@@ -152,7 +153,7 @@ export function drawBanner(): void {
     layout.y + layout.textOffset,
     colors.accent,
     layout.scale,
-    'center',
+    Align.Center,
   );
 }
 
@@ -166,7 +167,7 @@ function headlineColor(): string {
 }
 
 export function drawPointMessage(): void {
-  if (matchState.phase !== 'pointOver') {
+  if (matchState.phase !== Phase.PointOver) {
     return;
   }
   const layout = pointMessageLayout;
@@ -181,7 +182,7 @@ export function drawPointMessage(): void {
       y + layout.reasonOffset,
       colors.warning,
       1,
-      'center',
+      Align.Center,
     );
   }
   drawText(
@@ -190,12 +191,12 @@ export function drawPointMessage(): void {
     y + (hasReason ? layout.headlineWithReasonOffset : layout.headlineOffset),
     headlineColor(),
     layout.headlineScale,
-    'center',
+    Align.Center,
   );
 }
 
 export function drawGameOver(): void {
-  if (matchState.phase !== 'gameOver') {
+  if (matchState.phase !== Phase.GameOver) {
     return;
   }
   drawRectangle(0, 0, screenWidth, screenHeight, colors.gameOverOverlay);
@@ -209,7 +210,7 @@ export function drawGameOver(): void {
     y + layout.titleOffset,
     isVictory ? colors.accent : colors.team[1],
     layout.titleScale,
-    'center',
+    Align.Center,
   );
   drawText(
     `GAMES ${matchState.games[0]} : ${matchState.games[1]}`,
@@ -217,10 +218,10 @@ export function drawGameOver(): void {
     y + layout.gamesOffset,
     colors.white,
     layout.gamesScale,
-    'center',
+    Align.Center,
   );
   if (matchState.gameOverElapsed > timing.gameOverInputDelay) {
-    drawText('SPACE - MENU', middleX, y + layout.hintOffset, colors.textSoft, 1, 'center');
+    drawText('SPACE - MENU', middleX, y + layout.hintOffset, colors.textSoft, 1, Align.Center);
   }
 }
 
@@ -230,7 +231,14 @@ export function drawPause(): void {
   }
   const layout = pauseLayout;
   drawAccentPanel(middleX - layout.width / 2, layout.y, layout.width, layout.height);
-  drawText('PAUSE', middleX, layout.y + layout.textOffset, colors.white, layout.scale, 'center');
+  drawText(
+    'PAUSE',
+    middleX,
+    layout.y + layout.textOffset,
+    colors.white,
+    layout.scale,
+    Align.Center,
+  );
 }
 
 /** Letterbox bars, a blinking "recording" dot and how to skip. */
@@ -244,17 +252,17 @@ export function drawReplayOverlay(): void {
     layout.barHeight,
     colors.replayBars,
   );
-  if (Math.floor(matchState.time * layout.blinkFps) % 2 === 0) {
+  if (blinkFrame(matchState.time, layout.blinkFps) === 0) {
     fillCircle(layout.dotX, layout.dotY, layout.dotRadius, colors.replayDot);
   }
-  drawText('REPLAY', layout.labelX, layout.labelY, colors.white, 1, 'left', false);
+  drawText('REPLAY', layout.labelX, layout.labelY, colors.white, 1, Align.Left, false);
   drawText(
     'SPACE/ENTER - SKIP',
     screenWidth - layout.hintMargin,
     screenHeight - layout.hintY,
     colors.textDim,
     1,
-    'right',
+    Align.Right,
     false,
   );
 }

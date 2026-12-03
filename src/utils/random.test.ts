@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashRandom, randomPick, seededRandom } from './random.js';
+import { hashRandom, integerHashRandom, randomPick, seededRandom } from './random.js';
 
 describe('random', () => {
   it('seededRandom repeats for the same seed and stays in 0..1', () => {
@@ -22,6 +22,16 @@ describe('random', () => {
     expect(hashRandom(3, 7)).not.toBe(hashRandom(7, 3));
     for (let index = 0; index < 100; index++) {
       const value = hashRandom(index, index * 0.37);
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThan(1);
+    }
+  });
+
+  it('integerHashRandom is fixed by its inputs, differs by salt and stays in [0, 1)', () => {
+    expect(integerHashRandom(5, 1)).toBe(integerHashRandom(5, 1));
+    expect(integerHashRandom(5, 1)).not.toBe(integerHashRandom(5, 2));
+    for (let index = 0; index < 100; index++) {
+      const value = integerHashRandom(index, index % 3);
       expect(value).toBeGreaterThanOrEqual(0);
       expect(value).toBeLessThan(1);
     }

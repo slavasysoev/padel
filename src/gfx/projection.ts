@@ -1,6 +1,7 @@
 import { centerX, courtLength, courtWidth } from '../config/court.js';
 import { camera, screenWidth } from '../config/render.js';
 import type { Point } from '../utils/geometry.js';
+import { clamp } from '../utils/math.js';
 
 const horizonY = camera.nearBaselineY - (camera.focalLength * camera.height) / camera.distance;
 
@@ -20,6 +21,14 @@ export function projectToScreen(x: number, y: number, z: number): Point {
 /** How much smaller things are drawn at depth y than at the near back line (1 there). */
 export function depthScale(y: number): number {
   return camera.distance / distanceFromCamera(y);
+}
+
+/** Depth scale at y, boosted and kept within the limits: for sprites that must stay readable. */
+export function limitedDepthScale(
+  y: number,
+  limits: { min: number; max: number; boost: number },
+): number {
+  return clamp(depthScale(y) * limits.boost, limits.min, limits.max);
 }
 
 /**

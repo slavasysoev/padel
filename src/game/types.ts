@@ -1,6 +1,6 @@
 import type { Controls } from '../input/controls.js';
 
-/** 0 — the player's team (bottom), 1 — the computer (top). */
+/** 0 — the player's team (bottom), 1 — the bots (top). */
 export type Team = 0 | 1;
 
 export const GameMode = {
@@ -23,8 +23,16 @@ export type Ball = {
   isOut: boolean;
 };
 
-export type PhysEvent = {
-  type: 'floor' | 'wall' | 'net' | 'out';
+export const PhysicsEventType = {
+  Floor: 'floor',
+  Wall: 'wall',
+  Net: 'net',
+  Out: 'out',
+} as const;
+export type PhysicsEventType = (typeof PhysicsEventType)[keyof typeof PhysicsEventType];
+
+export type PhysicsEvent = {
+  type: PhysicsEventType;
   /** Court half where the event happened. */
   courtHalf: Team;
 };
@@ -32,7 +40,21 @@ export type PhysEvent = {
 /** A point where the ball can be returned: position, time to reach it, and number of bounces by then. */
 export type Intercept = { x: number; y: number; z: number; time: number; bounces: number };
 
-export type BotState = 'home' | 'wait' | 'chase';
+export const BotState = {
+  Home: 'home',
+  Wait: 'wait',
+  Chase: 'chase',
+} as const;
+export type BotState = (typeof BotState)[keyof typeof BotState];
+
+/** How the swing looks: an underhand serve, an overhead bandeja or a jumping smash, or any other hit. */
+export const SwingStyle = {
+  Ground: 'ground',
+  Serve: 'serve',
+  Bandeja: 'bandeja',
+  Smash: 'smash',
+} as const;
+export type SwingStyle = (typeof SwingStyle)[keyof typeof SwingStyle];
 
 export type Player = {
   team: Team;
@@ -52,6 +74,10 @@ export type Player = {
   /** Time left until the swing animation ends, s. */
   swingRemaining: number;
   swingIsLob: boolean;
+  swingStyle: SwingStyle;
+  /** Where the body leans during the swing toward a far ball, m from the feet; 0 — no lunge. */
+  lungeX: number;
+  lungeY: number;
   /** Power of the current/last hit, 0..1. */
   power: number;
   /** Hit is charging (key held). */
@@ -60,7 +86,7 @@ export type Player = {
   chargeElapsed: number;
   /** The current swing has already hit the ball. */
   swingHasHit: boolean;
-  walkAnimationTime: number;
+  walkAnimationElapsed: number;
   isMoving: boolean;
   /** Distance to the ball on the previous step — the bot hits when the ball starts moving away. */
   previousDistance: number;
@@ -72,12 +98,31 @@ export type Player = {
   chaseTarget: Intercept | null;
 };
 
-/** replay — the end of a long rally in slow motion, before the point is awarded. */
-export type Phase = 'serve' | 'rally' | 'pointOver' | 'replay' | 'gameOver';
+/** Replay — the end of a long rally in slow motion, before the point is awarded. */
+export const Phase = {
+  Serve: 'serve',
+  Rally: 'rally',
+  PointOver: 'pointOver',
+  Replay: 'replay',
+  GameOver: 'gameOver',
+} as const;
+export type Phase = (typeof Phase)[keyof typeof Phase];
 
 /** What happens when the pause after a rally ends. let — the serve touched the net and landed in: serve again without a fault. */
 export type PendingResult =
   { kind: 'point'; winner: Team } | { kind: 'secondServe' } | { kind: 'let' };
+
+/** What the ball struck: a racket, the floor or the glass. */
+export const ImpactKind = {
+  Hit: 'hit',
+  Smash: 'smash',
+  Floor: 'floor',
+  Wall: 'wall',
+} as const;
+export type ImpactKind = (typeof ImpactKind)[keyof typeof ImpactKind];
+
+/** Something the ball struck this frame, and where it happened. */
+export type Impact = { kind: ImpactKind; x: number; y: number; z: number };
 
 /** A mark left by a bounce; `life` fades from 1 to 0. */
 export type BounceMark = { x: number; y: number; life: number };

@@ -19,7 +19,7 @@ let lastFrequency = -1;
 /** Temporary swell of the murmur after a strong rally; decays on its own. */
 let cheer = 0;
 
-/** Builds the crowd graph: two noise layers → "breathing" (LFO) → master volume. */
+/** Builds the crowd graph: two noise layers → "breathing" (a slow oscillator) → master volume. */
 function createCrowdGraph(audioContext: AudioContext): CrowdNodes {
   const pink = pinkNoise(audioContext, crowd.bufferSeconds);
   const white = whiteNoise(audioContext, crowd.whiteNoiseSeconds);
@@ -31,12 +31,12 @@ function createCrowdGraph(audioContext: AudioContext): CrowdNodes {
   const breath = audioContext.createGain();
   breath.gain.value = 1;
   breath.connect(level);
-  const lfo = audioContext.createOscillator();
-  lfo.frequency.value = crowd.lfo.frequency;
-  const lfoDepth = audioContext.createGain();
-  lfoDepth.gain.value = crowd.lfo.depth;
-  lfo.connect(lfoDepth).connect(breath.gain);
-  lfo.start();
+  const breathOscillator = audioContext.createOscillator();
+  breathOscillator.frequency.value = crowd.breath.frequency;
+  const breathDepth = audioContext.createGain();
+  breathDepth.gain.value = crowd.breath.depth;
+  breathOscillator.connect(breathDepth).connect(breath.gain);
+  breathOscillator.start();
 
   const murmurGain = audioContext.createGain();
   murmurGain.gain.value = crowd.murmur.share;

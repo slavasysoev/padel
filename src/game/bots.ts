@@ -1,11 +1,21 @@
-import { botBehavior } from '../config/ai.js';
+import { botBehavior } from '../config/bots.js';
 import { centerX } from '../config/court.js';
 import { prediction } from '../config/physics.js';
-import { courtHalfOf, distanceToNet, teams } from './geometry.js';
+import { reach, swingContact, swingTime } from '../config/players.js';
+import { courtHalfOf, distanceFrom, distanceToNet, teams } from './geometry.js';
 import { judgeBallEvent, type RallySituation } from './judge.js';
 import { stepBall } from './physics.js';
-import { ball, matchState, rallyState, teamPlayers } from './state.js';
-import type { Intercept, Player, Team } from './types.js';
+import { aimLunge, botOverheadStyle, isOverheadHeight } from './shots.js';
+import { ball, matchState, rallyState, teamPlayers, timeSinceLastHit } from './state.js';
+import {
+  BotState,
+  Phase,
+  PhysicsEventType,
+  SwingStyle,
+  type Intercept,
+  type Player,
+  type Team,
+} from './types.js';
 
 /**
  * Simulates the ball's flight and collects the points where the team can legally return it.
@@ -17,12 +27,12 @@ function predictIntercepts(team: Team): Intercept[] {
     lastHitTeam: rallyState.lastHitTeam,
     bounces: rallyState.bounces,
     isServe: rallyState.isServe,
-    netTouched: rallyState.netTouched,
+    isNetTouched: rallyState.isNetTouched,
   };
   const results: Intercept[] = [];
   for (let step = 0; step < prediction.interceptSteps; step++) {
     for (const event of stepBall(probe, prediction.stepTime)) {
-      if (event.type === 'floor') {
+      if (event.type === PhysicsEventType.Floor) {
         situation.bounces++;
       }
       const judgement = judgeBallEvent(event, probe, situation);
@@ -33,10 +43,11 @@ function predictIntercepts(team: Team): Intercept[] {
         return results;
       }
     }
-    const reachable = probe.z >= botBehavior.candidateMinZ && probe.z <= botBehavior.candidateMaxZ;
+    const isReachable =
+      probe.z >= botBehavior.candidateMinZ && probe.z <= botBehavior.candidateMaxZ;
     if (
       courtHalfOf(probe.y) === team &&
-      reachable &&
+      isReachable &&
       !(situation.isServe && situation.bounces === 0)
     ) {
       results.push({
@@ -62,8 +73,7 @@ function chooseIntercept(player: Player, intercepts: Intercept[]): Intercept {
   let best = intercepts[0];
   let bestSlack = Infinity;
   for (const intercept of intercepts) {
-    const distanceToRun =
-      Math.hypot(intercept.x - player.x, intercept.y - player.y) - botBehavior.reachSlack;
+    const distanceToRun = distanceFrom(player, intercept.x, intercept.y) - botBehavior.reachSlack;
     const slack = distanceToRun - player.speed * intercept.time;
     if (slack <= 0) {
       return intercept;
@@ -81,11 +91,11 @@ export function planBots(): void {
   for (const team of teams) {
     const players = teamPlayers(team);
     for (const player of players) {
-      player.botState = 'home';
+      player.botState = BotState.Home;
       player.chaseTarget = null;
     }
     rallyState.teamIsReturning[team] = false;
-    if (matchState.phase !== 'rally' || rallyState.lastHitTeam === team) {
+    if (matchState.phase !== Phase.Rally || rallyState.lastHitTeam === team) {
       continue;
     }
 
@@ -105,11 +115,26 @@ export function planBots(): void {
     if (chaser.controls) {
       continue;
     }
-    if (matchState.time - rallyState.lastHitTime < chaser.reactionDelay) {
-      chaser.botState = 'wait';
+    if (timeSinceLastHit() < chaser.reactionDelay) {
+      chaser.botState = BotState.Wait;
       continue;
     }
-    chaser.botState = 'chase';
+    chaser.botState = BotState.Chase;
     chaser.chaseTarget = chooseIntercept(chaser, intercepts);
+    windUpSwing(chaser, chaser.chaseTarget);
   }
+}
+
+/** The bot within reach starts its swing ahead, so the racket meets the ball mid-swing. */
+function windUpSwing(player: Player, target: Intercept): void {
+  if (player.swingRemaining > 0 || target.time > swingTime * swingContact) {
+    return;
+  }
+  if (distanceFrom(player, target.x, target.y) > reach) {
+    return;
+  }
+  player.swingRemaining = swingTime;
+  player.swingHasHit = false;
+  player.swingStyle = isOverheadHeight(target.z) ? botOverheadStyle() : SwingStyle.Ground;
+  aimLunge(player, target.x, target.y);
 }

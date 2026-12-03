@@ -5,13 +5,20 @@ export const hitMaxZ = 2.6;
 /** Ideal distance to the ball: the further from it, the less accurate the hit. */
 export const sweetSpot = 0.55;
 export const swingTime = 0.3;
+/** Fraction of the swing at which the racket meets the ball: a bot starts its swing this far ahead. */
+export const swingContact = 0.5;
+/** A ball farther than `minDistance` is reached with a lunge: the body leans toward it, up to `maxOffset` m. */
+export const lunge = { minDistance: 0.75, maxOffset: 0.45 };
 /** The ball touching a player's body loses them the point. The hitting team is safe for `hitterGrace` s after the hit. */
 export const bodyHit = { radius: 0.25, height: 1.8, hitterGrace: 0.25 };
 /** Time to charge a hit to full power, s. Holding the key builds power; releasing it hits. */
 export const chargeTime = 1.0;
 
 export const human = {
-  speed: 5.2,
+  /** Speed across the court, m/s. */
+  speedX: 5.2,
+  /** Speed along the court: faster than sideways, since perspective shrinks depth on screen. */
+  speedY: 7,
   /** Base shot spread for human players, meters. */
   aimError: 0.35,
   /** Extra spread per meter of deviation from sweetSpot. */

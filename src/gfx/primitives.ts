@@ -16,8 +16,10 @@ export function drawRectangle(
   drawingContext.fillRect(Math.round(x), Math.round(y), width, height);
 }
 
-/** Bresenham line — no anti-aliasing; `thickness` grows it right and down. */
-/** `dash` — optional pattern in pixels along the line: drawn, then skipped. */
+/**
+ * Bresenham line — no anti-aliasing; `thickness` grows it right and down.
+ * `dash` — optional pattern in pixels along the line: drawn, then skipped.
+ */
 export function drawLine(
   from: Point,
   to: Point,
@@ -57,7 +59,7 @@ export function drawLine(
 /** Scanline fill of a convex polygon — crisp pixel edges. */
 export function fillPolygon(
   points: Point[],
-  color: string,
+  color: string | CanvasPattern,
   pattern?: (x: number, y: number) => boolean,
 ): void {
   let minY = Infinity;
