@@ -2,11 +2,12 @@
 import { crowdReactToNet, crowdReactToPoint } from '../audio/crowd.js';
 import { playSound } from '../audio/effects.js';
 import { crowd } from '../config/crowd.js';
+import { bodyHit } from '../config/players.js';
 import { servesPerPoint, timing } from '../config/rules.js';
 import { crowdView } from '../config/venue.js';
 import { opponentOf } from './geometry.js';
 import { judgeBallEvent } from './judge.js';
-import { ball, displayState, matchState, rallyState } from './state.js';
+import { ball, displayState, distanceToBall, matchState, rallyState } from './state.js';
 import type { PendingResult, PhysEvent, Team } from './types.js';
 
 /** Resets the rally counters for a new hit by `team`; a serve starts a fresh rally. */
@@ -103,5 +104,22 @@ export function onBallEvent(event: PhysEvent): void {
     fault(rallyState.lastHitTeam, judgement.reason);
   } else if (judgement.kind === 'pointForLastHitter') {
     endPoint(rallyState.lastHitTeam, judgement.reason);
+  } else if (judgement.kind === 'let') {
+    beginPointPause({ kind: 'let' }, '', 'LET', timing.secondServePause);
+  }
+}
+
+/** The ball touched a player's body: their team loses the point. */
+export function checkBodyHits(): void {
+  if (matchState.phase !== 'rally' || ball.isOut) {
+    return;
+  }
+  for (const player of matchState.players) {
+    const isHitterSafe =
+      player.team === rallyState.lastHitTeam && rallyState.elapsed < bodyHit.hitterGrace;
+    if (!isHitterSafe && ball.z < bodyHit.height && distanceToBall(player) < bodyHit.radius) {
+      endPoint(opponentOf(player.team), 'HIT BY BALL');
+      return;
+    }
   }
 }

@@ -1,0 +1,161 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { centerX, netY, serviceDistance } from '../config/court.js';
+import { inServiceBox, judgeBallEvent, type RallySituation } from './judge.js';
+import { rallyState } from './state.js';
+import type { Ball, PhysEvent, Team } from './types.js';
+
+function ballAt(x: number, y: number): Ball {
+  return { x, y, z: 0, velocityX: 0, velocityY: 0, velocityZ: 0, spin: 0, isOut: false };
+}
+
+function situation(overrides: Partial<RallySituation> = {}): RallySituation {
+  return { lastHitTeam: 0, bounces: 1, isServe: false, netTouched: false, ...overrides };
+}
+
+function event(type: PhysEvent['type'], courtHalf: Team): PhysEvent {
+  return { type, courtHalf };
+}
+
+// Team 0 hits from the bottom half (y > netY) into team 1's half (y < netY).
+const opponentHalfY = netY - 3;
+const ownHalfY = netY + 3;
+
+beforeEach(() => {
+  rallyState.serveBox = { minX: 0, maxX: centerX };
+});
+
+describe('inServiceBox', () => {
+  it('accepts a ball inside the box', () => {
+    expect(inServiceBox(ballAt(2, netY - 3))).toBe(true);
+  });
+
+  it('accepts a ball on the lines within tolerance', () => {
+    expect(inServiceBox(ballAt(centerX + 0.04, netY - serviceDistance - 0.04))).toBe(true);
+  });
+
+  it('rejects a ball in the other box', () => {
+    expect(inServiceBox(ballAt(centerX + 1, netY - 3))).toBe(false);
+  });
+
+  it('rejects a ball behind the service line', () => {
+    expect(inServiceBox(ballAt(2, netY - serviceDistance - 0.5))).toBe(false);
+  });
+});
+
+describe('judgeBallEvent: floor', () => {
+  it('a first bounce on the opponent half is in play', () => {
+    const judgement = judgeBallEvent(event('floor', 1), ballAt(2, opponentHalfY), situation());
+    expect(judgement).toEqual({ kind: 'inPlay' });
+  });
+
+  it('a second bounce gives the point to the last hitter', () => {
+    const judgement = judgeBallEvent(
+      event('floor', 1),
+      ballAt(2, opponentHalfY),
+      situation({ bounces: 2 }),
+    );
+    expect(judgement).toEqual({ kind: 'pointForLastHitter', reason: 'TWO BOUNCES' });
+  });
+
+  it('a second bounce after a serve is an ace', () => {
+    const judgement = judgeBallEvent(
+      event('floor', 1),
+      ballAt(2, opponentHalfY),
+      situation({ bounces: 2, isServe: true }),
+    );
+    expect(judgement).toEqual({ kind: 'pointForLastHitter', reason: 'ACE!' });
+  });
+
+  it('a bounce on the hitter own half is a fault: SHORT', () => {
+    const judgement = judgeBallEvent(event('floor', 0), ballAt(2, ownHalfY), situation());
+    expect(judgement).toEqual({ kind: 'fault', reason: 'SHORT' });
+  });
+
+  it('a bounce on the hitter own half after touching the net is a fault: NET', () => {
+    const judgement = judgeBallEvent(
+      event('floor', 0),
+      ballAt(2, ownHalfY),
+      situation({ netTouched: true }),
+    );
+    expect(judgement).toEqual({ kind: 'fault', reason: 'NET' });
+  });
+
+  it('a serve outside the service box is a fault: OUT', () => {
+    const judgement = judgeBallEvent(
+      event('floor', 1),
+      ballAt(centerX + 2, opponentHalfY),
+      situation({ isServe: true }),
+    );
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT' });
+  });
+
+  it('a serve inside the box is in play', () => {
+    const judgement = judgeBallEvent(
+      event('floor', 1),
+      ballAt(2, opponentHalfY),
+      situation({ isServe: true }),
+    );
+    expect(judgement).toEqual({ kind: 'inPlay' });
+  });
+
+  it('a serve that touched the net and landed in the box is a let', () => {
+    const judgement = judgeBallEvent(
+      event('floor', 1),
+      ballAt(2, opponentHalfY),
+      situation({ isServe: true, netTouched: true }),
+    );
+    expect(judgement).toEqual({ kind: 'let' });
+  });
+
+  it('a serve that touched the net and landed out is a fault, not a let', () => {
+    const judgement = judgeBallEvent(
+      event('floor', 1),
+      ballAt(centerX + 2, opponentHalfY),
+      situation({ isServe: true, netTouched: true }),
+    );
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT' });
+  });
+});
+
+describe('judgeBallEvent: wall', () => {
+  it('the opponent glass before the bounce is a fault', () => {
+    const judgement = judgeBallEvent(event('wall', 1), ballAt(2, 0), situation({ bounces: 0 }));
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT: GLASS' });
+  });
+
+  it('the hitter own glass before the bounce is in play', () => {
+    const judgement = judgeBallEvent(event('wall', 0), ballAt(2, 20), situation({ bounces: 0 }));
+    expect(judgement).toEqual({ kind: 'inPlay' });
+  });
+
+  it('a serve into the server own glass before the bounce is a fault', () => {
+    const judgement = judgeBallEvent(
+      event('wall', 0),
+      ballAt(2, 20),
+      situation({ bounces: 0, isServe: true }),
+    );
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT: GLASS' });
+  });
+
+  it('the opponent glass after the bounce is in play', () => {
+    const judgement = judgeBallEvent(event('wall', 1), ballAt(2, 0), situation({ bounces: 1 }));
+    expect(judgement).toEqual({ kind: 'inPlay' });
+  });
+});
+
+describe('judgeBallEvent: out and net', () => {
+  it('out before the bounce is a fault', () => {
+    const judgement = judgeBallEvent(event('out', 1), ballAt(2, 0), situation({ bounces: 0 }));
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT' });
+  });
+
+  it('out after the bounce gives the point to the last hitter', () => {
+    const judgement = judgeBallEvent(event('out', 1), ballAt(2, 0), situation({ bounces: 1 }));
+    expect(judgement).toEqual({ kind: 'pointForLastHitter', reason: 'BALL OUT!' });
+  });
+
+  it('touching the net alone keeps the ball in play', () => {
+    const judgement = judgeBallEvent(event('net', 0), ballAt(2, netY), situation({ bounces: 0 }));
+    expect(judgement).toEqual({ kind: 'inPlay' });
+  });
+});

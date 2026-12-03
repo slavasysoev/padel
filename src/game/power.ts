@@ -1,17 +1,99 @@
-import { powerSpec } from '../config/shots.js';
-import { lerp } from '../utils/math.js';
+// How hit power turns into a launch, and where that launch lands.
+import { netY } from '../config/court.js';
+import { chargeHint, powerSpec, shotNoise, type Trajectory } from '../config/shots.js';
+import { linearInterpolation } from '../utils/math.js';
+import { normalNoise } from '../utils/random.js';
+import { forwardOf } from './geometry.js';
+import { launchVelocity, predictBounce } from './physics.js';
+import type { Ball, Team } from './types.js';
 
-/** Drive, smash and serve speed multiplier for the hit power 0..1. */
-export function powerSpeedScale(power: number): number {
-  return lerp(powerSpec.speedMin, powerSpec.speedMax, power);
-}
+/** A shot from `from` toward the aim point (aimX, aimY) along a trajectory. */
+export type ShotPlan = {
+  from: Ball;
+  team: Team;
+  aimX: number;
+  aimY: number;
+  trajectory: Trajectory;
+};
 
-/** Lob depth multiplier for the hit power 0..1. */
-export function powerLobDepthScale(power: number): number {
-  return lerp(powerSpec.lobDepthMin, powerSpec.lobDepthMax, power);
+export function launchSpeed(trajectory: Trajectory, power: number): number {
+  return linearInterpolation(trajectory.speedAtZero, trajectory.speedAtFull, power);
 }
 
 /** Shot spread multiplier for the hit power 0..1: a strong hit is less accurate. */
-export function powerErrorScale(power: number): number {
+function powerErrorScale(power: number): number {
   return 1 + powerSpec.errorMax * power * power;
+}
+
+/** Launches `ball` along the plan with spread `error`: direction, speed and lift all wander. */
+export function launchBall(ball: Ball, plan: ShotPlan, power: number, error: number): void {
+  error *= powerErrorScale(power);
+  const speed =
+    launchSpeed(plan.trajectory, power) * (1 + normalNoise() * error * shotNoise.speedMultiplier);
+  const velocity = launchVelocity(
+    ball,
+    plan.aimX + normalNoise() * error,
+    plan.aimY,
+    plan.trajectory.angle,
+    speed,
+  );
+  ball.velocityX = velocity.velocityX;
+  ball.velocityY = velocity.velocityY;
+  ball.velocityZ = velocity.velocityZ + normalNoise() * error * shotNoise.liftMultiplier;
+  ball.spin = plan.trajectory.spin;
+}
+
+/** Depth past the net where the shot first bounces (negative — the hitter's own half); null — glass or out. */
+export function landingDepth(plan: ShotPlan, power: number): number | null {
+  const probe = {
+    ...plan.from,
+    ...launchVelocity(
+      plan.from,
+      plan.aimX,
+      plan.aimY,
+      plan.trajectory.angle,
+      launchSpeed(plan.trajectory, power),
+    ),
+    spin: plan.trajectory.spin,
+    isOut: false,
+  };
+  const bounce = predictBounce(probe, plan.team);
+  return bounce ? (bounce[1] - netY) * forwardOf(plan.team) : null;
+}
+
+const powerSearchSteps = 12;
+
+/** The power that lands the shot at `depth`; the bot misjudges it more the worse its aim. */
+export function botPower(plan: ShotPlan, depth: number, aimError: number): number {
+  let low = 0;
+  let high = 1;
+  for (let step = 0; step < powerSearchSteps; step++) {
+    const middle = (low + high) / 2;
+    const landed = landingDepth(plan, middle);
+    if (landed === null || landed > depth) {
+      high = middle;
+    } else {
+      low = middle;
+    }
+  }
+  const power = (low + high) / 2 + normalNoise() * powerSpec.botNoise * aimError;
+  return Math.max(0, Math.min(1, power));
+}
+
+/** Power range that lands the shot between the net and `maxDepth`; null — no power does. */
+export function inCourtPowerRange(
+  plan: ShotPlan,
+  maxDepth: number,
+): { min: number; max: number } | null {
+  let min = Infinity;
+  let max = -Infinity;
+  for (let sample = 0; sample <= chargeHint.samples; sample++) {
+    const power = sample / chargeHint.samples;
+    const depth = landingDepth(plan, power);
+    if (depth !== null && depth >= 0 && depth <= maxDepth) {
+      min = Math.min(min, power);
+      max = Math.max(max, power);
+    }
+  }
+  return min <= max ? { min, max } : null;
 }

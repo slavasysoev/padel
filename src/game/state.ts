@@ -18,6 +18,7 @@ export const ball: Ball = {
   velocityX: 0,
   velocityY: 0,
   velocityZ: 0,
+  spin: 0,
   isOut: false,
 };
 
@@ -69,6 +70,8 @@ export const rallyState = {
   server: null as Player | null,
   serveElapsed: 0,
   botServeDelay: 1,
+  /** Serve aim, degrees from straight ahead; positive turns toward higher x. */
+  serveAimAngle: 0,
   /** The service box the serve must land in (x range). */
   serveBox: { minX: 0, maxX: centerX },
 };

@@ -7,6 +7,8 @@ export type Controls = {
   right: string[];
   hit: string[];
   lob: string[];
+  /** Held at the hit: backspin; a smash becomes a bandeja. */
+  slice: string[];
   /** Both hit keys at once: starts and releases a serve. */
   hitOrLob: string[];
   /** Name of the hit key for hints. */
@@ -20,6 +22,7 @@ export const controlsPlayerOne: Controls = {
   right: ['KeyD'],
   hit: ['Space'],
   lob: ['ShiftLeft'],
+  slice: ['KeyQ'],
   hitOrLob: ['Space', 'ShiftLeft'],
   hitLabel: 'SPACE',
 };
@@ -31,6 +34,7 @@ export const controlsPlayerTwo: Controls = {
   right: ['ArrowRight'],
   hit: ['Enter', 'NumpadEnter'],
   lob: ['ShiftRight'],
+  slice: ['ControlRight'],
   hitOrLob: ['Enter', 'NumpadEnter', 'ShiftRight'],
   hitLabel: 'ENTER',
 };
@@ -43,6 +47,7 @@ export const controlsSolo: Controls = {
   right: [...controlsPlayerOne.right, ...controlsPlayerTwo.right],
   hit: [...controlsPlayerOne.hit, ...controlsPlayerTwo.hit],
   lob: [...controlsPlayerOne.lob, ...controlsPlayerTwo.lob],
+  slice: [...controlsPlayerOne.slice, ...controlsPlayerTwo.slice],
   hitOrLob: [...controlsPlayerOne.hitOrLob, ...controlsPlayerTwo.hitOrLob],
   hitLabel: controlsPlayerOne.hitLabel,
 };

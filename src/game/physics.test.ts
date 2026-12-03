@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest';
+import { courtLength, netHeight, netY } from '../config/court.js';
+import { backWallRestitution, floor, netHit } from '../config/physics.js';
+import { launchVelocity, predictBounce, predictLanding, stepBall } from './physics.js';
+import type { Ball } from './types.js';
+
+function makeBall(overrides: Partial<Ball> = {}): Ball {
+  return {
+    x: 5,
+    y: 15,
+    z: 1,
+    velocityX: 0,
+    velocityY: 0,
+    velocityZ: 0,
+    spin: 0,
+    isOut: false,
+    ...overrides,
+  };
+}
+
+const deltaTime = 0.01;
+
+describe('stepBall: flight', () => {
+  it('gravity pulls a resting ball down', () => {
+    const ball = makeBall();
+    const events = stepBall(ball, deltaTime);
+    expect(events).toEqual([]);
+    expect(ball.velocityZ).toBeLessThan(0);
+    expect(ball.z).toBeLessThan(1);
+  });
+
+  it('air drag slows a fast ball', () => {
+    const ball = makeBall({ velocityY: -20 });
+    stepBall(ball, deltaTime);
+    expect(Math.abs(ball.velocityY)).toBeLessThan(20);
+  });
+
+  it('topspin pulls the ball down harder than no spin', () => {
+    const flat = makeBall({ velocityY: -20 });
+    const topspin = makeBall({ velocityY: -20, spin: 1 });
+    stepBall(flat, deltaTime);
+    stepBall(topspin, deltaTime);
+    expect(topspin.velocityZ).toBeLessThan(flat.velocityZ);
+  });
+});
+
+describe('stepBall: floor', () => {
+  it('a falling ball bounces up with lost speed and reports the court half', () => {
+    const ball = makeBall({ z: 0.01, velocityZ: -5 });
+    const events = stepBall(ball, deltaTime);
+    expect(events).toEqual([{ type: 'floor', courtHalf: 0 }]);
+    expect(ball.z).toBe(0);
+    expect(ball.velocityZ).toBeGreaterThan(0);
+    expect(ball.velocityZ).toBeLessThan(5 * floor.restitution + 0.1);
+  });
+
+  it('a bounce on the top half is reported as team 1', () => {
+    const ball = makeBall({ y: 5, z: 0.01, velocityZ: -5 });
+    expect(stepBall(ball, deltaTime)).toEqual([{ type: 'floor', courtHalf: 1 }]);
+  });
+
+  it('a slow ball rolls without a bounce event', () => {
+    const ball = makeBall({ z: 0.001, velocityZ: -0.3, velocityY: 1 });
+    const events = stepBall(ball, deltaTime);
+    expect(events).toEqual([]);
+    expect(ball.velocityZ).toBe(0);
+    expect(ball.velocityY).toBeLessThan(1);
+  });
+});
+
+describe('stepBall: walls', () => {
+  it('the back glass reflects the ball', () => {
+    const ball = makeBall({ y: courtLength - 0.04, velocityY: 5 });
+    const events = stepBall(ball, deltaTime);
+    expect(events).toEqual([{ type: 'wall', courtHalf: 0 }]);
+    expect(ball.velocityY).toBeLessThan(0);
+    expect(Math.abs(ball.velocityY)).toBeCloseTo(5 * backWallRestitution, 0);
+  });
+
+  it('a ball above the back wall is out', () => {
+    const ball = makeBall({ y: courtLength - 0.04, z: 5, velocityY: 5 });
+    const events = stepBall(ball, deltaTime);
+    expect(events).toEqual([{ type: 'out', courtHalf: 0 }]);
+    expect(ball.isOut).toBe(true);
+  });
+
+  it('the side glass reflects the ball', () => {
+    const ball = makeBall({ x: 0.06, y: 18, velocityX: -5 });
+    const events = stepBall(ball, deltaTime);
+    expect(events).toEqual([{ type: 'wall', courtHalf: 0 }]);
+    expect(ball.velocityX).toBeGreaterThan(0);
+  });
+
+  it('the side mesh gives a weaker rebound than the glass', () => {
+    const glass = makeBall({ x: 0.06, y: 18, velocityX: -5 });
+    const mesh = makeBall({ x: 0.06, y: 12, velocityX: -5 });
+    stepBall(glass, deltaTime);
+    stepBall(mesh, deltaTime);
+    expect(mesh.velocityX).toBeGreaterThan(0);
+    expect(mesh.velocityX).toBeLessThan(glass.velocityX);
+  });
+
+  it('an out ball does not report further bounces', () => {
+    const ball = makeBall({ z: 0.01, velocityZ: -5, isOut: true });
+    expect(stepBall(ball, deltaTime)).toEqual([]);
+  });
+});
+
+describe('stepBall: net', () => {
+  it('a low ball hits the net and drops back on its side', () => {
+    const ball = makeBall({ y: netY + 0.05, z: netHeight / 3, velocityY: -10 });
+    const events = stepBall(ball, deltaTime);
+    expect(events).toEqual([{ type: 'net', courtHalf: 0 }]);
+    expect(ball.y).toBeCloseTo(netY + netHit.pushOut);
+    expect(ball.velocityY).toBeGreaterThan(0);
+  });
+
+  it('a high ball passes over the net', () => {
+    const ball = makeBall({ y: netY + 0.05, z: 2, velocityY: -10 });
+    expect(stepBall(ball, deltaTime)).toEqual([]);
+    expect(ball.y).toBeLessThan(netY);
+  });
+});
+
+describe('launchVelocity', () => {
+  it('a flat launch goes straight to the aim with full speed', () => {
+    const velocity = launchVelocity(makeBall(), 5, 5, 0, 10);
+    expect(velocity.velocityX).toBeCloseTo(0);
+    expect(velocity.velocityY).toBeCloseTo(-10);
+    expect(velocity.velocityZ).toBeCloseTo(0);
+  });
+
+  it('keeps the total speed at any angle and direction', () => {
+    const velocity = launchVelocity(makeBall(), 2, 3, 30, 12);
+    expect(Math.hypot(velocity.velocityX, velocity.velocityY, velocity.velocityZ)).toBeCloseTo(12);
+    expect(velocity.velocityZ).toBeCloseTo(6);
+  });
+
+  it('aiming at the ball itself does not produce NaN', () => {
+    const velocity = launchVelocity(makeBall(), 5, 15, 45, 10);
+    expect(Number.isNaN(velocity.velocityX)).toBe(false);
+    expect(velocity.velocityZ).toBeCloseTo(10 * Math.SQRT1_2);
+  });
+});
+
+describe('predictLanding / predictBounce', () => {
+  it('a dropped ball lands right below', () => {
+    const landing = predictLanding(makeBall());
+    expect(landing).not.toBeNull();
+    expect(landing?.[0]).toBeCloseTo(5);
+    expect(landing?.[1]).toBeCloseTo(15);
+  });
+
+  it('a ball flying over the back wall never lands', () => {
+    expect(predictLanding(makeBall({ velocityY: 30, velocityZ: 30 }))).toBeNull();
+  });
+
+  it('does not modify the given ball', () => {
+    const ball = makeBall({ velocityY: -10, velocityZ: 3 });
+    const copy = { ...ball };
+    predictLanding(ball);
+    predictBounce(ball, 0);
+    expect(ball).toEqual(copy);
+  });
+
+  it('a shot into the opponent glass: lands after the wall, but has no valid bounce', () => {
+    const shot = makeBall({ velocityY: -30, velocityZ: 4 });
+    expect(predictLanding(shot)).not.toBeNull();
+    expect(predictBounce(shot, 0)).toBeNull();
+  });
+
+  it('a shot bouncing in the opponent half has a valid bounce there', () => {
+    const bounce = predictBounce(makeBall({ velocityY: -12, velocityZ: 3 }), 0);
+    expect(bounce).not.toBeNull();
+    expect(bounce?.[1]).toBeLessThan(netY);
+  });
+});

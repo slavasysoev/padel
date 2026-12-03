@@ -11,6 +11,45 @@ export const floor = {
   rollFriction: 0.98,
 };
 
+/**
+ * Ball spin: 1 — strong topspin, −1 — strong backspin (slice), relative to the direction of flight.
+ * magnus — downward pull per unit of spin per m/s of horizontal speed, m/s².
+ */
+export const spinEffect = {
+  magnus: 0.25,
+  /** Fraction of spin lost per second in flight. */
+  decay: 0.3,
+  /** Bounce height lost per unit of backspin (fraction of the impact speed). */
+  floorBounce: 0.2,
+  /** Horizontal speed kept on a floor bounce, added per unit of spin. */
+  floorGrip: 0.12,
+  /** Vertical speed gained off the glass per unit of spin per m/s of impact. */
+  wallLift: 0.25,
+  keptOnBounce: 0.4,
+};
+
+/** Air drag: deceleration = airDrag × speed², per meter. */
+export const airDrag = 0.02;
+
+/** Chain-link mesh on the side walls (beyond the glass sections): a weak, wandering bounce. */
+export const meshWall = {
+  restitution: 0.3,
+  /** How much the rebound speed wanders, ± fraction. */
+  jitter: 0.5,
+  /** Fraction of the along-wall and vertical speed kept. */
+  damp: 0.6,
+};
+
+/** The net's top cord: a ball crossing within `band` of it pops up and may roll over. */
+export const netCord = {
+  band: 0.05,
+  /** Fraction of the forward speed kept. */
+  keepSpeed: 0.35,
+  /** Upward speed added, m/s. */
+  kick: 1.5,
+  passChance: 0.5,
+};
+
 export const sideWallRestitution = 0.65;
 export const backWallRestitution = 0.7;
 
@@ -37,12 +76,4 @@ export const prediction = {
   stepTime: 1 / framesPerSecond,
   interceptSteps: 220,
   landingSteps: 240,
-};
-
-/** Initial shot velocity solver (see solveShot). */
-export const shotSolver = {
-  minDistance: 0.5,
-  iterations: 60,
-  /** Factor by which flight time is extended until the ball clears the net. */
-  timeGrowth: 1.05,
 };

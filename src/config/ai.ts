@@ -48,6 +48,13 @@ export const botBehavior = {
   lobMaxZ: 1.6,
   lobChanceVsNet: 0.35,
   lobChance: 0.08,
+  /** Chance to slice a drive, and to play a bandeja instead of a smash. */
+  sliceChance: 0.2,
+  bandejaChance: 0.5,
+  /** Closer than this to its own back glass, with the ball flying into it, the bot plays off the glass. */
+  contraparedWallDistance: 1.2,
+  lobDepth: 8.2,
+  lobDepthRandom: 0.4,
   opponentAllDeep: 6,
   dropChance: 0.15,
   dropDepth: 3.2,

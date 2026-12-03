@@ -11,7 +11,7 @@ import { startDemo } from './match.js';
 import { openMenu, updateMenu } from './menu.js';
 import { predictLanding, stepBall } from './physics.js';
 import { updatePlayer } from './players.js';
-import { endPoint, onBallEvent } from './rally.js';
+import { checkBodyHits, endPoint, onBallEvent } from './rally.js';
 import { clearRecording, recordFrame, shouldReplay, startReplay, updateReplay } from './replay.js';
 import { resolvePending } from './scoring.js';
 import { updateServe } from './serve.js';
@@ -87,6 +87,7 @@ function updatePlay(deltaTime: number): void {
     }
     if (matchState.phase === 'rally') {
       checkHits();
+      checkBodyHits();
     }
   }
 

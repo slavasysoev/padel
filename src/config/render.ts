@@ -99,6 +99,8 @@ export const colors = {
   ballGlint: '#ffffff',
   shadow: 'rgba(16,30,48,0.35)',
   landingMark: 'rgba(255,240,120,0.7)',
+  serveAim: 'rgba(255,255,255,0.75)',
+  chargeHint: '#5fd35f',
   racketFrame: '#2b2633',
   racketGrip: '#e6e6e6',
   racketStringsLight: '#f8f0c8',

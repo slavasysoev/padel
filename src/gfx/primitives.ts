@@ -17,7 +17,14 @@ export function drawRectangle(
 }
 
 /** Bresenham line — no anti-aliasing; `thickness` grows it right and down. */
-export function drawLine(from: Point, to: Point, color: string, thickness = 1): void {
+/** `dash` — optional pattern in pixels along the line: drawn, then skipped. */
+export function drawLine(
+  from: Point,
+  to: Point,
+  color: string,
+  thickness = 1,
+  dash?: { drawn: number; skipped: number },
+): void {
   let x = Math.round(from[0]);
   let y = Math.round(from[1]);
   const endX = Math.round(to[0]);
@@ -28,8 +35,10 @@ export function drawLine(from: Point, to: Point, color: string, thickness = 1): 
   const stepX = x < endX ? 1 : -1;
   const stepY = y < endY ? 1 : -1;
   let error = deltaX + deltaY;
-  for (;;) {
-    drawingContext.fillRect(x, y, thickness, thickness);
+  for (let pixel = 0; ; pixel++) {
+    if (!dash || pixel % (dash.drawn + dash.skipped) < dash.drawn) {
+      drawingContext.fillRect(x, y, thickness, thickness);
+    }
     if (x === endX && y === endY) {
       break;
     }

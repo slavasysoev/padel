@@ -1,16 +1,27 @@
 import { botBehavior, botError } from '../config/ai.js';
 import { centerX, netY } from '../config/court.js';
+import { prediction } from '../config/physics.js';
 import { hitMaxZ, human, reach, sweetSpot, swingTime } from '../config/players.js';
-import { drive, humanAim, lobSpec, powerSpec, shotNoise, smashSpec } from '../config/shots.js';
+import {
+  bandeja,
+  chargeHint,
+  contrapared,
+  drive,
+  humanAim,
+  lobSpec,
+  slice,
+  smashSpec,
+  type Trajectory,
+} from '../config/shots.js';
 import { playSound } from '../audio/effects.js';
-import { aimAxes } from '../input/controls.js';
-import { normalNoise } from '../utils/random.js';
-import { courtHalfOf, distanceToNet, forwardOf } from './geometry.js';
-import { solveShot } from './physics.js';
-import { powerErrorScale, powerLobDepthScale, powerSpeedScale } from './power.js';
+import { aimAxes, type Controls } from '../input/controls.js';
+import { held } from '../input/keyboard.js';
+import { courtHalfOf, distanceToNet, forwardOf, yFromBaseline } from './geometry.js';
+import { stepBall } from './physics.js';
+import { botPower, launchBall, type ShotPlan } from './power.js';
 import { registerHit } from './rally.js';
 import { ball, distanceToBall, matchState, rallyState } from './state.js';
-import type { Player } from './types.js';
+import type { Ball, Player } from './types.js';
 
 export function canHit(player: Player): boolean {
   if (matchState.phase !== 'rally') {
@@ -38,49 +49,97 @@ export function canHit(player: Player): boolean {
   return distanceToBall(player) < reach;
 }
 
-/** Hit toward a point (targetX, depth from the net) with spread `error`. A high ball is automatically smashed. */
+/**
+ * Trajectory of a shot hit at height `contactZ`. `arc` is up/down held: 1, 0, −1.
+ * A lob with down held goes off the hitter's own glass. A high ball is automatically smashed,
+ * or played as a bandeja with slice. Otherwise `arc` picks a high, normal or flat drive.
+ */
+export function shotTrajectory(
+  isLob: boolean,
+  arc: number,
+  contactZ: number,
+  isSlice: boolean,
+): Trajectory {
+  if (isLob && arc < 0) {
+    return contrapared.trajectory;
+  }
+  if (!isLob && contactZ > smashSpec.minZ) {
+    return isSlice ? bandeja : smashSpec.trajectory;
+  }
+  if (isLob) {
+    return isSlice ? { ...lobSpec, spin: slice.spin } : lobSpec;
+  }
+  let trajectory = drive.normal;
+  if (arc > 0) {
+    trajectory = drive.high;
+  } else if (arc < 0) {
+    trajectory = drive.flat;
+  }
+  if (!isSlice) {
+    return trajectory;
+  }
+  return {
+    ...trajectory,
+    speedAtZero: trajectory.speedAtZero * slice.driveSpeedScale,
+    speedAtFull: trajectory.speedAtFull * slice.driveSpeedScale,
+    spin: slice.spin,
+  };
+}
+
+/**
+ * A shot from the ball toward (aimX, aimDepth from the net); the depth sets only the direction.
+ * A shot off the own glass aims behind the hitter instead.
+ */
+function rallyPlan(
+  from: Ball,
+  player: Player,
+  trajectory: Trajectory,
+  aimX: number,
+  aimDepth: number,
+): ShotPlan {
+  const depth = trajectory === contrapared.trajectory ? contrapared.aimDepth : aimDepth;
+  return {
+    from,
+    team: player.team,
+    aimX,
+    aimY: netY + forwardOf(player.team) * depth,
+    trajectory,
+  };
+}
+
+/** The shot a human plays from `from` with the keys held now. */
+function humanPlan(
+  player: Player,
+  controls: Controls,
+  from: Ball,
+  isLob: boolean,
+  aimX: number,
+): ShotPlan {
+  const arc = aimAxes(controls).y;
+  const trajectory = shotTrajectory(isLob, arc, from.z, held(controls.slice) > 0);
+  return rallyPlan(from, player, trajectory, aimX, humanAim.depth);
+}
+
+/**
+ * Hits the ball along the plan with spread `error`. The power sets the launch speed,
+ * so where the ball lands follows from the physics.
+ */
 function strike(
   player: Player,
   isLob: boolean,
-  targetX: number,
-  depth: number,
+  plan: ShotPlan,
   error: number,
   power: number,
 ): void {
-  const isSmash = !isLob && ball.z > smashSpec.minZ;
-  const speedScale = powerSpeedScale(power);
-  error *= powerErrorScale(power);
-  if (isLob) {
-    depth = (lobSpec.depth + Math.random() * lobSpec.depthRandom) * powerLobDepthScale(power);
-  }
-  targetX += normalNoise() * error;
-  const targetY =
-    netY + forwardOf(player.team) * depth + normalNoise() * error * shotNoise.depthMultiplier;
-
-  let speed: number;
-  let clearance: number;
-  if (isLob) {
-    speed = Math.hypot(targetX - ball.x, targetY - ball.y) / lobSpec.flightTime;
-    clearance = lobSpec.netClearance;
-  } else if (isSmash) {
-    speed = smashSpec.speed * speedScale;
-    clearance = smashSpec.netClearance;
-  } else {
-    speed = (drive.speed + Math.random() * drive.speedRandom) * speedScale;
-    clearance = drive.netClearance;
-  }
-  const velocity = solveShot(ball, targetX, targetY, speed, clearance);
-  ball.velocityX = velocity.velocityX;
-  ball.velocityY = velocity.velocityY;
-  ball.velocityZ = velocity.velocityZ + normalNoise() * error * shotNoise.liftMultiplier;
-
+  launchBall(ball, plan, power, error);
   registerHit(player.team, false);
   player.swingHasHit = true;
   if (player.swingRemaining <= 0) {
     player.swingRemaining = swingTime;
     player.swingIsLob = isLob;
   }
-  playSound(isSmash ? 'smash' : 'hit');
+  const isOverhead = plan.trajectory === smashSpec.trajectory || plan.trajectory === bandeja;
+  playSound(isOverhead ? 'smash' : 'hit');
 }
 
 function humanHit(player: Player): void {
@@ -92,15 +151,31 @@ function humanHit(player: Player): void {
     aim.x === 0
       ? centerX + (Math.random() - 1 / 2) * humanAim.randomSpread
       : centerX + aim.x * humanAim.sideX;
-  let depth = humanAim.normal;
-  if (aim.y > 0) {
-    depth = humanAim.deep;
-  } else if (aim.y < 0) {
-    depth = humanAim.short;
-  }
   const error =
     human.aimError + Math.abs(distanceToBall(player) - sweetSpot) * human.offCenterError;
-  strike(player, player.swingIsLob, targetX, depth, error, player.power);
+  const plan = humanPlan(player, player.controls, ball, player.swingIsLob, targetX);
+  strike(player, player.swingIsLob, plan, error, player.power);
+}
+
+/**
+ * Where the player will likely meet the ball: the first predicted point within reach;
+ * if there is none, at their position at the usual contact height.
+ */
+function expectedContact(player: Player): Ball {
+  const probe = { ...ball };
+  for (let step = 0; step < prediction.interceptSteps && !probe.isOut; step++) {
+    stepBall(probe, prediction.stepTime);
+    if (probe.z <= hitMaxZ && Math.hypot(probe.x - player.x, probe.y - player.y) < reach) {
+      return probe;
+    }
+  }
+  return { ...ball, x: player.x, y: player.y, z: chargeHint.contactHeight };
+}
+
+/** The rally hit the player is charging, from where they will likely meet the ball. */
+export function chargingRallyPlan(player: Player, controls: Controls): ShotPlan {
+  const aimX = centerX + aimAxes(controls).x * humanAim.sideX;
+  return humanPlan(player, controls, expectedContact(player), player.chargeIsLob, aimX);
 }
 
 function botHit(player: Player): void {
@@ -110,9 +185,21 @@ function botHit(player: Player): void {
   const opponentAtNet = opponents.some(
     (opponent) => distanceToNet(opponent.y) < botBehavior.opponentNearNet,
   );
+  // The ball got past the bot and flies into its glass: play it off the glass.
+  const isOffOwnGlass =
+    ball.velocityY * forwardOf(player.team) < 0 &&
+    Math.abs(ball.y - yFromBaseline(player.team, 0)) < botBehavior.contraparedWallDistance;
   const isLob =
-    ball.z < botBehavior.lobMaxZ &&
-    Math.random() < (opponentAtNet ? botBehavior.lobChanceVsNet : botBehavior.lobChance);
+    isOffOwnGlass ||
+    (ball.z < botBehavior.lobMaxZ &&
+      Math.random() < (opponentAtNet ? botBehavior.lobChanceVsNet : botBehavior.lobChance));
+  const sliceChance = ball.z > smashSpec.minZ ? botBehavior.bandejaChance : botBehavior.sliceChance;
+  const trajectory = shotTrajectory(
+    isLob,
+    isOffOwnGlass ? -1 : 0,
+    ball.z,
+    Math.random() < sliceChance,
+  );
 
   // Direction — away from opponents, with some randomness.
   let bestX = centerX;
@@ -133,10 +220,14 @@ function botHit(player: Player): void {
   const allDeep = opponents.every(
     (opponent) => distanceToNet(opponent.y) > botBehavior.opponentAllDeep,
   );
-  const depth =
-    allDeep && Math.random() < botBehavior.dropChance
-      ? botBehavior.dropDepth
-      : botBehavior.depthMin + Math.random() * botBehavior.depthRandom;
+  let depth: number;
+  if (isLob) {
+    depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
+  } else if (allDeep && Math.random() < botBehavior.dropChance) {
+    depth = botBehavior.dropDepth;
+  } else {
+    depth = botBehavior.depthMin + Math.random() * botBehavior.depthRandom;
+  }
 
   const incomingSpeed = Math.hypot(ball.velocityX, ball.velocityY);
   const error =
@@ -145,14 +236,8 @@ function botHit(player: Player): void {
     (botError.speedBase + incomingSpeed / botError.speedDivisor) *
     (rallyState.bounces === 0 ? botError.volley : 1) *
     (1 + rallyState.hits * botError.perRallyHit);
-  strike(
-    player,
-    isLob,
-    bestX,
-    depth,
-    error,
-    powerSpec.botMin + Math.random() * powerSpec.botRandom,
-  );
+  const plan = rallyPlan(ball, player, trajectory, bestX, depth);
+  strike(player, isLob, plan, error, botPower(plan, depth, player.aimError));
 }
 
 /** The bot only volleys at the net or if it planned to. */

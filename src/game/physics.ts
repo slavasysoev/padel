@@ -4,21 +4,27 @@ import {
   courtWidth,
   netHeight,
   netY,
+  sideGlassLength,
   sideWallHeight,
 } from '../config/court.js';
 import {
+  airDrag,
   backWallRestitution,
   ballRadius,
   floor,
   gravity,
+  meshWall,
+  netCord,
   netHit,
   prediction,
-  shotSolver,
   sideWallRestitution,
+  spinEffect,
 } from '../config/physics.js';
 import type { Point } from '../utils/geometry.js';
+import { degreesToRadians } from '../utils/math.js';
+import { hashRandom } from '../utils/random.js';
 import { courtHalfOf } from './geometry.js';
-import type { Ball, PhysEvent } from './types.js';
+import type { Ball, PhysEvent, Team } from './types.js';
 
 const events: PhysEvent[] = [];
 
@@ -29,7 +35,14 @@ const events: PhysEvent[] = [];
 export function stepBall(ball: Ball, deltaTime: number): readonly PhysEvent[] {
   events.length = 0;
   const previousY = ball.y;
-  ball.velocityZ -= gravity * deltaTime;
+  // Magnus effect: topspin pulls the ball down, backspin holds it up.
+  const magnus = spinEffect.magnus * ball.spin * Math.hypot(ball.velocityX, ball.velocityY);
+  ball.velocityZ -= (gravity + magnus) * deltaTime;
+  ball.spin *= 1 - spinEffect.decay * deltaTime;
+  const drag = airDrag * Math.hypot(ball.velocityX, ball.velocityY, ball.velocityZ) * deltaTime;
+  ball.velocityX -= ball.velocityX * drag;
+  ball.velocityY -= ball.velocityY * drag;
+  ball.velocityZ -= ball.velocityZ * drag;
   ball.x += ball.velocityX * deltaTime;
   ball.y += ball.velocityY * deltaTime;
   ball.z += ball.velocityZ * deltaTime;
@@ -50,10 +63,14 @@ function collideWithNet(ball: Ball, previousY: number): void {
     ball.isOut ||
     previousY === ball.y ||
     (previousY - netY) * (ball.y - netY) > 0 ||
-    ball.z >= netHeight ||
+    ball.z >= netHeight + netCord.band ||
     ball.x < 0 ||
     ball.x > courtWidth
   ) {
+    return;
+  }
+  if (ball.z > netHeight - netCord.band) {
+    clipNetCord(ball, previousY);
     return;
   }
   ball.y = netY + (previousY < netY ? -netHit.pushOut : netHit.pushOut);
@@ -62,6 +79,18 @@ function collideWithNet(ball: Ball, previousY: number): void {
   if (ball.velocityZ > 0) {
     ball.velocityZ *= netHit.dampUp;
   }
+  events.push({ type: 'net', courtHalf: courtHalfOf(ball.y) });
+}
+
+/** The ball clips the cord: it pops up, loses speed, and either rolls over or drops back. */
+function clipNetCord(ball: Ball, previousY: number): void {
+  const rollsOver = hashRandom(ball.x, ball.z) < netCord.passChance;
+  const towardNet = previousY < netY ? -1 : 1;
+  ball.velocityY *= rollsOver ? netCord.keepSpeed : -netCord.keepSpeed;
+  ball.velocityX *= netCord.keepSpeed;
+  ball.velocityZ = Math.abs(ball.velocityZ) * netCord.keepSpeed + netCord.kick;
+  ball.spin = 0;
+  ball.y = netY + (rollsOver ? -towardNet : towardNet) * netHit.pushOut;
   events.push({ type: 'net', courtHalf: courtHalfOf(ball.y) });
 }
 
@@ -75,9 +104,12 @@ function collideWithFloor(ball: Ball): void {
   }
   const impact = -ball.velocityZ;
   if (impact > floor.minBounceSpeed) {
-    ball.velocityZ = impact * floor.restitution;
-    ball.velocityX *= floor.friction;
-    ball.velocityY *= floor.friction;
+    // Backspin makes the ball sit low and slow; topspin makes it kick on.
+    ball.velocityZ = impact * (floor.restitution + spinEffect.floorBounce * Math.min(0, ball.spin));
+    const grip = floor.friction + spinEffect.floorGrip * ball.spin;
+    ball.velocityX *= grip;
+    ball.velocityY *= grip;
+    ball.spin *= spinEffect.keptOnBounce;
     if (!ball.isOut) {
       events.push({ type: 'floor', courtHalf: courtHalfOf(ball.y) });
     }
@@ -98,7 +130,12 @@ function collideWithSideWalls(ball: Ball): void {
     return;
   }
   ball.x = ball.x < ballRadius ? ballRadius : courtWidth - ballRadius;
-  ball.velocityX = -ball.velocityX * sideWallRestitution;
+  if (ball.y > sideGlassLength && ball.y < courtLength - sideGlassLength) {
+    bounceOffMesh(ball);
+  } else {
+    spinOffWall(ball, Math.abs(ball.velocityX));
+    ball.velocityX = -ball.velocityX * sideWallRestitution;
+  }
   events.push({ type: 'wall', courtHalf: courtHalfOf(ball.y) });
 }
 
@@ -112,8 +149,24 @@ function collideWithBackWalls(ball: Ball): void {
     return;
   }
   ball.y = ball.y < ballRadius ? ballRadius : courtLength - ballRadius;
+  spinOffWall(ball, Math.abs(ball.velocityY));
   ball.velocityY = -ball.velocityY * backWallRestitution;
   events.push({ type: 'wall', courtHalf: courtHalfOf(ball.y) });
+}
+
+/** The mesh gives: a weak rebound that wanders, and the spin is gone. */
+function bounceOffMesh(ball: Ball): void {
+  const wander = 1 + (hashRandom(ball.y, ball.z) * 2 - 1) * meshWall.jitter;
+  ball.velocityX = -ball.velocityX * meshWall.restitution * wander;
+  ball.velocityY *= meshWall.damp;
+  ball.velocityZ *= meshWall.damp;
+  ball.spin = 0;
+}
+
+/** The spinning ball grips the glass: topspin climbs it, backspin slides down it. */
+function spinOffWall(ball: Ball, impact: number): void {
+  ball.velocityZ += spinEffect.wallLift * ball.spin * impact;
+  ball.spin *= spinEffect.keptOnBounce;
 }
 
 /** Where the ball will first touch the floor; null if it flies out first. */
@@ -135,39 +188,43 @@ export function predictLanding(ball: Ball): Point | null {
 export type Velocity = { velocityX: number; velocityY: number; velocityZ: number };
 
 /**
- * Velocity with which the ball from its current point lands at (targetX, targetY),
- * clearing the net by clearance. horizontalSpeed — desired horizontal speed.
+ * Velocity of a ball launched toward the point (aimX, aimY) on the floor plan,
+ * at `angle` degrees above the horizontal, with total `speed`.
  */
-export function solveShot(
+export function launchVelocity(
   ball: Ball,
-  targetX: number,
-  targetY: number,
-  horizontalSpeed: number,
-  clearance: number,
+  aimX: number,
+  aimY: number,
+  angle: number,
+  speed: number,
 ): Velocity {
-  const deltaX = targetX - ball.x;
-  const deltaY = targetY - ball.y;
-  const distance = Math.max(shotSolver.minDistance, Math.hypot(deltaX, deltaY));
-  let flightTime = distance / horizontalSpeed;
-  let velocityX = 0;
-  let velocityY = 0;
-  let velocityZ = 0;
-  for (let iteration = 0; iteration < shotSolver.iterations; iteration++) {
-    velocityX = deltaX / flightTime;
-    velocityY = deltaY / flightTime;
-    velocityZ = ((gravity * flightTime * flightTime) / 2 - ball.z) / flightTime;
-    let clearsNet = true;
-    if ((ball.y - netY) * (targetY - netY) < 0 && velocityY !== 0) {
-      const netTime = (netY - ball.y) / velocityY;
-      const heightAtNet = ball.z + velocityZ * netTime - (gravity * netTime * netTime) / 2;
-      if (heightAtNet < netHeight + clearance) {
-        clearsNet = false;
+  const deltaX = aimX - ball.x;
+  const deltaY = aimY - ball.y;
+  const distance = Math.hypot(deltaX, deltaY) || 1;
+  const radians = degreesToRadians(angle);
+  const horizontalSpeed = speed * Math.cos(radians);
+  return {
+    velocityX: (deltaX / distance) * horizontalSpeed,
+    velocityY: (deltaY / distance) * horizontalSpeed,
+    velocityZ: speed * Math.sin(radians),
+  };
+}
+
+/**
+ * Where the ball hit by `hitter` first bounces; null if it flies out or hits a wall before that.
+ * The hitter's own walls are allowed: the ball flies on off them.
+ */
+export function predictBounce(ball: Ball, hitter: Team): Point | null {
+  const probe = { ...ball };
+  for (let step = 0; step < prediction.landingSteps; step++) {
+    for (const event of stepBall(probe, prediction.stepTime)) {
+      if (event.type === 'floor') {
+        return [probe.x, probe.y];
+      }
+      if ((event.type === 'wall' && event.courtHalf !== hitter) || event.type === 'out') {
+        return null;
       }
     }
-    if (clearsNet) {
-      break;
-    }
-    flightTime *= shotSolver.timeGrowth;
   }
-  return { velocityX, velocityY, velocityZ };
+  return null;
 }

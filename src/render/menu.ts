@@ -11,13 +11,14 @@ const cursorBlinkFps = 3;
 
 const help = [
   'PLAYER 1: WASD, SPACE - HIT',
-  'LEFT SHIFT - LOB',
+  'LEFT SHIFT - LOB, Q - SLICE',
   'PLAYER 2: ARROWS, ENTER - HIT',
-  'RIGHT SHIFT - LOB',
+  'RIGHT SHIFT - LOB, RCTRL - SLICE',
   'A SINGLE PLAYER CAN USE BOTH',
   'LEFT/RIGHT WHEN HITTING - DIRECTION',
-  'UP - DEEPER, DOWN - SHORTER',
-  'HOLD HIT - POWER, RELEASE - SWING',
+  'UP - HIGHER ARC, DOWN - FLATTER',
+  'LOB + DOWN - OFF YOUR OWN GLASS',
+  'HOLD HIT - POWER, GREEN - IN',
   'P - PAUSE, ESC - MENU',
 ];
 /** Help line highlighted in a different color. */

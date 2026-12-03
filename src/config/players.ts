@@ -5,8 +5,10 @@ export const hitMaxZ = 2.6;
 /** Ideal distance to the ball: the further from it, the less accurate the hit. */
 export const sweetSpot = 0.55;
 export const swingTime = 0.3;
+/** The ball touching a player's body loses them the point. The hitting team is safe for `hitterGrace` s after the hit. */
+export const bodyHit = { radius: 0.25, height: 1.8, hitterGrace: 0.25 };
 /** Time to charge a hit to full power, s. Holding the key builds power; releasing it hits. */
-export const chargeTime = 0.6;
+export const chargeTime = 1.0;
 
 export const human = {
   speed: 5.2,

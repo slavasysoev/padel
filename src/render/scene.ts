@@ -30,9 +30,12 @@ import {
 } from '../gfx/primitives.js';
 import { crossCourtWall, depthScale, projectToScreen } from '../gfx/projection.js';
 import { ballSprites, markerSprite } from '../gfx/sprites.js';
+import { serve } from '../config/shots.js';
 import { chargeFraction } from '../game/charge.js';
+import { chargeHintRange } from '../game/chargeHint.js';
 import { handSignOf } from '../game/geometry.js';
-import { ball, displayState, matchState } from '../game/state.js';
+import { servePlan } from '../game/serve.js';
+import { ball, displayState, matchState, rallyState } from '../game/state.js';
 import { GameMode, type Player } from '../game/types.js';
 import { seededRandom } from '../utils/random.js';
 
@@ -54,6 +57,8 @@ const playerShadowHeight = 2;
 const ballShadowRadius = 2;
 const bounceMarkHalfWidth = 2;
 const landingMarkX = 3;
+/** Serve aim line dashes, pixels. */
+const aimDash = { drawn: 3, skipped: 2 };
 
 const netPostOverhang = 0.1;
 const netPostHeight = 1.0;
@@ -200,6 +205,13 @@ function drawChargeBar(player: Player, footX: number, top: number): void {
   const x = Math.round(footX - chargeBarWidth / 2);
   const y = top - markerGap - chargeBarGap;
   drawRectangle(x - 1, y - 1, chargeBarWidth + 2, chargeBarFrameHeight, colors.outline);
+  // Under the bar: the power that lands the ball in the court.
+  const hint = chargeHintRange(player);
+  if (hint) {
+    const hintStart = Math.round(chargeBarWidth * hint.min);
+    const hintEnd = Math.round(chargeBarWidth * hint.max);
+    drawRectangle(x + hintStart, y + 2, Math.max(1, hintEnd - hintStart), 1, colors.chargeHint);
+  }
   drawRectangle(
     x,
     y,
@@ -236,6 +248,24 @@ export function drawBall(): void {
   );
 }
 
+/** Dashed line on the floor from a human server's ball in the aimed direction. */
+function drawServeAim(): void {
+  if (matchState.phase !== 'serve' || !rallyState.server?.controls) {
+    return;
+  }
+  const plan = servePlan();
+  const deltaX = plan.aimX - plan.from.x;
+  const deltaY = plan.aimY - plan.from.y;
+  const scale = serve.aimLineLength / Math.hypot(deltaX, deltaY);
+  drawLine(
+    projectToScreen(plan.from.x, plan.from.y, 0),
+    projectToScreen(plan.from.x + deltaX * scale, plan.from.y + deltaY * scale, 0),
+    colors.serveAim,
+    1,
+    aimDash,
+  );
+}
+
 /** Shadows, bounce marks and the landing marker — everything lying on the floor. */
 export function drawGroundLayer(): void {
   for (const mark of displayState.marks) {
@@ -258,6 +288,8 @@ export function drawGroundLayer(): void {
   const [ballX, ballY] = projectToScreen(ball.x, ball.y, 0);
   const shadowRadius = ball.z > ballShadowHighZ ? 1 : ballShadowRadius;
   fillEllipse(ballX, ballY, shadowRadius, 1, colors.shadow);
+
+  drawServeAim();
 
   if (displayState.landing && Math.floor(matchState.time * landingBlinkFps) % 2 === 0) {
     const [x, y] = projectToScreen(displayState.landing[0], displayState.landing[1], 0);

@@ -1,17 +1,17 @@
 import { botBehavior } from '../config/ai.js';
-import { centerX, courtWidth, netY } from '../config/court.js';
+import { centerX, courtWidth, netY, serviceDistance } from '../config/court.js';
 import { positions, swingTime } from '../config/players.js';
 import { timing } from '../config/rules.js';
-import { powerSpec, serve } from '../config/shots.js';
+import { serve } from '../config/shots.js';
 import { playSound } from '../audio/effects.js';
 import type { Controls } from '../input/controls.js';
 import { held, tapped } from '../input/keyboard.js';
-import { normalNoise, randomPick } from '../utils/random.js';
+import { degreesToRadians, radiansToDegrees } from '../utils/math.js';
+import { randomPick } from '../utils/random.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
 import { forwardOf, handSignOf, opponentOf, yFromBaseline, yFromNet } from './geometry.js';
-import { solveShot } from './physics.js';
 import { resetForPoint, updatePlayer } from './players.js';
-import { powerErrorScale, powerSpeedScale } from './power.js';
+import { botPower, launchBall, type ShotPlan } from './power.js';
 import { registerHit } from './rally.js';
 import { ball, displayState, matchState, rallyState, requireServer, teamPlayers } from './state.js';
 import type { Player, Team } from './types.js';
@@ -83,6 +83,7 @@ export function setupServe(): void {
   matchState.phase = 'serve';
   rallyState.serveElapsed = 0;
   rallyState.botServeDelay = botBehavior.serveDelay + Math.random() * botBehavior.serveDelayRandom;
+  rallyState.serveAimAngle = angleTowardBox(server.x, server.y, 0);
   rallyState.lastHitTeam = servingTeam;
   rallyState.bounces = 0;
   rallyState.isServe = true;
@@ -102,11 +103,16 @@ export function updateServe(deltaTime: number): void {
   if (server.controls) {
     updateHumanServe(server, server.controls, deltaTime);
   } else if (rallyState.serveElapsed > rallyState.botServeDelay) {
-    doServe(powerSpec.botMin + Math.random() * powerSpec.botRandom);
+    botServe(server);
   }
 }
 
 function updateHumanServe(server: Player, controls: Controls, deltaTime: number): void {
+  const turn = held(controls.right) - held(controls.left);
+  rallyState.serveAimAngle = Math.max(
+    -serve.aimMaxAngle,
+    Math.min(serve.aimMaxAngle, rallyState.serveAimAngle + turn * serve.aimTurnSpeed * deltaTime),
+  );
   if (!server.isCharging) {
     if (rallyState.serveElapsed > timing.serveInputDelay && tapped(controls.hitOrLob)) {
       beginCharge(server, false);
@@ -114,7 +120,7 @@ function updateHumanServe(server: Player, controls: Controls, deltaTime: number)
   } else if (advanceCharge(server, controls.hitOrLob, deltaTime)) {
     // Serve on key release or at full charge.
     server.isCharging = false;
-    doServe(chargeFraction(server));
+    doServe(server, chargeFraction(server), serve.humanError);
   }
 }
 
@@ -127,37 +133,43 @@ function holdServeBall(server: Player, serveTime: number): void {
   ball.velocityX = 0;
   ball.velocityY = 0;
   ball.velocityZ = 0;
+  ball.spin = 0;
 }
 
-function doServe(power: number): void {
+/** Aim angle from (fromX, fromY) toward the middle of the service box, shifted along x by offsetX. */
+function angleTowardBox(fromX: number, fromY: number, offsetX: number): number {
   const server = requireServer();
-  let aim: number;
-  let error: number;
-  if (server.controls) {
-    aim = held(server.controls.right) - held(server.controls.left);
-    error = serve.humanError;
-  } else {
-    aim = randomPick(serve.botAims);
-    error = serve.botErrorBase + server.aimError * serve.botErrorPerSkill;
-  }
   const boxCenter = (rallyState.serveBox.minX + rallyState.serveBox.maxX) / 2;
-  error *= powerErrorScale(power);
-  const targetX = boxCenter + aim * serve.aimSpread + normalNoise() * error;
-  const targetY =
-    netY +
-    forwardOf(server.team) * (serve.depthMin + Math.random() * serve.depthRandom) +
-    normalNoise() * error;
-  ball.z = serve.height;
-  const velocity = solveShot(
-    ball,
-    targetX,
-    targetY,
-    serve.speed * powerSpeedScale(power),
-    serve.netClearance,
+  const boxMiddleY = netY + (forwardOf(server.team) * serviceDistance) / 2;
+  return radiansToDegrees(
+    Math.atan2(boxCenter + offsetX - fromX, (boxMiddleY - fromY) * forwardOf(server.team)),
   );
-  ball.velocityX = velocity.velocityX;
-  ball.velocityY = velocity.velocityY;
-  ball.velocityZ = velocity.velocityZ + normalNoise() * error * serve.liftNoise;
+}
+
+/** The serve as aimed now: from the ball at contact height along the aim angle. */
+export function servePlan(): ShotPlan {
+  const server = requireServer();
+  const angle = degreesToRadians(rallyState.serveAimAngle);
+  return {
+    from: { ...ball, z: serve.height },
+    team: server.team,
+    aimX: ball.x + Math.sin(angle) * serve.aimLineLength,
+    aimY: ball.y + forwardOf(server.team) * Math.cos(angle) * serve.aimLineLength,
+    trajectory: serve.trajectory,
+  };
+}
+
+function botServe(server: Player): void {
+  rallyState.serveAimAngle = angleTowardBox(ball.x, ball.y, randomPick(serve.botAims));
+  const depth = serve.botDepthMin + Math.random() * serve.botDepthRandom;
+  const error = serve.botErrorBase + server.aimError * serve.botErrorPerSkill;
+  doServe(server, botPower(servePlan(), depth, server.aimError), error);
+}
+
+function doServe(server: Player, power: number, error: number): void {
+  const plan = servePlan();
+  ball.z = serve.height;
+  launchBall(ball, plan, power, error);
   ball.isOut = false;
   server.swingRemaining = swingTime;
   server.swingIsLob = false;

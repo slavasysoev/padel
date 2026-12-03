@@ -17,6 +17,8 @@ export type Ball = {
   velocityX: number;
   velocityY: number;
   velocityZ: number;
+  /** 1 — strong topspin, −1 — strong backspin, relative to the direction of flight. */
+  spin: number;
   /** The ball flew over the wall and is no longer in play. */
   isOut: boolean;
 };
@@ -73,8 +75,9 @@ export type Player = {
 /** replay — the end of a long rally in slow motion, before the point is awarded. */
 export type Phase = 'serve' | 'rally' | 'pointOver' | 'replay' | 'gameOver';
 
-/** What happens when the pause after a rally ends. */
-export type PendingResult = { kind: 'point'; winner: Team } | { kind: 'secondServe' };
+/** What happens when the pause after a rally ends. let — the serve touched the net and landed in: serve again without a fault. */
+export type PendingResult =
+  { kind: 'point'; winner: Team } | { kind: 'secondServe' } | { kind: 'let' };
 
 /** A mark left by a bounce; `life` fades from 1 to 0. */
 export type BounceMark = { x: number; y: number; life: number };

@@ -107,6 +107,11 @@ export default tseslint.config(
     rules: { ...baseRules, ...typeCheckedRules },
   },
   {
+    // Expected values in tests are plain numbers, not named constants.
+    files: ['src/**/*.test.ts'],
+    rules: { '@typescript-eslint/no-magic-numbers': 'off' },
+  },
+  {
     files: ['**/*.ts'],
     ignores: ['src/**/*.ts'],
     extends: [tseslint.configs.recommended],

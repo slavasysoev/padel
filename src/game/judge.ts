@@ -17,7 +17,9 @@ export type Judgement =
   /** The last hitter made an error: a second serve or a lost point. */
   | { kind: 'fault'; reason: string }
   /** The point goes to the last hitter. */
-  | { kind: 'pointForLastHitter'; reason: string };
+  | { kind: 'pointForLastHitter'; reason: string }
+  /** The serve touched the net and landed in the box: serve again. */
+  | { kind: 'let' };
 
 const inPlay: Judgement = { kind: 'inPlay' };
 
@@ -42,6 +44,9 @@ export function judgeBallEvent(event: PhysEvent, ball: Ball, situation: RallySit
     }
     if (situation.isServe && !inServiceBox(ball)) {
       return { kind: 'fault', reason: 'OUT' };
+    }
+    if (situation.isServe && situation.netTouched) {
+      return { kind: 'let' };
     }
     return inPlay;
   }

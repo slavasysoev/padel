@@ -1,7 +1,7 @@
 // Crowd noise on WebAudio: continuous murmur, applause and "ooh" reactions.
 // Everything is synthesized from noise, no audio files.
 import { crowd } from '../config/crowd.js';
-import { lerp } from '../utils/math.js';
+import { linearInterpolation } from '../utils/math.js';
 import { getAudioContext, isGameSoundMuted } from './context.js';
 import { bandpass, loop, pinkNoise, silentGain, whiteNoise } from './synthesis.js';
 
@@ -75,7 +75,7 @@ export function updateCrowd(mood: number, deltaTime: number): void {
   }
   const level = mood + cheer;
   const gain = crowd.volume * level;
-  const frequency = lerp(crowd.voices.frequencyMin, crowd.voices.frequencyMax, Math.min(1, level));
+  const frequency = linearInterpolation(crowd.voices.frequencyMin, crowd.voices.frequencyMax, Math.min(1, level));
   const time = graph.audioContext.currentTime;
   if (Math.abs(gain - lastGain) > crowd.gainEpsilon) {
     graph.level.gain.setTargetAtTime(gain, time, crowd.smooth);
@@ -125,7 +125,7 @@ export function crowdReactToPoint(rallyHits: number): void {
       .connect(
         bandpass(
           audioContext,
-          lerp(applause.frequencyMin, applause.frequencyMax, Math.random()),
+          linearInterpolation(applause.frequencyMin, applause.frequencyMax, Math.random()),
           applause.resonance,
         ),
       )

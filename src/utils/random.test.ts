@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { hashRandom, randomPick, seededRandom } from './random.js';
+
+describe('random', () => {
+  it('seededRandom repeats for the same seed and stays in 0..1', () => {
+    const first = seededRandom(42);
+    const second = seededRandom(42);
+    for (let draw = 0; draw < 100; draw++) {
+      const value = first();
+      expect(value).toBe(second());
+      expect(value).toBeGreaterThan(0);
+      expect(value).toBeLessThan(1);
+    }
+  });
+
+  it('seededRandom differs for different seeds', () => {
+    expect(seededRandom(1)()).not.toBe(seededRandom(2)());
+  });
+
+  it('hashRandom is fixed by its inputs and stays in 0..1', () => {
+    expect(hashRandom(3, 7)).toBe(hashRandom(3, 7));
+    expect(hashRandom(3, 7)).not.toBe(hashRandom(7, 3));
+    for (let index = 0; index < 100; index++) {
+      const value = hashRandom(index, index * 0.37);
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThan(1);
+    }
+  });
+
+  it('randomPick uses the given generator', () => {
+    const items = ['a', 'b', 'c'] as const;
+    expect(randomPick(items, () => 0)).toBe('a');
+    expect(randomPick(items, () => 0.5)).toBe('b');
+    expect(randomPick(items, () => 0.999)).toBe('c');
+  });
+});

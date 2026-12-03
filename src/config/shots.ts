@@ -1,20 +1,28 @@
 // Shot parameters. depth — distance from the net to the landing point.
+// A shot is launched at a fixed angle for its trajectory; hit power (0..1) sets the launch speed
+// from speedAtZero to speedAtFull. Where the ball lands follows from the physics: too weak — net
+// or own half, too strong — the glass on the fly.
 
 const botAimOffset = 0.8;
 
+/** Launch angle above the horizontal, degrees, launch speed range, m/s, and spin (see spinEffect). */
+export type Trajectory = { angle: number; speedAtZero: number; speedAtFull: number; spin: number };
+
 export const serve = {
   height: 0.8,
-  speed: 11.5,
-  netClearance: 0.2,
-  /** Aim offset along x per unit of left/right input. */
-  aimSpread: 1.4,
+  trajectory: { angle: 17, speedAtZero: 9.3, speedAtFull: 19.8, spin: 0 },
+  /** Aim angle from straight ahead, degrees: turns while left/right is held, up to ±aimMaxAngle. */
+  aimTurnSpeed: 120,
+  aimMaxAngle: 90,
+  /** Length of the dashed aim line on the floor, m. */
+  aimLineLength: 5,
   botAims: [-botAimOffset, 0, botAimOffset],
-  depthMin: 4.6,
-  depthRandom: 1.6,
+  /** Depth the bot aims for. */
+  botDepthMin: 4.6,
+  botDepthRandom: 1.6,
   humanError: 0.3,
   botErrorBase: 0.22,
   botErrorPerSkill: 0.15,
-  liftNoise: 0.15,
   /** Ball toss before the serve. */
   tossBase: 0.2,
   tossAmplitude: 0.7,
@@ -23,33 +31,53 @@ export const serve = {
   holdFront: 0.25,
 };
 
-export const drive = { speed: 12.5, speedRandom: 2.5, netClearance: 0.15 };
-export const smashSpec = { minZ: 1.9, speed: 19, netClearance: 0.08 };
-export const lobSpec = { depth: 8.2, depthRandom: 0.4, flightTime: 1.75, netClearance: 1.6 };
+/**
+ * Drive trajectories chosen with down / nothing / up held at the hit.
+ * Speeds are set so that from the back of the court the in-court power is around the middle of the bar.
+ */
+export const drive = {
+  flat: { angle: 10, speedAtZero: 12, speedAtFull: 30.4, spin: 0.5 },
+  normal: { angle: 16, speedAtZero: 9.3, speedAtFull: 25, spin: 0.3 },
+  high: { angle: 24, speedAtZero: 6.1, speedAtFull: 21.6, spin: 0.2 },
+};
+/** A drive or lob hit with the slice key held: backspin; a sliced drive is also slower. */
+export const slice = { spin: -0.7, driveSpeedScale: 0.88 };
+export const smashSpec = {
+  minZ: 1.9,
+  trajectory: { angle: -4, speedAtZero: 12, speedAtFull: 34, spin: 0 },
+};
+/** Smash with the slice key: slower, and the ball dies off the glass. */
+export const bandeja = { angle: 0, speedAtZero: 9, speedAtFull: 24, spin: -0.9 };
+/** Lob with down held: off the hitter's own back glass and over the net. */
+export const contrapared = {
+  trajectory: { angle: 50, speedAtZero: 8.3, speedAtFull: 23.8, spin: 0 },
+  /** Aim point depth from the net: negative — behind the hitter's own back wall. */
+  aimDepth: -15,
+};
+export const lobSpec = { angle: 45, speedAtZero: 6.6, speedAtFull: 18, spin: 0.1 };
 
-/** Effect of hit power (0..1). A weak hit is slower and more accurate; a strong one is faster but less accurate. */
+/** Effect of hit power (0..1) on accuracy. */
 export const powerSpec = {
-  /** Drive and smash speed multiplier at power = 0 and 1. */
-  speedMin: 0.5,
-  speedMax: 1.7,
-  /** Lob depth multiplier at power = 0 and 1. */
-  lobDepthMin: 0.6,
-  lobDepthMax: 1.0,
   /** Added spread at maximum power (fraction). */
   errorMax: 0.6,
-  /** Bot hit power. */
-  botMin: 0.35,
-  botRandom: 0.45,
+  /** Bot power spread per unit of its aimError: the bot misjudges power too. */
+  botNoise: 0.1,
 };
 
-/** How shot error is distributed across the axes. */
-export const shotNoise = { depthMultiplier: 1.2, liftMultiplier: 0.3 };
+/** How shot error is distributed: direction (meters at the aim point), speed (fraction) and lift (m/s). */
+export const shotNoise = { speedMultiplier: 0.04, liftMultiplier: 0.3 };
 
-/** Where the human aims depending on the held directions. */
+/** Where the human aims depending on the held left/right. */
 export const humanAim = {
   sideX: 3.2,
   randomSpread: 3,
-  deep: 8.0,
-  normal: 6.3,
-  short: 3.8,
+  /** Depth of the aim point: it sets only the direction, power and trajectory set the length. */
+  depth: 6,
+};
+
+/** The charge bar hint: power range that lands the ball in the court. */
+export const chargeHint = {
+  /** Assumed contact height for a rally hit, m. */
+  contactHeight: 1,
+  samples: 50,
 };
