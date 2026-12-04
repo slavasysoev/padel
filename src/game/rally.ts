@@ -2,10 +2,11 @@
 import { crowdReactToNet, crowdReactToPoint } from '../audio/crowd.js';
 import { playSound } from '../audio/effects.js';
 import { crowd } from '../config/crowd.js';
-import { bodyHit } from '../config/players.js';
+import { bodyHit, shoutTime } from '../config/players.js';
 import { servesPerPoint, timing } from '../config/rules.js';
 import { SoundName } from '../config/sounds.js';
 import { crowdView } from '../config/venue.js';
+import { randomPick } from '../utils/random.js';
 import { opponentOf } from './geometry.js';
 import { judgeBallEvent } from './judge.js';
 import {
@@ -14,6 +15,7 @@ import {
   distanceToBall,
   matchState,
   rallyState,
+  teamPlayers,
   timeSinceLastHit,
 } from './state.js';
 import {
@@ -22,8 +24,13 @@ import {
   PhysicsEventType,
   type PendingResult,
   type PhysicsEvent,
+  type Player,
   type Team,
 } from './types.js';
+
+/** What a winner of a point or the match shouts, and what a bot shouts calling the ball. */
+export const winnerShout = 'VAMOS!';
+export const callShout = 'MIA!';
 
 /** Resets the rally counters for a new hit by `team`; a serve starts a fresh rally. */
 export function registerHit(team: Team, isServe: boolean): void {
@@ -33,6 +40,12 @@ export function registerHit(team: Team, isServe: boolean): void {
   rallyState.isNetTouched = false;
   rallyState.lastHitTime = matchState.time;
   rallyState.hits = isServe ? 0 : rallyState.hits + 1;
+  rallyState.isBallCalled = false;
+}
+
+export function shout(player: Player, text: string): void {
+  player.shout = text;
+  player.shoutRemaining = shoutTime;
 }
 
 /** Applause and the winner's/loser's jingle. */
@@ -68,6 +81,11 @@ export function endPoint(winner: Team, reason: string): void {
   celebratePoint(winner, rallyState.hits);
   const cheer = crowdView.cheer;
   displayState.cheerRemaining = Math.min(cheer.max, cheer.base + cheer.perHit * rallyState.hits);
+  // Input isn't read while the players celebrate: a held charge would hang over the pause.
+  for (const player of matchState.players) {
+    player.isCharging = false;
+  }
+  shout(randomPick(teamPlayers(winner)), winnerShout);
 }
 
 function fault(team: Team, reason: string): void {

@@ -5,7 +5,8 @@ import { reach, swingContact, swingTime } from '../config/players.js';
 import { courtHalfOf, distanceFrom, distanceToNet, teams } from './geometry.js';
 import { judgeBallEvent, type RallySituation } from './judge.js';
 import { stepBall } from './physics.js';
-import { aimLunge, botOverheadStyle, isOverheadHeight } from './shots.js';
+import { callShout, shout } from './rally.js';
+import { aimSwing, botOverheadStyle, isOverheadHeight } from './shots.js';
 import { ball, matchState, rallyState, teamPlayers, timeSinceLastHit } from './state.js';
 import {
   BotState,
@@ -127,7 +128,19 @@ export function planBots(): void {
     }
     chaser.botState = BotState.Chase;
     chaser.chaseTarget = chooseIntercept(chaser, intercepts);
+    callBall(chaser, players.length);
     windUpSwing(chaser, chaser.chaseTarget);
+  }
+}
+
+/** In doubles a bot setting off to the ball sometimes calls it, once per incoming ball. */
+function callBall(player: Player, teamSize: number): void {
+  if (rallyState.isBallCalled || teamSize < 2) {
+    return;
+  }
+  rallyState.isBallCalled = true;
+  if (Math.random() < botBehavior.callChance) {
+    shout(player, callShout);
   }
 }
 
@@ -141,6 +154,10 @@ function windUpSwing(player: Player, target: Intercept): void {
   }
   player.swingRemaining = swingTime;
   player.swingHasHit = false;
-  player.swingStyle = isOverheadHeight(target.z) ? botOverheadStyle() : SwingStyle.Ground;
-  aimLunge(player, target.x, target.y);
+  if (isOverheadHeight(target.z)) {
+    player.swingStyle = botOverheadStyle();
+  } else {
+    player.swingStyle = target.bounces === 0 ? SwingStyle.Volley : SwingStyle.Ground;
+  }
+  aimSwing(player, target.x, target.y);
 }

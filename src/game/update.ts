@@ -64,6 +64,9 @@ export function update(rawDeltaTime: number): void {
     mark.life -= deltaTime * bounceMarkFadeRate;
   }
   displayState.marks = displayState.marks.filter((mark) => mark.life > 0);
+  for (const player of matchState.players) {
+    player.shoutRemaining = Math.max(0, player.shoutRemaining - deltaTime);
+  }
 
   if (matchState.phase === Phase.Serve) {
     clearRecording();
@@ -131,6 +134,10 @@ function updatePlay(deltaTime: number): void {
 
 function updateGameOver(deltaTime: number): void {
   matchState.gameOverElapsed += deltaTime;
+  // The players cheer and meet at the net.
+  for (const player of matchState.players) {
+    updatePlayer(player, deltaTime);
+  }
   if (matchState.isDemo && matchState.gameOverElapsed > timing.demoRestart) {
     startDemo();
   }

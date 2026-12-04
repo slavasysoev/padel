@@ -47,9 +47,13 @@ export const BotState = {
 } as const;
 export type BotState = (typeof BotState)[keyof typeof BotState];
 
-/** How the swing looks: an underhand serve, an overhead bandeja or a jumping smash, or any other hit. */
+/**
+ * How the swing looks: an underhand serve, an overhead bandeja or a jumping smash, a short volley
+ * before the bounce, or any other hit.
+ */
 export const SwingStyle = {
   Ground: 'ground',
+  Volley: 'volley',
   Serve: 'serve',
   Bandeja: 'bandeja',
   Smash: 'smash',
@@ -75,6 +79,8 @@ export type Player = {
   swingRemaining: number;
   swingIsLob: boolean;
   swingStyle: SwingStyle;
+  /** The swing meets the ball on the side away from the racket arm, across the body. */
+  isBackhand: boolean;
   /** Where the body leans during the swing toward a far ball, m from the feet; 0 — no lunge. */
   lungeX: number;
   lungeY: number;
@@ -88,9 +94,14 @@ export type Player = {
   swingHasHit: boolean;
   walkAnimationElapsed: number;
   isMoving: boolean;
-  /** Current velocity of a human player, m/s: it builds up and dies down over `human.accelerationTime`. */
+  /** Current velocity, m/s; a human's builds up and dies down over `human.accelerationTime`. */
   velocityX: number;
   velocityY: number;
+  /** How long the player has been running across the court without slowing or turning along it, s. */
+  runAcrossElapsed: number;
+  /** What the player shouts, shown above the head while `shoutRemaining` > 0, s. */
+  shout: string;
+  shoutRemaining: number;
   /** Distance to the ball on the previous step — the bot hits when the ball starts moving away. */
   previousDistance: number;
 

@@ -26,7 +26,14 @@ import { playSound } from '../audio/effects.js';
 import { aimAxes, type Controls } from '../input/controls.js';
 import { held } from '../input/keyboard.js';
 import { degreesToRadians } from '../utils/math.js';
-import { courtHalfOf, distanceFrom, distanceToNet, forwardOf, yFromBaseline } from './geometry.js';
+import {
+  courtHalfOf,
+  distanceFrom,
+  distanceToNet,
+  forwardOf,
+  handSignOf,
+  yFromBaseline,
+} from './geometry.js';
 import { stepBall } from './physics.js';
 import { botPower, launchBall, type ShotPlan } from './power.js';
 import { registerHit } from './rally.js';
@@ -149,18 +156,18 @@ function strike(
   error: number,
   power: number,
 ): void {
-  aimLunge(player, ball.x, ball.y);
+  const style = swingStyleOf(plan.trajectory, rallyState.bounces === 0);
+  aimSwing(player, ball.x, ball.y);
   launchBall(ball, plan, power, error);
   registerHit(player.team, false);
   player.swingHasHit = true;
-  const style = swingStyleOf(plan.trajectory);
   if (player.swingRemaining <= 0) {
     // A bot that had no time to wind up: the swing shows from the contact on.
     player.swingRemaining = swingTime * (1 - swingContact);
     player.swingIsLob = isLob;
     player.swingStyle = style;
-  } else if (isOverheadStyle(style) !== isOverheadStyle(player.swingStyle)) {
-    // The swing began expecting the ball at another height.
+  } else if (!(isOverheadStyle(style) && isOverheadStyle(player.swingStyle))) {
+    // The swing began expecting the ball at another height or on the other side of the bounce.
     player.swingStyle = style;
   }
   displayState.impacts.push({
@@ -169,14 +176,18 @@ function strike(
     y: ball.y,
     z: ball.z,
   });
-  playSound(style === SwingStyle.Ground ? SoundName.Hit : SoundName.Smash);
+  playSound(isOverheadStyle(style) ? SoundName.Smash : SoundName.Hit);
 }
 
-export function swingStyleOf(trajectory: Trajectory): SwingStyle {
+/** The swing for a shot along `trajectory`; a drive or a lob before the bounce is a volley. */
+export function swingStyleOf(trajectory: Trajectory, isVolley: boolean): SwingStyle {
   if (trajectory === smashSpec.trajectory) {
     return SwingStyle.Smash;
   }
-  return trajectory === bandeja ? SwingStyle.Bandeja : SwingStyle.Ground;
+  if (trajectory === bandeja) {
+    return SwingStyle.Bandeja;
+  }
+  return isVolley ? SwingStyle.Volley : SwingStyle.Ground;
 }
 
 export function isOverheadStyle(style: SwingStyle): boolean {
@@ -193,10 +204,14 @@ export function botOverheadStyle(): SwingStyle {
   return Math.random() < botBehavior.bandejaChance ? SwingStyle.Bandeja : SwingStyle.Smash;
 }
 
-/** Leans the swing toward a ball at (x, y) when it is too far for a comfortable hit. */
-export function aimLunge(player: Player, x: number, y: number): void {
+/**
+ * Aims the swing at a ball at (x, y): a backhand if it is on the side away from the racket arm,
+ * and a lunge toward it when it is too far for a comfortable hit.
+ */
+export function aimSwing(player: Player, x: number, y: number): void {
   const deltaX = x - player.x;
   const deltaY = y - player.y;
+  player.isBackhand = deltaX * handSignOf(player) < 0;
   const distance = Math.hypot(deltaX, deltaY);
   if (distance < lunge.minDistance) {
     player.lungeX = 0;

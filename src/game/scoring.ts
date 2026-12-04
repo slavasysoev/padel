@@ -3,9 +3,9 @@ import { crowd } from '../config/crowd.js';
 import { bannerDuration } from '../config/render.js';
 import { minGameLead, pointsToWinGame, setLengths } from '../config/rules.js';
 import { opponentOf } from './geometry.js';
-import { celebratePoint } from './rally.js';
+import { celebratePoint, shout, winnerShout } from './rally.js';
 import { setupServe } from './serve.js';
-import { displayState, matchState, menuState } from './state.js';
+import { displayState, matchState, menuState, teamPlayers } from './state.js';
 import { Phase, type Team } from './types.js';
 
 /** Ends the pause after a rally: awards the point or gives a second serve. */
@@ -43,6 +43,9 @@ function finishMatch(winner: Team): void {
   matchState.winner = winner;
   matchState.gameOverElapsed = 0;
   celebratePoint(winner, crowd.applause.maxHits);
+  for (const player of teamPlayers(winner)) {
+    shout(player, winnerShout);
+  }
   // Cheer until leaving to the menu.
   displayState.cheerRemaining = Infinity;
 }

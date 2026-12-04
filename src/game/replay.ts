@@ -9,8 +9,12 @@ type PlayerFrame = Pick<
   | 'y'
   | 'walkAnimationElapsed'
   | 'isMoving'
+  | 'velocityX'
+  | 'velocityY'
+  | 'runAcrossElapsed'
   | 'swingRemaining'
   | 'swingStyle'
+  | 'isBackhand'
   | 'lungeX'
   | 'lungeY'
 >;
@@ -42,8 +46,12 @@ export function recordFrame(deltaTime: number): void {
       y: player.y,
       walkAnimationElapsed: player.walkAnimationElapsed,
       isMoving: player.isMoving,
+      velocityX: player.velocityX,
+      velocityY: player.velocityY,
+      runAcrossElapsed: player.runAcrossElapsed,
       swingRemaining: player.swingRemaining,
       swingStyle: player.swingStyle,
+      isBackhand: player.isBackhand,
       lungeX: player.lungeX,
       lungeY: player.lungeY,
     })),

@@ -19,17 +19,22 @@ export const camera = {
 
 /** Player sprites are scaled by depth, within these limits (rounded to steps of 0.1). */
 export const playerScale = { min: 0.7, max: 1, boost: 1.05 };
-export const walkAnimationFps = 10;
+/** Frames a second of the walk cycle. */
+export const walkAnimationFps = 14;
+/** A ball this far behind a player, m, turns them to the back glass to follow it. */
+export const turnToGlassDistance = 0.5;
 
 /**
- * Hops of the body: the smash jump, over the swing, and the split step, a hop as the opponent hits.
- * Height at the top, sprite units at scale 1; the split step's duration, s. Squash and stretch of
- * the body, shares of its height: squashed at the takeoff and the landing, within `squashWindow`
- * of the hop from either end; stretched in between.
+ * Hops of the body: the smash jump, over the swing; the split step, a hop as the opponent hits;
+ * and the winners' jumps of joy, one after another. Height at the top, sprite units at scale 1;
+ * the duration of one hop, s. Squash and stretch of the body, shares of its height: squashed at
+ * the takeoff and the landing, within `squashWindow` of the hop from either end; stretched in
+ * between.
  */
 export const hops = {
   smash: { height: 9, squash: 0.18, stretch: 0.15 },
   splitStep: { duration: 0.2, height: 3, squash: 0.1, stretch: 0.06 },
+  cheer: { duration: 0.35, height: 5, squash: 0.12, stretch: 0.08 },
   squashWindow: 0.15,
 };
 

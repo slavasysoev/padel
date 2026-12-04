@@ -1,5 +1,6 @@
 import { defaultDifficultyIndex } from '../config/bots.js';
 import { centerX, netY } from '../config/court.js';
+import { timing } from '../config/rules.js';
 import type { Point } from '../utils/geometry.js';
 import { distanceFrom } from './geometry.js';
 import {
@@ -70,6 +71,8 @@ export const rallyState = {
   hits: 0,
   /** The team that will return the ball (its bot should run to the ball). */
   teamIsReturning: [false, false] as [boolean, boolean],
+  /** A bot has already decided whether to call the ball since the last hit. */
+  isBallCalled: false,
 
   server: null as Player | null,
   serveElapsed: 0,
@@ -116,4 +119,19 @@ export function distanceToBall(player: Player): number {
 
 export function timeSinceLastHit(): number {
   return matchState.time - rallyState.lastHitTime;
+}
+
+/** Who won the point or the match, and how long ago, s. */
+export type Celebration = { winner: Team; elapsed: number };
+
+/** The pause after a won point, or the end of the match. */
+export function celebrationOf(): Celebration | null {
+  const pending = matchState.pendingResult;
+  if (matchState.phase === Phase.PointOver && pending?.kind === 'point') {
+    return { winner: pending.winner, elapsed: timing.pointPause - matchState.pointPauseRemaining };
+  }
+  if (matchState.phase === Phase.GameOver) {
+    return { winner: matchState.winner, elapsed: matchState.gameOverElapsed };
+  }
+  return null;
 }

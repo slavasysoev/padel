@@ -3,7 +3,7 @@ import { drawBitmap } from './primitives.js';
 
 // 5x7 pixel font: Cyrillic, digits, signs and some Latin letters.
 const glyphWidth = 5;
-// Glyphs are 7 rows high.
+export const glyphHeight = 7;
 const advance = glyphWidth + 1;
 
 const fontSource: Record<string, string> = {

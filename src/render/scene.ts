@@ -1,7 +1,7 @@
 import { cameraPan } from '../config/camera.js';
 import { backWallHeight, courtLength, courtWidth, netHeight, netY } from '../config/court.js';
 import { playerPalettes } from '../config/palettes.js';
-import { swingTime } from '../config/players.js';
+import { celebration, runAcross, swingTime } from '../config/players.js';
 import {
   ballShadowHighZ,
   bigBallDepthScale,
@@ -10,17 +10,25 @@ import {
   hops,
   playerScale,
   type ShadowCaster,
+  turnToGlassDistance,
   walkAnimationFps,
 } from '../config/render.js';
 import {
   characterHeight,
   characterSprite,
+  Facing,
+  FreeArm,
+  isSideOn,
+  Mood,
+  walkCycle,
   spriteGrid,
   Stance,
+  Stride,
   SwingPose,
+  type CharacterPose,
 } from '../gfx/characterSprites.js';
 import { contextOf, createCanvas, drawingContext, renderOffscreen } from '../gfx/canvas.js';
-import { Align, drawText } from '../gfx/font.js';
+import { Align, drawText, glyphHeight, textWidth } from '../gfx/font.js';
 import {
   drawBitmap,
   drawFoliage,
@@ -41,10 +49,19 @@ import { ballSprites, markerSprite } from '../gfx/sprites.js';
 import { chargeHint, serve } from '../config/shots.js';
 import { chargeFraction } from '../game/charge.js';
 import { chargeHintRange } from '../game/chargeHint.js';
-import { handSignOf } from '../game/geometry.js';
+import { courtHalfOf, distanceFrom, distanceToNet, forwardOf } from '../game/geometry.js';
+import { partnerOf } from '../game/players.js';
 import { servePlan } from '../game/serve.js';
 import { isOverheadStyle } from '../game/shots.js';
-import { ball, displayState, matchState, rallyState, timeSinceLastHit } from '../game/state.js';
+import {
+  ball,
+  type Celebration,
+  celebrationOf,
+  displayState,
+  matchState,
+  rallyState,
+  timeSinceLastHit,
+} from '../game/state.js';
 import { GameMode, Phase, SwingStyle, type Player } from '../game/types.js';
 import type { Point } from '../utils/geometry.js';
 import { blinkFrame } from '../utils/math.js';
@@ -56,11 +73,15 @@ const landingBlinkFps = 8;
 /** Swing progress at which the racket comes forward, and the follow-through starts. */
 const frontPhase = 0.3;
 const followPhase = 0.7;
-const walkFrames = 4;
 const scaleStep = 10;
-/** Gaps above the head: the human marker, the player number, the charge bar. */
+/** Gaps above the head: the human marker, the player number, the charge bar, the shout bubble. */
 const markerGap = 7;
 const playerNumberGap = 10;
+const shoutBubble = { gap: 3, padding: 2 };
+/** Players this close to the net after the match have come to tap rackets, m. */
+const atNetDistance = 0.6;
+/** Partners this much farther apart than the high-five distance still reach each other, m. */
+const highFiveSlack = 0.15;
 const chargeBarGap = 6;
 const chargeBarWidth = 16;
 const chargeBarFrameHeight = 4;
@@ -170,12 +191,33 @@ export function drawForeground(): void {
   drawLayer(foregroundLayer);
 }
 
+type BodyPose = Pick<CharacterPose, 'swing' | 'stance' | 'freeArm' | 'mood'>;
+type SwingAndStance = Pick<CharacterPose, 'swing' | 'stance'>;
+
+/** The whole body: celebrating after a point, or playing — the face open while shouting. */
+function bodyPoseOf(
+  player: Player,
+  afterPoint: Celebration | null,
+  facing: Facing,
+  isTurned: boolean,
+): BodyPose {
+  if (afterPoint) {
+    return celebrationPoseOf(player, afterPoint, facing);
+  }
+  return {
+    ...swingPoseOf(player, player.isBackhand !== isTurned),
+    freeArm: FreeArm.Hang,
+    mood: player.shoutRemaining > 0 ? Mood.Shout : Mood.Neutral,
+  };
+}
+
 /**
  * Racket and legs for the swing. The serve by the padel rules: knees bent and the racket low
  * behind while charging and while the dropped ball falls; on its bounce a step in and an
- * underhand swing. A bandeja and a smash are hit overhead.
+ * underhand swing. A bandeja and a smash are hit overhead, a volley with a short punch.
+ * Between the swings the racket is held up, ready.
  */
-function bodyPoseOf(player: Player): { swing: SwingPose; stance: Stance } {
+function swingPoseOf(player: Player, isBackhand: boolean): SwingAndStance {
   if (player === rallyState.server && matchState.phase === Phase.Serve) {
     const release = rallyState.serveRelease;
     if (release && release.elapsed >= serve.dropTime) {
@@ -187,7 +229,14 @@ function bodyPoseOf(player: Player): { swing: SwingPose; stance: Stance } {
     return { swing: SwingPose.Rest, stance: Stance.Stand };
   }
   if (player.swingRemaining <= 0) {
-    return { swing: SwingPose.Rest, stance: isReady(player) ? Stance.Crouch : Stance.Stand };
+    const isPlaying = matchState.phase === Phase.Rally || matchState.phase === Phase.Serve;
+    if (player.isMoving) {
+      return { swing: SwingPose.Carry, stance: Stance.Stand };
+    }
+    // Standing still during play: knees bent, ready for the ball.
+    return isPlaying
+      ? { swing: SwingPose.Carry, stance: Stance.Crouch }
+      : { swing: SwingPose.Rest, stance: Stance.Stand };
   }
   const progress = swingProgressOf(player);
   const style = player.swingStyle;
@@ -206,19 +255,128 @@ function bodyPoseOf(player: Player): { swing: SwingPose; stance: Stance } {
     }
     return { swing: progress < followPhase ? SwingPose.OverHit : SwingPose.Follow, stance };
   }
+  if (style === SwingStyle.Volley) {
+    // A short punch with knees bent: no big backswing, no follow-through.
+    if (progress < frontPhase) {
+      const swing = isBackhand ? SwingPose.BackhandVolleyBack : SwingPose.VolleyBack;
+      return { swing, stance: Stance.Crouch };
+    }
+    const swing = isBackhand ? SwingPose.BackhandVolleyHit : SwingPose.VolleyHit;
+    return { swing, stance: Stance.Crouch };
+  }
   if (progress < frontPhase) {
-    return { swing: SwingPose.Back, stance: Stance.Stand };
+    return { swing: isBackhand ? SwingPose.BackhandBack : SwingPose.Back, stance: Stance.Stand };
   }
   const hasLunge = player.lungeX !== 0 || player.lungeY !== 0;
-  return {
-    swing: progress < followPhase ? SwingPose.Hit : SwingPose.Follow,
-    stance: hasLunge ? Stance.Lunge : Stance.Stand,
-  };
+  let swing: SwingPose = isBackhand ? SwingPose.BackhandFollow : SwingPose.Follow;
+  if (progress < followPhase) {
+    swing = isBackhand ? SwingPose.BackhandHit : SwingPose.Hit;
+  }
+  return { swing, stance: hasLunge ? Stance.Lunge : Stance.Stand };
 }
 
-/** Standing still during play: knees bent, ready for the ball. */
-function isReady(player: Player): boolean {
-  return (matchState.phase === Phase.Rally || matchState.phase === Phase.Serve) && !player.isMoving;
+/**
+ * After a point the winners cheer with both arms up, then high-five their partner with the arm
+ * toward them; the losers hang their heads and rackets. After the match everyone walks to the
+ * net and taps rackets with the opponent across it.
+ */
+function celebrationPoseOf(player: Player, afterPoint: Celebration, facing: Facing): BodyPose {
+  const isWinner = player.team === afterPoint.winner;
+  let mood: Mood = isWinner ? Mood.Happy : Mood.Sad;
+  if (player.shoutRemaining > 0) {
+    mood = Mood.Shout;
+  }
+  const pose = (swing: SwingPose, freeArm: FreeArm = FreeArm.Hang): BodyPose => ({
+    swing,
+    stance: Stance.Stand,
+    freeArm,
+    mood,
+  });
+  if (afterPoint.elapsed < celebration.cheerTime) {
+    return isWinner ? pose(SwingPose.Raise, FreeArm.Up) : pose(SwingPose.Droop);
+  }
+  if (matchState.phase === Phase.GameOver) {
+    if (distanceToNet(player.y) < atNetDistance) {
+      return pose(SwingPose.Raise);
+    }
+    return pose(isWinner ? SwingPose.Carry : SwingPose.Droop);
+  }
+  if (!isWinner) {
+    return pose(SwingPose.Droop);
+  }
+  const partner = highFivePartnerOf(player, afterPoint);
+  if (!partner) {
+    return pose(SwingPose.Carry);
+  }
+  // Side-on the free arm goes up toward the partner in front.
+  if (isSideOn(facing)) {
+    return pose(SwingPose.Carry, FreeArm.Up);
+  }
+  // Screen x grows with the court's x.
+  const isPartnerOnRacketSide = Math.sign(partner.x - player.x) === handOf(facing);
+  return isPartnerOnRacketSide ? pose(SwingPose.Raise) : pose(SwingPose.Carry, FreeArm.Up);
+}
+
+/** The partner the player high-fives after a won point, once they have come together. */
+function highFivePartnerOf(player: Player, afterPoint: Celebration): Player | null {
+  const partner = partnerOf(player);
+  if (
+    !partner ||
+    player.team !== afterPoint.winner ||
+    matchState.phase === Phase.GameOver ||
+    afterPoint.elapsed < celebration.cheerTime ||
+    distanceFrom(player, partner.x, partner.y) > celebration.highFiveDistance + highFiveSlack
+  ) {
+    return null;
+  }
+  return partner;
+}
+
+/**
+ * Which way the player looks. In play, toward the net, or back to the glass for a ball behind
+ * them; side-on when running across the court. After a point the way they walk, and to the
+ * partner for a high-five.
+ */
+function facingOf(player: Player, afterPoint: Celebration | null, isTurned: boolean): Facing {
+  if (afterPoint) {
+    if (player.isMoving) {
+      return facingAlong(player.velocityX, player.velocityY);
+    }
+    const partner = highFivePartnerOf(player, afterPoint);
+    if (partner) {
+      return facingAlong(partner.x - player.x, partner.y - player.y);
+    }
+  } else if (
+    player.isMoving &&
+    player.swingRemaining <= 0 &&
+    player.runAcrossElapsed >= runAcross.turnDelay
+  ) {
+    return player.velocityX > 0 ? Facing.Right : Facing.Left;
+  }
+  return (player.team === 1) !== isTurned ? Facing.Front : Facing.Back;
+}
+
+/** Side-on for a direction mostly across the court; otherwise toward or away from the camera. */
+function facingAlong(deltaX: number, deltaY: number): Facing {
+  if (Math.abs(deltaX) >= Math.abs(deltaY)) {
+    return deltaX > 0 ? Facing.Right : Facing.Left;
+  }
+  // The camera looks along −y.
+  return deltaY > 0 ? Facing.Front : Facing.Back;
+}
+
+/** The player turns to the back glass to follow a ball that got behind them. */
+function isTurnedToGlass(player: Player): boolean {
+  return (
+    matchState.phase === Phase.Rally &&
+    courtHalfOf(ball.y) === player.team &&
+    (ball.y - player.y) * forwardOf(player.team) < -turnToGlassDistance
+  );
+}
+
+/** Screen side of the racket arm: the right hand is on the left when facing the camera. */
+function handOf(facing: Facing): number {
+  return facing === Facing.Front ? -1 : 1;
 }
 
 function swingProgressOf(player: Player): number {
@@ -228,10 +386,18 @@ function swingProgressOf(player: Player): number {
 type Hop = { progress: number; shape: { height: number; squash: number; stretch: number } };
 
 /**
- * The player's hop off the floor, if any: the smash jump, an arc over the swing, or the split
- * step, a hop as the opponent hits. Progress runs 0..1 from takeoff to landing.
+ * The player's hop off the floor, if any: the smash jump, an arc over the swing, the split
+ * step, a hop as the opponent hits, or the winners' jumps of joy. Progress runs 0..1 from takeoff
+ * to landing.
  */
-function hopOf(player: Player): Hop | null {
+function hopOf(player: Player, afterPoint: Celebration | null): Hop | null {
+  if (afterPoint) {
+    const { cheer } = hops;
+    if (player.team !== afterPoint.winner || afterPoint.elapsed >= celebration.cheerTime) {
+      return null;
+    }
+    return { progress: (afterPoint.elapsed % cheer.duration) / cheer.duration, shape: cheer };
+  }
   if (player.swingRemaining > 0) {
     return player.swingStyle === SwingStyle.Smash
       ? { progress: swingProgressOf(player), shape: hops.smash }
@@ -271,9 +437,10 @@ function bodyStretchOf(hop: Hop | null): number {
   return 1 + shape.stretch * Math.abs(Math.cos(progress * Math.PI));
 }
 
-/** Where the player is drawn: a ground stroke at a far ball leans the body toward it. */
+/** Where the player is drawn: a ground stroke or a volley at a far ball leans the body toward it. */
 function bodyPositionOf(player: Player): { x: number; y: number } {
-  if (player.swingRemaining <= 0 || player.swingStyle !== SwingStyle.Ground) {
+  const style = player.swingStyle;
+  if (player.swingRemaining <= 0 || (style !== SwingStyle.Ground && style !== SwingStyle.Volley)) {
     return player;
   }
   const lean = Math.sin(swingProgressOf(player) * Math.PI);
@@ -292,9 +459,9 @@ export type Figure = {
   stretchY: number;
 };
 
-/** Frame of the walk cycle, 0..3, while the player moves. */
+/** Frame of the walk cycle while the player moves. */
 export function walkFrameOf(player: Player): number {
-  return Math.floor(player.walkAnimationElapsed * walkAnimationFps) % walkFrames;
+  return Math.floor(player.walkAnimationElapsed * walkAnimationFps) % walkCycle.frames;
 }
 
 /** Computed once a frame: both the shadows and the player are drawn from it. */
@@ -303,14 +470,20 @@ export function figureOf(player: Player): Figure {
   const [screenX, screenY] = projectToScreen(position.x, position.y, 0);
   const depth = limitedDepthScale(player.y, playerScale);
   const scale = Math.round(depth * scaleStep) / scaleStep;
+  const afterPoint = celebrationOf();
+  const isTurned = isTurnedToGlass(player);
+  const facing = facingOf(player, afterPoint, isTurned);
+  // Facing the net across the court the player shuffles sideways; otherwise runs.
+  const isShuffle = !isSideOn(facing) && Math.abs(player.velocityX) >= Math.abs(player.velocityY);
   const sprite = characterSprite(playerPalettes[player.team][player.indexInTeam], {
     scale,
-    legPhase: player.isMoving ? walkFrameOf(player) : 0,
-    ...bodyPoseOf(player),
-    facesCamera: player.team === 1,
-    hand: handSignOf(player),
+    walkFrame: player.isMoving ? walkFrameOf(player) : null,
+    stride: isShuffle ? Stride.Shuffle : Stride.Run,
+    ...bodyPoseOf(player, afterPoint, facing, isTurned),
+    facing,
+    hand: handOf(facing),
   });
-  const hop = hopOf(player);
+  const hop = hopOf(player, afterPoint);
   return {
     sprite,
     footX: Math.round(screenX),
@@ -424,6 +597,24 @@ export function drawPlayer(player: Player, figure: Figure): void {
   if (player.isCharging) {
     drawChargeBar(player, footX, top);
   }
+  if (player.shoutRemaining > 0) {
+    const markerHeight = player.humanNumber > 0 ? markerGap + playerNumberGap : 0;
+    drawShoutBubble(player.shout, footX, top - markerHeight);
+  }
+}
+
+/** A speech bubble, outlined, with a 1 pixel wide tail down to (tailX, bottom). */
+function drawShoutBubble(text: string, tailX: number, bottom: number): void {
+  const { gap, padding } = shoutBubble;
+  const width = textWidth(text) + 2 * padding;
+  const height = glyphHeight + 2 * padding;
+  const x = Math.round(tailX - width / 2);
+  const y = bottom - gap - height;
+  drawRectangle(x - 1, y - 1, width + 2, height + 2, colors.outline);
+  drawRectangle(x, y, width, height, colors.white);
+  drawRectangle(tailX - 1, y + height, 1 + 2, gap - 1, colors.outline);
+  drawRectangle(tailX, y + height, 1, gap - 2, colors.white);
+  drawText(text, tailX, y + padding, colors.outline, 1, Align.Center, false);
 }
 
 function drawChargeBar(player: Player, footX: number, top: number): void {

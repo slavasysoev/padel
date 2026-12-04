@@ -3,6 +3,7 @@
 import { courtLength, courtWidth } from '../config/court.js';
 import { bigBallDepthScale, colors, effects, type Burst } from '../config/render.js';
 import { drawingContext } from '../gfx/canvas.js';
+import { footDownFrames } from '../gfx/characterSprites.js';
 import { drawLine, drawRectangle } from '../gfx/primitives.js';
 import { depthScale, projectToScreen } from '../gfx/projection.js';
 import { ballSprites } from '../gfx/sprites.js';
@@ -23,8 +24,6 @@ type Particle = WorldPoint & {
   color: string;
 };
 
-/** Walk animation frames where a foot comes down. */
-const footDownFrames = [0, 2];
 /** How much a particle's speed, rise and lifetime may fall short of the burst's, as a share. */
 const spread = { speed: 0.5, rise: 0.5, lifetime: 0.3 };
 

@@ -1,13 +1,21 @@
 import { botBehavior, type Difficulty } from '../config/bots.js';
 import { centerX, courtLength, courtWidth, netY } from '../config/court.js';
-import { human, netMargin, positions, swingTime, wallMargin } from '../config/players.js';
+import {
+  celebration,
+  human,
+  netMargin,
+  positions,
+  runAcross,
+  swingTime,
+  wallMargin,
+} from '../config/players.js';
 import { aimAxes, type Controls } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
 import { clamp } from '../utils/math.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
-import { forwardOf, handSignOf, yFromNet } from './geometry.js';
-import { aimLunge, chargingRallyPlan, swingStyleOf } from './shots.js';
-import { ball, matchState } from './state.js';
+import { forwardOf, handSignOf, opponentOf, yFromNet } from './geometry.js';
+import { aimSwing, chargingRallyPlan, swingStyleOf } from './shots.js';
+import { ball, celebrationOf, matchState, teamPlayers } from './state.js';
 import { BotState, Phase, SwingStyle, type Intercept, type Player, type Team } from './types.js';
 
 /** Velocity of a step, m/s. */
@@ -34,6 +42,7 @@ export function makePlayer(
     swingRemaining: 0,
     swingIsLob: false,
     swingStyle: SwingStyle.Ground,
+    isBackhand: false,
     lungeX: 0,
     lungeY: 0,
     power: 0.5,
@@ -45,6 +54,9 @@ export function makePlayer(
     isMoving: false,
     velocityX: 0,
     velocityY: 0,
+    runAcrossElapsed: 0,
+    shout: '',
+    shoutRemaining: 0,
     previousDistance: Infinity,
     // A human runs on their own only to the ball after pressing hit, at their usual sideways speed.
     speed: controls ? human.speedX : difficulty.speed,
@@ -63,6 +75,7 @@ export function resetForPoint(player: Player): void {
   player.isMoving = false;
   player.velocityX = 0;
   player.velocityY = 0;
+  player.runAcrossElapsed = 0;
   player.previousDistance = Infinity;
   player.botState = BotState.Home;
   player.chaseTarget = null;
@@ -71,8 +84,11 @@ export function resetForPoint(player: Player): void {
 export function updatePlayer(player: Player, deltaTime: number): void {
   player.swingRemaining = Math.max(0, player.swingRemaining - deltaTime);
   const canMove = matchState.phase !== Phase.Serve;
+  const afterPoint = celebrationOf();
   let move: Move | null = null;
-  if (player.controls) {
+  if (afterPoint) {
+    move = celebrationMove(player, afterPoint.winner, afterPoint.elapsed, deltaTime);
+  } else if (player.controls) {
     move = humanInput(player, player.controls, canMove, deltaTime);
   } else if (canMove) {
     move = botMove(player, deltaTime);
@@ -86,7 +102,68 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   } else {
     player.isMoving = false;
   }
+  player.velocityX = move?.velocityX ?? 0;
+  player.velocityY = move?.velocityY ?? 0;
+  const isRunningAcross =
+    move !== null &&
+    Math.abs(move.velocityX) >= Math.max(Math.abs(move.velocityY), runAcross.minSpeed);
+  player.runAcrossElapsed = isRunningAcross ? player.runAcrossElapsed + deltaTime : 0;
   clampToHalf(player);
+}
+
+/**
+ * After a point the winners cheer in place, then walk to their partner to high-five; the losers
+ * stand still. After the match, once the winners have cheered, everyone walks to the net to meet
+ * the opponent across it.
+ */
+function celebrationMove(
+  player: Player,
+  winner: Team,
+  elapsed: number,
+  deltaTime: number,
+): Move | null {
+  if (elapsed < celebration.cheerTime) {
+    return null;
+  }
+  if (matchState.phase === Phase.GameOver) {
+    const opponent = netOpponentOf(player);
+    const meetX = (player.x + opponent.x) / 2;
+    return moveTo(
+      player,
+      meetX,
+      yFromNet(player.team, netMargin),
+      deltaTime,
+      celebration.walkSpeed,
+    );
+  }
+  const partner = partnerOf(player);
+  if (player.team !== winner || !partner) {
+    return null;
+  }
+  // Each stops half the high-five distance from the middle between them.
+  const deltaX = partner.x - player.x;
+  const deltaY = partner.y - player.y;
+  const distance = Math.hypot(deltaX, deltaY) || 1;
+  const fromMiddle = (distance - celebration.highFiveDistance) / 2;
+  return moveTo(
+    player,
+    player.x + (deltaX / distance) * fromMiddle,
+    player.y + (deltaY / distance) * fromMiddle,
+    deltaTime,
+    celebration.walkSpeed,
+  );
+}
+
+export function partnerOf(player: Player): Player | undefined {
+  return teamPlayers(player.team).find((other) => other !== player);
+}
+
+/** The opponent met at the net after the match: the pairs are matched from low x to high x. */
+export function netOpponentOf(player: Player): Player {
+  const byX = (first: Player, second: Player): number => first.x - second.x;
+  const own = teamPlayers(player.team).sort(byX);
+  const opponents = teamPlayers(opponentOf(player.team)).sort(byX);
+  return opponents[Math.min(own.indexOf(player), opponents.length - 1)];
 }
 
 function humanInput(
@@ -96,8 +173,6 @@ function humanInput(
   deltaTime: number,
 ): Move | null {
   if (!canMove) {
-    player.velocityX = 0;
-    player.velocityY = 0;
     return null;
   }
   if (!player.isCharging && player.swingRemaining <= 0 && tapped(controls.hitOrLob)) {
@@ -113,16 +188,13 @@ function humanInput(
     player.swingIsLob = player.chargeIsLob;
     // Corrected at the hit, when the real contact point is known.
     const plan = chargingRallyPlan(player, controls);
-    player.swingStyle = swingStyleOf(plan.trajectory);
-    aimLunge(player, plan.from.x, plan.from.y);
+    player.swingStyle = swingStyleOf(plan.trajectory, false);
+    aimSwing(player, plan.from.x, plan.from.y);
     player.swingHasHit = false;
   }
   // From pressing hit until the contact the arrows only aim the shot: the player runs to the ball on their own.
   if (player.isCharging || (player.swingRemaining > 0 && !player.swingHasHit)) {
-    const move = player.chaseTarget ? moveToChaseSpot(player, player.chaseTarget, deltaTime) : null;
-    player.velocityX = move?.velocityX ?? 0;
-    player.velocityY = move?.velocityY ?? 0;
-    return move;
+    return player.chaseTarget ? moveToChaseSpot(player, player.chaseTarget, deltaTime) : null;
   }
   const aim = aimAxes(controls);
   const length = Math.hypot(aim.x, aim.y) || 1;
@@ -165,17 +237,28 @@ function botMove(player: Player, deltaTime: number): Move | null {
   );
 }
 
-/** Runs to the side of the ball (on the hitting-arm side) and slightly behind it. */
+/**
+ * Runs to the side of the ball and slightly behind it: on the hitting-arm side, unless the
+ * player is already on the other side and takes it on the backhand instead of running around it.
+ */
 function moveToChaseSpot(player: Player, target: Intercept, deltaTime: number): Move | null {
+  const isOnBackhandSide = (player.x - target.x) * handSignOf(player) > 0;
+  const side = isOnBackhandSide ? 1 : -1;
   return moveTo(
     player,
-    target.x - handSignOf(player) * botBehavior.chaseSide,
+    target.x + side * handSignOf(player) * botBehavior.chaseSide,
     target.y - forwardOf(player.team) * botBehavior.chaseBehind,
     deltaTime,
   );
 }
 
-function moveTo(player: Player, targetX: number, targetY: number, deltaTime: number): Move | null {
+function moveTo(
+  player: Player,
+  targetX: number,
+  targetY: number,
+  deltaTime: number,
+  maxSpeed = player.speed,
+): Move | null {
   const deltaX = targetX - player.x;
   const deltaY = targetY - player.y;
   const distance = Math.hypot(deltaX, deltaY);
@@ -183,7 +266,7 @@ function moveTo(player: Player, targetX: number, targetY: number, deltaTime: num
     return null;
   }
   // Don't overshoot the target in one step.
-  const speed = Math.min(player.speed, distance / deltaTime);
+  const speed = Math.min(maxSpeed, distance / deltaTime);
   return { velocityX: (deltaX / distance) * speed, velocityY: (deltaY / distance) * speed };
 }
 

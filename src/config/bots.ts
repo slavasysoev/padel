@@ -38,7 +38,10 @@ export const botBehavior = {
   /** How far the bot shifts after the ball while standing in position. */
   followBall: 0.3,
   arriveTolerance: 0.08,
-  /** The bot stands to the side of the ball (on the hitting-arm side) and slightly behind. */
+  /**
+   * The bot stands to the side of the ball and slightly behind: on the hitting-arm side, or on
+   * the other one for a backhand if it is already there.
+   */
   chaseSide: 0.4,
   chaseBehind: 0.25,
 
@@ -60,6 +63,8 @@ export const botBehavior = {
   dropDepth: 3.2,
   depthMin: 5,
   depthRandom: 3.2,
+  /** Chance that a bot running to the ball in doubles calls it to its partner. */
+  callChance: 0.4,
 };
 
 /** Bot error multipliers: by position, ball speed, volleys and rally length. */

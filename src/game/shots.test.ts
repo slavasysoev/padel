@@ -3,11 +3,11 @@ import { difficulties } from '../config/bots.js';
 import { lunge, sweetSpot } from '../config/players.js';
 import { bandeja, drive, lobSpec, smashSpec } from '../config/shots.js';
 import { makePlayer } from './players.js';
-import { aimLunge, swingStyleOf } from './shots.js';
-import { SwingStyle, type Player } from './types.js';
+import { aimSwing, swingStyleOf } from './shots.js';
+import { SwingStyle, type Player, type Team } from './types.js';
 
-function playerAt(x: number, y: number): Player {
-  const player = makePlayer(0, 0, null, 0, difficulties[0]);
+function playerAt(x: number, y: number, team: Team = 0): Player {
+  const player = makePlayer(team, 0, null, 0, difficulties[0]);
   player.x = x;
   player.y = y;
   return player;
@@ -15,18 +15,25 @@ function playerAt(x: number, y: number): Player {
 
 describe('swingStyleOf', () => {
   it('names the overhead trajectories and leaves the rest ground strokes', () => {
-    expect(swingStyleOf(smashSpec.trajectory)).toBe(SwingStyle.Smash);
-    expect(swingStyleOf(bandeja)).toBe(SwingStyle.Bandeja);
-    expect(swingStyleOf(drive.normal)).toBe(SwingStyle.Ground);
-    expect(swingStyleOf(lobSpec)).toBe(SwingStyle.Ground);
+    expect(swingStyleOf(smashSpec.trajectory, false)).toBe(SwingStyle.Smash);
+    expect(swingStyleOf(bandeja, false)).toBe(SwingStyle.Bandeja);
+    expect(swingStyleOf(drive.normal, false)).toBe(SwingStyle.Ground);
+    expect(swingStyleOf(lobSpec, false)).toBe(SwingStyle.Ground);
+  });
+
+  it('volleys a ball before the bounce, except overhead', () => {
+    expect(swingStyleOf(drive.normal, true)).toBe(SwingStyle.Volley);
+    expect(swingStyleOf(lobSpec, true)).toBe(SwingStyle.Volley);
+    expect(swingStyleOf(smashSpec.trajectory, true)).toBe(SwingStyle.Smash);
+    expect(swingStyleOf(bandeja, true)).toBe(SwingStyle.Bandeja);
   });
 });
 
-describe('aimLunge', () => {
+describe('aimSwing', () => {
   it('does not lean toward a ball within comfortable reach', () => {
     const player = playerAt(5, 15);
     player.lungeX = 1;
-    aimLunge(player, 5 + lunge.minDistance / 2, 15);
+    aimSwing(player, 5 + lunge.minDistance / 2, 15);
     expect(player.lungeX).toBe(0);
     expect(player.lungeY).toBe(0);
   });
@@ -34,15 +41,27 @@ describe('aimLunge', () => {
   it('leans toward a far ball by its distance beyond the sweet spot', () => {
     const player = playerAt(5, 15);
     const distance = lunge.minDistance + 0.1;
-    aimLunge(player, 5, 15 - distance);
+    aimSwing(player, 5, 15 - distance);
     expect(player.lungeX).toBeCloseTo(0);
     expect(player.lungeY).toBeCloseTo(-Math.min(lunge.maxOffset, distance - sweetSpot));
   });
 
   it('leans no further than maxOffset', () => {
     const player = playerAt(5, 15);
-    aimLunge(player, 8, 15);
+    aimSwing(player, 8, 15);
     expect(player.lungeX).toBeCloseTo(lunge.maxOffset);
     expect(player.lungeY).toBeCloseTo(0);
+  });
+
+  it('plays a backhand on the side away from the racket arm', () => {
+    const near = playerAt(5, 15, 0);
+    aimSwing(near, 4.5, 15);
+    expect(near.isBackhand).toBe(true);
+    aimSwing(near, 5.5, 15);
+    expect(near.isBackhand).toBe(false);
+    // The far team faces the camera: its racket arm is toward lower x.
+    const far = playerAt(5, 5, 1);
+    aimSwing(far, 5.5, 5);
+    expect(far.isBackhand).toBe(true);
   });
 });

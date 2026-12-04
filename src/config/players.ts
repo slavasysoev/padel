@@ -27,6 +27,21 @@ export const human = {
   offCenterError: 0.45,
 };
 
+/**
+ * Moving mostly across the court at `minSpeed` m/s or faster for longer than `turnDelay` s, the
+ * player turns side-on and runs instead of shuffling.
+ */
+export const runAcross = { turnDelay: 0.25, minSpeed: 2.5 };
+
+/** How long a shout stays above the player's head, s. */
+export const shoutTime = 1;
+/**
+ * After a point the winners cheer for `cheerTime` s, then walk to their partner at `walkSpeed`
+ * m/s and high-five from `highFiveDistance` m. After the match everyone walks to the net to tap
+ * rackets with the opponent across it.
+ */
+export const celebration = { cheerTime: 0.7, walkSpeed: 2.5, highFiveDistance: 0.7 };
+
 /** How close a player can get to the wall and the net. */
 export const wallMargin = 0.3;
 export const netMargin = 0.4;
