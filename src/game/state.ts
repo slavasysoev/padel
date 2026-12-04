@@ -4,6 +4,7 @@ import { timing } from '../config/rules.js';
 import type { Point } from '../utils/geometry.js';
 import { distanceFrom } from './geometry.js';
 import {
+  type Ability,
   GameMode,
   type Ball,
   type BounceMark,
@@ -22,6 +23,8 @@ export const ball: Ball = {
   velocityY: 0,
   velocityZ: 0,
   spin: 0,
+  weight: 1,
+  curve: 0,
   isOut: false,
 };
 
@@ -73,6 +76,17 @@ export const rallyState = {
   teamIsReturning: [false, false] as [boolean, boolean],
   /** A bot has already decided whether to call the ball since the last hit. */
   isBallCalled: false,
+  /** The shot ability the last hit was played with: a power shot, a curve...; a berserk's hit. */
+  lastShotAbility: null as Ability | null,
+  /** The fake ball flying with a decoy shot, until it touches anything. */
+  decoy: null as Ball | null,
+  /** The opponents run for the decoy for a moment after the hit. */
+  isDecoyFooling: false,
+  /** Time left of each team's shield, s; it is gone once it saves a ball. */
+  shieldRemaining: [0, 0] as [number, number],
+  /** Time left of the time slow, s, and who slowed it: they alone move as fast as ever. */
+  timeSlowRemaining: 0,
+  timeSlowCaster: null as Player | null,
 
   server: null as Player | null,
   serveElapsed: 0,
@@ -98,6 +112,8 @@ export const displayState = {
   landing: null as Point | null,
   /** How many more seconds the stands cheer after a point. */
   cheerRemaining: 0,
+  /** The game stands still for a moment as a power shot is hit, s. */
+  hitStopRemaining: 0,
 };
 
 /** The player serving right now; the serve phase always has one. */

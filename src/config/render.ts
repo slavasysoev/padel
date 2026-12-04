@@ -26,7 +26,7 @@ export const turnToGlassDistance = 0.5;
 
 /**
  * Hops of the body: the smash jump, over the swing; the split step, a hop as the opponent hits;
- * and the winners' jumps of joy, one after another. Height at the top, sprite units at scale 1;
+ * the winners' jumps of joy, one after another; and the stomp. Height at the top, sprite units at scale 1;
  * the duration of one hop, s. Squash and stretch of the body, shares of its height: squashed at
  * the takeoff and the landing, within `squashWindow` of the hop from either end; stretched in
  * between.
@@ -35,6 +35,7 @@ export const hops = {
   smash: { height: 9, squash: 0.18, stretch: 0.15 },
   splitStep: { duration: 0.2, height: 3, squash: 0.1, stretch: 0.06 },
   cheer: { duration: 0.35, height: 5, squash: 0.12, stretch: 0.08 },
+  stomp: { height: 10, squash: 0.25, stretch: 0.15 },
   squashWindow: 0.15,
 };
 
@@ -149,6 +150,60 @@ export const colors = {
   teamDark: ['#24509c', '#9c2a24'],
   /** Markers above human players: player 1 and player 2. */
   humanMarker: ['#f2c230', '#7cf0a0'],
+  /**
+   * Above a player: the mana bar with a tick at the ability's cost, and the ability's icon:
+   * dim filling up on cooldown, in the mana color short of mana, blinking when ready, blazing
+   * with a shot armed.
+   */
+  manaBar: '#3a9cff',
+  manaCost: '#ffffff',
+  abilityIconDim: '#34405c',
+  abilityReady: ['#7cd0ff', '#d8f4ff'],
+  abilityArmed: ['#ff6a2a', '#ffd040'],
+  glassCrack: 'rgba(240,250,255,0.85)',
+  /** The jagged edges left of a broken pane. */
+  glassEdge: 'rgba(220,240,255,0.5)',
+  /** Stars circling a stunned player's head. */
+  stunStar: '#ffe040',
+  stunStarGlint: '#ffffff',
+  /** A shield's curtain of light across the back of its court half, its stripes and its top edge. */
+  shieldCurtain: 'rgba(90,210,255,0.14)',
+  shieldStripe: 'rgba(150,235,255,0.4)',
+  shieldEdge: 'rgba(210,250,255,0.95)',
+  /** The ring on the floor as far as long arms reach. */
+  reachRing: 'rgba(120,255,140,0.7)',
+  /** The screen in a time slow. */
+  timeSlowTint: 'rgba(80,40,150,0.3)',
+  /** Afterimages of a dash, and of the player moving fast in their time slow. */
+  dashAfterimage: '#7cf0ff',
+  timeSlowAfterimage: '#ffd040',
+};
+
+/** A player's body is overlaid with `color` at `alpha`: frozen, or in a berserk rage (pulsing). */
+export const bodyTints = {
+  frozen: { color: '#7cc8ff', alpha: 0.5 },
+  rage: { color: '#ff2a2a', alpha: 0.45, pulsesPerSecond: 3 },
+};
+
+/**
+ * Afterimages: a snapshot of the body every `interval` s, fading out over `lifetime` s from
+ * `alpha`.
+ */
+export const afterimage = { interval: 0.03, lifetime: 0.25, alpha: 0.5 };
+
+/**
+ * A shield's curtain: `height` m tall, `fromBaseline` m in front of the back glass, its top edge
+ * `edgeWidth` pixels thick; its stripes, `stripeStep` m apart, rise at `stripeSpeed` m/s. It
+ * blinks at `blinkFps` in its last `blinkFrom` s.
+ */
+export const shieldCurtain = {
+  height: 2.2,
+  fromBaseline: 0.4,
+  edgeWidth: 2,
+  stripeStep: 0.5,
+  stripeSpeed: 0.6,
+  blinkFrom: 1.5,
+  blinkFps: 8,
 };
 
 /** Ball height threshold above which the shadow is smaller. */
@@ -164,7 +219,8 @@ export const bannerDuration = { matchStart: 1.6, gameWon: 1.8 };
 
 /**
  * A spray of particles: how many, launch speed (m/s, in any horizontal direction),
- * upward speed (m/s), gravity (m/s²), lifetime (s) and colors to pick from.
+ * upward speed (m/s), gravity (m/s²), lifetime (s), colors to pick from, and whether they are
+ * drawn as small crosses (sparkles) instead of dots.
  */
 export type Burst = {
   count: number;
@@ -173,6 +229,27 @@ export type Burst = {
   gravity: number;
   lifetime: number;
   colors: readonly string[];
+  isSparkle: boolean;
+};
+
+const dustColors = ['rgba(230,240,255,0.7)', 'rgba(200,220,240,0.6)'];
+const fireColors = ['#ffe040', '#ff8a2a', '#ff3a6a'];
+/** The colors of a power shot: its sparkles, starburst and blazing trail. */
+const powerColors = ['#ffffff', ...fireColors, '#d050ff', '#40e0ff'];
+const iceColors = ['#ffffff', '#d8f4ff', '#7cc8ff'];
+const manaColors = ['#3a9cff', '#7cd0ff', '#d8f4ff'];
+const goldColors = ['#ffffff', '#ffe680', '#ffc23a'];
+/**
+ * The colors of the other shot abilities, and of a berserk's hits: their sparkles,
+ * the aura of a player with one armed, and their trail.
+ */
+export const abilityColors = {
+  curve: ['#f0c0ff', '#c060ff', '#8030e0'],
+  heavy: ['#d0d0e0', '#808098', '#404058'],
+  fire: fireColors,
+  decoy: ['#ffffff', '#e0e8ff', '#a0b0d0'],
+  rage: ['#ffffff', '#ff6040', '#c01818'],
+  reach: ['#d0ffd8', '#78ff90', '#30c050'],
 };
 
 export const effects = {
@@ -184,6 +261,7 @@ export const effects = {
     gravity: 12,
     lifetime: 0.22,
     colors: ['#ffffff', '#fff4a0', '#f2c230'],
+    isSparkle: false,
   },
   smash: {
     count: 12,
@@ -192,6 +270,7 @@ export const effects = {
     gravity: 12,
     lifetime: 0.35,
     colors: ['#ffffff', '#fff4a0', '#f2c230', '#ff9a6a'],
+    isSparkle: false,
   },
   /** Glints off the glass; they also fly away from the wall into the court. */
   wall: {
@@ -201,6 +280,7 @@ export const effects = {
     gravity: 8,
     lifetime: 0.45,
     colors: ['#ffffff', '#dff4ff', '#a8dcf6'],
+    isSparkle: false,
   },
   /** Speed of the glints away from the glass, m/s. */
   wallPush: 2.5,
@@ -212,6 +292,7 @@ export const effects = {
     gravity: 1,
     lifetime: 0.4,
     colors: ['rgba(230,240,255,0.7)', 'rgba(200,220,240,0.6)'],
+    isSparkle: false,
   },
   step: {
     count: 2,
@@ -220,6 +301,7 @@ export const effects = {
     gravity: 0.5,
     lifetime: 0.3,
     colors: ['rgba(230,240,255,0.5)'],
+    isSparkle: false,
   },
   landing: {
     count: 7,
@@ -228,12 +310,222 @@ export const effects = {
     gravity: 0.5,
     lifetime: 0.45,
     colors: ['rgba(230,240,255,0.7)', 'rgba(200,220,240,0.6)'],
+    isSparkle: false,
+  },
+  /** The power shot: a rainbow of arcade sparkles off the racket. */
+  powerShot: {
+    count: 48,
+    speed: 9,
+    rise: 5,
+    gravity: 9,
+    lifetime: 0.8,
+    colors: powerColors,
+    isSparkle: true,
+  },
+  /** Embers floating up around a player with a power shot armed, `powerAuraRate` a second. */
+  powerAura: {
+    count: 1,
+    speed: 0.3,
+    rise: 1.2,
+    gravity: -1,
+    lifetime: 0.5,
+    colors: fireColors,
+    isSparkle: false,
+  },
+  powerAuraRate: 30,
+  /** Rubble and dust thrown up by the stomp's landing. */
+  stomp: {
+    count: 40,
+    speed: 4,
+    rise: 3,
+    gravity: 10,
+    lifetime: 0.8,
+    colors: [...dustColors, '#9a8a74', '#c8b8a0'],
+    isSparkle: false,
+  },
+  /**
+   * Shards of a broken pane: from all over it, pushed off the wall at up to `glassShardsPush`
+   * m/s, `glassShardsInward` of them into the court and the rest out with the ball.
+   */
+  glassShards: {
+    count: 90,
+    speed: 1,
+    rise: 1,
+    gravity: 9,
+    lifetime: 1.4,
+    colors: ['#ffffff', '#dff4ff', '#a8dcf6', '#7ab8d8'],
+    isSparkle: true,
+  },
+  glassShardsPush: 3,
+  glassShardsInward: 0.3,
+  /** A broken pane leaves `teeth` teeth of glass along each side of its frame, up to `depth` m. */
+  brokenGlass: { teeth: 5, depth: 0.4 },
+  /** A cracked pane trembles: up to `amplitude` pixels, `frequency` times a second. */
+  glassTremble: { amplitude: 2, frequency: 18 },
+  /**
+   * Cracks from a hit: `rays` jagged rays of `segments` segments each, up to `radius` m long
+   * for the strongest hit (`minShare` of it for the weakest), each segment turning up to `bend`
+   * radians; a ring joins the rays at `innerRing` of their length, and on a crack of at least
+   * `outerRingSize` another at `outerRing`.
+   */
+  glassCracks: {
+    rays: 7,
+    segments: 3,
+    radius: 0.9,
+    minShare: 0.4,
+    bend: 0.35,
+    innerRing: 0.35,
+    outerRing: 0.7,
+    outerRingSize: 0.5,
   },
   /** Particles nearer than this depth scale are 2×2 pixels. */
   bigParticleDepthScale: 0.8,
   /** How far back in time the ball's trail reaches, s; and its opacity at the ball. */
   trailDuration: 0.08,
   trailAlpha: 0.6,
+  /** The trail of a power shot: longer, nearly opaque, striped in its colors. */
+  powerTrailDuration: 0.16,
+  powerTrailAlpha: 0.95,
+  powerColors,
+  /**
+   * The power shot's comic-book burst, over `duration` s (it holds through the hit stop): a
+   * jagged star of `spikes` spikes `radius` pixels long, each up to `spikeJitter` of it longer
+   * or shorter, the inner corners at `innerShare` of it; it pops in `pop` larger and fades out
+   * from `fadeFrom` of the time. Dark speed lines shoot from `speedLines.from` pixels across the
+   * screen until `speedLines.until` of the time; halftone dots fill the ring between `dots.from`
+   * and `dots.to` pixels, every `dots.step` pixels, thinning outward.
+   */
+  powerBurst: {
+    duration: 0.5,
+    spikes: 16,
+    radius: 50,
+    innerShare: 0.5,
+    spikeJitter: 0.35,
+    outline: 3,
+    pop: 0.25,
+    fadeFrom: 0.55,
+    /** The star's layers from the outside in, by share of its size. */
+    layers: [
+      { share: 1, colors: ['#ff7a1a', '#ff4a2a'] },
+      { share: 0.72, colors: ['#ffc23a', '#ffd84a'] },
+      { share: 0.4, colors: ['#fff6d8', '#ffffff'] },
+    ],
+    outlineColor: '#1a1020',
+    speedLines: { count: 36, from: 62, length: 420, width: 5, until: 0.6, color: '#1a1020' },
+    dots: {
+      from: 56,
+      to: 120,
+      step: 5,
+      colors: { cool: '#1fb8d0', warm: '#ff5a2a', middle: '#ffd23a' },
+    },
+  },
+  /** The screen flashes white at `alpha` as a power shot is hit, fading over `duration` s. */
+  flash: { alpha: 0.45, duration: 0.09 },
+  /** The stomp's shockwave: a ring on the floor growing to `radius` m over `duration` s. */
+  shockwave: { duration: 0.55, radius: 5, colors: ['#fff4d0', '#c8b8a0'] },
+  /**
+   * Stars circling over a stunned player's head: how many, how fast (turns a second), and the
+   * half-axes of their circle, pixels.
+   */
+  stunStars: { count: 3, turnsPerSecond: 1.2, radiusX: 9, radiusY: 2 },
+  /** Sparkles off the racket of a hit with a shot ability, in the ability's colors. */
+  abilityShot: {
+    count: 24,
+    speed: 6,
+    rise: 4,
+    gravity: 9,
+    lifetime: 0.5,
+    colors: powerColors,
+    isSparkle: true,
+  },
+  /**
+   * The aura of a player with a shot armed, in a rage, or with long arms, in its colors:
+   * `abilityAuraRate` particles a second.
+   */
+  abilityAuraRate: 20,
+  /** A puff where the decoy vanishes. */
+  decoyPop: {
+    count: 14,
+    speed: 1.2,
+    rise: 1,
+    gravity: 0,
+    lifetime: 0.4,
+    colors: abilityColors.decoy,
+    isSparkle: false,
+  },
+  /** Flames streaming off a fire ball, `fireTrailRate` a second. */
+  fireTrail: {
+    count: 1,
+    speed: 0.3,
+    rise: 0.6,
+    gravity: -1,
+    lifetime: 0.3,
+    colors: fireColors,
+    isSparkle: false,
+  },
+  fireTrailRate: 80,
+  /** Ice bursting out around a frozen player. */
+  freeze: {
+    count: 30,
+    speed: 2,
+    rise: 2,
+    gravity: 4,
+    lifetime: 0.7,
+    colors: iceColors,
+    isSparkle: true,
+  },
+  /** Snow falling around a frozen player from up to `frostHeight` m, `frostRate` flakes a second. */
+  frost: {
+    count: 1,
+    speed: 0.3,
+    rise: 0,
+    gravity: 1,
+    lifetime: 0.7,
+    colors: iceColors,
+    isSparkle: false,
+  },
+  frostHeight: 2,
+  frostRate: 16,
+  /** Mana streaming from a drained opponent to the drainer: the sparkles arrive as they fade. */
+  manaDrain: {
+    count: 26,
+    speed: 0.5,
+    rise: 0.3,
+    gravity: 0,
+    lifetime: 0.6,
+    colors: manaColors,
+    isSparkle: true,
+  },
+  /** The shield ringing as it lobs the ball back. */
+  shieldSave: {
+    count: 40,
+    speed: 5,
+    rise: 3,
+    gravity: 6,
+    lifetime: 0.6,
+    colors: ['#ffffff', '#aaf0ff', '#6ad8ff'],
+    isSparkle: true,
+  },
+  /** Dust kicked up by a dash. */
+  dash: {
+    count: 10,
+    speed: 1.5,
+    rise: 0.6,
+    gravity: 2,
+    lifetime: 0.35,
+    colors: dustColors,
+    isSparkle: false,
+  },
+  /** Gold sparkles rising around the singer and the partner. */
+  anthem: {
+    count: 26,
+    speed: 1,
+    rise: 2.5,
+    gravity: -0.5,
+    lifetime: 1,
+    colors: goldColors,
+    isSparkle: true,
+  },
 };
 
 /**
@@ -270,15 +562,19 @@ export const starsDepth = 70;
 export const starColors = ['#ffffff', '#dfe8ff', '#fff4d0'];
 
 /**
- * Day and night, one full cycle in `period` seconds; every match starts at the first keyframe.
- * Keyframes run over the cycle by `at`, 0..1, and are mixed linearly between: `sky` names the
- * sky from `skies`, `tint` multiplies the scene below it, `sun` casts the shadows,
- * `floodlights` is how bright they shine, 0..1.
+ * The light of a venue over a cycle of `period` seconds; every match starts at the first keyframe.
+ * Keyframes run over the cycle by `at`, 0..1, the last one at 1, and are mixed linearly between:
+ * `tint` multiplies the scene below the sky, `sun` casts the shadows, `floodlights` is how
+ * bright they shine, 0..1.
  */
-export const dayCycle: {
+export type LightKeyframe = { at: number; tint: string; sun: ShadowCaster; floodlights: number };
+export type LightCycle<Keyframe extends LightKeyframe = LightKeyframe> = {
   period: number;
-  keyframes: { at: number; sky: SkyName; tint: string; sun: ShadowCaster; floodlights: number }[];
-} = {
+  keyframes: Keyframe[];
+};
+
+/** Day and night at the club; `sky` names the sky from `skies`. */
+export const dayCycle: LightCycle<LightKeyframe & { sky: SkyName }> = {
   period: 60,
   keyframes: [
     {

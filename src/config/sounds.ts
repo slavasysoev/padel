@@ -16,6 +16,20 @@ export const SoundName = {
   Win: 'win',
   Lose: 'lose',
   Menu: 'menu',
+  AbilityUse: 'abilityUse',
+  PowerShot: 'powerShot',
+  Stomp: 'stomp',
+  GlassCrack: 'glassCrack',
+  GlassBreak: 'glassBreak',
+  AbilityShot: 'abilityShot',
+  Freeze: 'freeze',
+  ManaDrain: 'manaDrain',
+  TimeSlow: 'timeSlow',
+  Dash: 'dash',
+  Shield: 'shield',
+  ShieldSave: 'shieldSave',
+  Anthem: 'anthem',
+  DecoyPop: 'decoyPop',
 } as const;
 export type SoundName = (typeof SoundName)[keyof typeof SoundName];
 
@@ -37,4 +51,66 @@ export const sounds: Record<SoundName, Tone[]> = {
     { frequency: 311, duration: 0.18, delay: 0.1 },
   ],
   menu: [{ frequency: 880, duration: 0.04, volume: 0.04 }],
+  abilityUse: [
+    { frequency: 440, duration: 0.05 },
+    { frequency: 660, duration: 0.05, delay: 0.05 },
+    { frequency: 990, duration: 0.08, delay: 0.1 },
+  ],
+  powerShot: [
+    { frequency: 1400, duration: 0.05, endFrequency: 2400 },
+    { frequency: 1200, duration: 0.22, type: 'sawtooth', endFrequency: 120, delay: 0.03 },
+  ],
+  stomp: [
+    { frequency: 120, duration: 0.45, type: 'sawtooth', volume: 0.09, endFrequency: 35 },
+    { frequency: 70, duration: 0.6, type: 'triangle', volume: 0.12, endFrequency: 30 },
+  ],
+  glassCrack: [
+    { frequency: 140, duration: 0.07, volume: 0.05, endFrequency: 90 },
+    { frequency: 3200, duration: 0.04, type: 'triangle', volume: 0.04, endFrequency: 1800 },
+  ],
+  /** A crash, then shards tinkling down. */
+  glassBreak: [
+    { frequency: 2600, duration: 0.18, type: 'sawtooth', volume: 0.06, endFrequency: 400 },
+    { frequency: 3500, duration: 0.05, type: 'triangle', volume: 0.05, delay: 0.08 },
+    { frequency: 2900, duration: 0.05, type: 'triangle', volume: 0.04, delay: 0.17 },
+    { frequency: 4100, duration: 0.04, type: 'triangle', volume: 0.04, delay: 0.25 },
+    { frequency: 3300, duration: 0.05, type: 'triangle', volume: 0.03, delay: 0.36 },
+    { frequency: 3800, duration: 0.04, type: 'triangle', volume: 0.02, delay: 0.5 },
+  ],
+  /** A hit with a shot ability: a hit and a rising shimmer. */
+  abilityShot: [
+    { frequency: 620, duration: 0.06, endFrequency: 300 },
+    { frequency: 700, duration: 0.18, type: 'triangle', volume: 0.04, endFrequency: 1800 },
+  ],
+  /** Ice crackling. */
+  freeze: [
+    { frequency: 2400, duration: 0.05, type: 'triangle', volume: 0.04 },
+    { frequency: 3100, duration: 0.05, type: 'triangle', volume: 0.04, delay: 0.06 },
+    { frequency: 1900, duration: 0.3, type: 'sine', volume: 0.05, endFrequency: 1200, delay: 0.1 },
+  ],
+  /** A wobbling suck. */
+  manaDrain: [
+    { frequency: 900, duration: 0.35, type: 'sawtooth', volume: 0.03, endFrequency: 150 },
+    { frequency: 300, duration: 0.35, type: 'sine', volume: 0.06, endFrequency: 600 },
+  ],
+  /** Everything winds down. */
+  timeSlow: [
+    { frequency: 500, duration: 0.6, type: 'sawtooth', volume: 0.04, endFrequency: 60 },
+    { frequency: 250, duration: 0.6, type: 'sine', volume: 0.06, endFrequency: 40 },
+  ],
+  dash: [{ frequency: 300, duration: 0.12, type: 'sawtooth', volume: 0.03, endFrequency: 1400 }],
+  /** The shield hums up, and rings as it saves the ball. */
+  shield: [{ frequency: 220, duration: 0.3, type: 'triangle', volume: 0.06, endFrequency: 440 }],
+  shieldSave: [
+    { frequency: 880, duration: 0.25, type: 'triangle', volume: 0.07 },
+    { frequency: 1320, duration: 0.3, type: 'sine', volume: 0.05, delay: 0.04 },
+  ],
+  /** A fanfare. */
+  anthem: [
+    { frequency: 523, duration: 0.12, type: 'square', volume: 0.03 },
+    { frequency: 659, duration: 0.12, type: 'square', volume: 0.03, delay: 0.12 },
+    { frequency: 784, duration: 0.12, type: 'square', volume: 0.03, delay: 0.24 },
+    { frequency: 1047, duration: 0.3, type: 'square', volume: 0.03, delay: 0.36 },
+  ],
+  decoyPop: [{ frequency: 1200, duration: 0.06, type: 'sine', volume: 0.04, endFrequency: 300 }],
 };

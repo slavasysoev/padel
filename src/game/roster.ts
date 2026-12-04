@@ -64,6 +64,7 @@ export function buildPlayers(mode: GameMode, isDemo: boolean): Player[] {
         seat.controls,
         seat.humanNumber,
         difficulties[difficultyIndex],
+        roster[team].length > 1,
       );
     }),
   );

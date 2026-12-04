@@ -56,3 +56,13 @@ export function sideWall(x: number, fromY: number, toY: number, height: number):
     projectToScreen(x, fromY, height),
   ];
 }
+
+/** A rectangle of the floor between x fromX..toX and y fromY..toY, meters, as screen corners. */
+export function floorQuad(fromX: number, fromY: number, toX: number, toY: number): Point[] {
+  return [
+    projectToScreen(fromX, fromY, 0),
+    projectToScreen(toX, fromY, 0),
+    projectToScreen(toX, toY, 0),
+    projectToScreen(fromX, toY, 0),
+  ];
+}

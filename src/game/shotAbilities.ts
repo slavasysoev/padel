@@ -1,0 +1,123 @@
+// The shot abilities, armed for the next hit: a power shot, a curve, a heavy drop shot, a fire
+// ball and a decoy; and every hit in a berserk rage.
+import { berserk, curveShot, decoy, fireBall, heavyShot, powerShot } from '../config/abilities.js';
+import { centerX, netY } from '../config/court.js';
+import { forwardOf } from './geometry.js';
+import { stepBall } from './physics.js';
+import { botPower, launchBall, powerShotPlan, type ShotPlan } from './power.js';
+import { ball, displayState, rallyState, timeSinceLastHit } from './state.js';
+import { Ability, ImpactKind, type Ball, type Player, type Team } from './types.js';
+
+/** A hit about to be launched: where to, how hard, and how far it may stray. */
+export type Stroke = { plan: ShotPlan; power: number; error: number };
+
+/** The shot ability the player's hit is played with: the armed one, used up; the rage's; or none. */
+export function takeShotAbility(player: Player): Ability | null {
+  const shotAbility = player.armedShot ?? (player.berserkRemaining > 0 ? Ability.Berserk : null);
+  player.armedShot = null;
+  return shotAbility;
+}
+
+/** Returning a power shot or a fire ball goes wild: the spread is multiplied by this. */
+export function returnErrorScale(): number {
+  if (rallyState.lastShotAbility === Ability.PowerShot) {
+    return powerShot.returnErrorScale;
+  }
+  if (rallyState.lastShotAbility === Ability.FireBall) {
+    return fireBall.returnErrorScale;
+  }
+  return 1;
+}
+
+/**
+ * The hit played with the shot ability: a power shot or a rage's hit flies faster, a heavy shot drops
+ * short; the rest fly as the hit was planned, their effect comes after the launch.
+ */
+export function strokeWithShotAbility(shotAbility: Ability | null, stroke: Stroke): Stroke {
+  if (shotAbility === Ability.PowerShot) {
+    return {
+      ...stroke,
+      plan: powerShotPlan(stroke.plan, stroke.power),
+      error: stroke.error * powerShot.errorScale,
+    };
+  }
+  if (shotAbility === Ability.Berserk) {
+    return {
+      ...stroke,
+      plan: powerShotPlan(stroke.plan, stroke.power, berserk.speedScale),
+      error: stroke.error * berserk.errorScale,
+    };
+  }
+  if (shotAbility === Ability.HeavyShot) {
+    // Over the net, even from a hit planned off the own glass.
+    const plan = {
+      ...stroke.plan,
+      aimY: netY + forwardOf(stroke.plan.team) * heavyShot.depth,
+      trajectory: heavyShot.trajectory,
+    };
+    return { ...stroke, plan, power: botPower(plan, heavyShot.depth, 0) };
+  }
+  return stroke;
+}
+
+/** Right after the launch: a curve shot starts bending toward the middle, a decoy flies off too. */
+export function startShotAbilityFlight(
+  shotAbility: Ability | null,
+  plan: ShotPlan,
+  power: number,
+): void {
+  if (shotAbility === Ability.CurveShot) {
+    ball.curve = towardMiddleOf(plan) * curveShot.acceleration;
+  } else if (shotAbility === Ability.Decoy) {
+    launchDecoy(plan, power);
+  }
+}
+
+/** Along x from the plan's aim toward the middle of the court: 1 or −1. */
+function towardMiddleOf(plan: ShotPlan): number {
+  return plan.aimX < centerX ? 1 : -1;
+}
+
+/** The fake ball flies as far on the other side of the middle, true. */
+function launchDecoy(plan: ShotPlan, power: number): void {
+  const mirroredX = 2 * centerX - plan.aimX;
+  const aimX =
+    Math.abs(mirroredX - plan.aimX) < decoy.minApart
+      ? plan.aimX + towardMiddleOf(plan) * decoy.minApart
+      : mirroredX;
+  const fake = { ...ball };
+  launchBall(fake, { ...plan, aimX }, power, 0);
+  rallyState.decoy = fake;
+  rallyState.isDecoyFooling = Math.random() < decoy.foolChance;
+}
+
+/** The decoy flies on until it touches anything, and vanishes then. */
+export function updateDecoy(deltaTime: number): void {
+  const fake = rallyState.decoy;
+  if (fake && stepBall(fake, deltaTime).length > 0) {
+    popDecoy();
+  }
+}
+
+export function popDecoy(): void {
+  const fake = rallyState.decoy;
+  if (fake) {
+    displayState.impacts.push({ kind: ImpactKind.DecoyPop, x: fake.x, y: fake.y, z: fake.z });
+    rallyState.decoy = null;
+  }
+}
+
+/**
+ * The ball as the team sees it coming: for a moment after a decoy shot the fake one, if it fools
+ * them; and never bending, for nobody sees a curve coming. The bots and the landing hint predict
+ * from it.
+ */
+export function ballSeenBy(team: Team): Ball {
+  const fake = rallyState.decoy;
+  const isFooled =
+    fake !== null &&
+    rallyState.isDecoyFooling &&
+    team !== rallyState.lastHitTeam &&
+    timeSinceLastHit() < decoy.foolTime;
+  return { ...(isFooled ? fake : ball), curve: 0 };
+}

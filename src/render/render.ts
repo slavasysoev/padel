@@ -4,11 +4,21 @@ import { screenHeight, screenWidth } from '../config/render.js';
 import { crowdView } from '../config/venue.js';
 import { contextOf, createCanvas, drawingContext, drawInto } from '../gfx/canvas.js';
 import { clamp } from '../utils/math.js';
+import { randomPick } from '../utils/random.js';
 import { ball, displayState, matchState, menuState, rallyState } from '../game/state.js';
+import { teams } from '../game/geometry.js';
 import { Phase } from '../game/types.js';
 import { buildBackground, crowdFrames, crowdModes } from './background.js';
 import { replayCrop, updateCamera, type CameraView } from './camera.js';
-import { drawParticles, drawTrail, updateEffects } from './effects.js';
+import {
+  drawFlash,
+  drawParticles,
+  drawShockwaves,
+  drawStarbursts,
+  drawTrail,
+  updateEffects,
+} from './effects.js';
+import { drawGlass, drawNearGlassCracks } from './glass.js';
 import {
   drawBanner,
   drawGameOver,
@@ -18,7 +28,7 @@ import {
   drawReplayOverlay,
   drawServeHint,
 } from './hud.js';
-import { drawLighting, light, updateLight } from './lighting.js';
+import { drawLighting, updateLight } from './lighting.js';
 import { drawMenu } from './menu.js';
 import {
   drawBall,
@@ -28,11 +38,27 @@ import {
   drawPlayer,
   figureOf,
 } from './scene.js';
-import { skyImage } from './sky.js';
+import {
+  drawAfterimages,
+  drawReachRings,
+  drawShield,
+  drawTimeSlowTint,
+  recordAfterimages,
+  shieldY,
+} from './abilityEffects.js';
 import { CrowdMode } from './stands.js';
+import { clubTheme } from './themes/club.js';
+import { stationTheme } from './themes/station.js';
+import type { Theme } from './themes/theme.js';
 
-/** Baked background frames by stand mood; built on first request. */
-const backgrounds = new Map<string, HTMLCanvasElement>();
+/** Each match is played at one of these venues, picked at random. */
+const themes: readonly Theme[] = [clubTheme, stationTheme];
+let theme = clubTheme;
+/** The start time of the match the theme was picked for. */
+let themeMatchStartTime = NaN;
+
+/** Baked background frames by theme and stand mood; built on first request. */
+const backgrounds = new Map<Theme, Map<string, HTMLCanvasElement>>();
 
 /** Longest frame step the camera and the effects accept, s: no jumps after a pause in the game time. */
 const maxStep = 0.1;
@@ -55,19 +81,30 @@ function currentCrowdMode(): CrowdMode {
   return CrowdMode.Calm;
 }
 
+/** A new match picks its venue. */
+function updateTheme(): void {
+  if (matchState.startTime !== themeMatchStartTime) {
+    themeMatchStartTime = matchState.startTime;
+    theme = randomPick(themes);
+  }
+}
+
 function currentBackground(): HTMLCanvasElement {
+  let frames = backgrounds.get(theme);
   // Build all frames up front so there's no stutter at the first cheer.
-  if (backgrounds.size === 0) {
+  if (!frames) {
+    frames = new Map();
     for (const mode of crowdModes) {
       for (let frameIndex = 0; frameIndex < crowdFrames; frameIndex++) {
-        backgrounds.set(`${mode}${frameIndex}`, buildBackground(mode, frameIndex));
+        frames.set(`${mode}${frameIndex}`, buildBackground(theme, mode, frameIndex));
       }
     }
+    backgrounds.set(theme, frames);
   }
   const mode = currentCrowdMode();
   const tick = Math.floor(matchState.time * crowdView.fps[mode]);
   const frameIndex = ((tick % crowdFrames) + crowdFrames) % crowdFrames;
-  const frameCanvas = backgrounds.get(`${mode}${frameIndex}`);
+  const frameCanvas = frames.get(`${mode}${frameIndex}`);
   if (!frameCanvas) {
     throw new Error(`no background for ${mode}${frameIndex}`);
   }
@@ -79,8 +116,13 @@ function drawWorld(view: CameraView): void {
   drawingContext.clearRect(0, 0, screenWidth, screenHeight);
   drawingContext.setTransform(1, 0, 0, 1, -view.x, -view.y);
   drawingContext.drawImage(currentBackground(), -cameraPan.marginX, -cameraPan.marginY);
+  drawGlass();
   const figures = matchState.players.map(figureOf);
   drawGroundLayer(figures);
+  drawReachRings();
+  drawShockwaves();
+  recordAfterimages(figures);
+  drawAfterimages();
 
   // Depth sorting: far objects first, the net between the halves.
   const layers: { y: number; draw: () => void }[] = [{ y: netY, draw: drawNet }];
@@ -99,29 +141,53 @@ function drawWorld(view: CameraView): void {
       drawBall();
     },
   });
+  const decoy = rallyState.decoy;
+  if (decoy) {
+    layers.push({
+      y: decoy.y + ballDepthBias,
+      draw: () => {
+        drawBall(decoy);
+      },
+    });
+  }
+  for (const team of teams) {
+    layers.push({
+      y: shieldY(team),
+      draw: () => {
+        drawShield(team);
+      },
+    });
+  }
   layers.sort((first, second) => first.y - second.y);
   for (const layer of layers) {
     layer.draw();
   }
   drawParticles();
 
-  drawForeground();
+  drawForeground(theme);
+  drawNearGlassCracks();
   drawLighting(view);
+  // The power shot's burst is not dimmed by the light: it blazes even at night.
+  drawingContext.setTransform(1, 0, 0, 1, -view.x, -view.y);
+  drawStarbursts();
   drawingContext.setTransform(1, 0, 0, 1, 0, 0);
 
-  // The sky goes behind the world, untouched by the light: it has a palette for each time of day.
-  const { from, to, fraction } = light.sky;
+  // The sky goes behind the world, untouched by the light: the theme colors it for the time.
+  const elapsed = matchState.time - matchState.startTime;
   drawingContext.globalCompositeOperation = 'destination-over';
-  drawingContext.drawImage(skyImage(from, to, fraction, matchState.time, view.x), 0, 0);
+  drawingContext.drawImage(theme.skyImage(elapsed, view.x), 0, 0);
   drawingContext.globalCompositeOperation = 'source-over';
+  drawTimeSlowTint();
+  drawFlash();
 }
 
 export function render(): void {
   const step = clamp(matchState.time - lastTime, 0, maxStep);
   lastTime = matchState.time;
+  updateTheme();
   const view = updateCamera(step);
   updateEffects(step);
-  updateLight();
+  updateLight(theme.lightCycle);
   drawInto(sceneContext, () => {
     drawWorld(view);
   });
@@ -141,6 +207,10 @@ export function render(): void {
       screenWidth,
       screenHeight,
     );
+    if (menuState.isOpen) {
+      drawMenu();
+      return;
+    }
     drawReplayOverlay();
     drawPause();
     return;

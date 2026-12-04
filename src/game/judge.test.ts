@@ -5,7 +5,18 @@ import { rallyState } from './state.js';
 import { PhysicsEventType, type Ball, type PhysicsEvent, type Team } from './types.js';
 
 function ballAt(x: number, y: number): Ball {
-  return { x, y, z: 0, velocityX: 0, velocityY: 0, velocityZ: 0, spin: 0, isOut: false };
+  return {
+    x,
+    y,
+    z: 0,
+    velocityX: 0,
+    velocityY: 0,
+    velocityZ: 0,
+    spin: 0,
+    weight: 1,
+    curve: 0,
+    isOut: false,
+  };
 }
 
 function situation(overrides: Partial<RallySituation> = {}): RallySituation {

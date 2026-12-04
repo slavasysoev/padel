@@ -2,8 +2,8 @@ const heldCodes = new Set<string>();
 const pressedThisFrame = new Set<string>();
 const releasedThisFrame = new Set<string>();
 
-/** Keys whose default browser action (scrolling, etc.) we suppress. */
-const blockedCodes = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'];
+/** Keys whose default browser action (scrolling, quick find, etc.) we suppress. */
+const blockedCodes = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Slash'];
 
 export function initKeyboard(onAnyKey: () => void): void {
   window.addEventListener('keydown', (event: KeyboardEvent) => {

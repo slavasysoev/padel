@@ -1,6 +1,8 @@
-import { colors } from '../config/render.js';
+import { colors, screenHeight, screenWidth } from '../config/render.js';
 import type { Point } from '../utils/geometry.js';
+import { fullTurn } from '../utils/math.js';
 import { drawingContext } from './canvas.js';
+import { projectToScreen } from './projection.js';
 
 /** Scanlines are sampled at the middle of a pixel row. */
 const pixelCenterOffset = 0.5;
@@ -207,4 +209,45 @@ export function drawFoliage(blobs: readonly Blob[], palette: readonly string[]):
       }
     }
   });
+}
+
+/** Width of a cross, pixels: an arm of a pixel each way from the center. */
+const crossSize = 3;
+
+/** A plus centered on (x, y): a sparkle or a bright star. */
+export function drawCross(x: number, y: number, color: string): void {
+  drawRectangle(x - 1, y, crossSize, 1, color);
+  drawRectangle(x, y - 1, 1, crossSize, color);
+}
+
+/** The whole screen in one color, whatever the transform; for flashes and tints. */
+export function fillScreen(color: string, alpha = 1): void {
+  drawingContext.save();
+  drawingContext.setTransform(1, 0, 0, 1, 0, 0);
+  drawingContext.globalAlpha = alpha;
+  drawRectangle(0, 0, screenWidth, screenHeight, color);
+  drawingContext.restore();
+}
+
+/**
+ * A dotted ring on the floor around (x, y) of `radius` m: `points` dots `width` pixels wide, their
+ * colors cycling through `palette`.
+ */
+export function drawFloorRing(
+  x: number,
+  y: number,
+  radius: number,
+  points: number,
+  palette: readonly string[],
+  width = 1,
+): void {
+  for (let point = 0; point < points; point++) {
+    const angle = (point / points) * fullTurn;
+    const [screenX, screenY] = projectToScreen(
+      x + Math.cos(angle) * radius,
+      y + Math.sin(angle) * radius,
+      0,
+    );
+    drawRectangle(screenX, screenY, width, 1, palette[point % palette.length]);
+  }
 }

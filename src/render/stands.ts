@@ -58,6 +58,15 @@ export const CrowdMode = {
 } as const;
 export type CrowdMode = (typeof CrowdMode)[keyof typeof CrowdMode];
 
+/** What the stands and the bench are made of: the top of a step, its lit edge, the riser, joints and shade, the end face. */
+export type StandPalette = {
+  main: string;
+  light: string;
+  dark: string;
+  shadow: string;
+  end: string;
+};
+
 type WallSide = -1 | 1;
 
 type Pose = {
@@ -120,13 +129,13 @@ function rowZ(row: number): number {
 }
 
 /** Stands, spectators in the poses of the mode's frame, the umpire and the bench. */
-export function drawStands(mode: CrowdMode, frame: number): void {
+export function drawStands(mode: CrowdMode, frame: number, palette: StandPalette): void {
   // Placement and colors are the same in every frame; only the poses change.
   const random = seededRandom(standsSeed);
   let spectatorIndex = 0;
   stands.segments.forEach((segment, segmentIndex) => {
     for (const side of [-1, 1] as WallSide[]) {
-      drawStandRows(side, segment.fromY, segment.toY);
+      drawStandRows(side, segment.fromY, segment.toY, palette);
       const seated: Spectator[] = [];
       for (let row = 0; row < stands.rows; row++) {
         for (
@@ -157,17 +166,17 @@ export function drawStands(mode: CrowdMode, frame: number): void {
       for (const spectator of seated) {
         drawSeatedSpectator(spectator);
       }
-      drawStandEnd(side, segment.toY);
+      drawStandEnd(side, segment.toY, palette);
     }
     // The umpire and the bench stand in the gap between the far and the near segments.
     if (segmentIndex === 0) {
       drawUmpireChair();
-      drawBench();
+      drawBench(palette);
     }
   });
 }
 
-function drawStandRows(side: WallSide, fromY: number, toY: number): void {
+function drawStandRows(side: WallSide, fromY: number, toY: number, palette: StandPalette): void {
   for (let row = stands.rows - 1; row >= 0; row--) {
     const front = rowX(side, row, false);
     const back = rowX(side, row, true);
@@ -181,10 +190,10 @@ function drawStandRows(side: WallSide, fromY: number, toY: number): void {
         projectToScreen(front, toY, z),
         projectToScreen(front, fromY, z),
       ],
-      colors.woodDark,
+      palette.dark,
     );
     for (let y = Math.ceil(fromY); y < toY; y++) {
-      drawLine(projectToScreen(front, y, belowZ), projectToScreen(front, y, z), colors.woodShadow);
+      drawLine(projectToScreen(front, y, belowZ), projectToScreen(front, y, z), palette.shadow);
     }
     fillPolygon(
       [
@@ -193,19 +202,19 @@ function drawStandRows(side: WallSide, fromY: number, toY: number): void {
         projectToScreen(back, toY, z),
         projectToScreen(back, fromY, z),
       ],
-      colors.wood,
+      palette.main,
     );
-    drawLine(projectToScreen(front, fromY, z), projectToScreen(front, toY, z), colors.woodLight);
+    drawLine(projectToScreen(front, fromY, z), projectToScreen(front, toY, z), palette.light);
     drawLine(
       projectToScreen(front, fromY, belowZ),
       projectToScreen(front, toY, belowZ),
-      colors.woodShadow,
+      palette.shadow,
     );
   }
 }
 
 /** The stepped end face of a segment, seen from the near side. */
-function drawStandEnd(side: WallSide, y: number): void {
+function drawStandEnd(side: WallSide, y: number, palette: StandPalette): void {
   const profile: Point[] = [projectToScreen(rowX(side, 0, false), y, 0)];
   for (let row = 0; row < stands.rows; row++) {
     profile.push(
@@ -214,7 +223,7 @@ function drawStandEnd(side: WallSide, y: number): void {
     );
   }
   profile.push(projectToScreen(rowX(side, stands.rows - 1, true), y, 0));
-  fillPolygon(profile, colors.woodEnd);
+  fillPolygon(profile, palette.end);
   for (let index = 0; index + 1 < profile.length; index++) {
     drawLine(profile[index], profile[index + 1], colors.outline);
   }
@@ -340,7 +349,7 @@ function drawUmpireChair(): void {
   fillEllipse(x, y + 1, chair.shadowRadiusX, chair.shadowRadiusY, colors.shadow);
 }
 
-function drawBench(): void {
+function drawBench(palette: StandPalette): void {
   const inner = -bench.innerOffset;
   const outer = -bench.outerOffset;
   fillPolygon(
@@ -350,7 +359,7 @@ function drawBench(): void {
       projectToScreen(inner, bench.toY, bench.z),
       projectToScreen(inner, bench.fromY, bench.z),
     ],
-    colors.woodShadow,
+    palette.shadow,
   );
   fillPolygon(
     [
@@ -359,12 +368,12 @@ function drawBench(): void {
       projectToScreen(outer, bench.toY, bench.z),
       projectToScreen(outer, bench.fromY, bench.z),
     ],
-    colors.wood,
+    palette.main,
   );
   drawLine(
     projectToScreen(inner, bench.fromY, bench.z),
     projectToScreen(inner, bench.toY, bench.z),
-    colors.woodLight,
+    palette.light,
   );
   bench.bags.forEach((bag, index) => {
     const [x, y] = projectToScreen(-bag.wallOffset, bag.y, bench.z);

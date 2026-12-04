@@ -1,14 +1,27 @@
 // Short-lived effects in the world: sparks of a hit, glints off the glass, dust of bounces, steps
-// and landings, and the ball's trail. They run on the game time, so they freeze on pause.
+// and landings, and the ball's trail; the power shot's starburst and flash, and the stomp's
+// shockwave; the sparkles, auras and trails of the other abilities. They run on the game time,
+// so they freeze on pause.
 import { courtLength, courtWidth } from '../config/court.js';
-import { bigBallDepthScale, colors, effects, type Burst } from '../config/render.js';
+import { bigBallDepthScale, colors, effects, abilityColors, type Burst } from '../config/render.js';
 import { drawingContext } from '../gfx/canvas.js';
 import { footDownFrames } from '../gfx/characterSprites.js';
-import { drawLine, drawRectangle } from '../gfx/primitives.js';
+import {
+  drawCross,
+  drawFloorRing,
+  drawLine,
+  drawRectangle,
+  fillPolygon,
+  fillScreen,
+} from '../gfx/primitives.js';
 import { depthScale, projectToScreen } from '../gfx/projection.js';
 import { ballSprites } from '../gfx/sprites.js';
-import { ball, displayState, matchState } from '../game/state.js';
-import { ImpactKind, Phase, SwingStyle, type Impact, type Player } from '../game/types.js';
+import { ball, displayState, matchState, rallyState } from '../game/state.js';
+import { alongWall, isBackWall, paneAt, type GlassPane } from '../game/glass.js';
+import { Ability, ImpactKind, Phase, SwingStyle, type Impact, type Player } from '../game/types.js';
+import type { Point } from '../utils/geometry.js';
+import { fullTurn } from '../utils/math.js';
+import { hashRandom } from '../utils/random.js';
 import { walkFrameOf } from './scene.js';
 
 type WorldPoint = { x: number; y: number; z: number };
@@ -22,12 +35,46 @@ type Particle = WorldPoint & {
   remaining: number;
   lifetime: number;
   color: string;
+  isSparkle: boolean;
 };
+
+/**
+ * A power shot's burst, or a stomp's shockwave; `elapsed` since it began, s; `seed` shapes
+ * the burst.
+ */
+type Blast = WorldPoint & { kind: ImpactKind; elapsed: number; seed: number };
 
 /** How much a particle's speed, rise and lifetime may fall short of the burst's, as a share. */
 const spread = { speed: 0.5, rise: 0.5, lifetime: 0.3 };
+/** Embers of an armed power shot rise from up to this height, m: the whole body. */
+const auraHeight = 1.7;
+/** A sparkle is a cross while younger than this share of its life, then a dot. */
+const sparkleCrossLife = 0.5;
+/** Points along a shockwave ring. */
+const ringPoints = 56;
+/** How fast the burst's colors flicker, steps a second; how fast it turns, radians a second. */
+const burstColorFps = 20;
+const burstTurnRate = 0.4;
+/** Halftone dots this far to a side (as the cosine of their angle) take its color. */
+const halftoneSideShare = 0.3;
+/** Seeds of the bursts' shapes are drawn from 0 to this. */
+const seedRange = 1000;
+/** Snow falls around a frozen player this wide, m. */
+const frostSpread = 0.6;
+/** The colors of a shot ability: its sparkles, the aura while armed, its trail. */
+const shotAbilityColors: Partial<Record<Ability, readonly string[]>> = {
+  [Ability.PowerShot]: effects.powerColors,
+  [Ability.CurveShot]: abilityColors.curve,
+  [Ability.HeavyShot]: abilityColors.heavy,
+  [Ability.FireBall]: abilityColors.fire,
+  [Ability.Decoy]: abilityColors.decoy,
+  [Ability.Berserk]: abilityColors.rage,
+};
 
 const particles: Particle[] = [];
+const blasts: Blast[] = [];
+/** Time left of the white flash of a power shot, s. */
+let flashRemaining = 0;
 /** Recent ball positions with the game time they were taken at, oldest first. */
 const trail: (WorldPoint & { time: number })[] = [];
 let trailPhase: Phase = Phase.Serve;
@@ -41,6 +88,14 @@ export function updateEffects(step: number): void {
   }
   for (const player of matchState.players) {
     spawnPlayerDust(player);
+    spawnAuras(player, step);
+  }
+  if (
+    rallyState.lastShotAbility === Ability.FireBall &&
+    isBallInFlight() &&
+    isSpawnDue(effects.fireTrailRate, step)
+  ) {
+    spawnBurst(effects.fireTrail, ball);
   }
   let kept = 0;
   for (const particle of particles) {
@@ -50,16 +105,113 @@ export function updateEffects(step: number): void {
     }
   }
   particles.length = kept;
+  kept = 0;
+  for (const blast of blasts) {
+    blast.elapsed += step;
+    if (blastProgress(blast) < 1) {
+      blasts[kept++] = blast;
+    }
+  }
+  blasts.length = kept;
+  flashRemaining = Math.max(0, flashRemaining - step);
   recordTrail(matchState.time);
 }
 
+/**
+ * Embers around a player with a power shot armed; sparkles in the ability's colors around one
+ * with another shot armed, in a rage or with long arms; snow around a frozen one.
+ */
+function spawnAuras(player: Player, step: number): void {
+  if (player.armedShot === Ability.PowerShot) {
+    if (isSpawnDue(effects.powerAuraRate, step)) {
+      spawnBurst(effects.powerAura, auraPoint(player));
+    }
+  } else {
+    const auraColors = auraColorsOf(player);
+    if (auraColors && isSpawnDue(effects.abilityAuraRate, step)) {
+      spawnBurst({ ...effects.powerAura, colors: auraColors }, auraPoint(player));
+    }
+  }
+  if (player.slowRemaining > 0 && isSpawnDue(effects.frostRate, step)) {
+    spawnBurst(effects.frost, {
+      x: player.x + (Math.random() - 1 / 2) * frostSpread,
+      y: player.y,
+      z: Math.random() * effects.frostHeight,
+    });
+  }
+}
+
+function auraPoint(player: Player): WorldPoint {
+  return { x: player.x, y: player.y, z: Math.random() * auraHeight };
+}
+
+function auraColorsOf(player: Player): readonly string[] | null {
+  if (player.armedShot) {
+    return shotAbilityColors[player.armedShot] ?? null;
+  }
+  if (player.berserkRemaining > 0) {
+    return abilityColors.rage;
+  }
+  return player.longArmsRemaining > 0 ? abilityColors.reach : null;
+}
+
+/** True `rate` times a second on average: a spawn is due this step. */
+function isSpawnDue(rate: number, step: number): boolean {
+  return Math.random() < rate * step;
+}
+
+function isBallInFlight(): boolean {
+  return (
+    matchState.phase === Phase.Rally ||
+    matchState.phase === Phase.PointOver ||
+    matchState.phase === Phase.Replay
+  );
+}
+
 function spawnImpact(impact: Impact): void {
-  if (impact.kind !== ImpactKind.Wall) {
-    spawnBurst(effects[impact.kind], impact);
+  if (impact.kind === ImpactKind.GlassBreak) {
+    spawnShards(impact);
     return;
   }
-  const away = awayFromWall(impact);
-  spawnBurst(effects.wall, impact, away.x * effects.wallPush, away.y * effects.wallPush);
+  if (impact.kind === ImpactKind.ManaDrain) {
+    spawnManaStream(impact);
+    return;
+  }
+  if (impact.kind === ImpactKind.AbilityShot) {
+    const sparkleColors =
+      rallyState.lastShotAbility && shotAbilityColors[rallyState.lastShotAbility];
+    spawnBurst(
+      { ...effects.abilityShot, colors: sparkleColors ?? effects.abilityShot.colors },
+      impact,
+    );
+    return;
+  }
+  if (impact.kind === ImpactKind.Wall) {
+    const away = awayFromWall(impact);
+    spawnBurst(effects.wall, impact, away.x * effects.wallPush, away.y * effects.wallPush);
+    return;
+  }
+  spawnBurst(effects[impact.kind], impact);
+  if (impact.kind === ImpactKind.PowerShot || impact.kind === ImpactKind.Stomp) {
+    blasts.push({
+      x: impact.x,
+      y: impact.y,
+      z: impact.z,
+      kind: impact.kind,
+      elapsed: 0,
+      seed: Math.random() * seedRange,
+    });
+  }
+  if (impact.kind === ImpactKind.PowerShot) {
+    flashRemaining = effects.flash.duration;
+  }
+}
+
+/** 0..1 over the blast's duration. */
+function blastProgress(blast: Blast): number {
+  const duration =
+    blast.kind === ImpactKind.PowerShot ? effects.powerBurst.duration : effects.shockwave.duration;
+  return blast.elapsed / duration;
 }
 
 /** Direction into the court from the wall nearest to the point. */
@@ -71,6 +223,41 @@ function awayFromWall(point: WorldPoint): { x: number; y: number } {
     { distance: courtLength - point.y, x: 0, y: -1 },
   ];
   return walls.reduce((nearest, wall) => (wall.distance < nearest.distance ? wall : nearest));
+}
+
+/** Mana sparkles fly from the drained player to the drainer, arriving as they fade. */
+function spawnManaStream(impact: Impact): void {
+  const toward = impact.toward ?? impact;
+  const { lifetime } = effects.manaDrain;
+  spawnBurst(
+    effects.manaDrain,
+    impact,
+    (toward.x - impact.x) / lifetime,
+    (toward.y - impact.y) / lifetime,
+  );
+}
+
+/** The pane the ball broke falls apart: shards from all over it, most out after the ball. */
+function spawnShards(impact: Impact): void {
+  const pane = impact.wall ? paneAt(impact.wall, alongWall(impact.wall, impact)) : null;
+  if (!pane) {
+    return;
+  }
+  const away = awayFromWall(impact);
+  const burst = effects.glassShards;
+  const shard = { ...burst, count: 1 };
+  for (let index = 0; index < burst.count; index++) {
+    const direction = Math.random() < effects.glassShardsInward ? 1 : -1;
+    const push = varied(effects.glassShardsPush, spread.speed) * direction;
+    spawnBurst(shard, pointOnPane(pane, impact), away.x * push, away.y * push);
+  }
+}
+
+/** A random point of the pane, on its wall. */
+function pointOnPane(pane: GlassPane, wallPoint: WorldPoint): WorldPoint {
+  const along = pane.from + Math.random() * (pane.to - pane.from);
+  const z = Math.random() * pane.height;
+  return isBackWall(pane.wall) ? { x: along, y: wallPoint.y, z } : { x: wallPoint.x, y: along, z };
 }
 
 /** Dust as a running foot comes down and as a smash lands. */
@@ -96,7 +283,7 @@ function spawnPlayerDust(player: Player): void {
 /** `pushX`, `pushY` — speed added to every particle, m/s. */
 function spawnBurst(burst: Burst, at: WorldPoint, pushX = 0, pushY = 0): void {
   for (let index = 0; index < burst.count; index++) {
-    const angle = Math.random() * 2 * Math.PI;
+    const angle = Math.random() * fullTurn;
     const speed = varied(burst.speed, spread.speed);
     const lifetime = varied(burst.lifetime, spread.lifetime);
     particles.push({
@@ -110,6 +297,7 @@ function spawnBurst(burst: Burst, at: WorldPoint, pushX = 0, pushY = 0): void {
       remaining: lifetime,
       lifetime,
       color: burst.colors[Math.floor(Math.random() * burst.colors.length)],
+      isSparkle: burst.isSparkle,
     });
   }
 }
@@ -140,14 +328,10 @@ function recordTrail(now: number): void {
     trailPhase = matchState.phase;
     trail.length = 0;
   }
-  const isInFlight =
-    matchState.phase === Phase.Rally ||
-    matchState.phase === Phase.PointOver ||
-    matchState.phase === Phase.Replay;
-  if (isInFlight && (trail.length === 0 || trail[trail.length - 1].time !== now)) {
+  if (isBallInFlight() && (trail.length === 0 || trail[trail.length - 1].time !== now)) {
     trail.push({ x: ball.x, y: ball.y, z: ball.z, time: now });
   }
-  while (trail.length > 0 && now - trail[0].time > effects.trailDuration) {
+  while (trail.length > 0 && now - trail[0].time > trailDuration()) {
     trail.shift();
   }
 }
@@ -155,19 +339,184 @@ function recordTrail(now: number): void {
 export function drawParticles(): void {
   for (const particle of particles) {
     const [x, y] = projectToScreen(particle.x, particle.y, particle.z);
-    const size = depthScale(particle.y) > effects.bigParticleDepthScale ? 2 : 1;
-    drawingContext.globalAlpha = particle.remaining / particle.lifetime;
-    drawRectangle(x, y, size, size, particle.color);
+    const life = particle.remaining / particle.lifetime;
+    drawingContext.globalAlpha = life;
+    if (particle.isSparkle && life > sparkleCrossLife) {
+      drawCross(x, y, particle.color);
+    } else {
+      const size = depthScale(particle.y) > effects.bigParticleDepthScale ? 2 : 1;
+      drawRectangle(x, y, size, size, particle.color);
+    }
     drawingContext.globalAlpha = 1;
   }
+}
+
+/** The stomps' shockwaves: rings on the floor growing and fading; drawn under the players. */
+export function drawShockwaves(): void {
+  const { radius, colors: ringColors } = effects.shockwave;
+  for (const blast of blasts) {
+    if (blast.kind !== ImpactKind.Stomp) {
+      continue;
+    }
+    const progress = blastProgress(blast);
+    const ringRadius = radius * Math.sqrt(progress);
+    drawingContext.globalAlpha = 1 - progress;
+    drawFloorRing(blast.x, blast.y, ringRadius, ringPoints, ringColors, 2);
+  }
+  drawingContext.globalAlpha = 1;
+}
+
+/**
+ * The power shots' comic-book bursts: dark speed lines across the screen, halftone dots around,
+ * and a jagged star outlined in black, blazing white at its heart.
+ */
+export function drawStarbursts(): void {
+  const { duration, pop, fadeFrom } = effects.powerBurst;
+  const colorStep = Math.floor(matchState.time * burstColorFps);
+  for (const blast of blasts) {
+    if (blast.kind !== ImpactKind.PowerShot) {
+      continue;
+    }
+    const progress = blastProgress(blast);
+    const [centerX, centerY] = projectToScreen(blast.x, blast.y, blast.z);
+    const center: Point = [Math.round(centerX), Math.round(centerY)];
+    // It pops in larger (held so through the hit stop), settles, and fades at the end.
+    const scale = 1 + pop * (1 - progress) ** 2;
+    const fade = progress < fadeFrom ? 1 : 1 - (progress - fadeFrom) / (1 - fadeFrom);
+    drawSpeedLines(center, blast.seed, progress);
+    drawingContext.globalAlpha = fade;
+    drawHalftone(center, scale);
+    drawComicStar(center, blast.seed, scale, progress * duration, colorStep);
+  }
+  drawingContext.globalAlpha = 1;
+}
+
+function drawSpeedLines(center: Point, seed: number, progress: number): void {
+  const { count, from, length, width, until, color } = effects.powerBurst.speedLines;
+  if (progress >= until) {
+    return;
+  }
+  drawingContext.globalAlpha = 1 - progress / until;
+  for (let line = 0; line < count; line++) {
+    const angle = ((line + hashRandom(seed, line)) / count) * fullTurn;
+    const start = from * (1 + hashRandom(line, seed));
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const halfWidth = (width * (1 + hashRandom(seed + 1, line))) / 2;
+    const far = start + length;
+    fillPolygon(
+      [
+        [center[0] + cos * start, center[1] + sin * start],
+        [center[0] + cos * far - sin * halfWidth, center[1] + sin * far + cos * halfWidth],
+        [center[0] + cos * far + sin * halfWidth, center[1] + sin * far - cos * halfWidth],
+      ],
+      color,
+    );
+  }
+}
+
+/** Dots in a ring, bigger toward the star, cool on the left, warm on the right. */
+function drawHalftone(center: Point, scale: number): void {
+  const { from, to, step, colors: dotColors } = effects.powerBurst.dots;
+  const inner = from * scale;
+  for (let offsetY = -to; offsetY <= to; offsetY += step) {
+    for (let offsetX = -to; offsetX <= to; offsetX += step) {
+      const distance = Math.hypot(offsetX, offsetY);
+      if (distance < inner || distance > to) {
+        continue;
+      }
+      const outward = (distance - inner) / (to - inner);
+      // Thinning out toward the edge.
+      if (hashRandom(offsetX, offsetY) < outward) {
+        continue;
+      }
+      const side = offsetX / distance;
+      let color = dotColors.middle;
+      if (side < -halftoneSideShare) {
+        color = dotColors.cool;
+      } else if (side > halftoneSideShare) {
+        color = dotColors.warm;
+      }
+      const size = outward < 1 / 2 ? 2 : 1;
+      drawRectangle(center[0] + offsetX, center[1] + offsetY, size, size, color);
+    }
+  }
+}
+
+/** The star, outline first and then its layers inward; its colors flicker. */
+function drawComicStar(
+  center: Point,
+  seed: number,
+  scale: number,
+  elapsed: number,
+  colorStep: number,
+): void {
+  const { radius, outline, layers, outlineColor } = effects.powerBurst;
+  const turn = elapsed * burstTurnRate;
+  fillStar(center, seed, radius * scale, turn, outlineColor, outline);
+  for (const layer of layers) {
+    fillStar(center, seed, radius * scale * layer.share, turn, layer.colors[colorStep % 2]);
+  }
+}
+
+/**
+ * A jagged star filled as triangles from the center, each spike its own length; `grow` pixels
+ * wider all round, for an outline.
+ */
+function fillStar(
+  center: Point,
+  seed: number,
+  size: number,
+  turn: number,
+  color: string,
+  grow = 0,
+): void {
+  const { spikes, innerShare, spikeJitter } = effects.powerBurst;
+  const pointAt = (angle: number, distance: number): Point => [
+    center[0] + Math.cos(angle + turn) * distance,
+    center[1] + Math.sin(angle + turn) * distance,
+  ];
+  const inner = size * innerShare + grow;
+  for (let spike = 0; spike < spikes; spike++) {
+    const angle = (spike / spikes) * fullTurn;
+    const halfStep = Math.PI / spikes;
+    const length = size * (1 + (hashRandom(seed, spike + spikes) * 2 - 1) * spikeJitter) + grow;
+    const tip = pointAt(angle, length);
+    fillPolygon([center, pointAt(angle - halfStep, inner), tip], color);
+    fillPolygon([center, tip, pointAt(angle + halfStep, inner)], color);
+  }
+}
+
+/** The whole screen flashes white as a power shot is hit; drawn in screen coordinates. */
+export function drawFlash(): void {
+  if (flashRemaining <= 0) {
+    return;
+  }
+  fillScreen(colors.white, (effects.flash.alpha * flashRemaining) / effects.flash.duration);
+}
+
+/**
+ * A hit with a shot ability (but a decoy: it hides among the two balls) blazes: its trail is
+ * longer, brighter and striped in its colors.
+ */
+function blazeColors(): readonly string[] | null {
+  const shotAbility = rallyState.lastShotAbility;
+  return shotAbility && shotAbility !== Ability.Decoy
+    ? (shotAbilityColors[shotAbility] ?? null)
+    : null;
+}
+
+function trailDuration(): number {
+  return blazeColors() ? effects.powerTrailDuration : effects.trailDuration;
 }
 
 /** Fading segments behind the ball, thinning toward the oldest; drawn just before the ball. */
 export function drawTrail(): void {
   const now = matchState.time;
+  const palette = blazeColors();
   for (let index = 1; index < trail.length; index++) {
     const from = trail[index - 1];
-    const freshness = 1 - (now - from.time) / effects.trailDuration;
+    const freshness = 1 - (now - from.time) / trailDuration();
     const sprite = depthScale(from.y) > bigBallDepthScale ? ballSprites.big : ballSprites.small;
     // The sprite's outline is not part of the trail's width.
     const thickness = Math.max(1, Math.round((sprite.length - 2) * freshness));
@@ -175,11 +524,12 @@ export function drawTrail(): void {
     const lift = Math.ceil(sprite.length / 2);
     const [fromX, fromY] = projectToScreen(from.x, from.y, from.z);
     const [toX, toY] = projectToScreen(trail[index].x, trail[index].y, trail[index].z);
-    drawingContext.globalAlpha = effects.trailAlpha * freshness;
+    drawingContext.globalAlpha =
+      (palette ? effects.powerTrailAlpha : effects.trailAlpha) * freshness;
     drawLine(
       [fromX - shift, fromY - lift - shift],
       [toX - shift, toY - lift - shift],
-      colors.ball,
+      palette ? palette[index % palette.length] : colors.ball,
       thickness,
     );
   }

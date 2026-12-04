@@ -5,12 +5,21 @@
 
 const botAimOffset = 0.8;
 
-/** Launch angle above the horizontal, degrees, launch speed range, m/s, and spin (see spinEffect). */
-export type Trajectory = { angle: number; speedAtZero: number; speedAtFull: number; spin: number };
+/**
+ * Launch angle above the horizontal, degrees, launch speed range, m/s, and spin (see spinEffect);
+ * a heavy shot's ball flies `weight` times heavier until its first bounce.
+ */
+export type Trajectory = {
+  angle: number;
+  speedAtZero: number;
+  speedAtFull: number;
+  spin: number;
+  weight: number;
+};
 
 export const serve = {
   height: 0.8,
-  trajectory: { angle: 17, speedAtZero: 9.3, speedAtFull: 19.8, spin: 0 },
+  trajectory: { angle: 17, speedAtZero: 9.3, speedAtFull: 19.8, spin: 0, weight: 1 },
   /** Aim angle from straight ahead, degrees: turns while left/right is held, up to ±aimMaxAngle. */
   aimTurnSpeed: 120,
   aimMaxAngle: 90,
@@ -40,25 +49,25 @@ export const serve = {
  * Speeds are set so that from the back of the court the in-court power is around the middle of the bar.
  */
 export const drive = {
-  flat: { angle: 10, speedAtZero: 12, speedAtFull: 30.4, spin: 0.5 },
-  normal: { angle: 16, speedAtZero: 9.3, speedAtFull: 25, spin: 0.3 },
-  high: { angle: 24, speedAtZero: 6.1, speedAtFull: 21.6, spin: 0.2 },
+  flat: { angle: 10, speedAtZero: 12, speedAtFull: 30.4, spin: 0.5, weight: 1 },
+  normal: { angle: 16, speedAtZero: 9.3, speedAtFull: 25, spin: 0.3, weight: 1 },
+  high: { angle: 24, speedAtZero: 6.1, speedAtFull: 21.6, spin: 0.2, weight: 1 },
 };
 /** A drive or lob hit with the slice key held: backspin; a sliced drive is also slower. */
 export const slice = { spin: -0.7, driveSpeedScale: 0.88 };
 export const smashSpec = {
   minZ: 1.9,
-  trajectory: { angle: -4, speedAtZero: 12, speedAtFull: 34, spin: 0 },
+  trajectory: { angle: -4, speedAtZero: 12, speedAtFull: 34, spin: 0, weight: 1 },
 };
 /** Smash with the slice key: slower, and the ball dies off the glass. */
-export const bandeja = { angle: 0, speedAtZero: 9, speedAtFull: 24, spin: -0.9 };
+export const bandeja = { angle: 0, speedAtZero: 9, speedAtFull: 24, spin: -0.9, weight: 1 };
 /** Lob with down held: off the hitter's own back glass and over the net. */
 export const contrapared = {
-  trajectory: { angle: 50, speedAtZero: 8.3, speedAtFull: 23.8, spin: 0 },
+  trajectory: { angle: 50, speedAtZero: 8.3, speedAtFull: 23.8, spin: 0, weight: 1 },
   /** Aim point depth from the net: negative — behind the hitter's own back wall. */
   aimDepth: -15,
 };
-export const lobSpec = { angle: 45, speedAtZero: 6.6, speedAtFull: 18, spin: 0.1 };
+export const lobSpec = { angle: 45, speedAtZero: 6.6, speedAtFull: 18, spin: 0.1, weight: 1 };
 
 /** Effect of hit power (0..1) on accuracy. */
 export const powerSpec = {

@@ -2,6 +2,7 @@ import { setGameSoundMuted } from '../audio/context.js';
 import { bannerDuration } from '../config/render.js';
 import { randomPick } from '../utils/random.js';
 import { teams } from './geometry.js';
+import { renewAllGlass } from './glass.js';
 import { buildPlayers } from './roster.js';
 import { setupServe } from './serve.js';
 import { displayState, matchState } from './state.js';
@@ -22,6 +23,7 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   matchState.faults = 0;
   displayState.marks = [];
   displayState.cheerRemaining = 0;
+  renewAllGlass();
   displayState.banner = isDemo ? '' : serveBanner();
   displayState.bannerRemaining = bannerDuration.matchStart;
   setupServe();

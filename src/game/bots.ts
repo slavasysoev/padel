@@ -2,12 +2,14 @@ import { botBehavior } from '../config/bots.js';
 import { centerX } from '../config/court.js';
 import { prediction } from '../config/physics.js';
 import { reach, swingContact, swingTime } from '../config/players.js';
+import { reachOf, speedScaleOf } from './abilities.js';
 import { courtHalfOf, distanceFrom, distanceToNet, teams } from './geometry.js';
 import { judgeBallEvent, type RallySituation } from './judge.js';
 import { stepBall } from './physics.js';
 import { callShout, shout } from './rally.js';
+import { ballSeenBy } from './shotAbilities.js';
 import { aimSwing, botOverheadStyle, isOverheadHeight } from './shots.js';
-import { ball, matchState, rallyState, teamPlayers, timeSinceLastHit } from './state.js';
+import { matchState, rallyState, teamPlayers, timeSinceLastHit } from './state.js';
 import {
   BotState,
   Phase,
@@ -19,11 +21,11 @@ import {
 } from './types.js';
 
 /**
- * Simulates the ball's flight and collects the points where the team can legally return it.
- * Empty list — the ball is "bad" (out, glass, net) and should be let go.
+ * Simulates the ball's flight, as the team sees it, and collects the points where the team can
+ * legally return it. Empty list — the ball is "bad" (out, glass, net) and should be let go.
  */
 function predictIntercepts(team: Team): Intercept[] {
-  const probe = { ...ball };
+  const probe = ballSeenBy(team);
   const situation: RallySituation = {
     lastHitTeam: rallyState.lastHitTeam,
     bounces: rallyState.bounces,
@@ -74,8 +76,12 @@ function chooseIntercept(player: Player, intercepts: Intercept[]): Intercept {
   let best = intercepts[0];
   let bestSlack = Infinity;
   for (const intercept of intercepts) {
-    const distanceToRun = distanceFrom(player, intercept.x, intercept.y) - botBehavior.reachSlack;
-    const slack = distanceToRun - player.speed * intercept.time;
+    // Long arms reach farther.
+    const distanceToRun =
+      distanceFrom(player, intercept.x, intercept.y) -
+      botBehavior.reachSlack -
+      (reachOf(player) - reach);
+    const slack = distanceToRun - player.speed * speedScaleOf(player) * intercept.time;
     if (slack <= 0) {
       return intercept;
     }
@@ -149,7 +155,7 @@ function windUpSwing(player: Player, target: Intercept): void {
   if (player.swingRemaining > 0 || target.time > swingTime * swingContact) {
     return;
   }
-  if (distanceFrom(player, target.x, target.y) > reach) {
+  if (distanceFrom(player, target.x, target.y) > reachOf(player)) {
     return;
   }
   player.swingRemaining = swingTime;

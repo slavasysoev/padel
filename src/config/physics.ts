@@ -53,6 +53,14 @@ export const netCord = {
 export const sideWallRestitution = 0.65;
 export const backWallRestitution = 0.7;
 
+/**
+ * Glass panes: a ball faster than `crackSpeed` m/s straight into one cracks it, taking
+ * (speed - crackSpeed) / (breakSpeed - crackSpeed) of its strength of 1: one ball at `breakSpeed`
+ * breaks a whole pane. A broken pane lets the ball through with `throughSpeed` of its speed. A
+ * cracked pane trembles for `trembleTime` s.
+ */
+export const glass = { crackSpeed: 13, breakSpeed: 18, throughSpeed: 0.6, trembleTime: 0.6 };
+
 export const netHit = {
   /** How far the ball is pushed away from the net after touching it. */
   pushOut: 0.06,

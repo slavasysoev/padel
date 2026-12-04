@@ -3,7 +3,7 @@ import { colors, screenHeight, screenWidth } from '../config/render.js';
 import { setLengths } from '../config/rules.js';
 import { Align, drawText, textWidth } from '../gfx/font.js';
 import { drawPanel, drawRectangle } from '../gfx/primitives.js';
-import { menuItems, type MenuItem } from '../game/menu.js';
+import { activeMenuItems, type MenuItem } from '../game/menu.js';
 import { matchState, menuState } from '../game/state.js';
 import { blinkFrame } from '../utils/math.js';
 import { menuLayout, middleX } from './layout.js';
@@ -20,13 +20,14 @@ const help = [
   'UP - HIGHER ARC, DOWN - FLATTER',
   'LOB + DOWN - OFF YOUR OWN GLASS',
   'HOLD HIT - POWER, GREEN - IN',
+  'E / SLASH - SUPER ABILITY (BLUE BAR)',
   'P - PAUSE, ESC - MENU',
 ];
 /** Help line highlighted in a different color. */
 const helpHighlightIndex = 4;
 
 function menuLabel(item: MenuItem): string {
-  if (item.kind === 'mode') {
+  if (item.kind === 'mode' || item.kind === 'continue') {
     return item.label;
   }
   if (item.kind === 'setLength') {
@@ -49,8 +50,8 @@ export function drawMenu(): void {
     colors.accent,
   );
   let settingsStarted = false;
-  menuItems.forEach((item, index) => {
-    const isSetting = item.kind !== 'mode';
+  activeMenuItems().forEach((item, index) => {
+    const isSetting = item.kind === 'setLength' || item.kind === 'difficulty';
     if (isSetting) {
       settingsStarted = true;
     }

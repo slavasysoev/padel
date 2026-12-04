@@ -17,6 +17,9 @@ export const cameraPan = {
 export const cameraShake = {
   hit: { amplitude: 1, duration: 0.08 },
   point: { amplitude: 3, duration: 0.28 },
+  powerShot: { amplitude: 4, duration: 0.3 },
+  /** Kept up every frame while the court shakes under someone after a stomp. */
+  quake: { amplitude: 2, duration: 0.05 },
 };
 
 /** Slow-motion close-up of the end of a long rally, before the score changes. */

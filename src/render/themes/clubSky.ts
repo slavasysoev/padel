@@ -1,36 +1,31 @@
-// The sky stays put on screen; clouds drift and move a little with the camera. Each sky of the
-// day is baked once; between two of them the next one fades in over the previous.
-import { cameraPan } from '../config/camera.js';
+// The club's sky stays put on screen; clouds drift and move a little with the camera. Each sky of
+// the day is baked once; between two of them the next one fades in over the previous.
+import { cameraPan } from '../../config/camera.js';
 import {
+  dayCycle,
   screenHeight,
   screenWidth,
   skies,
   starColors,
   starsDepth,
   type SkyName,
-} from '../config/render.js';
+} from '../../config/render.js';
 import {
   contextOf,
   createCanvas,
   drawingContext,
   drawInto,
   renderOffscreen,
-} from '../gfx/canvas.js';
-import { drawFoliage, drawRectangle, type Blob } from '../gfx/primitives.js';
-import { seededRandom } from '../utils/random.js';
-
-/** Height of a sky color band, pixels; bands are dithered into each other. */
-const skyBandHeight = 12;
-const ditherFine = 2;
-const ditherCoarse = 4;
-const ditherCoarseShift = 3;
+} from '../../gfx/canvas.js';
+import { drawCross, drawFoliage, drawRectangle, type Blob } from '../../gfx/primitives.js';
+import { seededRandom } from '../../utils/random.js';
+import { cyclePosition } from '../lighting.js';
+import { drawSkyBands } from './skyBands.js';
 
 const cloudsSeed = 11;
 const starsSeed = 23;
 /** Every this many stars is a bright one: a small cross instead of a dot. */
 const brightStarEvery = 9;
-/** A bright star's cross: arms of 1 pixel around the center. */
-const starCrossSize = 3;
 const cloudPadding = 8;
 /** Gap between the outer blobs and the cloud's edges, pixels. */
 const cloudInset = 2;
@@ -59,22 +54,7 @@ const skyContext = contextOf(skyCanvas);
 
 function buildSkyLayer(bands: readonly string[], stars: number): HTMLCanvasElement {
   return renderOffscreen(() => {
-    bands.forEach((color, band) => {
-      const top = band * skyBandHeight;
-      const isLast = band === bands.length - 1;
-      drawRectangle(0, top, screenWidth, isLast ? screenHeight - top : skyBandHeight, color);
-      if (band === 0) {
-        return;
-      }
-      for (let x = 0; x < screenWidth; x++) {
-        if ((x + band) % ditherFine === 0) {
-          drawRectangle(x, top - 1, 1, 1, color);
-        }
-        if ((x + band * ditherCoarseShift) % ditherCoarse === 0) {
-          drawRectangle(x, top - 2, 1, 1, color);
-        }
-      }
-    });
+    drawSkyBands(bands);
     const random = seededRandom(starsSeed);
     for (let star = 0; star < stars; star++) {
       const x = Math.floor(random() * screenWidth);
@@ -82,8 +62,7 @@ function buildSkyLayer(bands: readonly string[], stars: number): HTMLCanvasEleme
       const color = starColors[star % starColors.length];
       drawRectangle(x, y, 1, 1, color);
       if (star % brightStarEvery === 0) {
-        drawRectangle(x - 1, y, starCrossSize, 1, color);
-        drawRectangle(x, y - 1, 1, starCrossSize, color);
+        drawCross(x, y, color);
       }
     }
   });
@@ -145,21 +124,16 @@ function drawBakedSky(baked: BakedSky, time: number, panX: number): void {
 }
 
 /**
- * The sky with its drifting clouds, `to` faded in over `from` by `fraction`;
- * panX is the camera's horizontal pan, pixels.
+ * The sky of the time of day `elapsed` s into the match, with its drifting clouds; the next sky
+ * of the day fades in over it. panX is the camera's horizontal pan, pixels.
  */
-export function skyImage(
-  from: SkyName,
-  to: SkyName,
-  fraction: number,
-  time: number,
-  panX: number,
-): HTMLCanvasElement {
+export function clubSkyImage(elapsed: number, panX: number): HTMLCanvasElement {
+  const { from, to, fraction } = cyclePosition(dayCycle, elapsed);
   drawInto(skyContext, () => {
-    drawBakedSky(bakedSky(from), time, panX);
-    if (to !== from && fraction > 0) {
+    drawBakedSky(bakedSky(from.sky), elapsed, panX);
+    if (to.sky !== from.sky && fraction > 0) {
       drawingContext.globalAlpha = fraction;
-      drawBakedSky(bakedSky(to), time, panX);
+      drawBakedSky(bakedSky(to.sky), elapsed, panX);
       drawingContext.globalAlpha = 1;
     }
   });

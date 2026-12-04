@@ -1,5 +1,6 @@
 import {
   backWallHeight,
+  centerX,
   courtLength,
   courtWidth,
   netHeight,
@@ -24,7 +25,7 @@ import type { Point } from '../utils/geometry.js';
 import { degreesToRadians } from '../utils/math.js';
 import { hashRandom } from '../utils/random.js';
 import { courtHalfOf } from './geometry.js';
-import { PhysicsEventType, type Ball, type PhysicsEvent, type Team } from './types.js';
+import { CourtWall, PhysicsEventType, type Ball, type PhysicsEvent, type Team } from './types.js';
 
 const events: PhysicsEvent[] = [];
 
@@ -37,7 +38,8 @@ export function stepBall(ball: Ball, deltaTime: number): readonly PhysicsEvent[]
   const previousY = ball.y;
   // Magnus effect: topspin pulls the ball down, backspin holds it up.
   const magnus = spinEffect.magnus * ball.spin * Math.hypot(ball.velocityX, ball.velocityY);
-  ball.velocityZ -= (gravity + magnus) * deltaTime;
+  ball.velocityZ -= (gravity * ball.weight + magnus) * deltaTime;
+  ball.velocityX += ball.curve * deltaTime;
   ball.spin *= 1 - spinEffect.decay * deltaTime;
   const drag = airDrag * Math.hypot(ball.velocityX, ball.velocityY, ball.velocityZ) * deltaTime;
   ball.velocityX -= ball.velocityX * drag;
@@ -103,9 +105,14 @@ function collideWithFloor(ball: Ball): void {
     return;
   }
   const impact = -ball.velocityZ;
+  // A heavy ball dies on its first bounce; the curve is gone with it.
+  const weight = ball.weight;
+  ball.weight = 1;
+  ball.curve = 0;
   if (impact > floor.minBounceSpeed) {
     // Backspin makes the ball sit low and slow; topspin makes it kick on.
-    ball.velocityZ = impact * (floor.restitution + spinEffect.floorBounce * Math.min(0, ball.spin));
+    ball.velocityZ =
+      (impact * (floor.restitution + spinEffect.floorBounce * Math.min(0, ball.spin))) / weight;
     const grip = floor.friction + spinEffect.floorGrip * ball.spin;
     ball.velocityX *= grip;
     ball.velocityY *= grip;
@@ -130,13 +137,18 @@ function collideWithSideWalls(ball: Ball): void {
     return;
   }
   ball.x = ball.x < ballRadius ? ballRadius : courtWidth - ballRadius;
+  const impactSpeed = Math.abs(ball.velocityX);
   if (ball.y > sideGlassLength && ball.y < courtLength - sideGlassLength) {
     bounceOffMesh(ball);
   } else {
-    spinOffWall(ball, Math.abs(ball.velocityX));
+    spinOffWall(ball, impactSpeed);
     ball.velocityX = -ball.velocityX * sideWallRestitution;
   }
-  events.push({ type: PhysicsEventType.Wall, courtHalf: courtHalfOf(ball.y) });
+  events.push({
+    type: PhysicsEventType.Wall,
+    courtHalf: courtHalfOf(ball.y),
+    wallHit: { wall: ball.x < centerX ? CourtWall.Left : CourtWall.Right, impactSpeed },
+  });
 }
 
 function collideWithBackWalls(ball: Ball): void {
@@ -149,9 +161,14 @@ function collideWithBackWalls(ball: Ball): void {
     return;
   }
   ball.y = ball.y < ballRadius ? ballRadius : courtLength - ballRadius;
-  spinOffWall(ball, Math.abs(ball.velocityY));
+  const impactSpeed = Math.abs(ball.velocityY);
+  spinOffWall(ball, impactSpeed);
   ball.velocityY = -ball.velocityY * backWallRestitution;
-  events.push({ type: PhysicsEventType.Wall, courtHalf: courtHalfOf(ball.y) });
+  events.push({
+    type: PhysicsEventType.Wall,
+    courtHalf: courtHalfOf(ball.y),
+    wallHit: { wall: ball.y < netY ? CourtWall.Far : CourtWall.Near, impactSpeed },
+  });
 }
 
 /** The mesh gives: a weak rebound that wanders, and the spin is gone. */

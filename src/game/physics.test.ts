@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { courtLength, netHeight, netY } from '../config/court.js';
 import { backWallRestitution, floor, netHit } from '../config/physics.js';
 import { launchVelocity, predictBounce, predictLanding, stepBall } from './physics.js';
-import { PhysicsEventType, type Ball } from './types.js';
+import { CourtWall, PhysicsEventType, type Ball } from './types.js';
 
 function makeBall(overrides: Partial<Ball> = {}): Ball {
   return {
@@ -13,6 +13,8 @@ function makeBall(overrides: Partial<Ball> = {}): Ball {
     velocityY: 0,
     velocityZ: 0,
     spin: 0,
+    weight: 1,
+    curve: 0,
     isOut: false,
     ...overrides,
   };
@@ -72,7 +74,7 @@ describe('stepBall: walls', () => {
   it('the back glass reflects the ball', () => {
     const ball = makeBall({ y: courtLength - 0.04, velocityY: 5 });
     const events = stepBall(ball, deltaTime);
-    expect(events).toEqual([{ type: PhysicsEventType.Wall, courtHalf: 0 }]);
+    expect(events).toMatchObject([{ type: PhysicsEventType.Wall, courtHalf: 0 }]);
     expect(ball.velocityY).toBeLessThan(0);
     expect(Math.abs(ball.velocityY)).toBeCloseTo(5 * backWallRestitution, 0);
   });
@@ -87,7 +89,7 @@ describe('stepBall: walls', () => {
   it('the side glass reflects the ball', () => {
     const ball = makeBall({ x: 0.06, y: 18, velocityX: -5 });
     const events = stepBall(ball, deltaTime);
-    expect(events).toEqual([{ type: PhysicsEventType.Wall, courtHalf: 0 }]);
+    expect(events).toMatchObject([{ type: PhysicsEventType.Wall, courtHalf: 0 }]);
     expect(ball.velocityX).toBeGreaterThan(0);
   });
 
@@ -173,5 +175,38 @@ describe('predictLanding / predictBounce', () => {
     const bounce = predictBounce(makeBall({ velocityY: -12, velocityZ: 3 }), 0);
     expect(bounce).not.toBeNull();
     expect(bounce?.[1]).toBeLessThan(netY);
+  });
+});
+
+describe('stepBall: heavy and curving balls', () => {
+  it('a heavy ball falls faster', () => {
+    const normal = makeBall();
+    const heavy = makeBall({ weight: 2 });
+    stepBall(normal, deltaTime);
+    stepBall(heavy, deltaTime);
+    expect(heavy.velocityZ).toBeLessThan(normal.velocityZ);
+  });
+
+  it('a curving ball is pushed sideways', () => {
+    const ball = makeBall({ velocityY: -10, curve: 4 });
+    stepBall(ball, deltaTime);
+    expect(ball.velocityX).toBeGreaterThan(0);
+  });
+
+  it('the first bounce kills a heavy ball and ends the curve', () => {
+    const normal = makeBall({ z: 0.01, velocityZ: -5 });
+    const heavy = makeBall({ z: 0.01, velocityZ: -5, weight: 2, curve: 4 });
+    stepBall(normal, deltaTime);
+    stepBall(heavy, deltaTime);
+    expect(heavy.velocityZ).toBeLessThan(normal.velocityZ);
+    expect(heavy.weight).toBe(1);
+    expect(heavy.curve).toBe(0);
+  });
+
+  it('a wall event tells which wall and how hard', () => {
+    const ball = makeBall({ y: courtLength - 0.04, velocityY: 5 });
+    const [event] = stepBall(ball, deltaTime);
+    expect(event.wallHit?.wall).toBe(CourtWall.Near);
+    expect(event.wallHit?.impactSpeed).toBeCloseTo(5, 0);
   });
 });

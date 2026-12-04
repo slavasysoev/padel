@@ -1,15 +1,8 @@
+import { powerShot } from '../config/abilities.js';
 import { botBehavior, botError } from '../config/bots.js';
 import { centerX, netY } from '../config/court.js';
 import { prediction } from '../config/physics.js';
-import {
-  hitMaxZ,
-  human,
-  lunge,
-  reach,
-  sweetSpot,
-  swingContact,
-  swingTime,
-} from '../config/players.js';
+import { hitMaxZ, human, lunge, sweetSpot, swingContact, swingTime } from '../config/players.js';
 import {
   bandeja,
   chargeHint,
@@ -26,6 +19,7 @@ import { playSound } from '../audio/effects.js';
 import { aimAxes, type Controls } from '../input/controls.js';
 import { held } from '../input/keyboard.js';
 import { degreesToRadians } from '../utils/math.js';
+import { isRooted, isWhiff, reachOf } from './abilities.js';
 import {
   courtHalfOf,
   distanceFrom,
@@ -36,9 +30,26 @@ import {
 } from './geometry.js';
 import { stepBall } from './physics.js';
 import { botPower, launchBall, type ShotPlan } from './power.js';
-import { registerHit } from './rally.js';
+import { registerHit, shout } from './rally.js';
+import {
+  startShotAbilityFlight,
+  returnErrorScale,
+  strokeWithShotAbility,
+  takeShotAbility,
+} from './shotAbilities.js';
 import { ball, displayState, distanceToBall, matchState, rallyState } from './state.js';
-import { BotState, ImpactKind, Phase, SwingStyle, type Ball, type Player } from './types.js';
+import {
+  Ability,
+  BotState,
+  ImpactKind,
+  Phase,
+  SwingStyle,
+  type Ball,
+  type Player,
+} from './types.js';
+
+/** What a player shouts missing the ball on the shaking court. */
+const whiffShout = 'OOPS!';
 
 export function canHit(player: Player): boolean {
   if (matchState.phase !== Phase.Rally) {
@@ -63,7 +74,10 @@ export function canHit(player: Player): boolean {
   if (ball.z > hitMaxZ) {
     return false;
   }
-  return distanceToBall(player) < reach;
+  if (isRooted(player)) {
+    return false;
+  }
+  return distanceToBall(player) < reachOf(player);
 }
 
 /**
@@ -147,7 +161,8 @@ function humanPlan(
 
 /**
  * Hits the ball along the plan with spread `error`. The power sets the launch speed,
- * so where the ball lands follows from the physics.
+ * so where the ball lands follows from the physics. A shot ability changes the hit (see
+ * shotAbilities.ts).
  */
 function strike(
   player: Player,
@@ -157,9 +172,17 @@ function strike(
   power: number,
 ): void {
   const style = swingStyleOf(plan.trajectory, rallyState.bounces === 0);
+  const shotAbility = takeShotAbility(player);
+  const stroke = strokeWithShotAbility(shotAbility, {
+    plan,
+    power,
+    error: error * returnErrorScale(),
+  });
   aimSwing(player, ball.x, ball.y);
-  launchBall(ball, plan, power, error);
+  launchBall(ball, stroke.plan, stroke.power, stroke.error);
   registerHit(player.team, false);
+  rallyState.lastShotAbility = shotAbility;
+  startShotAbilityFlight(shotAbility, stroke.plan, stroke.power);
   player.swingHasHit = true;
   if (player.swingRemaining <= 0) {
     // A bot that had no time to wind up: the swing shows from the contact on.
@@ -170,13 +193,30 @@ function strike(
     // The swing began expecting the ball at another height or on the other side of the bounce.
     player.swingStyle = style;
   }
-  displayState.impacts.push({
-    kind: style === SwingStyle.Smash ? ImpactKind.Smash : ImpactKind.Hit,
-    x: ball.x,
-    y: ball.y,
-    z: ball.z,
-  });
-  playSound(isOverheadStyle(style) ? SoundName.Smash : SoundName.Hit);
+  let impact: ImpactKind = style === SwingStyle.Smash ? ImpactKind.Smash : ImpactKind.Hit;
+  let sound: SoundName = isOverheadStyle(style) ? SoundName.Smash : SoundName.Hit;
+  if (shotAbility === Ability.PowerShot) {
+    impact = ImpactKind.PowerShot;
+    sound = SoundName.PowerShot;
+    displayState.hitStopRemaining = powerShot.hitStop;
+  } else if (shotAbility !== null) {
+    impact = ImpactKind.AbilityShot;
+    sound = SoundName.AbilityShot;
+  }
+  displayState.impacts.push({ kind: impact, x: ball.x, y: ball.y, z: ball.z });
+  playSound(sound);
+}
+
+/** The swing on the shaking court passes the ball by; the player may swing again after it. */
+function whiff(player: Player): void {
+  if (player.swingRemaining <= 0) {
+    // A bot that had no time to wind up swings as the ball passes.
+    player.swingRemaining = swingTime * (1 - swingContact);
+    player.swingStyle = rallyState.bounces === 0 ? SwingStyle.Volley : SwingStyle.Ground;
+  }
+  aimSwing(player, ball.x, ball.y);
+  player.swingHasHit = true;
+  shout(player, whiffShout);
 }
 
 /** The swing for a shot along `trajectory`; a drive or a lob before the bounce is a volley. */
@@ -242,7 +282,7 @@ function expectedContact(player: Player): Ball {
   const probe = { ...ball };
   for (let step = 0; step < prediction.interceptSteps && !probe.isOut; step++) {
     stepBall(probe, prediction.stepTime);
-    if (probe.z <= hitMaxZ && distanceFrom(player, probe.x, probe.y) < reach) {
+    if (probe.z <= hitMaxZ && distanceFrom(player, probe.x, probe.y) < reachOf(player)) {
       return probe;
     }
   }
@@ -343,14 +383,24 @@ export function checkHits(): void {
     }
     if (player.controls) {
       if (player.swingRemaining > 0 && !player.swingHasHit) {
+        if (isWhiff(player)) {
+          whiff(player);
+          continue;
+        }
         humanHit(player);
         return;
       }
     } else if (
       rallyState.teamIsReturning[player.team] &&
+      // A swing that has missed the ball is not taken again.
+      !(player.swingRemaining > 0 && player.swingHasHit) &&
       (distance < botBehavior.hitDistance || distance > previousDistance) &&
       botWantsBall(player)
     ) {
+      if (isWhiff(player)) {
+        whiff(player);
+        continue;
+      }
       botHit(player);
       return;
     }

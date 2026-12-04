@@ -5,16 +5,19 @@ import { bounceMarkFadeRate } from '../config/render.js';
 import { rallyTimeout, timing } from '../config/rules.js';
 import { backKeys, menuKeys, pauseKeys } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
+import { timeScale, updateAbilities } from './abilities.js';
 import { planBots } from './bots.js';
+import { updateGlass } from './glass.js';
 import { crowdMood } from './crowdMood.js';
 import { startDemo } from './match.js';
-import { openMenu, updateMenu } from './menu.js';
+import { canContinue, openMenu, pauseToMenu, updateMenu } from './menu.js';
 import { predictLanding, stepBall } from './physics.js';
 import { updatePlayer } from './players.js';
 import { checkBodyHits, endPoint, onBallEvent } from './rally.js';
 import { clearRecording, recordFrame, shouldReplay, startReplay, updateReplay } from './replay.js';
 import { resolvePending } from './scoring.js';
 import { updateServe } from './serve.js';
+import { ballSeenBy, updateDecoy } from './shotAbilities.js';
 import { checkHits } from './shots.js';
 import {
   ball,
@@ -32,7 +35,11 @@ export function update(rawDeltaTime: number): void {
     updateMenu();
   } else {
     if (tapped(backKeys)) {
-      openMenu();
+      if (canContinue()) {
+        pauseToMenu();
+      } else {
+        openMenu();
+      }
       return;
     }
     if (tapped(pauseKeys)) {
@@ -51,8 +58,12 @@ export function update(rawDeltaTime: number): void {
   if (matchState.isPaused) {
     return;
   }
+  if (displayState.hitStopRemaining > 0) {
+    displayState.hitStopRemaining -= rawDeltaTime;
+    return;
+  }
 
-  const deltaTime = rawDeltaTime * sim.gameSpeed;
+  const deltaTime = rawDeltaTime * sim.gameSpeed * timeScale();
   matchState.time += deltaTime;
   if (displayState.bannerRemaining > 0) {
     displayState.bannerRemaining -= deltaTime;
@@ -67,6 +78,7 @@ export function update(rawDeltaTime: number): void {
   for (const player of matchState.players) {
     player.shoutRemaining = Math.max(0, player.shoutRemaining - deltaTime);
   }
+  updateGlass(deltaTime);
 
   if (matchState.phase === Phase.Serve) {
     clearRecording();
@@ -87,6 +99,7 @@ function updatePlay(deltaTime: number): void {
     endPoint(rallyState.lastHitTeam, '');
   }
 
+  updateAbilities(deltaTime);
   planBots();
   for (const player of matchState.players) {
     updatePlayer(player, deltaTime);
@@ -96,21 +109,23 @@ function updatePlay(deltaTime: number): void {
     for (const event of stepBall(ball, deltaTime / sim.substeps)) {
       onBallEvent(event);
     }
+    updateDecoy(deltaTime / sim.substeps);
     if (matchState.phase === Phase.Rally) {
       checkHits();
       checkBodyHits();
     }
   }
 
-  // Hint for the player: where the opponent's ball will land.
+  // Hint for the player: where the opponent's ball will land; none while a decoy flies.
   displayState.landing = null;
   if (
     matchState.phase === Phase.Rally &&
     !matchState.isDemo &&
     rallyState.lastHitTeam === 1 &&
-    rallyState.bounces === 0
+    rallyState.bounces === 0 &&
+    !rallyState.decoy
   ) {
-    displayState.landing = predictLanding(ball);
+    displayState.landing = predictLanding(ballSeenBy(0));
   }
   // The replay shows the rally and a moment after the point, not the whole pause.
   if (

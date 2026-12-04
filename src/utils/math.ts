@@ -1,4 +1,6 @@
 const degreesPerHalfTurn = 180;
+/** A full circle, radians. */
+export const fullTurn = 2 * Math.PI;
 
 export function degreesToRadians(degrees: number): number {
   return (degrees * Math.PI) / degreesPerHalfTurn;

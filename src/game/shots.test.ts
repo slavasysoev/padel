@@ -7,7 +7,7 @@ import { aimSwing, swingStyleOf } from './shots.js';
 import { SwingStyle, type Player, type Team } from './types.js';
 
 function playerAt(x: number, y: number, team: Team = 0): Player {
-  const player = makePlayer(team, 0, null, 0, difficulties[0]);
+  const player = makePlayer(team, 0, null, 0, difficulties[0], false);
   player.x = x;
   player.y = y;
   return player;

@@ -19,6 +19,12 @@ export type Ball = {
   velocityZ: number;
   /** 1 — strong topspin, −1 — strong backspin, relative to the direction of flight. */
   spin: number;
+  /**
+   * Until its first bounce: how many times heavier than normal it flies (a heavy shot), and its
+   * push along x, m/s² (a curve shot).
+   */
+  weight: number;
+  curve: number;
   /** The ball flew over the wall and is no longer in play. */
   isOut: boolean;
 };
@@ -31,10 +37,24 @@ export const PhysicsEventType = {
 } as const;
 export type PhysicsEventType = (typeof PhysicsEventType)[keyof typeof PhysicsEventType];
 
+/** The court's walls: the back walls at the far and the near end, and the side walls. */
+export const CourtWall = {
+  Far: 'far',
+  Near: 'near',
+  Left: 'left',
+  Right: 'right',
+} as const;
+export type CourtWall = (typeof CourtWall)[keyof typeof CourtWall];
+
+/** The wall the ball struck, and its speed straight into it, m/s. */
+export type WallHit = { wall: CourtWall; impactSpeed: number };
+
 export type PhysicsEvent = {
   type: PhysicsEventType;
   /** Court half where the event happened. */
   courtHalf: Team;
+  /** Only for a wall event. */
+  wallHit?: WallHit;
 };
 
 /** A point where the ball can be returned: position, time to reach it, and number of bounces by then. */
@@ -59,6 +79,29 @@ export const SwingStyle = {
   Smash: 'smash',
 } as const;
 export type SwingStyle = (typeof SwingStyle)[keyof typeof SwingStyle];
+
+/**
+ * A super ability. The shot ones are armed for the next hit: a power shot, a curve, a heavy drop
+ * shot, a fire ball, a decoy flying with the ball. The rest act at once: a stomp, a freeze, a
+ * mana drain, a time slow, a dash, a shield, long arms, an anthem for the partner, a berserk rage.
+ */
+export const Ability = {
+  PowerShot: 'powerShot',
+  Stomp: 'stomp',
+  CurveShot: 'curveShot',
+  HeavyShot: 'heavyShot',
+  FireBall: 'fireBall',
+  Decoy: 'decoy',
+  Freeze: 'freeze',
+  ManaDrain: 'manaDrain',
+  TimeSlow: 'timeSlow',
+  Dash: 'dash',
+  Shield: 'shield',
+  LongArms: 'longArms',
+  Anthem: 'anthem',
+  Berserk: 'berserk',
+} as const;
+export type Ability = (typeof Ability)[keyof typeof Ability];
 
 export type Player = {
   team: Team;
@@ -110,6 +153,26 @@ export type Player = {
   reactionDelay: number;
   botState: BotState;
   chaseTarget: Intercept | null;
+
+  ability: Ability;
+  /** Spent on the ability, refills slowly. */
+  mana: number;
+  /** Time until the ability can be used again, s. */
+  abilityCooldownRemaining: number;
+  /** The shot ability the next hit is played with. */
+  armedShot: Ability | null;
+  /** Time until the stomp lands, s; the player hops in place meanwhile. */
+  stompRemaining: number;
+  /** Stunned by an opponent's stomp: can neither move nor hit, s. */
+  stunRemaining: number;
+  /** The court shakes under the player after an opponent's stomp: swings may miss, s. */
+  shakenRemaining: number;
+  /** Frozen by an opponent: moves slower, s. */
+  slowRemaining: number;
+  /** Dashing at the player's velocity, s. */
+  dashRemaining: number;
+  longArmsRemaining: number;
+  berserkRemaining: number;
 };
 
 /** Replay — the end of a long rally in slow motion, before the point is awarded. */
@@ -126,17 +189,41 @@ export type Phase = (typeof Phase)[keyof typeof Phase];
 export type PendingResult =
   { kind: 'point'; winner: Team } | { kind: 'secondServe' } | { kind: 'let' };
 
-/** What the ball struck: a racket, the floor or the glass. */
+/**
+ * What the ball struck: a racket (with a shot ability, an ability shot), the floor or the glass, or
+ * broke a pane; a decoy vanishing; where a stomp landed, a player froze, mana was drained from, a
+ * shield saved the ball, a player dashed from, or the anthem was sung.
+ */
 export const ImpactKind = {
   Hit: 'hit',
   Smash: 'smash',
   Floor: 'floor',
   Wall: 'wall',
+  PowerShot: 'powerShot',
+  AbilityShot: 'abilityShot',
+  Stomp: 'stomp',
+  GlassBreak: 'glassBreak',
+  DecoyPop: 'decoyPop',
+  Freeze: 'freeze',
+  ManaDrain: 'manaDrain',
+  ShieldSave: 'shieldSave',
+  Dash: 'dash',
+  Anthem: 'anthem',
 } as const;
 export type ImpactKind = (typeof ImpactKind)[keyof typeof ImpactKind];
 
-/** Something the ball struck this frame, and where it happened. */
-export type Impact = { kind: ImpactKind; x: number; y: number; z: number };
+/**
+ * Something that happened this frame, and where; drained mana flies `toward` the drainer; glass
+ * breaks in its `wall`.
+ */
+export type Impact = {
+  kind: ImpactKind;
+  x: number;
+  y: number;
+  z: number;
+  toward?: { x: number; y: number };
+  wall?: CourtWall;
+};
 
 /** A mark left by a bounce; `life` fades from 1 to 0. */
 export type BounceMark = { x: number; y: number; life: number };

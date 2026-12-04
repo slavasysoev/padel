@@ -11,6 +11,8 @@ import { degreesToRadians, radiansToDegrees } from '../utils/math.js';
 import { randomPick } from '../utils/random.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
 import { forwardOf, handSignOf, opponentOf, yFromBaseline, yFromNet } from './geometry.js';
+import { resetAbilitiesForPoint } from './abilities.js';
+import { replaceBrokenGlass } from './glass.js';
 import { resetForPoint, updatePlayer } from './players.js';
 import { botPower, launchBall, type ShotPlan } from './power.js';
 import { registerHit } from './rally.js';
@@ -76,6 +78,8 @@ export function setupServe(): void {
   for (const player of matchState.players) {
     resetForPoint(player);
   }
+  replaceBrokenGlass();
+  resetAbilitiesForPoint();
 
   rallyState.server = server;
   rallyState.serveBox = isReceiverOnHighX

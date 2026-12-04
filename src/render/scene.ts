@@ -1,3 +1,4 @@
+import { abilityCost, manaSpec, stomp } from '../config/abilities.js';
 import { cameraPan } from '../config/camera.js';
 import { backWallHeight, courtLength, courtWidth, netHeight, netY } from '../config/court.js';
 import { playerPalettes } from '../config/palettes.js';
@@ -5,8 +6,10 @@ import { celebration, runAcross, swingTime } from '../config/players.js';
 import {
   ballShadowHighZ,
   bigBallDepthScale,
+  bodyTints,
   bounceMarkAlpha,
   colors,
+  effects,
   hops,
   playerScale,
   type ShadowCaster,
@@ -31,13 +34,12 @@ import { contextOf, createCanvas, drawingContext, renderOffscreen } from '../gfx
 import { Align, drawText, glyphHeight, textWidth } from '../gfx/font.js';
 import {
   drawBitmap,
-  drawFoliage,
+  drawCross,
   drawLine,
   drawRectangle,
   drawSprite,
   fillEllipse,
   fillPolygon,
-  type Blob,
 } from '../gfx/primitives.js';
 import {
   crossCourtWall,
@@ -47,6 +49,7 @@ import {
 } from '../gfx/projection.js';
 import { ballSprites, markerSprite } from '../gfx/sprites.js';
 import { chargeHint, serve } from '../config/shots.js';
+import { abilityCharge, isAbilityReady } from '../game/abilities.js';
 import { chargeFraction } from '../game/charge.js';
 import { chargeHintRange } from '../game/chargeHint.js';
 import { courtHalfOf, distanceFrom, distanceToNet, forwardOf } from '../game/geometry.js';
@@ -62,11 +65,11 @@ import {
   rallyState,
   timeSinceLastHit,
 } from '../game/state.js';
-import { GameMode, Phase, SwingStyle, type Player } from '../game/types.js';
+import { Ability, GameMode, Phase, SwingStyle, type Ball, type Player } from '../game/types.js';
 import type { Point } from '../utils/geometry.js';
-import { blinkFrame } from '../utils/math.js';
-import { seededRandom } from '../utils/random.js';
+import { blinkFrame, fullTurn } from '../utils/math.js';
 import { light } from './lighting.js';
+import type { Theme } from './themes/theme.js';
 
 const markerBobFps = 4;
 const landingBlinkFps = 8;
@@ -85,6 +88,30 @@ const highFiveSlack = 0.15;
 const chargeBarGap = 6;
 const chargeBarWidth = 16;
 const chargeBarFrameHeight = 4;
+/**
+ * The mana bar right above the head, as wide as the charge bar: the space it takes, the rest is
+ * drawn that much higher; how fast the ability's icon blinks when ready.
+ */
+const abilityBarSpace = 5;
+const abilityBlinkFps = 4;
+/** The ability's icon left of the mana bar, a pixel a character, from the top row down. */
+const abilityIcons: Record<Ability, readonly string[]> = {
+  [Ability.PowerShot]: ['...##', '..##.', '.####', '.##..', '##...'],
+  [Ability.Stomp]: ['.##..', '.##..', '.##..', '.####', '#...#'],
+  [Ability.CurveShot]: ['..##.', '.#..#', '.#...', '.#...', '..##.'],
+  [Ability.HeavyShot]: ['.###.', '.#.#.', '#####', '#####', '#####'],
+  [Ability.FireBall]: ['..#..', '.##..', '.###.', '#####', '.###.'],
+  [Ability.Decoy]: ['##...', '##...', '.....', '...##', '...##'],
+  [Ability.Freeze]: ['#.#.#', '.###.', '##.##', '.###.', '#.#.#'],
+  [Ability.ManaDrain]: ['#...#', '##.##', '.###.', '..#..', '..#..'],
+  [Ability.TimeSlow]: ['#####', '.###.', '..#..', '.#.#.', '#####'],
+  [Ability.Dash]: ['#.#..', '.#.#.', '..#.#', '.#.#.', '#.#..'],
+  [Ability.Shield]: ['#####', '#####', '#####', '.###.', '..#..'],
+  [Ability.LongArms]: ['.....', '.#.#.', '#####', '.#.#.', '.....'],
+  [Ability.Anthem]: ['..###', '..#.#', '..#.#', '###.#', '###..'],
+  [Ability.Berserk]: ['#.#.#', '#####', '#####', '#####', '.###.'],
+};
+const abilityIconSize = 5;
 const ballShadowRadius = 2;
 const bounceMarkHalfWidth = 2;
 const landingMarkX = 3;
@@ -99,30 +126,10 @@ const netTapeThickness = 2;
 const nearWallBaseZ = 0.05;
 const nearWallFrameThickness = 2;
 
-const foregroundSeed = 5;
-/** Bushes in the bottom corners, screen pixels; the flowers are scattered over them. */
-const cornerBushes: Blob[][] = [
-  [
-    { x: 18, y: 352, radius: 26 },
-    { x: 58, y: 362, radius: 22 },
-    { x: -6, y: 330, radius: 20 },
-    { x: 92, y: 370, radius: 16 },
-  ],
-  [
-    { x: 628, y: 340, radius: 28 },
-    { x: 590, y: 362, radius: 22 },
-    { x: 556, y: 372, radius: 15 },
-  ],
-];
-const flowersPerBush = 6;
-const flowerSpread = 0.7;
-/** Flowers grow on the upper part of a bush: how far below its center they may be, in radii. */
-const flowerLowest = 0.3;
-
 const ballPalette = { o: colors.outline, y: colors.ball, s: colors.ballShade, w: colors.ballGlint };
 
 let netLayer: HTMLCanvasElement | null = null;
-let foregroundLayer: HTMLCanvasElement | null = null;
+const foregroundLayers = new Map<Theme, HTMLCanvasElement>();
 
 function bakeWithPanMargin(draw: () => void): HTMLCanvasElement {
   return renderOffscreen(draw, cameraPan.marginX, cameraPan.marginY);
@@ -155,39 +162,29 @@ export function drawNet(): void {
   drawLayer(netLayer);
 }
 
-/** Near glass (frame only) and the bushes in the bottom corners, in front of everything. */
-export function drawForeground(): void {
-  foregroundLayer ??= bakeWithPanMargin(() => {
-    for (const x of [0, courtWidth]) {
+/** Near glass (frame only) and the theme's foreground, in front of everything. */
+export function drawForeground(theme: Theme): void {
+  let foregroundLayer = foregroundLayers.get(theme);
+  if (!foregroundLayer) {
+    foregroundLayer = bakeWithPanMargin(() => {
+      for (const x of [0, courtWidth]) {
+        drawLine(
+          projectToScreen(x, courtLength, 0),
+          projectToScreen(x, courtLength, backWallHeight),
+          colors.nearWallFrame,
+          nearWallFrameThickness,
+        );
+      }
       drawLine(
-        projectToScreen(x, courtLength, 0),
-        projectToScreen(x, courtLength, backWallHeight),
-        colors.nearWallFrame,
+        projectToScreen(0, courtLength, nearWallBaseZ),
+        projectToScreen(courtWidth, courtLength, nearWallBaseZ),
+        colors.nearWallBase,
         nearWallFrameThickness,
       );
-    }
-    drawLine(
-      projectToScreen(0, courtLength, nearWallBaseZ),
-      projectToScreen(courtWidth, courtLength, nearWallBaseZ),
-      colors.nearWallBase,
-      nearWallFrameThickness,
-    );
-    const random = seededRandom(foregroundSeed);
-    for (const bushes of cornerBushes) {
-      drawFoliage(bushes, colors.hedge);
-    }
-    for (const bushes of cornerBushes) {
-      for (const bush of bushes) {
-        for (let index = 0; index < flowersPerBush; index++) {
-          const x = bush.x + (random() * 2 - 1) * bush.radius * flowerSpread;
-          const below = random() * (1 + flowerLowest) - 1;
-          const y = bush.y + below * bush.radius * flowerSpread;
-          drawRectangle(x, y, 2, 2, colors.flowers[index % colors.flowers.length]);
-          drawRectangle(x, y - 1, 1, 1, colors.flowerGlint);
-        }
-      }
-    }
-  });
+      theme.drawForeground();
+    });
+    foregroundLayers.set(theme, foregroundLayer);
+  }
   drawLayer(foregroundLayer);
 }
 
@@ -398,6 +395,9 @@ function hopOf(player: Player, afterPoint: Celebration | null): Hop | null {
     }
     return { progress: (afterPoint.elapsed % cheer.duration) / cheer.duration, shape: cheer };
   }
+  if (player.stompRemaining > 0) {
+    return { progress: 1 - player.stompRemaining / stomp.windUp, shape: hops.stomp };
+  }
   if (player.swingRemaining > 0) {
     return player.swingStyle === SwingStyle.Smash
       ? { progress: swingProgressOf(player), shape: hops.smash }
@@ -495,7 +495,7 @@ export function figureOf(player: Player): Figure {
 }
 
 /** Draws the figure's sprite (or its silhouette) with the feet at (0, 0) of the current transform. */
-function drawFigureImage(figure: Figure, image: HTMLCanvasElement): void {
+export function drawFigureImage(figure: Figure, image: HTMLCanvasElement): void {
   const stretchX = 1 / figure.stretchY;
   drawingContext.drawImage(
     image,
@@ -506,19 +506,28 @@ function drawFigureImage(figure: Figure, image: HTMLCanvasElement): void {
   );
 }
 
-const silhouettes = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+/** color → sprite → its silhouette. */
+const silhouettes = new Map<string, WeakMap<HTMLCanvasElement, HTMLCanvasElement>>();
 
-/** The sprite filled with the shadow color, cached per sprite. */
-function silhouetteOf(sprite: HTMLCanvasElement): HTMLCanvasElement {
-  let silhouette = silhouettes.get(sprite);
+/** The sprite filled with one color (the shadow's by default), cached per sprite and color. */
+export function silhouetteOf(
+  sprite: HTMLCanvasElement,
+  color: string = colors.shadowSolid,
+): HTMLCanvasElement {
+  let byColor = silhouettes.get(color);
+  if (!byColor) {
+    byColor = new WeakMap();
+    silhouettes.set(color, byColor);
+  }
+  let silhouette = byColor.get(sprite);
   if (!silhouette) {
     silhouette = createCanvas(sprite.width, sprite.height);
     const context = contextOf(silhouette);
     context.drawImage(sprite, 0, 0);
     context.globalCompositeOperation = 'source-in';
-    context.fillStyle = colors.shadowSolid;
+    context.fillStyle = color;
     context.fillRect(0, 0, sprite.width, sprite.height);
-    silhouettes.set(sprite, silhouette);
+    byColor.set(sprite, silhouette);
   }
   return silhouette;
 }
@@ -574,12 +583,12 @@ function drawNetShadow(caster: ShadowCaster): void {
 }
 
 /** The ball's shadow falls as far from the spot under it as the ball is high. */
-function drawBallShadow(caster: ShadowCaster): void {
-  const under = projectToScreen(ball.x, ball.y, 0);
-  const height = under[1] - projectToScreen(ball.x, ball.y, ball.z)[1];
+function drawBallShadow(caster: ShadowCaster, drawn: Ball): void {
+  const under = projectToScreen(drawn.x, drawn.y, 0);
+  const height = under[1] - projectToScreen(drawn.x, drawn.y, drawn.z)[1];
   const [x, y] = shadowOnFloor(under, height, caster);
   drawingContext.globalAlpha = caster.alpha;
-  fillEllipse(x, y, ball.z > ballShadowHighZ ? 1 : ballShadowRadius, 1, colors.shadowSolid);
+  fillEllipse(x, y, drawn.z > ballShadowHighZ ? 1 : ballShadowRadius, 1, colors.shadowSolid);
   drawingContext.globalAlpha = 1;
 }
 
@@ -588,18 +597,88 @@ export function drawPlayer(player: Player, figure: Figure): void {
   drawingContext.save();
   drawingContext.translate(footX, footY);
   drawFigureImage(figure, figure.sprite);
+  const tint = bodyTintOf(player);
+  if (tint) {
+    drawingContext.globalAlpha = tint.alpha;
+    drawFigureImage(figure, silhouetteOf(figure.sprite, tint.color));
+  }
   drawingContext.restore();
 
   const top = footY - figure.lift - Math.round(characterHeight * scale * stretchY);
+  drawAbilityBar(player, footX, top);
+  if (player.stunRemaining > 0) {
+    drawStunStars(footX, top);
+  }
+  const aboveBar = top - abilityBarSpace;
   if (player.humanNumber > 0) {
-    drawHumanMarker(player, footX, top);
+    drawHumanMarker(player, footX, aboveBar);
   }
   if (player.isCharging) {
-    drawChargeBar(player, footX, top);
+    drawChargeBar(player, footX, aboveBar);
   }
   if (player.shoutRemaining > 0) {
     const markerHeight = player.humanNumber > 0 ? markerGap + playerNumberGap : 0;
-    drawShoutBubble(player.shout, footX, top - markerHeight);
+    drawShoutBubble(player.shout, footX, aboveBar - markerHeight);
+  }
+}
+
+/** A frozen body is icy blue; one in a rage pulses red. */
+function bodyTintOf(player: Player): { color: string; alpha: number } | null {
+  if (player.slowRemaining > 0) {
+    return bodyTints.frozen;
+  }
+  if (player.berserkRemaining > 0) {
+    const { color, alpha, pulsesPerSecond } = bodyTints.rage;
+    const pulse = (1 + Math.sin(fullTurn * pulsesPerSecond * matchState.time)) / 2;
+    return { color, alpha: alpha * pulse };
+  }
+  return null;
+}
+
+/** The mana bar with a tick at what the ability costs, and the ability's icon left of it. */
+function drawAbilityBar(player: Player, footX: number, top: number): void {
+  const x = Math.round(footX - chargeBarWidth / 2);
+  const y = top - abilityBarSpace + 1;
+  drawRectangle(x - 1, y - 1, chargeBarWidth + 2, chargeBarFrameHeight, colors.outline);
+  const manaWidth = Math.round((chargeBarWidth * player.mana) / manaSpec.max);
+  drawRectangle(x, y, manaWidth, 2, colors.manaBar);
+  const costX = x + Math.round((chargeBarWidth * abilityCost[player.ability]) / manaSpec.max);
+  drawRectangle(costX, y, 1, 2, colors.manaCost);
+  // Outlined, bottom-aligned with the bar's frame, a pixel apart.
+  const iconBottom = y - 1 + chargeBarFrameHeight;
+  drawAbilityIcon(player, x - 2 - 1 - abilityIconSize, iconBottom - 1 - abilityIconSize);
+}
+
+/** On cooldown it fills up from the bottom; ready, it blinks; a shot armed blazes. */
+function drawAbilityIcon(player: Player, x: number, y: number): void {
+  drawRectangle(x - 1, y - 1, abilityIconSize + 2, abilityIconSize + 2, colors.outline);
+  const blink = blinkFrame(matchState.time, abilityBlinkFps);
+  let color = colors.manaBar;
+  if (player.armedShot) {
+    color = colors.abilityArmed[blink];
+  } else if (isAbilityReady(player)) {
+    color = colors.abilityReady[blink];
+  }
+  const chargedRows = Math.round(abilityIconSize * abilityCharge(player));
+  abilityIcons[player.ability].forEach((row, rowIndex) => {
+    const rowColor = rowIndex < abilityIconSize - chargedRows ? colors.abilityIconDim : color;
+    for (let column = 0; column < row.length; column++) {
+      if (row[column] === '#') {
+        drawRectangle(x + column, y + rowIndex, 1, 1, rowColor);
+      }
+    }
+  });
+}
+
+/** Stars circling over the head. */
+function drawStunStars(footX: number, top: number): void {
+  const { count, turnsPerSecond, radiusX, radiusY } = effects.stunStars;
+  for (let star = 0; star < count; star++) {
+    const angle = fullTurn * (matchState.time * turnsPerSecond + star / count);
+    const x = Math.round(footX + Math.cos(angle) * radiusX);
+    const y = Math.round(top + Math.sin(angle) * radiusY);
+    drawCross(x, y, colors.stunStar);
+    drawRectangle(x, y, 1, 1, colors.stunStarGlint);
   }
 }
 
@@ -668,9 +747,10 @@ function drawHumanMarker(player: Player, footX: number, top: number): void {
   }
 }
 
-export function drawBall(): void {
-  const [x, y] = projectToScreen(ball.x, ball.y, ball.z);
-  const sprite = depthScale(ball.y) > bigBallDepthScale ? ballSprites.big : ballSprites.small;
+/** The ball, or the decoy flying with it. */
+export function drawBall(drawn: Ball = ball): void {
+  const [x, y] = projectToScreen(drawn.x, drawn.y, drawn.z);
+  const sprite = depthScale(drawn.y) > bigBallDepthScale ? ballSprites.big : ballSprites.small;
   drawSprite(
     sprite,
     ballPalette,
@@ -715,7 +795,10 @@ export function drawGroundLayer(figures: readonly Figure[]): void {
     for (const figure of figures) {
       drawPlayerShadow(figure, caster);
     }
-    drawBallShadow(caster);
+    drawBallShadow(caster, ball);
+    if (rallyState.decoy) {
+      drawBallShadow(caster, rallyState.decoy);
+    }
   }
 
   drawServeAim();

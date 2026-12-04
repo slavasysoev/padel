@@ -1,10 +1,10 @@
-// Where the world is drawn from this frame: the camera leans toward the ball, shakes on hits,
-// and frames the ball during a replay.
+// Where the world is drawn from this frame: the camera leans toward the ball, shakes on hits and
+// while the court quakes after a stomp, and frames the ball during a replay.
 import { cameraPan, cameraShake, replay } from '../config/camera.js';
 import { screenHeight, screenWidth } from '../config/render.js';
 import { projectToScreen } from '../gfx/projection.js';
 import { ball, matchState, rallyState } from '../game/state.js';
-import { Phase } from '../game/types.js';
+import { Ability, Phase } from '../game/types.js';
 import { clamp } from '../utils/math.js';
 
 const pan = { x: 0, y: 0 };
@@ -31,7 +31,12 @@ function approach(current: number, target: number, rate: number, step: number): 
 export function updateCamera(step: number): CameraView {
   if (rallyState.lastHitTime !== lastHitTime) {
     lastHitTime = rallyState.lastHitTime;
-    startShake(cameraShake.hit.amplitude, cameraShake.hit.duration);
+    const hitShake =
+      rallyState.lastShotAbility === Ability.PowerShot ? cameraShake.powerShot : cameraShake.hit;
+    startShake(hitShake.amplitude, hitShake.duration);
+  }
+  if (matchState.players.some((player) => player.shakenRemaining > 0)) {
+    startShake(cameraShake.quake.amplitude, cameraShake.quake.duration);
   }
   if (lastPhase === Phase.Rally && matchState.phase === Phase.PointOver) {
     startShake(cameraShake.point.amplitude, cameraShake.point.duration);

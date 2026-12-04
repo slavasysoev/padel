@@ -1,12 +1,13 @@
-// Time of day: the light tints the scene, the sun turns, and at night the floodlights come on.
+// The venue's light over its cycle: it tints the scene, the sun turns, the floodlights shine.
 import { cameraPan } from '../config/camera.js';
 import {
-  dayCycle,
+  colors,
   floodlightLook,
   screenHeight,
   screenWidth,
+  type LightCycle,
+  type LightKeyframe,
   type ShadowCaster,
-  type SkyName,
 } from '../config/render.js';
 import { floodlightMasts } from '../config/venue.js';
 import { contextOf, createCanvas, drawingContext } from '../gfx/canvas.js';
@@ -39,8 +40,6 @@ export const light = {
   floodlights: 0,
   /** The sun and the floodlights, those bright enough to cast a shadow. */
   shadows: [] as ShadowCaster[],
-  /** The sky: `to` fades in over `from` by `fraction`. */
-  sky: { from: 'day' as SkyName, to: 'day' as SkyName, fraction: 0 },
 };
 
 /** The scene's light, before it multiplies the scene. */
@@ -53,21 +52,25 @@ let halo: HTMLCanvasElement | null = null;
 const sun: ShadowCaster = { right: 0, down: 0, alpha: 0 };
 const floodlightCasters: ShadowCaster[] = floodlightLook.shadows.map((shadow) => ({ ...shadow }));
 
-/** Sets the light for the time of day the match is at. */
-export function updateLight(): void {
-  const cycles = (matchState.time - matchState.startTime) / dayCycle.period;
-  const dayFraction = cycles - Math.floor(cycles);
-  const { keyframes } = dayCycle;
+/** The keyframes around `elapsed` s into the cycle, `to` mixed in over `from` by `fraction`. */
+export function cyclePosition<Keyframe extends LightKeyframe>(
+  cycle: LightCycle<Keyframe>,
+  elapsed: number,
+): { from: Keyframe; to: Keyframe; fraction: number } {
+  const cycles = elapsed / cycle.period;
+  const cycleFraction = cycles - Math.floor(cycles);
+  const { keyframes } = cycle;
   // The last keyframe is at 1, so a later one is always found.
-  const nextIndex = keyframes.findIndex((keyframe) => keyframe.at > dayFraction);
+  const nextIndex = keyframes.findIndex((keyframe) => keyframe.at > cycleFraction);
   const from = keyframes[nextIndex - 1];
   const to = keyframes[nextIndex];
-  const fraction = (dayFraction - from.at) / (to.at - from.at);
+  return { from, to, fraction: (cycleFraction - from.at) / (to.at - from.at) };
+}
 
+/** Sets the light for the point of the venue's cycle the match is at. */
+export function updateLight(cycle: LightCycle): void {
+  const { from, to, fraction } = cyclePosition(cycle, matchState.time - matchState.startTime);
   light.tint = mixColors(from.tint, to.tint, fraction);
-  light.sky.from = from.sky;
-  light.sky.to = to.sky;
-  light.sky.fraction = fraction;
   light.floodlights = linearInterpolation(from.floodlights, to.floodlights, fraction);
   sun.right = linearInterpolation(from.sun.right, to.sun.right, fraction);
   sun.down = linearInterpolation(from.sun.down, to.sun.down, fraction);
@@ -86,7 +89,7 @@ export function updateLight(): void {
 }
 
 /** '#rrggbb' → [red, green, blue], 0..255 each. */
-function channelsOf(color: string): number[] {
+export function channelsOf(color: string): number[] {
   const value = parseInt(color.slice(1), hexRadix);
   return [2, 1, 0].map((byte) => (value >> (byte * byteBits)) & byteMask);
 }
@@ -140,10 +143,19 @@ export function drawLighting(view: CameraView): void {
 }
 
 /**
+ * The Bayer pattern's offset at the pixel, 0..1: added to a brightness scaled to steps before
+ * flooring, it mixes neighboring steps into crisp pixels.
+ */
+export function bayerThreshold(x: number, y: number): number {
+  const cell = parseInt(bayer[y % bayer.length][x % bayer.length], hexRadix);
+  return (cell + 1 / 2) / bayerCells;
+}
+
+/**
  * A glow baked into a canvas: `brightnessAt` 0..1 of each pixel, drawn in `levels` steps of
  * `color`'s opacity, the steps mixed by the Bayer pattern into crisp pixels.
  */
-function bakeGlow(
+export function bakeGlow(
   width: number,
   height: number,
   brightnessAt: (x: number, y: number) => number,
@@ -161,9 +173,8 @@ function bakeGlow(
       if (brightness <= 0) {
         continue;
       }
-      const cell = parseInt(bayer[y % bayer.length][x % bayer.length], hexRadix);
-      const threshold = (cell + 1 / 2) / bayerCells;
-      const level = Math.min(levels, Math.floor(brightness * levels + threshold)) / levels;
+      const level =
+        Math.min(levels, Math.floor(brightness * levels + bayerThreshold(x, y))) / levels;
       const index = (y * width + x) * pixelBytes;
       image.data.set([red, green, blue, Math.round(opaque * alpha * level)], index);
     }
@@ -239,13 +250,26 @@ function drawLamps(): void {
   drawingContext.restore();
 }
 
+/** The bank of lamps on top of a mast, unlit; at night the lighting draws them lit over it. */
+export function drawLampBank(mast: { x: number; topY: number }, frameColor: string): void {
+  const { lampSize, lampGap } = floodlightMasts;
+  const lamps = lampXs(mast.x);
+  const bankLeft = lamps[0] - lampGap;
+  const bankWidth = lamps[lamps.length - 1] + lampSize + lampGap - bankLeft;
+  const lampTop = lampTopOf(mast);
+  drawRectangle(bankLeft, lampTop - lampGap, bankWidth, lampSize + 2 * lampGap, frameColor);
+  for (const lampX of lamps) {
+    drawRectangle(lampX, lampTop, lampSize, lampSize, colors.lampUnlit);
+  }
+}
+
 /** Top edge of the lamps of the mast, pixels: the bank sits centered on the mast's top. */
-export function lampTopOf(mast: { topY: number }): number {
+function lampTopOf(mast: { topY: number }): number {
   return mast.topY - Math.floor(floodlightMasts.lampSize / 2);
 }
 
 /** Left edges of the lamps in the bank centered on `centerX`, pixels. */
-export function lampXs(centerX: number): number[] {
+function lampXs(centerX: number): number[] {
   const { lamps, lampSize, lampGap } = floodlightMasts;
   const width = lamps * lampSize + (lamps - 1) * lampGap;
   const left = Math.round(centerX - width / 2);

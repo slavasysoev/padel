@@ -2,14 +2,17 @@ import { difficulties } from '../config/bots.js';
 import { setLengths } from '../config/rules.js';
 import { SoundName } from '../config/sounds.js';
 import { playUiSound } from '../audio/effects.js';
-import { menuKeys } from '../input/controls.js';
+import { backKeys, menuKeys } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
 import { startDemo, startMatch } from './match.js';
-import { menuState } from './state.js';
-import { GameMode } from './types.js';
+import { matchState, menuState } from './state.js';
+import { GameMode, Phase } from './types.js';
 
 export type MenuItem =
-  { kind: 'mode'; label: string; mode: GameMode } | { kind: 'setLength' } | { kind: 'difficulty' };
+  | { kind: 'continue'; label: string }
+  | { kind: 'mode'; label: string; mode: GameMode }
+  | { kind: 'setLength' }
+  | { kind: 'difficulty' };
 
 export const menuItems: MenuItem[] = [
   { kind: 'mode', label: '1 VS 1', mode: GameMode.Singles },
@@ -19,9 +22,27 @@ export const menuItems: MenuItem[] = [
   { kind: 'difficulty' },
 ];
 
+const continueItem: MenuItem = { kind: 'continue', label: 'CONTINUE' };
+
+/** A match is running and not over: the menu offers to go back to it. */
+export function canContinue(): boolean {
+  return !matchState.isDemo && matchState.phase !== Phase.GameOver;
+}
+
+export function activeMenuItems(): MenuItem[] {
+  return canContinue() ? [continueItem, ...menuItems] : menuItems;
+}
+
 export function openMenu(): void {
   menuState.isOpen = true;
   startDemo();
+}
+
+/** Esc in a match: the match freezes under the menu instead of being replaced. */
+export function pauseToMenu(): void {
+  menuState.isOpen = true;
+  menuState.selectedIndex = 0;
+  matchState.isPaused = true;
 }
 
 function cycle(index: number, count: number, step: number): number {
@@ -33,18 +54,29 @@ function cycleWithSound(index: number, count: number, step: number): number {
   return cycle(index, count, step);
 }
 
+function continueMatch(): void {
+  playUiSound(SoundName.Menu);
+  menuState.isOpen = false;
+  matchState.isPaused = false;
+}
+
 export function updateMenu(): void {
+  const items = activeMenuItems();
+  if (tapped(backKeys) && canContinue()) {
+    continueMatch();
+    return;
+  }
   if (tapped(menuKeys.up)) {
-    menuState.selectedIndex = cycleWithSound(menuState.selectedIndex, menuItems.length, -1);
+    menuState.selectedIndex = cycleWithSound(menuState.selectedIndex, items.length, -1);
   }
   if (tapped(menuKeys.down)) {
-    menuState.selectedIndex = cycleWithSound(menuState.selectedIndex, menuItems.length, 1);
+    menuState.selectedIndex = cycleWithSound(menuState.selectedIndex, items.length, 1);
   }
 
   const goesLeft = tapped(menuKeys.left);
   const changesValue = goesLeft || tapped(menuKeys.right) || tapped(menuKeys.confirm);
   const step = goesLeft ? -1 : 1;
-  const item = menuItems[menuState.selectedIndex];
+  const item = items[menuState.selectedIndex];
   if (item.kind === 'setLength') {
     if (changesValue) {
       menuState.setLengthIndex = cycleWithSound(menuState.setLengthIndex, setLengths.length, step);
@@ -56,6 +88,10 @@ export function updateMenu(): void {
         difficulties.length,
         step,
       );
+    }
+  } else if (item.kind === 'continue') {
+    if (tapped(menuKeys.confirm)) {
+      continueMatch();
     }
   } else if (tapped(menuKeys.confirm)) {
     playUiSound(SoundName.Menu);

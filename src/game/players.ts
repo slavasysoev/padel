@@ -12,6 +12,7 @@ import {
 import { aimAxes, type Controls } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
 import { clamp } from '../utils/math.js';
+import { isRooted, noAbilityEffects, randomAbility, speedScaleOf } from './abilities.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
 import { forwardOf, handSignOf, opponentOf, yFromNet } from './geometry.js';
 import { aimSwing, chargingRallyPlan, swingStyleOf } from './shots.js';
@@ -27,6 +28,7 @@ export function makePlayer(
   controls: Controls | null,
   humanNumber: number,
   difficulty: Difficulty,
+  hasPartner: boolean,
 ): Player {
   const y = yFromNet(team, positions.startFromNet);
   return {
@@ -64,6 +66,9 @@ export function makePlayer(
     reactionDelay: difficulty.reactionDelay,
     botState: BotState.Home,
     chaseTarget: null,
+    ...randomAbility(hasPartner),
+    armedShot: null,
+    ...noAbilityEffects(),
   };
 }
 
@@ -79,14 +84,19 @@ export function resetForPoint(player: Player): void {
   player.previousDistance = Infinity;
   player.botState = BotState.Home;
   player.chaseTarget = null;
+  Object.assign(player, noAbilityEffects());
 }
 
 export function updatePlayer(player: Player, deltaTime: number): void {
   player.swingRemaining = Math.max(0, player.swingRemaining - deltaTime);
-  const canMove = matchState.phase !== Phase.Serve;
+  const canMove = matchState.phase !== Phase.Serve && !isRooted(player);
   const afterPoint = celebrationOf();
+  const isDashing = player.dashRemaining > 0;
   let move: Move | null = null;
-  if (afterPoint) {
+  if (isDashing) {
+    move = { velocityX: player.velocityX, velocityY: player.velocityY };
+    player.dashRemaining = Math.max(0, player.dashRemaining - deltaTime);
+  } else if (afterPoint) {
     move = celebrationMove(player, afterPoint.winner, afterPoint.elapsed, deltaTime);
   } else if (player.controls) {
     move = humanInput(player, player.controls, canMove, deltaTime);
@@ -102,8 +112,10 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   } else {
     player.isMoving = false;
   }
-  player.velocityX = move?.velocityX ?? 0;
-  player.velocityY = move?.velocityY ?? 0;
+  // The dash stops dead at its end.
+  const isDashOver = isDashing && player.dashRemaining <= 0;
+  player.velocityX = isDashOver ? 0 : (move?.velocityX ?? 0);
+  player.velocityY = isDashOver ? 0 : (move?.velocityY ?? 0);
   const isRunningAcross =
     move !== null &&
     Math.abs(move.velocityX) >= Math.max(Math.abs(move.velocityY), runAcross.minSpeed);
@@ -198,9 +210,10 @@ function humanInput(
   }
   const aim = aimAxes(controls);
   const length = Math.hypot(aim.x, aim.y) || 1;
+  const speedScale = speedScaleOf(player);
   // "Up" on screen means decreasing y.
-  const targetX = (aim.x / length) * human.speedX;
-  const targetY = (-aim.y / length) * human.speedY;
+  const targetX = (aim.x / length) * human.speedX * speedScale;
+  const targetY = (-aim.y / length) * human.speedY * speedScale;
   player.velocityX = approach(
     player.velocityX,
     targetX,
@@ -257,7 +270,7 @@ function moveTo(
   targetX: number,
   targetY: number,
   deltaTime: number,
-  maxSpeed = player.speed,
+  maxSpeed = player.speed * speedScaleOf(player),
 ): Move | null {
   const deltaX = targetX - player.x;
   const deltaY = targetY - player.y;

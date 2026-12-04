@@ -7,8 +7,11 @@ import { servesPerPoint, timing } from '../config/rules.js';
 import { SoundName } from '../config/sounds.js';
 import { crowdView } from '../config/venue.js';
 import { randomPick } from '../utils/random.js';
+import { saveByShield } from './abilities.js';
 import { opponentOf } from './geometry.js';
+import { strikeGlass } from './glass.js';
 import { judgeBallEvent } from './judge.js';
+import { popDecoy } from './shotAbilities.js';
 import {
   ball,
   displayState,
@@ -41,6 +44,8 @@ export function registerHit(team: Team, isServe: boolean): void {
   rallyState.lastHitTime = matchState.time;
   rallyState.hits = isServe ? 0 : rallyState.hits + 1;
   rallyState.isBallCalled = false;
+  rallyState.lastShotAbility = null;
+  popDecoy();
 }
 
 export function shout(player: Player, text: string): void {
@@ -108,13 +113,24 @@ function fault(team: Team, reason: string): void {
 
 /** Reaction to the ball's physical events: sound, marks and rules. */
 export function onBallEvent(event: PhysicsEvent): void {
-  if (event.type === PhysicsEventType.Floor) {
+  const crackedPane = event.wallHit ? strikeGlass(event.wallHit, ball) : null;
+  if (crackedPane?.isBroken) {
+    displayState.impacts.push({
+      kind: ImpactKind.GlassBreak,
+      x: ball.x,
+      y: ball.y,
+      z: ball.z,
+      wall: crackedPane.wall,
+    });
+    playSound(SoundName.GlassBreak);
+    crowdReactToNet();
+  } else if (event.type === PhysicsEventType.Floor) {
     displayState.marks.push({ x: ball.x, y: ball.y, life: 1 });
     displayState.impacts.push({ kind: ImpactKind.Floor, x: ball.x, y: ball.y, z: 0 });
     playSound(SoundName.Bounce);
   } else if (event.type === PhysicsEventType.Wall) {
     displayState.impacts.push({ kind: ImpactKind.Wall, x: ball.x, y: ball.y, z: ball.z });
-    playSound(SoundName.Wall);
+    playSound(crackedPane ? SoundName.GlassCrack : SoundName.Wall);
   } else if (event.type === PhysicsEventType.Net) {
     playSound(SoundName.Net);
   }
@@ -130,6 +146,11 @@ export function onBallEvent(event: PhysicsEvent): void {
     rallyState.isNetTouched = true;
     return;
   }
+  if (crackedPane?.isBroken) {
+    // The ball is out through the glass: the hitter's error, bounce or not.
+    fault(rallyState.lastHitTeam, 'GLASS BROKEN!');
+    return;
+  }
   if (event.type === PhysicsEventType.Floor) {
     rallyState.bounces++;
   }
@@ -137,7 +158,11 @@ export function onBallEvent(event: PhysicsEvent): void {
   if (judgement.kind === 'fault') {
     fault(rallyState.lastHitTeam, judgement.reason);
   } else if (judgement.kind === 'pointForLastHitter') {
-    endPoint(rallyState.lastHitTeam, judgement.reason);
+    const defender = opponentOf(rallyState.lastHitTeam);
+    const isShieldable = event.type === PhysicsEventType.Floor && event.courtHalf === defender;
+    if (!(isShieldable && saveByShield(defender))) {
+      endPoint(rallyState.lastHitTeam, judgement.reason);
+    }
   } else if (judgement.kind === 'let') {
     beginPointPause({ kind: 'let' }, '', 'LET', timing.secondServePause);
   }

@@ -9,6 +9,8 @@ export type Controls = {
   lob: string[];
   /** Held at the hit: backspin; a smash becomes a bandeja. */
   slice: string[];
+  /** Uses the player's super ability. */
+  ability: string[];
   /** Both hit keys at once: starts and releases a serve. */
   hitOrLob: string[];
   /** Name of the hit key for hints. */
@@ -23,6 +25,7 @@ export const controlsPlayerOne: Controls = {
   hit: ['Space'],
   lob: ['ShiftLeft'],
   slice: ['KeyQ'],
+  ability: ['KeyE'],
   hitOrLob: ['Space', 'ShiftLeft'],
   hitLabel: 'SPACE',
 };
@@ -35,6 +38,7 @@ export const controlsPlayerTwo: Controls = {
   hit: ['Enter', 'NumpadEnter'],
   lob: ['ShiftRight'],
   slice: ['ControlRight'],
+  ability: ['Slash'],
   hitOrLob: ['Enter', 'NumpadEnter', 'ShiftRight'],
   hitLabel: 'ENTER',
 };
@@ -48,6 +52,7 @@ export const controlsSolo: Controls = {
   hit: [...controlsPlayerOne.hit, ...controlsPlayerTwo.hit],
   lob: [...controlsPlayerOne.lob, ...controlsPlayerTwo.lob],
   slice: [...controlsPlayerOne.slice, ...controlsPlayerTwo.slice],
+  ability: [...controlsPlayerOne.ability, ...controlsPlayerTwo.ability],
   hitOrLob: [...controlsPlayerOne.hitOrLob, ...controlsPlayerTwo.hitOrLob],
   hitLabel: controlsPlayerOne.hitLabel,
 };
