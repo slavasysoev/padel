@@ -57,7 +57,7 @@ export const backWallRestitution = 0.7;
  * Glass panes: a ball faster than `crackSpeed` m/s straight into one cracks it, taking
  * (speed - crackSpeed) / (breakSpeed - crackSpeed) of its strength of 1: one ball at `breakSpeed`
  * breaks a whole pane. A broken pane lets the ball through with `throughSpeed` of its speed. A
- * cracked pane trembles for `trembleTime` s.
+ * pane struck trembles for `trembleTime` s × speed / crackSpeed, at most `trembleTime` s.
  */
 export const glass = { crackSpeed: 13, breakSpeed: 18, throughSpeed: 0.6, trembleTime: 0.6 };
 

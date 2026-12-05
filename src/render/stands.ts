@@ -1,32 +1,29 @@
-// Wooden stands along the side walls with spectators facing the court, the umpire and the bench.
+// Wooden stands along the side walls with benches and spectators facing the court, the umpire
+// and the players' bench.
 import { courtWidth, netY } from '../config/court.js';
-import { colors } from '../config/render.js';
-import { bench, crowdView, spectatorScale, stands, standsSeed, umpire } from '../config/venue.js';
+import { umpirePalette } from '../config/palettes.js';
+import { colors, playerScale } from '../config/render.js';
+import { bench, stands, standsSeed, umpire } from '../config/venue.js';
+import {
+  Held,
+  Mood,
+  playerAppearance,
+  seatHeight,
+  Stance,
+  SwingPose,
+} from '../gfx/characterSprites.js';
 import { drawLine, drawRectangle, fillEllipse, fillPolygon } from '../gfx/primitives.js';
 import { limitedDepthScale, projectToScreen } from '../gfx/projection.js';
 import type { Point } from '../utils/geometry.js';
-import { integerHashRandom, randomPick, seededRandom } from '../utils/random.js';
-
-const armsSalt = 99;
-/** A standing spectator is drawn this much higher than a seated one, pixels. */
-const standingRise = 2;
-
-/** Spectator sprite at scale 1, pixels; seen from behind, head turned to the court. */
-const spectatorShape = {
-  bodyWidth: 7,
-  bodyHeight: 6,
-  headSize: 5,
-  armWidth: 1.4,
-  armHeight: 6,
-  armRaise: 2,
-  shoulderShade: 2,
-  faceWidth: 1.6,
-  faceTop: 2,
-  /** From this scale on, the head turns toward the court by a pixel. */
-  headTurnScale: 0.8,
-  /** Heads at least this wide get rounded corners. */
-  roundHeadSize: 4,
-};
+import { seededRandom } from '../utils/random.js';
+import {
+  buildStillCharacter,
+  drawAtFeet,
+  drawSpectator,
+  makeSpectator,
+  type CrowdMode,
+  type Spectator,
+} from './spectators.js';
 
 /** Umpire chair, pixels from the chair's foot point. */
 const chair = {
@@ -50,13 +47,11 @@ const chair = {
 
 /** Bag: handle sizes, pixels. */
 const bagHandle = { halfWidth: 4, height: 3, glintInset: 2 };
+/** The benches are drawn through points this far apart, m: their height follows the depth scale. */
+const benchSampleStep = 1;
 
-export const CrowdMode = {
-  Calm: 'calm',
-  Tense: 'tense',
-  Cheer: 'cheer',
-} as const;
-export type CrowdMode = (typeof CrowdMode)[keyof typeof CrowdMode];
+/** The umpire looks like a player in trousers, without a racket. */
+const umpireAppearance = { ...playerAppearance, hasTrousers: true, held: Held.Nothing };
 
 /** What the stands and the bench are made of: the top of a step, its lit edge, the riser, joints and shade, the end face. */
 export type StandPalette = {
@@ -68,55 +63,13 @@ export type StandPalette = {
 };
 
 type WallSide = -1 | 1;
+const wallSides: readonly WallSide[] = [-1, 1];
 
-type Pose = {
-  /** Lift above the seat, pixels (jumping). */
-  lift: number;
-  isStanding: boolean;
-  hasArmsUp: boolean;
-};
-
-type Spectator = {
-  x: number;
-  y: number;
-  z: number;
-  row: number;
-  side: WallSide;
-  shirt: string;
-  skin: string;
-  hair: string;
-  pose: Pose;
-};
-
-/** The pose depends on the spectator's number, not on the placement generator. */
-function poseFor(spectatorIndex: number, mode: CrowdMode, frame: number): Pose {
-  const trait = integerHashRandom(spectatorIndex, 0);
-  const now = integerHashRandom(spectatorIndex, frame + 1);
-  if (mode === CrowdMode.Calm) {
-    return {
-      lift: trait < crowdView.calmBob && frame === 1 ? 1 : 0,
-      isStanding: false,
-      hasArmsUp: false,
-    };
-  }
-  if (mode === CrowdMode.Tense) {
-    return {
-      lift: now < crowdView.tenseBob ? 1 : 0,
-      isStanding: trait < crowdView.tenseStand,
-      hasArmsUp: false,
-    };
-  }
-  const isStanding = trait < crowdView.cheerStand;
-  const hasArmsUp = isStanding && integerHashRandom(spectatorIndex, armsSalt) < crowdView.cheerArms;
-  // Those raising their arms jump out of sync: half in one frame, half in the other.
-  let lift = 0;
-  if (hasArmsUp && (spectatorIndex + frame) % 2 === 0) {
-    lift = 2;
-  } else if (now < crowdView.lowLiftChance) {
-    lift = 1;
-  }
-  return { lift, isStanding, hasArmsUp };
-}
+/**
+ * The spectators by segment, then by wall side: placed once, they are the same in every frame
+ * and at every venue, and keep their sprites.
+ */
+let crowd: Spectator[][][] | null = null;
 
 /** x of a row's front (or back) edge on the given side. */
 function rowX(side: WallSide, row: number, isBackEdge: boolean): number {
@@ -128,15 +81,40 @@ function rowZ(row: number): number {
   return stands.baseHeight + row * stands.rowRise;
 }
 
-/** Stands, spectators in the poses of the mode's frame, the umpire and the bench. */
-export function drawStands(mode: CrowdMode, frame: number, palette: StandPalette): void {
-  // Placement and colors are the same in every frame; only the poses change.
+/**
+ * Stands, spectators in the poses of the mode's frame with `standShare` of them standing, the
+ * umpire and the bench.
+ */
+export function drawStands(
+  mode: CrowdMode,
+  frame: number,
+  standShare: number,
+  palette: StandPalette,
+): void {
+  const placed = (crowd ??= placeCrowd());
+  stands.segments.forEach((segment, segmentIndex) => {
+    wallSides.forEach((side, sideIndex) => {
+      drawStandRows(side, segment.fromY, segment.toY, palette);
+      for (const spectator of placed[segmentIndex][sideIndex]) {
+        drawSpectator(spectator, mode, frame, standShare);
+      }
+      drawStandEnd(side, segment.toY, palette);
+    });
+    // The umpire and the bench stand in the gap between the far and the near segments.
+    if (segmentIndex === 0) {
+      drawUmpireChair();
+      drawBench(palette);
+    }
+  });
+}
+
+/** The spectators of each segment, on each wall side, far ones first. */
+function placeCrowd(): Spectator[][][] {
   const random = seededRandom(standsSeed);
   let spectatorIndex = 0;
-  stands.segments.forEach((segment, segmentIndex) => {
-    for (const side of [-1, 1] as WallSide[]) {
-      drawStandRows(side, segment.fromY, segment.toY, palette);
-      const seated: Spectator[] = [];
+  return stands.segments.map((segment) =>
+    wallSides.map((side) => {
+      const sideCrowd: Spectator[] = [];
       for (let row = 0; row < stands.rows; row++) {
         for (
           let y = segment.fromY + stands.seatInset;
@@ -148,32 +126,22 @@ export function drawStands(mode: CrowdMode, frame: number, palette: StandPalette
           }
           const front = rowX(side, row, false);
           const back = rowX(side, row, true);
-          seated.push({
-            x: front + (back - front) * stands.seatDepth,
-            y: y + (random() * 2 - 1) * stands.seatJitter,
+          const place = {
+            seatX: front + (back - front) * stands.seatDepth,
+            standX: front + (back - front) * stands.standDepth,
+            y,
             z: rowZ(row),
             row,
-            side,
-            shirt: randomPick(colors.crowdShirts, random),
-            skin: randomPick(colors.crowdSkin, random),
-            hair: randomPick(colors.crowdHair, random),
-            pose: poseFor(spectatorIndex++, mode, frame),
-          });
+            facing: -side,
+            index: spectatorIndex++,
+          };
+          sideCrowd.push(makeSpectator(place, random));
         }
       }
-      // Far ones first; at the same depth the back (higher) rows first.
-      seated.sort((first, second) => first.y - second.y || second.row - first.row);
-      for (const spectator of seated) {
-        drawSeatedSpectator(spectator);
-      }
-      drawStandEnd(side, segment.toY, palette);
-    }
-    // The umpire and the bench stand in the gap between the far and the near segments.
-    if (segmentIndex === 0) {
-      drawUmpireChair();
-      drawBench(palette);
-    }
-  });
+      // At the same depth the back (higher) rows first.
+      return sideCrowd.sort((first, second) => first.y - second.y || second.row - first.row);
+    }),
+  );
 }
 
 function drawStandRows(side: WallSide, fromY: number, toY: number, palette: StandPalette): void {
@@ -210,6 +178,43 @@ function drawStandRows(side: WallSide, fromY: number, toY: number, palette: Stan
       projectToScreen(front, toY, belowZ),
       palette.shadow,
     );
+    drawRowBench(side, row, fromY, toY, palette);
+  }
+}
+
+/**
+ * The bench along a step, its top as high as a seated player's hips there: its height on the
+ * screen follows the sprites' depth scale, not the world's.
+ */
+function drawRowBench(
+  side: WallSide,
+  row: number,
+  fromY: number,
+  toY: number,
+  palette: StandPalette,
+): void {
+  const front = rowX(side, row, false);
+  const back = rowX(side, row, true);
+  const seat = front + (back - front) * stands.seatDepth;
+  const halfDepth = ((back - front) / stands.rowDepth) * (stands.benchDepth / 2);
+  const z = rowZ(row);
+  const ys: number[] = [];
+  for (let y = fromY; y < toY; y += benchSampleStep) {
+    ys.push(y);
+  }
+  ys.push(toY);
+  const raised = ([x, y]: Point, along: number): Point => [
+    x,
+    y - seatHeight * limitedDepthScale(along, playerScale),
+  ];
+  const frontBottom = ys.map((y) => projectToScreen(seat - halfDepth, y, z));
+  const frontTop = ys.map((y, index) => raised(frontBottom[index], y));
+  const backTop = ys.map((y) => raised(projectToScreen(seat + halfDepth, y, z), y));
+  fillPolygon([...frontTop, ...[...frontBottom].reverse()], palette.dark);
+  fillPolygon([...frontTop, ...[...backTop].reverse()], palette.main);
+  for (let index = 0; index + 1 < ys.length; index++) {
+    drawLine(frontTop[index], frontTop[index + 1], palette.light);
+    drawLine(frontBottom[index], frontBottom[index + 1], palette.shadow);
   }
 }
 
@@ -226,81 +231,6 @@ function drawStandEnd(side: WallSide, y: number, palette: StandPalette): void {
   fillPolygon(profile, palette.end);
   for (let index = 0; index + 1 < profile.length; index++) {
     drawLine(profile[index], profile[index + 1], colors.outline);
-  }
-}
-
-function drawSeatedSpectator(spectator: Spectator): void {
-  const [x, y] = projectToScreen(spectator.x, spectator.y, spectator.z);
-  const scale = limitedDepthScale(spectator.y, spectatorScale);
-  const pose = spectator.pose;
-  drawPerson(x, y - pose.lift - (pose.isStanding ? standingRise : 0), scale, {
-    shirt: spectator.shirt,
-    skin: spectator.skin,
-    hair: spectator.hair,
-    armsUp: pose.hasArmsUp,
-    // Spectators look toward the court.
-    facing: -spectator.side,
-  });
-}
-
-type PersonLook = {
-  shirt: string;
-  skin: string;
-  hair: string;
-  armsUp: boolean;
-  /** Where the face is turned on screen: 1 right, -1 left. */
-  facing: number;
-};
-
-/** Seated person seen from behind; (seatX, seatY) is the seat point on screen. */
-function drawPerson(seatX: number, seatY: number, scale: number, look: PersonLook): void {
-  const shape = spectatorShape;
-  const size = (value: number): number => Math.max(1, Math.round(value * scale));
-  const bodyWidth = size(shape.bodyWidth);
-  const bodyHeight = size(shape.bodyHeight);
-  const headSize = size(shape.headSize);
-  const x = Math.round(seatX);
-  const y = Math.round(seatY);
-  const bodyLeft = x - Math.floor(bodyWidth / 2);
-  const bodyTop = y - bodyHeight;
-  const headTurn = scale > shape.headTurnScale ? look.facing : 0;
-  const headLeft = x - Math.floor(headSize / 2) + headTurn;
-  const headTop = bodyTop - headSize + 1;
-  const armWidth = size(shape.armWidth);
-  const armHeight = size(shape.armHeight);
-  const armTop = headTop - size(shape.armRaise);
-  const outline = colors.outline;
-
-  drawRectangle(bodyLeft - 1, bodyTop - 1, bodyWidth + 2, bodyHeight + 1, outline);
-  drawRectangle(headLeft - 1, headTop - 1, headSize + 2, headSize + 2, outline);
-  if (look.armsUp) {
-    drawRectangle(bodyLeft - armWidth - 1, armTop - 1, armWidth + 2, armHeight + 2, outline);
-    drawRectangle(bodyLeft + bodyWidth - 1, armTop - 1, armWidth + 2, armHeight + 2, outline);
-  }
-  drawRectangle(bodyLeft, bodyTop, bodyWidth, bodyHeight, look.shirt);
-  const shadeWidth = size(shape.shoulderShade);
-  drawRectangle(
-    bodyLeft + bodyWidth - shadeWidth,
-    bodyTop,
-    shadeWidth,
-    bodyHeight,
-    colors.crowdShirtShade,
-  );
-  // Rounded shoulders.
-  drawRectangle(bodyLeft, bodyTop, 1, 1, outline);
-  drawRectangle(bodyLeft + bodyWidth - 1, bodyTop, 1, 1, outline);
-  if (look.armsUp) {
-    drawRectangle(bodyLeft - armWidth, armTop, armWidth, armHeight, look.skin);
-    drawRectangle(bodyLeft + bodyWidth, armTop, armWidth, armHeight, look.skin);
-  }
-  drawRectangle(headLeft, headTop, headSize, headSize, look.hair);
-  const faceWidth = size(shape.faceWidth);
-  const faceTop = size(shape.faceTop);
-  const faceLeft = look.facing > 0 ? headLeft + headSize - faceWidth : headLeft;
-  drawRectangle(faceLeft, headTop + faceTop, faceWidth, headSize - faceTop, look.skin);
-  if (headSize >= shape.roundHeadSize) {
-    drawRectangle(headLeft, headTop, 1, 1, outline);
-    drawRectangle(headLeft + headSize - 1, headTop, 1, 1, outline);
   }
 }
 
@@ -339,14 +269,22 @@ function drawUmpireChair(): void {
     chair.backHeight,
     colors.chairSeat,
   );
-  drawPerson(x, y - chair.seatHeight, umpire.scale, {
-    shirt: colors.umpireShirt,
-    skin: colors.umpireSkin,
-    hair: colors.umpireHair,
-    armsUp: false,
-    facing: -1,
-  });
+  drawUmpire(x, y - chair.seatHeight);
   fillEllipse(x, y + 1, chair.shadowRadiusX, chair.shadowRadiusY, colors.shadow);
+}
+
+/** The umpire seated at (x, seatY) on the screen, built like a player there, facing the court. */
+function drawUmpire(x: number, seatY: number): void {
+  const scale = limitedDepthScale(netY, playerScale);
+  const sprite = buildStillCharacter(umpirePalette, umpireAppearance, {
+    scale,
+    facing: -1,
+    stance: Stance.Sit,
+    swing: SwingPose.Rest,
+    lean: 0,
+    mood: Mood.Neutral,
+  });
+  drawAtFeet(sprite, x, seatY + seatHeight * scale);
 }
 
 function drawBench(palette: StandPalette): void {

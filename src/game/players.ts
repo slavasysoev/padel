@@ -76,6 +76,7 @@ export function makePlayer(
     ...randomAbility(hasPartner),
     armedShot: null,
     ...noAbilityEffects(),
+    bumpRemaining: 0,
   };
 }
 
@@ -92,11 +93,13 @@ export function resetForPoint(player: Player): void {
   player.previousDistance = Infinity;
   player.botState = BotState.Home;
   player.chaseTarget = null;
+  player.bumpRemaining = 0;
   Object.assign(player, noAbilityEffects());
 }
 
 export function updatePlayer(player: Player, deltaTime: number): void {
   player.swingRemaining = Math.max(0, player.swingRemaining - deltaTime);
+  player.bumpRemaining = Math.max(0, player.bumpRemaining - deltaTime);
   const canMove = matchState.phase !== Phase.Serve && !isRooted(player);
   const afterPoint = celebrationOf();
   const isDashing = player.dashRemaining > 0;
@@ -293,7 +296,7 @@ function moveTo(
   return { velocityX: (deltaX / distance) * speed, velocityY: (deltaY / distance) * speed };
 }
 
-function clampToHalf(player: Player): void {
+export function clampToHalf(player: Player): void {
   player.x = clamp(player.x, wallMargin, courtWidth - wallMargin);
   if (player.team === 0) {
     player.y = clamp(player.y, netY + netMargin, courtLength - wallMargin);

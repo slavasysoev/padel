@@ -55,6 +55,8 @@ export type PhysicsEvent = {
   courtHalf: Team;
   /** Only for a wall event. */
   wallHit?: WallHit;
+  /** Only for a net event: the ball's speed straight into the net, m/s. */
+  netImpactSpeed?: number;
 };
 
 /** A point where the ball can be returned: position, time to reach it, and number of bounces by then. */
@@ -176,6 +178,8 @@ export type Player = {
   dashRemaining: number;
   longArmsRemaining: number;
   berserkRemaining: number;
+  /** Bumped by the partner: the body jolts away and the player can't hit, s. */
+  bumpRemaining: number;
 };
 
 /** Replay — the end of a long rally in slow motion, before the point is awarded. */
@@ -193,15 +197,16 @@ export type PendingResult =
   { kind: 'point'; winner: Team } | { kind: 'secondServe' } | { kind: 'let' };
 
 /**
- * What the ball struck: a racket (with a shot ability, an ability shot), the floor or the glass, or
- * broke a pane; a decoy vanishing; where a stomp landed, a player froze, mana was drained from, a
- * shield saved the ball, a player dashed from, or the anthem was sung.
+ * What the ball struck: a racket (with a shot ability, an ability shot), the floor, a wall or the
+ * net, or broke a pane; a decoy vanishing; where a stomp landed, a player froze, mana was drained
+ * from, a shield saved the ball, a player dashed from, the anthem was sung, or partners bumped.
  */
 export const ImpactKind = {
   Hit: 'hit',
   Smash: 'smash',
   Floor: 'floor',
   Wall: 'wall',
+  Net: 'net',
   PowerShot: 'powerShot',
   AbilityShot: 'abilityShot',
   Stomp: 'stomp',
@@ -212,12 +217,14 @@ export const ImpactKind = {
   ShieldSave: 'shieldSave',
   Dash: 'dash',
   Anthem: 'anthem',
+  Bump: 'bump',
 } as const;
 export type ImpactKind = (typeof ImpactKind)[keyof typeof ImpactKind];
 
 /**
- * Something that happened this frame, and where; drained mana flies `toward` the drainer; glass
- * breaks in its `wall`.
+ * Something that happened this frame, and where; drained mana flies `toward` the drainer; the
+ * ball struck a wall, or broke its glass, in `wall`; it struck a wall or the net `impactSpeed` m/s
+ * straight into it.
  */
 export type Impact = {
   kind: ImpactKind;
@@ -226,6 +233,7 @@ export type Impact = {
   z: number;
   toward?: { x: number; y: number };
   wall?: CourtWall;
+  impactSpeed?: number;
 };
 
 /** A mark left by a bounce; `life` fades from 1 to 0. */

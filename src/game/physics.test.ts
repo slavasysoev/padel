@@ -112,7 +112,9 @@ describe('stepBall: net', () => {
   it('a low ball hits the net and drops back on its side', () => {
     const ball = makeBall({ y: netY + 0.05, z: netHeight / 3, velocityY: -10 });
     const events = stepBall(ball, deltaTime);
-    expect(events).toEqual([{ type: PhysicsEventType.Net, courtHalf: 0 }]);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: PhysicsEventType.Net, courtHalf: 0 });
+    expect(events[0].netImpactSpeed).toBeCloseTo(10, 0);
     expect(ball.y).toBeCloseTo(netY + netHit.pushOut);
     expect(ball.velocityY).toBeGreaterThan(0);
   });

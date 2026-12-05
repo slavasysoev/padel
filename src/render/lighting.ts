@@ -94,7 +94,8 @@ export function channelsOf(color: string): number[] {
   return [2, 1, 0].map((byte) => (value >> (byte * byteBits)) & byteMask);
 }
 
-function mixColors(from: string, to: string, fraction: number): string {
+/** '#rrggbb' `fraction` of the way from one color to the other. */
+export function mixColors(from: string, to: string, fraction: number): string {
   const fromChannels = channelsOf(from);
   const toChannels = channelsOf(to);
   const channels = fromChannels.map((channel, index) =>

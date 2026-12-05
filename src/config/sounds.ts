@@ -12,6 +12,7 @@ export const SoundName = {
   Smash: 'smash',
   Bounce: 'bounce',
   Wall: 'wall',
+  Mesh: 'mesh',
   Net: 'net',
   Win: 'win',
   Lose: 'lose',
@@ -30,6 +31,7 @@ export const SoundName = {
   ShieldSave: 'shieldSave',
   Anthem: 'anthem',
   DecoyPop: 'decoyPop',
+  Bump: 'bump',
 } as const;
 export type SoundName = (typeof SoundName)[keyof typeof SoundName];
 
@@ -40,6 +42,14 @@ export const sounds: Record<SoundName, Tone[]> = {
   smash: [{ frequency: 900, duration: 0.09, type: 'sawtooth', endFrequency: 200 }],
   bounce: [{ frequency: 200, duration: 0.04, type: 'triangle', volume: 0.08 }],
   wall: [{ frequency: 140, duration: 0.07, volume: 0.04, endFrequency: 90 }],
+  /** A dull thud, and the chain-link rattling as it settles. */
+  mesh: [
+    { frequency: 120, duration: 0.06, volume: 0.04, endFrequency: 80 },
+    { frequency: 1900, duration: 0.03, type: 'sawtooth', volume: 0.025, endFrequency: 1500 },
+    { frequency: 1600, duration: 0.03, type: 'sawtooth', volume: 0.02, delay: 0.05 },
+    { frequency: 2100, duration: 0.03, type: 'sawtooth', volume: 0.015, delay: 0.1 },
+    { frequency: 1700, duration: 0.03, type: 'sawtooth', volume: 0.01, delay: 0.16 },
+  ],
   net: [{ frequency: 110, duration: 0.12, type: 'sawtooth', endFrequency: 70 }],
   win: [
     { frequency: 523, duration: 0.08 },
@@ -113,4 +123,9 @@ export const sounds: Record<SoundName, Tone[]> = {
     { frequency: 1047, duration: 0.3, type: 'square', volume: 0.03, delay: 0.36 },
   ],
   decoyPop: [{ frequency: 1200, duration: 0.06, type: 'sine', volume: 0.04, endFrequency: 300 }],
+  /** Rackets clacking together, and a body thud. */
+  bump: [
+    { frequency: 1500, duration: 0.03, type: 'triangle', volume: 0.06, endFrequency: 900 },
+    { frequency: 180, duration: 0.08, volume: 0.05, endFrequency: 70, delay: 0.01 },
+  ],
 };

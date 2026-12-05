@@ -1,6 +1,6 @@
-// Player sprite palettes: a base color with its light and shaded tones.
+// Palettes of the players and the umpire: a base color with its light and shaded tones.
 
-export type PlayerPalette = {
+export type CharacterPalette = {
   hair: string;
   hairLight: string;
   skin: string;
@@ -36,7 +36,7 @@ const farTeam = {
 };
 
 /** Ready palettes: [team][index in pair]. */
-export const playerPalettes: PlayerPalette[][] = [
+export const playerPalettes: CharacterPalette[][] = [
   [
     {
       ...nearTeam,
@@ -86,3 +86,21 @@ export const playerPalettes: PlayerPalette[][] = [
     },
   ],
 ];
+
+/** The umpire: a navy shirt, dark trousers. */
+export const umpirePalette: CharacterPalette = {
+  hair: '#3a2a20',
+  hairLight: '#5a4434',
+  skin: '#f0c090',
+  skinShade: '#c8946a',
+  shirt: '#2a3a5a',
+  shirtLight: '#4a5e86',
+  shirtShade: '#1a2540',
+  shorts: '#2a2a32',
+  shortsShade: '#18181e',
+  shoes: '#2a2a32',
+  shoesShade: '#141418',
+  socks: '#2a2a32',
+  headband: null,
+  racketStrings: '#ffffff',
+};

@@ -11,6 +11,22 @@ export const swingTime = 0.3;
 export const swingContact = 0.5;
 /** A ball farther than `minDistance` is reached with a lunge: the body leans toward it, up to `maxOffset` m. */
 export const lunge = { minDistance: 0.75, maxOffset: 0.45 };
+/**
+ * Partners in each other's way. Their bodies keep `bodyDistance` m apart; running into each other
+ * faster than `minSpeed` m/s they bump. A racket meeting the ball with the partner closer than
+ * `racketDistance` m clips them, and the shot spreads `errorScale` times wider. A bumped player
+ * can't hit for `staggerTime` s, the body jolting up to `jolt` m away from the partner and back;
+ * they knock together `contactZ` m above the floor.
+ */
+export const bump = {
+  bodyDistance: 0.5,
+  minSpeed: 2,
+  racketDistance: 1,
+  errorScale: 3,
+  staggerTime: 0.35,
+  jolt: 0.2,
+  contactZ: 1.1,
+};
 /** The ball touching a player's body loses them the point. The hitting team is safe for `hitterGrace` s after the hit. */
 export const bodyHit = { radius: 0.25, height: 1.8, hitterGrace: 0.25 };
 /** Closer than this, a ball flying into a player is played at once, not to be hit by it, m. */

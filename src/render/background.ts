@@ -1,5 +1,6 @@
 // The baked world behind the players: the theme's surroundings, the court, the frames of its
-// walls (the glass is drawn live, see glass.ts), and the stands in each crowd mood.
+// walls (the glass and the mesh are drawn live, see glass.ts and sway.ts), and the stands in each
+// crowd mood.
 import { cameraPan } from '../config/camera.js';
 import {
   backWallHeight,
@@ -8,7 +9,6 @@ import {
   courtWidth,
   netY,
   serviceDistance,
-  sideGlassLength,
   sideWallHeight,
 } from '../config/court.js';
 import { colors, screenHeight, screenWidth } from '../config/render.js';
@@ -16,16 +16,16 @@ import {
   backgroundSeed,
   backPostStep,
   courtTexture,
-  meshPeriod,
   paving,
   sidePostStep,
 } from '../config/venue.js';
 import { drawingContext, renderOffscreen } from '../gfx/canvas.js';
 import { drawLine, drawRectangle, fillPolygon } from '../gfx/primitives.js';
-import { floorQuad, projectToScreen, sideWall } from '../gfx/projection.js';
+import { floorQuad, projectToScreen } from '../gfx/projection.js';
 import type { Point } from '../utils/geometry.js';
 import { seededRandom } from '../utils/random.js';
-import { CrowdMode, drawStands } from './stands.js';
+import { CrowdMode } from './spectators.js';
+import { drawStands } from './stands.js';
 import type { Theme } from './themes/theme.js';
 
 const marginX = cameraPan.marginX;
@@ -47,7 +47,7 @@ export const pavingEdges = {
 /** Lines in the near half are drawn thicker: they are closer. */
 const farLineThickness = 1;
 const nearLineThickness = 2;
-const frameThickness = 2;
+export const frameThickness = 2;
 /** Posts of the side walls closer than this are drawn thicker. */
 const thickPostFromY = 12;
 
@@ -59,10 +59,15 @@ export const crowdFrames = 2;
 const landscapes = new Map<Theme, HTMLCanvasElement>();
 
 /**
- * The world behind the players at the theme's venue for one crowd mood frame. The canvas is
- * larger than the screen by the camera pan margin on each side.
+ * The world behind the players at the theme's venue for one crowd mood frame, with `standShare`
+ * of the crowd standing. The canvas is larger than the screen by the camera pan margin on each side.
  */
-export function buildBackground(theme: Theme, mode: CrowdMode, frame: number): HTMLCanvasElement {
+export function buildBackground(
+  theme: Theme,
+  mode: CrowdMode,
+  frame: number,
+  standShare: number,
+): HTMLCanvasElement {
   let landscape = landscapes.get(theme);
   if (!landscape) {
     landscape = renderOffscreen(
@@ -78,7 +83,7 @@ export function buildBackground(theme: Theme, mode: CrowdMode, frame: number): H
   return renderOffscreen(
     () => {
       drawingContext.drawImage(base, -marginX, -marginY);
-      drawStands(mode, frame, theme.stands);
+      drawStands(mode, frame, standShare, theme.stands);
     },
     marginX,
     marginY,
@@ -153,16 +158,7 @@ function drawFarWall(): void {
 }
 
 function drawSideWalls(): void {
-  // Glass at the back lines, chain-link mesh in the middle.
-  const meshFromY = sideGlassLength;
-  const meshToY = courtLength - sideGlassLength;
   for (const x of [0, courtWidth]) {
-    fillPolygon(
-      sideWall(x, meshFromY, meshToY, sideWallHeight),
-      colors.wallFrame,
-      (pixelX, pixelY) =>
-        (pixelX + pixelY) % meshPeriod === 0 && (pixelX - pixelY) % meshPeriod === 0,
-    );
     for (let y = 0; y <= courtLength; y += sidePostStep) {
       drawLine(
         projectToScreen(x, y, 0),

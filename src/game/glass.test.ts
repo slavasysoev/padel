@@ -31,6 +31,15 @@ describe('strikeGlass', () => {
     expect(paneAt(CourtWall.Far, ball.x)?.cracks).toEqual([]);
   });
 
+  it('any ball shakes the pane, the faster the longer', () => {
+    const ball = ballAtFarWall();
+    const pane = paneAt(CourtWall.Far, ball.x);
+    strikeGlass({ wall: CourtWall.Far, impactSpeed: glass.crackSpeed / 2 }, ball);
+    expect(pane?.trembleRemaining).toBeCloseTo(glass.trembleTime / 2);
+    strikeGlass({ wall: CourtWall.Far, impactSpeed: glass.breakSpeed }, ball);
+    expect(pane?.trembleRemaining).toBe(glass.trembleTime);
+  });
+
   it('a fast ball cracks the pane where it struck, taking strength by how much faster', () => {
     const ball = ballAtFarWall();
     const pane = strikeGlass({ wall: CourtWall.Far, impactSpeed: middleSpeed }, ball);

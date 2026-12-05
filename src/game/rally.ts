@@ -9,7 +9,7 @@ import { crowdView } from '../config/venue.js';
 import { randomPick } from '../utils/random.js';
 import { saveByShield } from './abilities.js';
 import { opponentOf } from './geometry.js';
-import { strikeGlass } from './glass.js';
+import { alongWall, paneAt, strikeGlass } from './glass.js';
 import { judgeBallEvent } from './judge.js';
 import { popDecoy } from './shotAbilities.js';
 import {
@@ -128,10 +128,29 @@ export function onBallEvent(event: PhysicsEvent): void {
     displayState.marks.push({ x: ball.x, y: ball.y, life: 1 });
     displayState.impacts.push({ kind: ImpactKind.Floor, x: ball.x, y: ball.y, z: 0 });
     playSound(SoundName.Bounce);
-  } else if (event.type === PhysicsEventType.Wall) {
-    displayState.impacts.push({ kind: ImpactKind.Wall, x: ball.x, y: ball.y, z: ball.z });
-    playSound(crackedPane ? SoundName.GlassCrack : SoundName.Wall);
+  } else if (event.wallHit) {
+    const { wall, impactSpeed } = event.wallHit;
+    displayState.impacts.push({
+      kind: ImpactKind.Wall,
+      x: ball.x,
+      y: ball.y,
+      z: ball.z,
+      wall,
+      impactSpeed,
+    });
+    let sound: SoundName = SoundName.GlassCrack;
+    if (!crackedPane) {
+      sound = paneAt(wall, alongWall(wall, ball)) ? SoundName.Wall : SoundName.Mesh;
+    }
+    playSound(sound);
   } else if (event.type === PhysicsEventType.Net) {
+    displayState.impacts.push({
+      kind: ImpactKind.Net,
+      x: ball.x,
+      y: ball.y,
+      z: ball.z,
+      impactSpeed: event.netImpactSpeed,
+    });
     playSound(SoundName.Net);
   }
 

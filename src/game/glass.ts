@@ -23,7 +23,7 @@ export type GlassPane = {
   /** 1 — whole; it breaks at 0. */
   strength: number;
   cracks: Crack[];
-  /** The pane trembles after a hit that cracked it, s. */
+  /** The pane trembles after a hit, s: the harder the hit, the longer and the stronger. */
   trembleRemaining: number;
   isBroken: boolean;
 };
@@ -81,24 +81,25 @@ export function paneAt(wall: CourtWall, along: number): GlassPane | null {
 }
 
 /**
- * The ball struck the wall: faster than `glass.crackSpeed`, it cracks the pane there, taking
- * strength by how much faster; a pane out of strength breaks and the ball flies on through it.
- * Returns the pane it cracked; null — none (too slow, or the mesh).
+ * The ball struck the wall: it shakes the pane there; faster than `glass.crackSpeed`, it cracks
+ * it, taking strength by how much faster; a pane out of strength breaks and the ball flies on
+ * through it. Returns the pane it cracked; null — none (too slow, or the mesh).
  */
 export function strikeGlass(wallHit: WallHit, ball: Ball): GlassPane | null {
   const { wall, impactSpeed } = wallHit;
-  if (impactSpeed <= glass.crackSpeed) {
-    return null;
-  }
   const along = alongWall(wall, ball);
   const pane = paneAt(wall, along);
   if (!pane || pane.isBroken) {
     return null;
   }
+  const tremble = glass.trembleTime * Math.min(1, impactSpeed / glass.crackSpeed);
+  pane.trembleRemaining = Math.max(pane.trembleRemaining, tremble);
+  if (impactSpeed <= glass.crackSpeed) {
+    return null;
+  }
   const damage = (impactSpeed - glass.crackSpeed) / (glass.breakSpeed - glass.crackSpeed);
   pane.strength -= damage;
   pane.cracks.push({ along, z: Math.min(ball.z, pane.height), size: Math.min(1, damage) });
-  pane.trembleRemaining = glass.trembleTime;
   if (pane.strength <= 0) {
     pane.isBroken = true;
     flyThrough(ball, wall, impactSpeed);

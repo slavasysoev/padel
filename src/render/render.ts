@@ -3,7 +3,7 @@ import { netY } from '../config/court.js';
 import { screenHeight, screenWidth } from '../config/render.js';
 import { crowdView } from '../config/venue.js';
 import { contextOf, createCanvas, drawingContext, drawInto } from '../gfx/canvas.js';
-import { clamp } from '../utils/math.js';
+import { clamp, linearInterpolation } from '../utils/math.js';
 import { randomPick } from '../utils/random.js';
 import { ball, displayState, matchState, menuState, rallyState } from '../game/state.js';
 import { teams } from '../game/geometry.js';
@@ -46,7 +46,8 @@ import {
   recordAfterimages,
   shieldY,
 } from './abilityEffects.js';
-import { CrowdMode } from './stands.js';
+import { CrowdMode } from './spectators.js';
+import { drawMesh, updateSway } from './sway.js';
 import { cityTheme } from './themes/city.js';
 import { clubTheme } from './themes/club.js';
 import { stationTheme } from './themes/station.js';
@@ -71,6 +72,15 @@ let themeMatchStartTime = NaN;
 
 /** Baked background frames by theme and stand mood; built on first request. */
 const backgrounds = new Map<Theme, Map<string, HTMLCanvasElement>>();
+/**
+ * The stands' latest change of mood: from which, to which, and when it began, s of match time;
+ * at first they have long been calm.
+ */
+const crowdChange = {
+  from: CrowdMode.Calm as CrowdMode,
+  to: CrowdMode.Calm as CrowdMode,
+  startTime: -Infinity,
+};
 
 /** Longest frame step the camera and the effects accept, s: no jumps after a pause in the game time. */
 const maxStep = 0.1;
@@ -101,24 +111,59 @@ function updateTheme(): void {
   }
 }
 
+/** A background frame of the stands in the mood `to` at `step` of the way from `from`; 0 — arrived. */
+function backgroundKey(from: CrowdMode, to: CrowdMode, step: number, frameIndex: number): string {
+  return step === 0 ? `${to}${frameIndex}` : `${from}>${to}${step}:${frameIndex}`;
+}
+
+/** All the frames of every mood and of every way between two moods. */
+function bakeBackgrounds(): Map<string, HTMLCanvasElement> {
+  const frames = new Map<string, HTMLCanvasElement>();
+  const steps = crowdView.transitionSteps;
+  for (const to of crowdModes) {
+    for (const from of crowdModes) {
+      const lastStep = from === to ? 0 : steps;
+      for (let step = 0; step <= lastStep; step++) {
+        const standShare = linearInterpolation(
+          crowdView.stand[from],
+          crowdView.stand[to],
+          1 - step / (steps + 1),
+        );
+        for (let frameIndex = 0; frameIndex < crowdFrames; frameIndex++) {
+          frames.set(
+            backgroundKey(from, to, step, frameIndex),
+            buildBackground(theme, to, frameIndex, standShare),
+          );
+        }
+      }
+    }
+  }
+  return frames;
+}
+
 function currentBackground(): HTMLCanvasElement {
   let frames = backgrounds.get(theme);
   // Build all frames up front so there's no stutter at the first cheer.
   if (!frames) {
-    frames = new Map();
-    for (const mode of crowdModes) {
-      for (let frameIndex = 0; frameIndex < crowdFrames; frameIndex++) {
-        frames.set(`${mode}${frameIndex}`, buildBackground(theme, mode, frameIndex));
-      }
-    }
+    frames = bakeBackgrounds();
     backgrounds.set(theme, frames);
   }
   const mode = currentCrowdMode();
+  if (mode !== crowdChange.to) {
+    crowdChange.from = crowdChange.to;
+    crowdChange.to = mode;
+    crowdChange.startTime = matchState.time;
+  }
+  // Counted down to the mood itself: the last step is the closest to the mood it came from.
+  const steps = crowdView.transitionSteps;
+  const progress = (matchState.time - crowdChange.startTime) / crowdView.transitionTime[mode];
+  const step = progress < 1 ? steps - Math.floor(progress * steps) : 0;
   const tick = Math.floor(matchState.time * crowdView.fps[mode]);
   const frameIndex = ((tick % crowdFrames) + crowdFrames) % crowdFrames;
-  const frameCanvas = frames.get(`${mode}${frameIndex}`);
+  const key = backgroundKey(crowdChange.from, mode, step, frameIndex);
+  const frameCanvas = frames.get(key);
   if (!frameCanvas) {
-    throw new Error(`no background for ${mode}${frameIndex}`);
+    throw new Error(`no background for ${key}`);
   }
   return frameCanvas;
 }
@@ -128,6 +173,7 @@ function drawWorld(view: CameraView): void {
   drawingContext.clearRect(0, 0, screenWidth, screenHeight);
   drawingContext.setTransform(1, 0, 0, 1, -view.x, -view.y);
   drawingContext.drawImage(currentBackground(), -cameraPan.marginX, -cameraPan.marginY);
+  drawMesh();
   drawGlass();
   const figures = matchState.players.map(figureOf);
   drawGroundLayer(figures);
@@ -199,6 +245,7 @@ export function render(): void {
   updateTheme();
   const view = updateCamera(step);
   updateEffects(step);
+  updateSway(step);
   updateLight(theme.lightCycle);
   drawInto(sceneContext, () => {
     drawWorld(view);

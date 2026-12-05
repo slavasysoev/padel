@@ -4,6 +4,7 @@ import { centerX, netY } from '../config/court.js';
 import { backWallRestitution, prediction } from '../config/physics.js';
 import {
   bodyHit,
+  bump,
   comfortZ,
   selfDefenseDistance,
   hitMaxZ,
@@ -30,6 +31,7 @@ import { aimAxes, type Controls } from '../input/controls.js';
 import { held } from '../input/keyboard.js';
 import { degreesToRadians } from '../utils/math.js';
 import { isRooted, isWhiff, reachOf } from './abilities.js';
+import { clipPartner } from './bump.js';
 import {
   courtHalfOf,
   distanceFrom,
@@ -84,7 +86,7 @@ export function canHit(player: Player): boolean {
   if (ball.z > hitMaxZ) {
     return false;
   }
-  if (isRooted(player)) {
+  if (isRooted(player) || player.bumpRemaining > 0) {
     return false;
   }
   return distanceToBall(player) < reachOf(player);
@@ -181,7 +183,7 @@ function humanPlan(
 /**
  * Hits the ball along the plan with spread `error`. The power sets the launch speed,
  * so where the ball lands follows from the physics. A shot ability changes the hit (see
- * shotAbilities.ts).
+ * shotAbilities.ts); a racket clipping the partner spreads it wider (see bump.ts).
  */
 function strike(
   player: Player,
@@ -193,10 +195,11 @@ function strike(
   const style = swingStyleOf(plan.trajectory, rallyState.bounces === 0);
   // A bot keeps its armed shot (or the rage) for a drive or a smash, not a lob.
   const shotAbility = player.controls || !isLob ? takeShotAbility(player) : null;
+  const clipScale = clipPartner(player) ? bump.errorScale : 1;
   const stroke = strokeWithShotAbility(shotAbility, {
     plan,
     power,
-    error: error * returnErrorScale(player),
+    error: error * returnErrorScale(player) * clipScale,
   });
   aimSwing(player, ball.x, ball.y);
   launchBall(ball, stroke.plan, stroke.power, stroke.error);

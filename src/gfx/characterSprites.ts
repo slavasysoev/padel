@@ -1,9 +1,10 @@
-// Player sprites: a body of joints posed in 3D, turned to face one of eight ways, drawn into a
-// pixel grid from simple shapes, outlined, and cached per pose.
+// Sprites of the players, the spectators and the umpire: a body of joints posed in 3D, turned to
+// face one of eight ways, drawn into a pixel grid from simple shapes, outlined; the players' are
+// cached per pose.
 // Body space is in sprite units: x to the body's right, y up from the floor, z forward. Sprite
 // space: x to the screen's right from the body's center, y down from the feet; a sprite of
 // scale 1 has 1 pixel per unit.
-import type { PlayerPalette } from '../config/palettes.js';
+import type { CharacterPalette } from '../config/palettes.js';
 import { colors } from '../config/render.js';
 import { clamp, degreesToRadians, fullTurn, linearInterpolation } from '../utils/math.js';
 import { contextOf, createCanvas } from './canvas.js';
@@ -15,18 +16,25 @@ export const characterHeight = 38;
 /** The body faces one of this many ways; a heading counts them clockwise seen from above. */
 export const headingSteps = 8;
 /** A quarter of a turn, in headings. */
-const quarterTurn = 2;
+export const quarterTurn = 2;
 
 /**
  * Low… — the underhand serve swing, over… — the overhead bandeja and smash, volley… — the short
  * punch before the bounce, backhand… — the strokes across the body. Carry — the racket held up
  * while running or ready, raise — held high in joy or to tap rackets, droop — hanging in sorrow.
+ * Without a racket: hold — something held up before the chest, film — a phone before the face,
+ * cheer — both hands thrown up forward, so that they show side-on too, clap — hands together
+ * before the chest.
  */
 export const SwingPose = {
   Rest: 'rest',
   Carry: 'carry',
   Raise: 'raise',
   Droop: 'droop',
+  Hold: 'hold',
+  Film: 'film',
+  Cheer: 'cheer',
+  Clap: 'clap',
   Back: 'back',
   Hit: 'hit',
   Follow: 'follow',
@@ -48,6 +56,7 @@ export const Stance = {
   Stand: 'stand',
   Crouch: 'crouch',
   Lunge: 'lunge',
+  Sit: 'sit',
 } as const;
 export type Stance = (typeof Stance)[keyof typeof Stance];
 
@@ -73,6 +82,54 @@ export const Mood = {
   Shout: 'shout',
 } as const;
 export type Mood = (typeof Mood)[keyof typeof Mood];
+
+/** Short; long down to the shoulders; tied in a ponytail; or only at the back of a bald head. */
+export const HairStyle = {
+  Short: 'short',
+  Long: 'long',
+  Ponytail: 'ponytail',
+  Bald: 'bald',
+} as const;
+export type HairStyle = (typeof HairStyle)[keyof typeof HairStyle];
+
+/** A cap with a visor at the front, or a sun hat with a brim all round. */
+export const HatStyle = {
+  Cap: 'cap',
+  SunHat: 'sunHat',
+} as const;
+export type HatStyle = (typeof HatStyle)[keyof typeof HatStyle];
+
+/** What the right hand holds. */
+export const Held = {
+  Racket: 'racket',
+  Nothing: 'nothing',
+  Phone: 'phone',
+  Flag: 'flag',
+} as const;
+export type Held = (typeof Held)[keyof typeof Held];
+
+/** How a body looks beyond the colors of its palette. */
+export type Appearance = {
+  /** The torso's width and depth and the shoulders' span, times a player's. */
+  girth: number;
+  hairStyle: HairStyle;
+  /** null — bareheaded. */
+  hat: { style: HatStyle; color: string } | null;
+  /** Trousers of the shorts' colors down to the shoes; otherwise bare legs in socks. */
+  hasTrousers: boolean;
+  held: Held;
+  /** The flag's stripes from the top. */
+  flagStripes: readonly string[];
+};
+
+export const playerAppearance: Appearance = {
+  girth: 1,
+  hairStyle: HairStyle.Short,
+  hat: null,
+  hasTrousers: false,
+  held: Held.Racket,
+  flagStripes: [],
+};
 
 export type CharacterPose = {
   /** Depth scale: 1 near the camera, smaller farther away. */
@@ -152,14 +209,29 @@ const pumpingElbowPole: Vector = { x: 0, y: -0.3, z: -1 };
 /** A limb never folds flat: its root and end stay at least this much farther apart. */
 const limbMinGap = 0.01;
 
+/** Sitting, the hips are this high above the floor under the feet: a shin and the ankle. */
+export const seatHeight = body.ankleHeight + body.shin;
+/** Sitting, the hips move forward so that the thighs stick out from under the belly. */
+const sittingHipsForward = 1.5;
+
 /**
- * Knees bent: the hips drop by `drop` and the feet spread apart by `spread`; in a lunge the foot
- * opposite the racket steps forward by `step`.
+ * Knees bent: the hips drop by `drop` and move `hipsForward`, the feet spread apart by `spread`
+ * and both move `reach` forward; in a lunge the foot opposite the racket steps forward by `step`.
  */
-const stances: Record<Stance, { drop: number; spread: number; step: number }> = {
-  stand: { drop: 0, spread: 0, step: 0 },
-  crouch: { drop: 2, spread: 1.5, step: 0 },
-  lunge: { drop: 2, spread: 1, step: 3.5 },
+const stances: Record<
+  Stance,
+  { drop: number; hipsForward: number; spread: number; reach: number; step: number }
+> = {
+  stand: { drop: 0, hipsForward: 0, spread: 0, reach: 0, step: 0 },
+  crouch: { drop: 2, hipsForward: 0, spread: 1.5, reach: 0, step: 0 },
+  lunge: { drop: 2, hipsForward: 0, spread: 1, reach: 0, step: 3.5 },
+  sit: {
+    drop: body.hipHeight - seatHeight,
+    hipsForward: sittingHipsForward,
+    spread: 0.5,
+    reach: sittingHipsForward + body.thigh,
+    step: 0,
+  },
 };
 
 /** The stride cycle; the legs are half a cycle apart. */
@@ -225,7 +297,36 @@ const hair = {
   sideY: 0.1,
   sideZ: 0.4,
 };
+/**
+ * Long hair covers the back and the sides lower down; a bald head has hair only at the back,
+ * below `baldTopY`.
+ */
+const longHair = { napeY: -0.8, sideY: -0.5 };
+const baldTopY = 0.45;
+/**
+ * Hair hanging from the head, sprite units from its center in body space: long hair falls down
+ * the back to the shoulders, a ponytail sticks out back and down.
+ */
+const hairTails: Record<HairStyle, { from: Vector; to: Vector; thickness: number } | null> = {
+  short: null,
+  long: { from: { x: 0, y: 0, z: -3 }, to: { x: 0, y: -9, z: -3.5 }, thickness: 6 },
+  ponytail: { from: { x: 0, y: 2, z: -4.5 }, to: { x: 0, y: -3, z: -7 }, thickness: 2.5 },
+  bald: null,
+};
 const headband = { bottomY: 0.4, topY: 0.6 };
+/**
+ * The crown covers the head above `crownY`, in head radii. The brim is a flat disc `brimY` head
+ * radii above the head's center and `brimRadius` wide, `brimForward` in front of the center; only
+ * the part of it beyond `brimFrom` forward shows, so a cap's brim is the visor before its forehead.
+ * Sprite units.
+ */
+const hats: Record<
+  HatStyle,
+  { crownY: number; brimY: number; brimRadius: number; brimForward: number; brimFrom: number }
+> = {
+  cap: { crownY: 0.35, brimY: 0.35, brimRadius: 4, brimForward: 3, brimFrom: 3.5 },
+  sunHat: { crownY: 0.4, brimY: 0.4, brimRadius: 6.5, brimForward: 0, brimFrom: -6.5 },
+};
 /** Head shading thresholds on the drawn oval (u right, v down). */
 const headShading = { hairLightU: -0.2, hairLightV: -0.6, cheekShadeU: 0.55 };
 /** Points of the face in body space, in head radii. */
@@ -285,6 +386,13 @@ const racket = { grip: 2.5, headLength: 3.6, headWidth: 2.8, gripThickness: 1.2,
 /** Inside this squared radius of the racket head are the strings, outside — the frame. */
 const racketStringsRadius = 0.5;
 
+/**
+ * Held things around the hand, sprite units: a phone. A flag's pole sticks out `below` under the
+ * hand and `above` over it; the cloth hangs from its top to the back.
+ */
+const phone: Shape = { x: -0.75, y: -3, width: 1.5, height: 2.5 };
+const flag = { below: 1, above: 12, length: 7, height: 4.5 };
+
 /** How high above the players the camera looks from, degrees. */
 const viewTiltDegrees = 22;
 const viewTilt = degreesToRadians(viewTiltDegrees);
@@ -293,13 +401,13 @@ const depthRise = Math.sin(viewTilt);
 
 /**
  * A stroke's moment for a right-handed player, in body space with the knees straight: the
- * racket hand, which way the racket points from it, which way its strings face, the turn of the
+ * racket hand, which way what it holds points from it, which way the strings face, the turn of the
  * shoulders (degrees clockwise seen from above: a forehand coils with a positive turn), and the
  * free hand if the stroke moves it.
  */
-type RacketPose = {
+type HandPose = {
   hand: Vector;
-  racket: Vector;
+  heldDirection: Vector;
   face: Vector;
   twist: number;
   freeHand?: Vector;
@@ -309,139 +417,165 @@ function point(x: number, y: number, z: number): Vector {
   return { x, y, z };
 }
 
-const racketPoses: Record<SwingPose, RacketPose> = {
+const handPoses: Record<SwingPose, HandPose> = {
   rest: {
     hand: { x: 7.5, y: 15, z: 1 },
-    racket: { x: 0.2, y: 1, z: 0.3 },
+    heldDirection: { x: 0.2, y: 1, z: 0.3 },
     face: { x: 0.6, y: 0, z: 0.8 },
     twist: 0,
   },
   carry: {
     hand: { x: 6, y: 17.5, z: 4.5 },
-    racket: { x: 0.25, y: 0.9, z: 0.35 },
+    heldDirection: { x: 0.25, y: 0.9, z: 0.35 },
     face: { x: 0.7, y: 0, z: 0.7 },
     twist: 10,
   },
   raise: {
     hand: { x: 8, y: 33, z: 1 },
-    racket: { x: 0.1, y: 1, z: 0 },
+    heldDirection: { x: 0.1, y: 1, z: 0 },
     face: { x: 0, y: 0, z: 1 },
     twist: 0,
   },
   droop: {
     hand: { x: 7, y: 15, z: 0.5 },
-    racket: { x: 0.1, y: -1, z: 0.2 },
+    heldDirection: { x: 0.1, y: -1, z: 0.2 },
     face: { x: 0, y: 0, z: 1 },
     twist: 0,
   },
+  hold: {
+    hand: { x: 4, y: 19, z: 5 },
+    heldDirection: { x: 0, y: 1, z: 0.1 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+  },
+  film: {
+    hand: { x: 2, y: 30, z: 7 },
+    heldDirection: { x: 0, y: 1, z: 0 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+  },
+  cheer: {
+    hand: { x: 4, y: 31, z: 6 },
+    heldDirection: { x: 0.2, y: 1, z: 0.3 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -4, y: 31, z: 6 },
+  },
+  clap: {
+    hand: { x: 1, y: 21, z: 6 },
+    heldDirection: { x: 0, y: 1, z: 0.3 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -1, y: 21, z: 6 },
+  },
   back: {
     hand: { x: 10, y: 23, z: -4 },
-    racket: { x: 0.3, y: 1, z: -0.5 },
+    heldDirection: { x: 0.3, y: 1, z: -0.5 },
     face: { x: 1, y: 0, z: 0.3 },
     twist: 60,
     freeHand: { x: -2, y: 22, z: 7 },
   },
   hit: {
     hand: { x: 10, y: 18, z: 5 },
-    racket: { x: 1, y: 0.05, z: 0.4 },
+    heldDirection: { x: 1, y: 0.05, z: 0.4 },
     face: { x: 0, y: 0.1, z: 1 },
     twist: 5,
     freeHand: { x: -6, y: 20, z: 3 },
   },
   follow: {
     hand: { x: -3, y: 26, z: 8 },
-    racket: { x: -0.5, y: 0.6, z: -0.6 },
+    heldDirection: { x: -0.5, y: 0.6, z: -0.6 },
     face: { x: -0.3, y: 0, z: 1 },
     twist: -50,
     freeHand: { x: -7, y: 19, z: -2 },
   },
   backhandBack: {
     hand: { x: -7, y: 24, z: 1 },
-    racket: { x: -0.6, y: 1, z: -0.4 },
+    heldDirection: { x: -0.6, y: 1, z: -0.4 },
     face: { x: -1, y: 0, z: 0.2 },
     twist: -70,
     freeHand: { x: -6, y: 24, z: 3 },
   },
   backhandHit: {
     hand: { x: -5, y: 19.5, z: 8 },
-    racket: { x: -1, y: 0, z: 0.5 },
+    heldDirection: { x: -1, y: 0, z: 0.5 },
     face: { x: 0, y: 0.1, z: 1 },
     twist: -60,
     freeHand: { x: -9, y: 20, z: -4 },
   },
   backhandFollow: {
     hand: { x: 8, y: 27, z: 4 },
-    racket: { x: 0.4, y: 1, z: -0.3 },
+    heldDirection: { x: 0.4, y: 1, z: -0.3 },
     face: { x: 1, y: 0, z: 0.3 },
     twist: 30,
     freeHand: { x: -9, y: 20, z: -5 },
   },
   volleyBack: {
     hand: { x: 8, y: 24, z: 1 },
-    racket: { x: 0.3, y: 1, z: -0.2 },
+    heldDirection: { x: 0.3, y: 1, z: -0.2 },
     face: { x: 0.3, y: 0, z: 1 },
     twist: 30,
     freeHand: { x: -4, y: 22, z: 6 },
   },
   volleyHit: {
     hand: { x: 9, y: 22, z: 6 },
-    racket: { x: 0.7, y: 0.4, z: 0.5 },
+    heldDirection: { x: 0.7, y: 0.4, z: 0.5 },
     face: { x: 0, y: 0.1, z: 1 },
     twist: 10,
     freeHand: { x: -6, y: 21, z: 3 },
   },
   backhandVolleyBack: {
     hand: { x: -5, y: 24, z: 2 },
-    racket: { x: -0.3, y: 1, z: -0.2 },
+    heldDirection: { x: -0.3, y: 1, z: -0.2 },
     face: { x: -0.3, y: 0, z: 1 },
     twist: -40,
     freeHand: { x: -4, y: 24, z: 3 },
   },
   backhandVolleyHit: {
     hand: { x: -6, y: 22, z: 7 },
-    racket: { x: -0.7, y: 0.4, z: 0.5 },
+    heldDirection: { x: -0.7, y: 0.4, z: 0.5 },
     face: { x: 0, y: 0.1, z: 1 },
     twist: -45,
     freeHand: { x: -9, y: 20, z: -3 },
   },
   lowBack: {
     hand: { x: 9, y: 14, z: -4 },
-    racket: { x: 0.3, y: -0.8, z: -0.5 },
+    heldDirection: { x: 0.3, y: -0.8, z: -0.5 },
     face: { x: 1, y: 0, z: 0 },
     twist: 40,
     freeHand: { x: -2, y: 18, z: 6 },
   },
   lowHit: {
     hand: { x: 9, y: 13, z: 5 },
-    racket: { x: 0.8, y: -0.1, z: 0.5 },
+    heldDirection: { x: 0.8, y: -0.1, z: 0.5 },
     face: { x: 0, y: 0.2, z: 1 },
     twist: 0,
     freeHand: { x: -6, y: 18, z: 2 },
   },
   overBack: {
     hand: { x: 8, y: 30, z: -3 },
-    racket: { x: 0.3, y: 1, z: -0.5 },
+    heldDirection: { x: 0.3, y: 1, z: -0.5 },
     face: { x: 1, y: 0, z: 0 },
     twist: 70,
     freeHand: { x: -5, y: 36, z: 5 },
   },
   overHit: {
     hand: { x: 6, y: 35, z: 4 },
-    racket: { x: 0.1, y: 1, z: 0.6 },
+    heldDirection: { x: 0.1, y: 1, z: 0.6 },
     face: { x: 0, y: 0.2, z: 1 },
     twist: -10,
     freeHand: { x: -7, y: 20, z: 2 },
   },
 };
 
-const cache = new WeakMap<PlayerPalette, Map<string, HTMLCanvasElement>>();
+const cache = new WeakMap<CharacterPalette, Map<string, HTMLCanvasElement>>();
 /**
  * Sprites kept per palette. A match shows far more poses than it reuses, so the least recently
  * drawn go: a new one takes a fraction of a millisecond to draw.
  */
 const cachedSpritesPerPalette = 400;
 
-export function characterSprite(palette: PlayerPalette, pose: CharacterPose): HTMLCanvasElement {
+export function characterSprite(palette: CharacterPalette, pose: CharacterPose): HTMLCanvasElement {
   let sprites = cache.get(palette);
   if (!sprites) {
     sprites = new Map();
@@ -466,7 +600,7 @@ export function characterSprite(palette: PlayerPalette, pose: CharacterPose): HT
     // Moved to the end: the first one is the least recently drawn.
     sprites.delete(key);
   } else {
-    sprite = buildCharacter(palette, pose);
+    sprite = buildCharacter(palette, playerAppearance, pose);
   }
   sprites.set(key, sprite);
   const oldest = sprites.keys().next();
@@ -521,12 +655,15 @@ export function headingAngle(heading: number): number {
   return (heading * fullTurn) / headingSteps;
 }
 
-/** The body turned to its heading and seen by the camera. */
+/** The body, `girth` times a player's, turned to its heading and seen by the camera. */
 class View {
   private readonly cosine: number;
   private readonly sine: number;
 
-  constructor(readonly angle: number) {
+  constructor(
+    readonly angle: number,
+    private readonly girth: number,
+  ) {
     this.cosine = Math.cos(angle);
     this.sine = Math.sin(angle);
   }
@@ -541,7 +678,8 @@ class View {
     const angle = this.angle + turn;
     return {
       ...this.project(center),
-      halfWidth: Math.hypot(body.halfWidth * Math.cos(angle), body.halfDepth * Math.sin(angle)),
+      halfWidth:
+        this.girth * Math.hypot(body.halfWidth * Math.cos(angle), body.halfDepth * Math.sin(angle)),
     };
   }
 
@@ -575,6 +713,24 @@ class View {
       toward: vector.x * this.sine - vector.z * this.cosine,
     };
   }
+}
+
+const bytesPerPixel = 4;
+/** Each color's RGBA bytes, read once from a pixel painted with it, to put a sprite at once. */
+const colorBytes = new Map<string, Uint8ClampedArray>();
+let colorProbe: CanvasRenderingContext2D | null = null;
+
+function bytesOf(color: string): Uint8ClampedArray {
+  let bytes = colorBytes.get(color);
+  if (!bytes) {
+    colorProbe ??= contextOf(createCanvas(1, 1));
+    colorProbe.clearRect(0, 0, 1, 1);
+    colorProbe.fillStyle = color;
+    colorProbe.fillRect(0, 0, 1, 1);
+    bytes = colorProbe.getImageData(0, 0, 1, 1).data;
+    colorBytes.set(color, bytes);
+  }
+  return bytes;
 }
 
 /** Pixel grid of colors (null — transparent) with shape helpers in sprite units. */
@@ -717,12 +873,13 @@ class SpriteCanvas {
   toCanvas(): HTMLCanvasElement {
     const canvas = createCanvas(spriteGrid.width, spriteGrid.height);
     const context = contextOf(canvas);
+    const image = context.createImageData(spriteGrid.width, spriteGrid.height);
     this.pixels.forEach((color, index) => {
       if (color) {
-        context.fillStyle = color;
-        context.fillRect(index % spriteGrid.width, Math.floor(index / spriteGrid.width), 1, 1);
+        image.data.set(bytesOf(color), index * bytesPerPixel);
       }
     });
+    context.putImageData(image, 0, 0);
     return canvas;
   }
 
@@ -739,7 +896,7 @@ type Skeleton = {
   legs: Limb[];
   /** The free left arm, then the racket arm: shoulder, elbow, hand. */
   arms: Limb[];
-  racketDirection: Vector;
+  heldDirection: Vector;
   racketFace: Vector;
   /** How far the hips and the shoulders turn beyond the heading, radians. */
   hipTurn: number;
@@ -749,17 +906,23 @@ type Skeleton = {
   lean: number;
 };
 
-function buildCharacter(palette: PlayerPalette, pose: CharacterPose): HTMLCanvasElement {
+/** Not cached: the spectators keep their own sprites. */
+export function buildCharacter(
+  palette: CharacterPalette,
+  appearance: Appearance,
+  pose: CharacterPose,
+): HTMLCanvasElement {
   const sprite = new SpriteCanvas(pose.scale);
-  drawCharacter(sprite, palette, pose, skeletonOf(pose), new View(headingAngle(pose.heading)));
+  const view = new View(headingAngle(pose.heading), appearance.girth);
+  drawCharacter(sprite, palette, appearance, pose, skeletonOf(pose, appearance.girth), view);
   sprite.outline(colors.outline);
   return sprite.toCanvas();
 }
 
-function skeletonOf(pose: CharacterPose): Skeleton {
+function skeletonOf(pose: CharacterPose, girth: number): Skeleton {
   const { ankles, drop } = feetOf(pose);
-  const from = racketPoses[pose.swing];
-  const to = racketPoses[pose.swingTo];
+  const from = handPoses[pose.swing];
+  const to = handPoses[pose.swingTo];
   const fraction = pose.swingBlend;
   const shoulderTurn = degreesToRadians(linearInterpolation(from.twist, to.twist, fraction));
   const hipTurn = shoulderTurn * hipTurnShare;
@@ -767,17 +930,23 @@ function skeletonOf(pose: CharacterPose): Skeleton {
   const lowered = (vector: Vector): Vector => point(vector.x, vector.y - drop, vector.z);
 
   const legs = sides.map((side, index) => {
-    const hip = turned(point(side * body.hipHalfWidth, body.hipHeight - drop, 0), hipTurn);
+    const hipsForward = stances[pose.stance].hipsForward;
+    const hip = turned(
+      point(side * body.hipHalfWidth, body.hipHeight - drop, hipsForward),
+      hipTurn,
+    );
     return bentLimb(hip, ankles[index], body.thigh, body.shin, sided(kneePole, side));
   });
 
   const shoulderCenter = point(0, body.shoulderHeight - drop, lean);
   const shoulders = sides.map((side) =>
-    add(shoulderCenter, turned(point(side * body.shoulderHalfWidth, 0, 0), shoulderTurn)),
+    add(shoulderCenter, turned(point(side * body.shoulderHalfWidth * girth, 0, 0), shoulderTurn)),
   );
   const racketHand = lowered(mix(from.hand, to.hand, fraction));
-  const racketDirection = normalized(mix(normalized(from.racket), normalized(to.racket), fraction));
-  const resting = restingFreeHand(pose, shoulders[0], racketHand, racketDirection);
+  const heldDirection = normalized(
+    mix(normalized(from.heldDirection), normalized(to.heldDirection), fraction),
+  );
+  const resting = restingFreeHand(pose, shoulders[0], racketHand, heldDirection);
   const freeHand =
     from.freeHand || to.freeHand
       ? mix(
@@ -794,7 +963,7 @@ function skeletonOf(pose: CharacterPose): Skeleton {
   return {
     legs,
     arms,
-    racketDirection,
+    heldDirection,
     racketFace: normalized(mix(normalized(from.face), normalized(to.face), fraction)),
     hipTurn,
     shoulderTurn,
@@ -831,7 +1000,11 @@ function bentLimb(root: Vector, target: Vector, upper: number, lower: number, po
 function feetOf(pose: CharacterPose): { ankles: Vector[]; drop: number } {
   const stance = stances[pose.stance];
   const standing = sides.map((side) =>
-    point(side * (body.hipHalfWidth + stance.spread), body.ankleHeight, side < 0 ? stance.step : 0),
+    point(
+      side * (body.hipHalfWidth + stance.spread),
+      body.ankleHeight,
+      (side < 0 ? stance.step : 0) + stance.reach,
+    ),
   );
   if (pose.strideFrame === null) {
     return { ankles: standing, drop: stance.drop };
@@ -944,7 +1117,8 @@ const headDepth = -0.9;
 
 function drawCharacter(
   sprite: SpriteCanvas,
-  palette: PlayerPalette,
+  palette: CharacterPalette,
+  appearance: Appearance,
   pose: CharacterPose,
   skeleton: Skeleton,
   view: View,
@@ -956,13 +1130,10 @@ function drawCharacter(
       (first, second) => view.project(first.leg.root).depth - view.project(second.leg.root).depth,
     );
   for (const { side, leg } of legs) {
-    drawLeg(sprite, view, palette, leg, side);
+    drawLeg(sprite, view, palette, appearance.hasTrousers, leg, side);
   }
   const [freeArm, racketArm] = skeleton.arms;
-  const racketCenter = add(
-    racketArm.end,
-    scaled(skeleton.racketDirection, racket.grip + racket.headLength),
-  );
+  const headCenter = headCenterOf(pose, skeleton);
   const parts: Part[] = [
     {
       depth: torsoDepth,
@@ -973,17 +1144,13 @@ function drawCharacter(
     {
       depth: headDepth,
       draw: () => {
-        drawHead(sprite, view, palette, pose, skeleton);
+        drawHead(sprite, view, palette, appearance, pose.mood, skeleton, headCenter);
       },
     },
+    ...hairTailParts(sprite, view, palette, appearance.hairStyle, headCenter),
     ...armParts(sprite, view, palette, freeArm, pose.freeArm === FreeArm.Up),
     ...armParts(sprite, view, palette, racketArm, false),
-    {
-      depth: view.project(racketCenter).depth,
-      draw: () => {
-        drawRacket(sprite, view, palette, racketArm.end, skeleton);
-      },
-    },
+    ...heldParts(sprite, view, palette, appearance, racketArm.end, skeleton),
   ];
   parts.sort((first, second) => first.depth - second.depth);
   for (const part of parts) {
@@ -991,11 +1158,15 @@ function drawCharacter(
   }
 }
 
-/** The leg, then the sock and the shoe. A leg behind the body is shaded; one in front shows a shaded edge. */
+/**
+ * The leg, then the sock and the shoe; in trousers, the trousers down to the shoe. A leg behind
+ * the body is shaded; one in front shows a shaded edge.
+ */
 function drawLeg(
   sprite: SpriteCanvas,
   view: View,
-  palette: PlayerPalette,
+  palette: CharacterPalette,
+  hasTrousers: boolean,
   leg: Limb,
   side: number,
 ): void {
@@ -1003,21 +1174,31 @@ function drawLeg(
   const knee = view.project(leg.joint);
   const ankle = view.project(leg.end);
   const isShaded = hip.depth < -1;
-  const skin = isShaded ? palette.skinShade : palette.skin;
-  sprite.stroke(hip, knee, skin, body.legThickness);
-  sprite.stroke(knee, ankle, skin, body.legThickness);
+  const shade = hasTrousers ? palette.shortsShade : palette.skinShade;
+  let color = hasTrousers ? palette.shorts : palette.skin;
+  if (isShaded) {
+    color = shade;
+  }
+  sprite.stroke(hip, knee, color, body.legThickness);
+  sprite.stroke(knee, ankle, color, body.legThickness);
   if (!isShaded) {
     const edge = (spot: Spot): Spot => ({ x: spot.x + 1, y: spot.y });
-    sprite.stroke(edge(hip), edge(knee), palette.skinShade, 1);
-    sprite.stroke(edge(knee), edge(ankle), palette.skinShade, 1);
+    sprite.stroke(edge(hip), edge(knee), shade, 1);
+    sprite.stroke(edge(knee), edge(ankle), shade, 1);
   }
   const sockTop = add(leg.end, scaled(normalized(subtract(leg.joint, leg.end)), sock.height));
-  sprite.stroke(ankle, view.project(sockTop), palette.socks, body.legThickness);
+  const sockColor = hasTrousers ? color : palette.socks;
+  sprite.stroke(ankle, view.project(sockTop), sockColor, body.legThickness);
   drawShoe(sprite, view, palette, add(leg.end, point(side * shoe.outward, 0, 0)));
 }
 
 /** A box from the heel to the toe, filled point by point from the far side to the near one. */
-function drawShoe(sprite: SpriteCanvas, view: View, palette: PlayerPalette, ankle: Vector): void {
+function drawShoe(
+  sprite: SpriteCanvas,
+  view: View,
+  palette: CharacterPalette,
+  ankle: Vector,
+): void {
   const samples: { spot: Projected; color: string }[] = [];
   const floor = ankle.y - body.ankleHeight;
   for (
@@ -1048,7 +1229,7 @@ function placed(shape: Shape, spot: Spot): Shape {
 function drawTorso(
   sprite: SpriteCanvas,
   view: View,
-  palette: PlayerPalette,
+  palette: CharacterPalette,
   skeleton: Skeleton,
 ): void {
   const { drop, lean, hipTurn, shoulderTurn } = skeleton;
@@ -1097,33 +1278,41 @@ function drawTorso(
   }
 }
 
+/** The head's center in body space: it leans with the body and hangs in sorrow. */
+function headCenterOf(pose: CharacterPose, skeleton: Skeleton): Vector {
+  const hung = pose.mood === Mood.Sad ? hungHeadDrop : 0;
+  return point(0, body.headHeight - skeleton.drop - hung, pose.lean * leanShift.head);
+}
+
 function drawHead(
   sprite: SpriteCanvas,
   view: View,
-  palette: PlayerPalette,
-  pose: CharacterPose,
+  palette: CharacterPalette,
+  appearance: Appearance,
+  mood: Mood,
   skeleton: Skeleton,
+  headCenter: Vector,
 ): void {
-  const { drop } = skeleton;
-  const lean = pose.lean * leanShift.head;
   sprite.stroke(
-    view.project(point(0, body.neck.bottom - drop, skeleton.lean)),
-    view.project(point(0, body.neck.top - drop, lean)),
+    view.project(point(0, body.neck.bottom - skeleton.drop, skeleton.lean)),
+    view.project(point(0, body.neck.top - skeleton.drop, headCenter.z)),
     palette.skinShade,
     body.neck.thickness,
   );
-  const hung = pose.mood === Mood.Sad ? hungHeadDrop : 0;
-  const center = view.project(point(0, body.headHeight - drop - hung, lean));
+  const { hat } = appearance;
+  if (hat) {
+    drawBrim(sprite, view, hat, headCenter, false);
+  }
+  const center = view.project(headCenter);
   sprite.oval({ x: center.x, y: center.y, ...head }, (u, v) => {
     const surface = view.headSurfaceAt(u, v);
+    if (hat && surface.y > hats[hat.style].crownY) {
+      return hat.color;
+    }
     if (palette.headband && surface.y > headband.bottomY && surface.y < headband.topY) {
       return palette.headband;
     }
-    const isHair =
-      surface.y > hair.hairlineY ||
-      (surface.z < hair.backZ && surface.y > hair.napeY) ||
-      (Math.abs(surface.x) > hair.sideX && surface.y > hair.sideY && surface.z < hair.sideZ);
-    if (isHair) {
+    if (isHairAt(surface, appearance.hairStyle)) {
       const isLit = u < headShading.hairLightU && v < headShading.hairLightV;
       return isLit ? palette.hairLight : palette.hair;
     }
@@ -1131,14 +1320,148 @@ function drawHead(
       ? palette.skinShade
       : palette.skin;
   });
-  drawFace(sprite, view, palette, pose.mood, center);
+  drawFace(sprite, view, palette, mood, center);
+  if (hat) {
+    drawBrim(sprite, view, hat, headCenter, true);
+  }
+}
+
+/** Whether the head's surface in this direction (body space) is under the hair. */
+function isHairAt(surface: Vector, style: HairStyle): boolean {
+  const isBack = surface.z < hair.backZ;
+  const isSide = Math.abs(surface.x) > hair.sideX && surface.z < hair.sideZ;
+  if (style === HairStyle.Bald) {
+    return isBack && surface.y > hair.napeY && surface.y < baldTopY;
+  }
+  const isLong = style === HairStyle.Long;
+  return (
+    surface.y > hair.hairlineY ||
+    (isBack && surface.y > (isLong ? longHair.napeY : hair.napeY)) ||
+    (isSide && surface.y > (isLong ? longHair.sideY : hair.sideY))
+  );
+}
+
+/**
+ * The hat's brim, point by point: the half behind the head's center before the head is drawn,
+ * the half in front of it after.
+ */
+function drawBrim(
+  sprite: SpriteCanvas,
+  view: View,
+  hat: { style: HatStyle; color: string },
+  headCenter: Vector,
+  isFront: boolean,
+): void {
+  const { brimY, brimRadius, brimForward, brimFrom } = hats[hat.style];
+  const center = add(headCenter, point(0, brimY * head.radiusY, brimForward));
+  const centerDepth = view.project(headCenter).depth;
+  for (let across = -brimRadius; across <= brimRadius; across += sampleStep) {
+    for (let along = -brimRadius; along <= brimRadius; along += sampleStep) {
+      if (across * across + along * along > brimRadius * brimRadius) {
+        continue;
+      }
+      if (brimForward + along < brimFrom) {
+        continue;
+      }
+      const spot = view.project(add(center, point(across, 0, along)));
+      if (spot.depth > centerDepth === isFront) {
+        sprite.plot(spot, () => hat.color);
+      }
+    }
+  }
+}
+
+/** Long hair or a ponytail hanging from the head, at its own depth. */
+function hairTailParts(
+  sprite: SpriteCanvas,
+  view: View,
+  palette: CharacterPalette,
+  style: HairStyle,
+  headCenter: Vector,
+): Part[] {
+  const tail = hairTails[style];
+  if (!tail) {
+    return [];
+  }
+  const from = view.project(add(headCenter, tail.from));
+  return [
+    {
+      depth: from.depth,
+      draw: () => {
+        sprite.stroke(from, view.project(add(headCenter, tail.to)), palette.hair, tail.thickness);
+      },
+    },
+  ];
+}
+
+/** What the racket hand holds, at its own depth. */
+function heldParts(
+  sprite: SpriteCanvas,
+  view: View,
+  palette: CharacterPalette,
+  appearance: Appearance,
+  hand: Vector,
+  skeleton: Skeleton,
+): Part[] {
+  if (appearance.held === Held.Nothing) {
+    return [];
+  }
+  if (appearance.held === Held.Racket) {
+    const racketCenter = add(hand, scaled(skeleton.heldDirection, racket.grip + racket.headLength));
+    return [
+      {
+        depth: view.project(racketCenter).depth,
+        draw: () => {
+          drawRacket(sprite, view, palette, hand, skeleton);
+        },
+      },
+    ];
+  }
+  return [
+    {
+      depth: view.project(hand).depth,
+      draw: () => {
+        drawHeld(sprite, view, appearance, hand, skeleton.heldDirection);
+      },
+    },
+  ];
+}
+
+/** A phone in the hand, or a flag on a pole pointing `direction` from it. */
+function drawHeld(
+  sprite: SpriteCanvas,
+  view: View,
+  appearance: Appearance,
+  hand: Vector,
+  direction: Vector,
+): void {
+  const spot = view.project(hand);
+  if (appearance.held === Held.Phone) {
+    sprite.box(placed(phone, spot), colors.phone);
+    return;
+  }
+  const top = view.project(add(hand, scaled(direction, flag.above)));
+  sprite.stroke(view.project(add(hand, scaled(direction, -flag.below))), top, colors.flagPole, 1);
+  const isBackLeft = view.project(point(0, 0, -1)).x < 0;
+  const stripeHeight = flag.height / appearance.flagStripes.length;
+  appearance.flagStripes.forEach((color, index) => {
+    sprite.box(
+      {
+        x: isBackLeft ? top.x - flag.length : top.x,
+        y: top.y + index * stripeHeight,
+        width: flag.length,
+        height: stripeHeight,
+      },
+      color,
+    );
+  });
 }
 
 /** The ears, the eyes, the mouth and, side-on, the nose: wherever they face the camera. */
 function drawFace(
   sprite: SpriteCanvas,
   view: View,
-  palette: PlayerPalette,
+  palette: CharacterPalette,
   mood: Mood,
   center: Spot,
 ): void {
@@ -1190,7 +1513,7 @@ function drawFace(
 function armParts(
   sprite: SpriteCanvas,
   view: View,
-  palette: PlayerPalette,
+  palette: CharacterPalette,
   arm: Limb,
   hasFist: boolean,
 ): Part[] {
@@ -1234,11 +1557,11 @@ function armParts(
 function drawRacket(
   sprite: SpriteCanvas,
   view: View,
-  palette: PlayerPalette,
+  palette: CharacterPalette,
   hand: Vector,
   skeleton: Skeleton,
 ): void {
-  const direction = skeleton.racketDirection;
+  const direction = skeleton.heldDirection;
   const throat = add(hand, scaled(direction, racket.grip));
   sprite.stroke(view.project(hand), view.project(throat), colors.racketGrip, racket.gripThickness);
   const center = add(throat, scaled(direction, racket.headLength));

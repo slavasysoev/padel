@@ -20,6 +20,7 @@ type PlayerFrame = AbilityEffects &
     | 'isBackhand'
     | 'lungeX'
     | 'lungeY'
+    | 'bumpRemaining'
   >;
 
 type ReplayFrame = {
@@ -58,6 +59,7 @@ export function recordFrame(deltaTime: number): void {
       isBackhand: player.isBackhand,
       lungeX: player.lungeX,
       lungeY: player.lungeY,
+      bumpRemaining: player.bumpRemaining,
       ...abilityEffectsOf(player),
     })),
   });

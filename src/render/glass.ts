@@ -71,7 +71,11 @@ function trembleShift(pane: GlassPane): Point {
     return [0, 0];
   }
   const { amplitude, frequency } = effects.glassTremble;
-  const strength = (amplitude * pane.trembleRemaining) / glass.trembleTime;
+  return trembleOffset((amplitude * pane.trembleRemaining) / glass.trembleTime, frequency);
+}
+
+/** A wall trembling up to `strength` pixels, `frequency` times a second: its shift this frame. */
+export function trembleOffset(strength: number, frequency: number): Point {
   const phase = fullTurn * frequency * matchState.time;
   return [
     Math.round(Math.sin(phase) * strength),

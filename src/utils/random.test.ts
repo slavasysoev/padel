@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashRandom, integerHashRandom, randomPick, seededRandom } from './random.js';
+import { hashRandom, integerHashRandom, pickByChance, randomPick, seededRandom } from './random.js';
 
 describe('random', () => {
   it('seededRandom repeats for the same seed and stays in 0..1', () => {
@@ -42,5 +42,16 @@ describe('random', () => {
     expect(randomPick(items, () => 0)).toBe('a');
     expect(randomPick(items, () => 0.5)).toBe('b');
     expect(randomPick(items, () => 0.999)).toBe('c');
+  });
+
+  it('pickByChance lays the chances end to end and falls back past them', () => {
+    const choices = [
+      ['a', 0.2],
+      ['b', 0.3],
+    ] as const;
+    expect(pickByChance(choices, 'c', () => 0.1)).toBe('a');
+    expect(pickByChance(choices, 'c', () => 0.2)).toBe('b');
+    expect(pickByChance(choices, 'c', () => 0.49)).toBe('b');
+    expect(pickByChance(choices, 'c', () => 0.5)).toBe('c');
   });
 });

@@ -50,3 +50,20 @@ export function normalNoise(): number {
 export function randomPick<T>(items: readonly T[], random: () => number = Math.random): T {
   return items[Math.floor(random() * items.length)];
 }
+
+/** Picks each choice with its chance, `otherwise` with the chance left over. */
+export function pickByChance<T>(
+  choices: readonly (readonly [T, number])[],
+  otherwise: T,
+  random: () => number = Math.random,
+): T {
+  const roll = random();
+  let chancesSum = 0;
+  for (const [choice, chance] of choices) {
+    chancesSum += chance;
+    if (roll < chancesSum) {
+      return choice;
+    }
+  }
+  return otherwise;
+}

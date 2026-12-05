@@ -110,16 +110,28 @@ export const colors = {
     '#b070e0',
     '#f08a50',
     '#e86aa0',
+    '#2a2a32',
+    '#1f3a74',
+    '#7a8a3a',
   ],
   crowdSkin: ['#f0c090', '#c88a58', '#8a5a38', '#f4d0a8'],
-  crowdHair: ['#2a1a10', '#5a3a20', '#c8a060', '#1a1a1a', '#a0a0a0'],
-  crowdShirtShade: 'rgba(0,0,0,0.22)',
+  crowdHair: ['#2a1a10', '#5a3a20', '#c8a060', '#1a1a1a', '#a0a0a0', '#8a3a1a'],
+  /** Shorts or trousers: jeans, dark, khaki, white, brown. */
+  crowdBottoms: ['#3a5a8c', '#2a2a32', '#c8b48a', '#e8e8e8', '#5a4a3a'],
+  crowdShoes: ['#2a2a32', '#5a4030', '#3a3a44'],
+  /** Caps and sun hats: white, red, blue, straw. */
+  crowdHats: ['#f2f2f2', '#e0483d', '#3d7be0', '#e8d8a8'],
+  phone: '#20242c',
+  flagPole: '#d8d8d8',
+  /** Flags' stripes from the top. */
+  crowdFlags: [
+    ['#c8102e', '#f2c230', '#c8102e'],
+    ['#74acdf', '#ffffff', '#74acdf'],
+    ['#3d7be0', '#ffffff'],
+  ],
   chairFrame: '#c9ced8',
   chairRung: '#9aa0b0',
   chairSeat: '#e8ebf0',
-  umpireShirt: '#2a3a5a',
-  umpireSkin: '#f0c090',
-  umpireHair: '#3a2a20',
   bags: [
     { main: '#e0483d', shade: '#9c2a24' },
     { main: '#3d7be0', shade: '#24509c' },
@@ -157,6 +169,7 @@ export const colors = {
 
   accent: '#f2c230',
   white: '#ffffff',
+  black: '#000000',
   text: '#d0d8e8',
   textSoft: '#9fb6d6',
   textDim: '#7f8fa8',
@@ -375,8 +388,30 @@ export const effects = {
   glassShardsInward: 0.3,
   /** A broken pane leaves `teeth` teeth of glass along each side of its frame, up to `depth` m. */
   brokenGlass: { teeth: 5, depth: 0.4 },
-  /** A cracked pane trembles: up to `amplitude` pixels, `frequency` times a second. */
-  glassTremble: { amplitude: 2, frequency: 18 },
+  /** A struck pane trembles: up to `amplitude` pixels, `frequency` times a second. */
+  glassTremble: { amplitude: 4, frequency: 18 },
+  /**
+   * A struck panel of the chain-link mesh trembles for `duration` s, `frequency` times a second,
+   * up to `amplitude` pixels for a ball of `fullSpeed` m/s or faster; the panels beside it
+   * `neighborShare` as much.
+   */
+  meshTremble: { amplitude: 2, fullSpeed: 12, frequency: 14, duration: 0.5, neighborShare: 0.4 },
+  /**
+   * The net's top sags where the ball struck it, `pixelsPerSpeed` pixels per m/s of the ball, up
+   * to `maxPixels`, and swings back and forth `frequency` times a second, dying out over
+   * `duration` s; the sag spreads about `spread` m either side and is held at the posts.
+   */
+  netSag: { pixelsPerSpeed: 0.3, maxPixels: 6, frequency: 5, duration: 0.8, spread: 2 },
+  /** Sparks where partners knock together. */
+  bump: {
+    count: 8,
+    speed: 2,
+    rise: 1.5,
+    gravity: 6,
+    lifetime: 0.3,
+    colors: ['#ffffff', '#fff4a0', '#f2c230'],
+    isSparkle: true,
+  },
   /**
    * Cracks from a hit: `rays` jagged rays of `segments` segments each, up to `radius` m long
    * for the strongest hit (`minShare` of it for the weakest), each segment turning up to `bend`

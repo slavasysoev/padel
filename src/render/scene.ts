@@ -2,7 +2,7 @@ import { manaSpec, stomp } from '../config/abilities.js';
 import { cameraPan } from '../config/camera.js';
 import { backWallHeight, courtLength, courtWidth, netHeight, netY } from '../config/court.js';
 import { playerPalettes } from '../config/palettes.js';
-import { celebration, sprint, swingContact, swingTime } from '../config/players.js';
+import { bump, celebration, sprint, swingContact, swingTime } from '../config/players.js';
 import {
   ballShadowHighZ,
   bigBallDepthScale,
@@ -83,9 +83,10 @@ import {
   type Intercept,
   type Player,
 } from '../game/types.js';
-import type { Point } from '../utils/geometry.js';
+import { directionTo, type Point } from '../utils/geometry.js';
 import { blinkFrame, fullTurn } from '../utils/math.js';
 import { light } from './lighting.js';
+import { isNetSagging, netSagAt } from './sway.js';
 import type { Theme } from './themes/theme.js';
 
 const markerBobFps = 4;
@@ -151,7 +152,7 @@ function drawLayer(layer: HTMLCanvasElement): void {
   drawingContext.drawImage(layer, -cameraPan.marginX, -cameraPan.marginY);
 }
 
-/** The net is drawn between the halves when sorting by depth. */
+/** The net is drawn between the halves when sorting by depth; its top sags where the ball struck. */
 export function drawNet(): void {
   netLayer ??= bakeWithPanMargin(() => {
     const quad = crossCourtWall(netY, netHeight);
@@ -171,7 +172,64 @@ export function drawNet(): void {
       drawRectangle(bottomX - 1, top, 2, bottomY - top, colors.netPost);
     }
   });
-  drawLayer(netLayer);
+  if (isNetSagging()) {
+    drawSaggingNet(netLayer);
+  } else {
+    drawLayer(netLayer);
+  }
+}
+
+/**
+ * The baked net with each pixel column between the posts squashed down to its sagging top; the
+ * bottom and the posts stay put.
+ */
+function drawSaggingNet(layer: HTMLCanvasElement): void {
+  const { marginX, marginY } = cameraPan;
+  const [bottomLeft, bottomRight, , topLeft] = crossCourtWall(netY, netHeight);
+  const left = Math.round(bottomLeft[0]);
+  const right = Math.round(bottomRight[0]);
+  const top = Math.round(topLeft[1]);
+  const height = Math.round(bottomLeft[1]) - top + 1;
+  // Left of the net with its post, and right of it with the other.
+  const leftWidth = left + marginX;
+  drawingContext.drawImage(
+    layer,
+    0,
+    0,
+    leftWidth,
+    layer.height,
+    -marginX,
+    -marginY,
+    leftWidth,
+    layer.height,
+  );
+  const rightWidth = layer.width - right - marginX;
+  drawingContext.drawImage(
+    layer,
+    right + marginX,
+    0,
+    rightWidth,
+    layer.height,
+    right,
+    -marginY,
+    rightWidth,
+    layer.height,
+  );
+  const metersPerPixel = courtWidth / (bottomRight[0] - bottomLeft[0]);
+  for (let column = left; column < right; column++) {
+    const sag = Math.round(netSagAt((column + 1 / 2 - bottomLeft[0]) * metersPerPixel));
+    drawingContext.drawImage(
+      layer,
+      column + marginX,
+      top + marginY,
+      1,
+      height,
+      column,
+      top + sag,
+      1,
+      height - sag,
+    );
+  }
 }
 
 /** Near glass (frame only) and the theme's foreground, in front of everything. */
@@ -636,14 +694,34 @@ function bodyStretchOf(hop: Hop | null): number {
   return 1 + shape.stretch * Math.abs(Math.cos(progress * Math.PI));
 }
 
-/** Where the player is drawn: a ground stroke or a volley at a far ball leans the body toward it. */
+/**
+ * Where the player is drawn: a ground stroke or a volley at a far ball leans the body toward it;
+ * a bump jolts it away from the partner.
+ */
 function bodyPositionOf(player: Player): { x: number; y: number } {
+  const jolt = bumpJoltOf(player);
   const style = player.swingStyle;
   if (player.swingRemaining <= 0 || (style !== SwingStyle.Ground && style !== SwingStyle.Volley)) {
-    return player;
+    return jolt === noJolt ? player : { x: player.x + jolt.x, y: player.y + jolt.y };
   }
   const lean = Math.sin(swingProgressOf(player) * Math.PI);
-  return { x: player.x + player.lungeX * lean, y: player.y + player.lungeY * lean };
+  return {
+    x: player.x + player.lungeX * lean + jolt.x,
+    y: player.y + player.lungeY * lean + jolt.y,
+  };
+}
+
+const noJolt = { x: 0, y: 0 } as const;
+
+/** A bumped body jolts away from the partner and back, m. */
+function bumpJoltOf(player: Player): Readonly<{ x: number; y: number }> {
+  const partner = player.bumpRemaining > 0 ? partnerOf(player) : undefined;
+  if (!partner) {
+    return noJolt;
+  }
+  const away = directionTo(partner, player);
+  const jolt = bump.jolt * Math.sin((player.bumpRemaining / bump.staggerTime) * Math.PI);
+  return { x: away.x * jolt, y: away.y * jolt };
 }
 
 /** How the player is drawn this frame: the sprite, where the feet are, the hop and the stretch. */

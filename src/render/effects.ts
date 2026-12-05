@@ -1,7 +1,7 @@
-// Short-lived effects in the world: sparks of a hit, glints off the glass, dust of bounces, steps
-// and landings, and the ball's trail; the power shot's starburst and flash, and the stomp's
-// shockwave; the sparkles, auras and trails of the other abilities. They run on the game time,
-// so they freeze on pause.
+// Short-lived effects in the world: sparks of a hit and of partners knocking together, glints
+// off the glass, dust of bounces, steps and landings, and the ball's trail; the power shot's
+// starburst and flash, and the stomp's shockwave; the sparkles, auras and trails of the other
+// abilities. They run on the game time, so they freeze on pause.
 import { courtLength, courtWidth } from '../config/court.js';
 import { bigBallDepthScale, colors, effects, abilityColors, type Burst } from '../config/render.js';
 import { drawingContext } from '../gfx/canvas.js';
@@ -169,6 +169,10 @@ function isBallInFlight(): boolean {
 }
 
 function spawnImpact(impact: Impact): void {
+  // The net only sags (see sway.ts).
+  if (impact.kind === ImpactKind.Net) {
+    return;
+  }
   if (impact.kind === ImpactKind.GlassBreak) {
     spawnShards(impact);
     return;

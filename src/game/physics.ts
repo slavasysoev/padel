@@ -70,17 +70,18 @@ function collideWithNet(ball: Ball, previousY: number): void {
   ) {
     return;
   }
+  const netImpactSpeed = Math.abs(ball.velocityY);
   if (ball.z > netHeight - netCord.band) {
     clipNetCord(ball, previousY);
-    return;
+  } else {
+    ball.y = netY + (previousY < netY ? -netHit.pushOut : netHit.pushOut);
+    ball.velocityY = -ball.velocityY * netHit.rebound;
+    ball.velocityX *= netHit.dampX;
+    if (ball.velocityZ > 0) {
+      ball.velocityZ *= netHit.dampUp;
+    }
   }
-  ball.y = netY + (previousY < netY ? -netHit.pushOut : netHit.pushOut);
-  ball.velocityY = -ball.velocityY * netHit.rebound;
-  ball.velocityX *= netHit.dampX;
-  if (ball.velocityZ > 0) {
-    ball.velocityZ *= netHit.dampUp;
-  }
-  events.push({ type: PhysicsEventType.Net, courtHalf: courtHalfOf(ball.y) });
+  events.push({ type: PhysicsEventType.Net, courtHalf: courtHalfOf(ball.y), netImpactSpeed });
 }
 
 /** The ball clips the cord: it pops up, loses speed, and either rolls over or drops back. */
@@ -92,7 +93,6 @@ function clipNetCord(ball: Ball, previousY: number): void {
   ball.velocityZ = Math.abs(ball.velocityZ) * netCord.keepSpeed + netCord.kick;
   ball.spin = 0;
   ball.y = netY + (isRollingOver ? -towardNet : towardNet) * netHit.pushOut;
-  events.push({ type: PhysicsEventType.Net, courtHalf: courtHalfOf(ball.y) });
 }
 
 function collideWithFloor(ball: Ball): void {

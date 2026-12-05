@@ -7,6 +7,7 @@ import { backKeys, menuKeys, pauseKeys } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
 import { timeScale, updateAbilities } from './abilities.js';
 import { planBots } from './bots.js';
+import { separatePartners } from './bump.js';
 import { updateGlass } from './glass.js';
 import { crowdMood } from './crowdMood.js';
 import { startDemo } from './match.js';
@@ -104,6 +105,7 @@ function updatePlay(deltaTime: number): void {
   for (const player of matchState.players) {
     updatePlayer(player, deltaTime);
   }
+  separatePartners();
 
   for (let substep = 0; substep < sim.substeps; substep++) {
     for (const event of stepBall(ball, deltaTime / sim.substeps)) {

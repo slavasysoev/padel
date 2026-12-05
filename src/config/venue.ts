@@ -4,20 +4,55 @@
 /** Spectator animation. */
 export const crowdView = {
   /** From this hit on in a rally, the stands get tense: some spectators stand up. */
-  tenseHits: 8,
+  tenseHits: 6,
   /** Frames per second in each mode (each mode has 2 frames). */
   fps: { calm: 1.5, tense: 4, cheer: 6 },
   /** How long the cheering lasts after a point: base + perHit per hit, capped at max. */
   cheer: { base: 1.2, perHit: 0.15, max: 3.5 },
 
-  /** Spectator fractions: swaying when calm; standing when tense; standing with arms raised when cheering. */
+  /**
+   * Spectator fractions standing in each mode; those standing in a calmer mode stand in a more
+   * heated one too. The back rows stand more often: the front row `frontRowStand` times as often
+   * as on average, the top row 2 − that.
+   */
+  stand: { calm: 0.15, tense: 0.4, cheer: 0.7 },
+  frontRowStand: 0.5,
+  /**
+   * The stands change mood gradually: in this many steps between the two moods' standing
+   * fractions, taking `transitionTime` to come into each mood, s. Those who stand in a calmer mood
+   * stand up first and sit down last.
+   */
+  transitionSteps: 2,
+  transitionTime: { calm: 1.5, tense: 0.5, cheer: 0.3 },
+  /**
+   * Spectator fractions: swaying when calm and when tense; raising their arms when cheering, of
+   * those standing.
+   */
   calmBob: 0.15,
-  tenseStand: 0.3,
   tenseBob: 0.35,
-  cheerStand: 0.9,
   cheerArms: 0.65,
   /** Chance of a small jump for the others while cheering. */
   lowLiftChance: 0.3,
+  /** Jumps while cheering, pixels: those with arms raised jump high, the others low. */
+  jump: { high: 3, low: 1 },
+};
+
+/**
+ * How the spectators differ. Heights are times a player's: adults between `adultHeight`, a
+ * `childChance` of the spectators are children between `childHeight`. Girth is times a player's.
+ * The rest are chances; the others have short hair, no hat, shorts and empty hands.
+ */
+export const spectatorLooks = {
+  childChance: 0.1,
+  adultHeight: { min: 0.85, max: 1.12 },
+  childHeight: { min: 0.6, max: 0.72 },
+  girth: { min: 0.85, max: 1.3 },
+  hair: { long: 0.25, ponytail: 0.12, bald: 0.1 },
+  hat: { cap: 0.15, sunHat: 0.08 },
+  trousers: 0.55,
+  held: { phone: 0.03, flag: 0.03 },
+  /** Light and shaded tones of a spectator's colors: mixed this much with white or black. */
+  tones: { light: 0.3, shade: 0.3 },
 };
 
 export const backgroundSeed = 4242;
@@ -49,20 +84,21 @@ export const stands = {
     { fromY: 0.3, toY: 8.6 },
     { fromY: 11.4, toY: 21 },
   ],
-  seatStep: 0.5,
+  seatStep: 0.8,
   seatInset: 0.35,
   seatEndMargin: 0.2,
-  seatJitter: 0.05,
-  /** Where on the step the spectators sit: 0 — its front edge, 1 — its back edge. */
+  /**
+   * Where on the step the spectators sit, on a bench `benchDepth` deep, and stand: 0 — its front
+   * edge, 1 — its back edge.
+   */
   seatDepth: 0.6,
-  emptySeatChance: 0.18,
+  benchDepth: 0.3,
+  standDepth: 0.3,
+  emptySeatChance: 0.25,
 };
 
-/** Spectator sprites are scaled by depth within these limits. */
-export const spectatorScale = { min: 0.65, max: 1.1, boost: 1.05 };
-
 /** Umpire chair by the net, on the right. */
-export const umpire = { wallOffset: 1.7, scale: 1.1 };
+export const umpire = { wallOffset: 1.7 };
 
 /** Players' bench with bags by the net, on the left. */
 export const bench = {
