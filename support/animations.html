@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Padel: каталог анимаций игроков</title>
+    <style>
+      body { background: #2f5a3e; color: #eee; font: 14px sans-serif; margin: 20px; }
+      h1 { font-size: 20px; margin: 0 0 8px; }
+      h2 { font-size: 16px; margin: 24px 0 8px; border-bottom: 1px solid #6a9; padding-bottom: 4px; }
+      .controls { position: sticky; top: 0; background: #2f5a3ee8; padding: 8px 0; z-index: 1; }
+      button { margin-right: 4px; padding: 3px 9px; cursor: pointer; }
+      button.on { background: #ffd75e; }
+      .grid { display: flex; flex-wrap: wrap; gap: 10px; }
+      .cell { background: #4a7c5a; padding: 6px; border-radius: 6px; width: 170px; text-align: center; }
+      .cell:target { outline: 3px solid #ffd75e; }
+      .num { font: bold 16px monospace; color: #ffd75e; }
+      .label { font-size: 12px; min-height: 30px; }
+      canvas { width: 150px; height: 168px; image-rendering: pixelated; }
+      .num a { color: inherit; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <h1>Каталог анимаций игроков</h1>
+    <div class="controls">
+      Скорость:
+      <span id="speeds"></span>
+      &nbsp; Направление (где не задано):
+      <span id="headings"></span>
+      &nbsp; Команда: <span id="teams"></span>
+    </div>
+    <div id="sections"></div>
+    <script type="module">
+      import {
+        characterSprite,
+        spriteGrid,
+        strideCycle,
+        SwingPose,
+        Stance,
+        Stride,
+        FreeArm,
+        Mood,
+      } from './dist/gfx/characterSprites.js';
+      import { playerPalettes } from './dist/config/palettes.js';
+
+      const headingNames = ['↑ спиной', '↗', '→ вправо', '↘', '↓ лицом', '↙', '← влево', '↖'];
+      const base = {
+        scale: 1, heading: 4, strideFrame: null, stride: Stride.Walk, stepHeading: 0,
+        swing: SwingPose.Carry, swingTo: SwingPose.Carry, swingBlend: 0,
+        stance: Stance.Crouch, lean: 0, freeArm: FreeArm.Hang, mood: Mood.Neutral,
+      };
+      let speed = 1;
+      let globalHeading = 4;
+      let team = 0;
+
+      // Each animation: (t seconds, heading) → pose (+ optional hop in px). fixed — own heading.
+      const stride = (rate) => (t) => Math.floor(t * rate * strideCycle.frames) % strideCycle.frames;
+      const walk = stride(1.6);
+      const run = stride(2.4);
+      /** Racket through keys over `period` s with pauses, blended smoothly. */
+      function stroke(keys, stanceOf = () => Stance.Crouch) {
+        const period = 1.6;
+        return (t) => {
+          const phase = (t % period) / period;
+          const span = 0.8 / keys.length;
+          const index = Math.min(keys.length - 1, Math.floor(phase / span));
+          const blend = phase >= 0.8 ? 1 : (phase - index * span) / span;
+          const from = keys[index];
+          const to = keys[Math.min(keys.length - 1, index + 1)];
+          return { swing: from, swingTo: phase >= 0.8 ? from : to, swingBlend: phase >= 0.8 ? 0 : blend, stance: stanceOf(phase) };
+        };
+      }
+      const S = SwingPose;
+      const strokes = {
+        forehand: [S.Carry, S.Back, S.Hit, S.Follow, S.Carry],
+        backhand: [S.Carry, S.BackhandBack, S.BackhandHit, S.BackhandFollow, S.Carry],
+        volley: [S.Carry, S.VolleyBack, S.VolleyHit, S.Carry],
+        backhandVolley: [S.Carry, S.BackhandVolleyBack, S.BackhandVolleyHit, S.Carry],
+        low: [S.Rest, S.LowBack, S.LowHit, S.Rest],
+        overhead: [S.Carry, S.OverBack, S.OverHit, S.Carry],
+      };
+
+      const sections = [
+        ['Стойка', [
+          ['Готовность (присед)', () => ({})],
+          ['Стоит прямо', () => ({ stance: Stance.Stand })],
+          ['Отдых между очками', () => ({ stance: Stance.Stand, swing: S.Rest, swingTo: S.Rest })],
+          ['Пружинка готовности', (t) => ({ hop: Math.abs(Math.sin((t / 0.45) * Math.PI)) })],
+          ['Выпад', () => ({ stance: Stance.Lunge })],
+          ['Все 8 направлений (круг)', (t) => ({ heading: Math.floor(t * 2) % 8 }), true],
+        ]],
+        ['Перемещение', [
+          ['Шаг вперёд', (t) => ({ strideFrame: walk(t) })],
+          ['Бег вперёд', (t) => ({ strideFrame: run(t), stride: Stride.Run })],
+          ['Бег с наклоном вперёд (разгон)', (t) => ({ strideFrame: run(t), stride: Stride.Run, lean: 1 })],
+          ['Торможение (наклон назад)', (t) => ({ strideFrame: run(t), stride: Stride.Run, lean: -1 })],
+          ['Приставной шаг вправо', (t) => ({ strideFrame: walk(t), stepHeading: 2 })],
+          ['Приставной шаг влево', (t) => ({ strideFrame: walk(t), stepHeading: 6 })],
+          ['Пятится назад', (t) => ({ strideFrame: walk(t), stepHeading: 4 })],
+          ['Шаг по диагонали вперёд-вправо', (t) => ({ strideFrame: walk(t), stepHeading: 1 })],
+          ['Шаг по диагонали назад-влево', (t) => ({ strideFrame: walk(t), stepHeading: 5 })],
+          ['Бег по кругу (разворот по ходу)', (t) => ({ strideFrame: run(t), stride: Stride.Run, heading: Math.floor(t * 2) % 8 }), true],
+        ]],
+        ['Удары', [
+          ['Форхенд', stroke(strokes.forehand)],
+          ['Бэкхенд', stroke(strokes.backhand)],
+          ['Форхенд с выпадом', stroke(strokes.forehand, (p) => (p > 0.3 && p < 0.8 ? Stance.Lunge : Stance.Crouch))],
+          ['Бэкхенд с выпадом', stroke(strokes.backhand, (p) => (p > 0.3 && p < 0.8 ? Stance.Lunge : Stance.Crouch))],
+          ['Воллей форхенд', stroke(strokes.volley)],
+          ['Воллей бэкхенд', stroke(strokes.backhandVolley)],
+          ['Подача (снизу)', stroke(strokes.low, () => Stance.Stand)],
+          ['Бандеха / смэш (над головой)', stroke(strokes.overhead, () => Stance.Stand)],
+          ['Смэш в прыжке', (t) => {
+            const pose = stroke(strokes.overhead, () => Stance.Stand)(t);
+            const phase = (t % 1.6) / 1.6;
+            return { ...pose, hop: phase > 0.25 && phase < 0.65 ? Math.sin(((phase - 0.25) / 0.4) * Math.PI) * 6 : 0 };
+          }],
+          ['Замах на бегу (подготовка)', (t) => ({ strideFrame: run(t), stride: Stride.Run, swing: S.Carry, swingTo: S.Back, swingBlend: (Math.sin(t * 3) + 1) / 2 })],
+        ]],
+        ['Эмоции и празднование', [
+          ['Радость: ракетка вверх', () => ({ stance: Stance.Stand, swing: S.Raise, swingTo: S.Raise, mood: Mood.Happy, freeArm: FreeArm.Up })],
+          ['Прыжок радости', (t) => ({ stance: Stance.Stand, swing: S.Raise, swingTo: S.Raise, mood: Mood.Shout, freeArm: FreeArm.Up, hop: Math.abs(Math.sin(t * Math.PI * 2)) * 6 })],
+          ['Крик', () => ({ stance: Stance.Stand, mood: Mood.Shout })],
+          ['Огорчение', () => ({ stance: Stance.Stand, swing: S.Droop, swingTo: S.Droop, mood: Mood.Sad })],
+          ['Идёт к партнёру (хай-файв)', (t) => ({ stance: Stance.Stand, strideFrame: walk(t), swing: S.Raise, swingTo: S.Raise, mood: Mood.Happy })],
+          ['Лица: нейтр. / радость / грусть / крик', (t) => ({ stance: Stance.Stand, mood: [Mood.Neutral, Mood.Happy, Mood.Sad, Mood.Shout][Math.floor(t) % 4] })],
+        ]],
+      ];
+
+      const cells = [];
+      const root = document.getElementById('sections');
+      sections.forEach(([title, items], sectionIndex) => {
+        const heading = document.createElement('h2');
+        heading.textContent = `${sectionIndex + 1}. ${title}`;
+        root.append(heading);
+        const grid = document.createElement('div');
+        grid.className = 'grid';
+        root.append(grid);
+        items.forEach(([label, poseAt, isFixed], itemIndex) => {
+          const number = `${sectionIndex + 1}.${itemIndex + 1}`;
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.id = `a${number}`;
+          cell.innerHTML = `<div class="num"><a href="#a${number}">${number}</a></div><canvas width="${spriteGrid.width}" height="${spriteGrid.height}"></canvas><div class="label">${label}</div>`;
+          grid.append(cell);
+          cells.push({ canvas: cell.querySelector('canvas'), poseAt, isFixed });
+        });
+      });
+
+      function buttons(id, values, labelOf, onPick, initial) {
+        const box = document.getElementById(id);
+        values.forEach((value) => {
+          const button = document.createElement('button');
+          button.textContent = labelOf(value);
+          button.classList.toggle('on', value === initial);
+          button.onclick = () => {
+            box.querySelectorAll('button').forEach((other) => other.classList.remove('on'));
+            button.classList.add('on');
+            onPick(value);
+          };
+          box.append(button);
+        });
+      }
+      buttons('speeds', [1, 0.5, 0.25, 0.1], (v) => `${v}×`, (v) => (speed = v), 1);
+      buttons('headings', [0, 1, 2, 3, 4, 5, 6, 7], (v) => `${v} ${headingNames[v]}`, (v) => (globalHeading = v), 4);
+      buttons('teams', [0, 1], (v) => (v ? 'дальняя' : 'ближняя'), (v) => (team = v), 0);
+
+      let time = 0;
+      let last = performance.now();
+      function frame(now) {
+        time += ((now - last) / 1000) * speed;
+        last = now;
+        for (const { canvas, poseAt, isFixed } of cells) {
+          const { hop = 0, ...pose } = poseAt(time);
+          const full = { ...base, heading: globalHeading, ...pose };
+          if (!isFixed) full.heading = globalHeading;
+          const sprite = characterSprite(playerPalettes[team][0], full);
+          const context = canvas.getContext('2d');
+          context.clearRect(0, 0, canvas.width, canvas.height);
+          context.fillStyle = '#00000040';
+          context.beginPath();
+          context.ellipse(spriteGrid.originX, spriteGrid.originY, 7, 2, 0, 0, Math.PI * 2);
+          context.fill();
+          context.drawImage(sprite, 0, -Math.round(hop));
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

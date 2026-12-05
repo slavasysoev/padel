@@ -71,6 +71,8 @@ const ringPixels: RingPixel[] = [];
 /** Each band's color at each step of light: [band][step] → [red, green, blue]. */
 let bandShades: number[][][] = [];
 const rimColor = channelsOf(planet.rim.color);
+/** The `planet.shadeFps` tick the planet's canvas was shaded at. */
+let planetShadeTick = NaN;
 
 /** The sky `elapsed` s into the match; panX is the camera's pan, pixels. */
 export function stationSkyImage(elapsed: number, panX: number): HTMLCanvasElement {
@@ -213,7 +215,8 @@ function preparePlanet(): void {
   });
 }
 
-function drawPlanet(elapsed: number, panX: number): void {
+/** Shades the planet into its canvas for `elapsed` s into the match. */
+function shadePlanet(elapsed: number): void {
   if (discPixels.length === 0) {
     preparePlanet();
   }
@@ -261,6 +264,14 @@ function drawPlanet(elapsed: number, panX: number): void {
     }
   }
   planetContext.putImageData(planetImage, 0, 0);
+}
+
+function drawPlanet(elapsed: number, panX: number): void {
+  const shadeTick = Math.floor(elapsed * planet.shadeFps);
+  if (shadeTick !== planetShadeTick) {
+    planetShadeTick = shadeTick;
+    shadePlanet(elapsed);
+  }
 
   const orbit = (fullTurn * elapsed) / planet.drift.period;
   const centerX = planet.x + Math.sin(orbit) * planet.drift.x - panX * planet.parallax;

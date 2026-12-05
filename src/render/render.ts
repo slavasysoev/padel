@@ -52,8 +52,19 @@ import { clubTheme } from './themes/club.js';
 import { stationTheme } from './themes/station.js';
 import type { Theme } from './themes/theme.js';
 
-/** Each match is played at one of these venues, picked at random. */
-const themes: readonly Theme[] = [clubTheme, stationTheme, cityTheme];
+/**
+ * Each match is played at one of these venues, picked at random; `?theme=<name>` in the page's
+ * URL plays every match at that one.
+ */
+const themes: Readonly<Record<string, Theme>> = {
+  club: clubTheme,
+  station: stationTheme,
+  city: cityTheme,
+};
+const chosenThemeName = new URLSearchParams(location.search).get('theme');
+if (chosenThemeName !== null && !(chosenThemeName in themes)) {
+  throw new Error(`unknown theme ${chosenThemeName}: ${Object.keys(themes).join(', ')}`);
+}
 let theme = clubTheme;
 /** The start time of the match the theme was picked for. */
 let themeMatchStartTime = NaN;
@@ -86,7 +97,7 @@ function currentCrowdMode(): CrowdMode {
 function updateTheme(): void {
   if (matchState.startTime !== themeMatchStartTime) {
     themeMatchStartTime = matchState.startTime;
-    theme = randomPick(themes);
+    theme = chosenThemeName === null ? randomPick(Object.values(themes)) : themes[chosenThemeName];
   }
 }
 

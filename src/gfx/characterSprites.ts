@@ -349,7 +349,7 @@ const racketPoses: Record<SwingPose, RacketPose> = {
     freeHand: { x: -6, y: 20, z: 3 },
   },
   follow: {
-    hand: { x: -3, y: 26, z: 4 },
+    hand: { x: -3, y: 26, z: 8 },
     racket: { x: -0.5, y: 0.6, z: -0.6 },
     face: { x: -0.3, y: 0, z: 1 },
     twist: -50,

@@ -4,3 +4,4 @@
 - time fields end with what they measure: `...Remaining` counts down, `...Elapsed` counts up
 - tunable numbers live in `src/config/`; offsets that only make sense next to the drawing code stay in the module
 - `game/` knows nothing about `gfx/` and `render/`; `physics.ts` is pure and does not read the global state
+- type parameters are letters: Box<T> instead of Box<GameType>

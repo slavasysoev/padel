@@ -72,6 +72,11 @@ export const planet = {
   rotationPeriod: 40,
   lightPeriod: 240,
   lightAngle: 2.4,
+  /**
+   * How many times a second the planet is shaded anew: its bands and its light move under
+   * 3 pixels a second, so in between it is drawn as last shaded.
+   */
+  shadeFps: 10,
   /** Height of the sun above the planet's equator: a share of the direction toward it. */
   lightTilt: -0.35,
   bands: ['#a8683c', '#7a4026', '#b47a48', '#cc9a62', '#8a4a2c', '#a8643a', '#c08854', '#9a5a34'],

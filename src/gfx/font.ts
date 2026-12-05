@@ -1,4 +1,5 @@
 import { colors } from '../config/render.js';
+import { contextOf, createCanvas, drawingContext, drawInto } from './canvas.js';
 import { drawBitmap } from './primitives.js';
 
 // 5x7 pixel font: Cyrillic, digits, signs and some Latin letters.
@@ -124,10 +125,47 @@ export function drawText(
   } else if (align === Align.Right) {
     startX = x - textWidth(upper, scale);
   }
-  if (shadow) {
-    drawTextRaw(upper, startX + scale, y + scale, colors.textShadow, scale);
+  drawingContext.drawImage(
+    lineSprite(upper, color, scale, shadow),
+    Math.round(startX),
+    Math.round(y),
+  );
+}
+
+/**
+ * Lines of text baked into canvases with their shadow: text is drawn every frame, and pixel by
+ * pixel that is too slow. Changing lines (a score, a timer) would pile up: past
+ * `maxLineSprites` the cache starts over.
+ */
+const lineSprites = new Map<string, HTMLCanvasElement>();
+const maxLineSprites = 300;
+
+function lineSprite(
+  text: string,
+  color: string,
+  scale: number,
+  shadow: boolean,
+): HTMLCanvasElement {
+  const key = `${text}|${color}|${scale}|${shadow}`;
+  let sprite = lineSprites.get(key);
+  if (!sprite) {
+    if (lineSprites.size >= maxLineSprites) {
+      lineSprites.clear();
+    }
+    const shadowOffset = shadow ? scale : 0;
+    sprite = createCanvas(
+      Math.max(1, textWidth(text, scale) + shadowOffset),
+      glyphHeight * scale + shadowOffset,
+    );
+    drawInto(contextOf(sprite), () => {
+      if (shadow) {
+        drawTextRaw(text, scale, scale, colors.textShadow, scale);
+      }
+      drawTextRaw(text, 0, 0, color, scale);
+    });
+    lineSprites.set(key, sprite);
   }
-  drawTextRaw(upper, startX, y, color, scale);
+  return sprite;
 }
 
 function drawTextRaw(text: string, x: number, y: number, color: string, scale: number): void {
@@ -136,6 +174,6 @@ function drawTextRaw(text: string, x: number, y: number, color: string, scale: n
     if (!glyph) {
       continue;
     }
-    drawBitmap(glyph, color, Math.round(x + index * advance * scale), Math.round(y), scale);
+    drawBitmap(glyph, color, x + index * advance * scale, y, scale);
   }
 }

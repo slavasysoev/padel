@@ -13,7 +13,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "balance": "tsc -p tsconfig.build.json && node scripts/balance.mjs"
+    "balance": "tsc -p tsconfig.build.json && node scripts/balance.mjs",
+    "perf": "tsc -p tsconfig.build.json && node scripts/perf.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
