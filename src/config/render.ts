@@ -19,22 +19,38 @@ export const camera = {
 
 /** Player sprites are scaled by depth, within these limits (rounded to steps of 0.1). */
 export const playerScale = { min: 0.7, max: 1, boost: 1.05 };
-/** Frames a second of the walk cycle. */
-export const walkAnimationFps = 14;
 /** A ball this far behind a player, m, turns them to the back glass to follow it. */
 export const turnToGlassDistance = 0.5;
+/**
+ * The body turns an eighth of a turn every `turnStepTime` s, toward a way it has wanted to face
+ * for `settleTime` s, so that a wish that comes and goes doesn't twitch it. Running to the ball, the player
+ * takes the racket back over the last `preparationTime` s before the swing; after the swing the
+ * racket comes back to the ready position over `recoveryTime` s. Slower than `minStepSpeed` m/s
+ * the feet stay put: the player only shifts their weight; slower than `walkMaxSpeed` m/s the
+ * player walks rather than runs.
+ */
+export const playerMotion = {
+  turnStepTime: 0.04,
+  settleTime: 0.08,
+  preparationTime: 0.25,
+  recoveryTime: 0.2,
+  minStepSpeed: 0.8,
+  walkMaxSpeed: 3,
+};
 
 /**
  * Hops of the body: the smash jump, over the swing; the split step, a hop as the opponent hits;
- * the winners' jumps of joy, one after another; and the stomp. Height at the top, sprite units at scale 1;
- * the duration of one hop, s. Squash and stretch of the body, shares of its height: squashed at
- * the takeoff and the landing, within `squashWindow` of the hop from either end; stretched in
- * between.
+ * the winners' jumps of joy, one after another; the light bounce on the toes waiting for the
+ * opponent's shot, each next player `stagger` of a bounce behind; and the stomp. Height at the
+ * top, sprite units at scale 1; the duration of one hop, s. Squash and stretch of the body,
+ * shares of its height: squashed at the takeoff and the landing, within `squashWindow` of the
+ * hop from either end; stretched in between.
  */
 export const hops = {
   smash: { height: 9, squash: 0.18, stretch: 0.15 },
   splitStep: { duration: 0.2, height: 3, squash: 0.1, stretch: 0.06 },
   cheer: { duration: 0.35, height: 5, squash: 0.12, stretch: 0.08 },
+  ready: { duration: 0.45, height: 1, squash: 0.03, stretch: 0, stagger: 0.3 },
   stomp: { height: 10, squash: 0.25, stretch: 0.15 },
   squashWindow: 0.15,
 };

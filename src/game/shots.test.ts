@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { difficulties } from '../config/bots.js';
-import { lunge, sweetSpot } from '../config/players.js';
+import { controlsPlayerOne } from '../input/controls.js';
+import { comfortZ, lunge, sweetSpot } from '../config/players.js';
 import { bandeja, drive, lobSpec, smashSpec } from '../config/shots.js';
 import { makePlayer } from './players.js';
-import { aimSwing, swingStyleOf } from './shots.js';
+import { aimSwing, chargingRallyPlan, swingStyleOf } from './shots.js';
+import { ball } from './state.js';
 import { SwingStyle, type Player, type Team } from './types.js';
 
 function playerAt(x: number, y: number, team: Team = 0): Player {
@@ -63,5 +65,23 @@ describe('aimSwing', () => {
     const far = playerAt(5, 5, 1);
     aimSwing(far, 5.5, 5);
     expect(far.isBackhand).toBe(true);
+  });
+});
+
+describe('chargingRallyPlan', () => {
+  function ballAt(z: number, velocityZ: number): void {
+    Object.assign(ball, { x: 5, y: 16.2, z, velocityX: 0, velocityY: 1, velocityZ, isOut: false });
+  }
+
+  it('meets a low rising ball once it has climbed to a comfortable height', () => {
+    ballAt(0.05, 4);
+    const plan = chargingRallyPlan(playerAt(5, 16), controlsPlayerOne);
+    expect(plan.from.z).toBeGreaterThanOrEqual(comfortZ);
+  });
+
+  it('meets a low falling ball at once', () => {
+    ballAt(0.3, -1);
+    const plan = chargingRallyPlan(playerAt(5, 16), controlsPlayerOne);
+    expect(plan.from.z).toBeLessThan(comfortZ);
   });
 });

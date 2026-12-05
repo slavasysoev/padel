@@ -1,8 +1,18 @@
 import { powerShot } from '../config/abilities.js';
 import { botBehavior, botError } from '../config/bots.js';
 import { centerX, netY } from '../config/court.js';
-import { prediction } from '../config/physics.js';
-import { hitMaxZ, human, lunge, sweetSpot, swingContact, swingTime } from '../config/players.js';
+import { backWallRestitution, prediction } from '../config/physics.js';
+import {
+  bodyHit,
+  comfortZ,
+  selfDefenseDistance,
+  hitMaxZ,
+  human,
+  lunge,
+  sweetSpot,
+  swingContact,
+  swingTime,
+} from '../config/players.js';
 import {
   bandeja,
   chargeHint,
@@ -25,7 +35,7 @@ import {
   distanceFrom,
   distanceToNet,
   forwardOf,
-  handSignOf,
+  isOnBackhandSide,
   yFromBaseline,
 } from './geometry.js';
 import { stepBall } from './physics.js';
@@ -119,7 +129,9 @@ export function shotTrajectory(
 
 /**
  * A shot from the ball toward (aimX, aimDepth from the net); the depth sets only the direction.
- * A shot off the own glass aims behind the hitter instead.
+ * A shot off the own glass aims behind the hitter instead, turned aside so that it comes off
+ * the glass toward the target: the glass slows the ball's speed into it but not along it, so
+ * past the glass the ball drifts aside `1 / backWallRestitution` times faster.
  */
 function rallyPlan(
   from: Ball,
@@ -128,12 +140,19 @@ function rallyPlan(
   aimX: number,
   aimDepth: number,
 ): ShotPlan {
-  const depth = trajectory === contrapared.trajectory ? contrapared.aimDepth : aimDepth;
+  const aimY = netY + forwardOf(player.team) * aimDepth;
+  if (trajectory !== contrapared.trajectory) {
+    return { from, team: player.team, aimX, aimY, trajectory };
+  }
+  const glassY = yFromBaseline(player.team, 0);
+  const sideSlope =
+    (aimX - from.x) / (Math.abs(glassY - from.y) + Math.abs(glassY - aimY) / backWallRestitution);
+  const glassAimY = netY + forwardOf(player.team) * contrapared.aimDepth;
   return {
     from,
     team: player.team,
-    aimX,
-    aimY: netY + forwardOf(player.team) * depth,
+    aimX: from.x + sideSlope * Math.abs(glassAimY - from.y),
+    aimY: glassAimY,
     trajectory,
   };
 }
@@ -251,7 +270,7 @@ export function botOverheadStyle(): SwingStyle {
 export function aimSwing(player: Player, x: number, y: number): void {
   const deltaX = x - player.x;
   const deltaY = y - player.y;
-  player.isBackhand = deltaX * handSignOf(player) < 0;
+  player.isBackhand = isOnBackhandSide(player, x);
   const distance = Math.hypot(deltaX, deltaY);
   if (distance < lunge.minDistance) {
     player.lungeX = 0;
@@ -274,15 +293,24 @@ function humanHit(player: Player): void {
   strike(player, player.swingIsLob, plan, error, player.power);
 }
 
+/** A ball below `comfortZ` and still rising: the racket lets it climb before meeting it. */
+function isClimbing(flying: Ball): boolean {
+  return flying.z < comfortZ && flying.velocityZ > 0;
+}
+
 /**
- * Where the player will likely meet the ball: the first predicted point within reach;
- * if there is none, at their position at the usual contact height.
+ * Where the player will likely meet the ball: the first predicted point within reach that is
+ * not still climbing; if there is none, at their position at the usual contact height.
  */
 function expectedContact(player: Player): Ball {
   const probe = { ...ball };
   for (let step = 0; step < prediction.interceptSteps && !probe.isOut; step++) {
     stepBall(probe, prediction.stepTime);
-    if (probe.z <= hitMaxZ && distanceFrom(player, probe.x, probe.y) < reachOf(player)) {
+    if (
+      probe.z <= hitMaxZ &&
+      !isClimbing(probe) &&
+      distanceFrom(player, probe.x, probe.y) < reachOf(player)
+    ) {
       return probe;
     }
   }
@@ -338,7 +366,9 @@ function botHit(player: Player): void {
     (opponent) => distanceToNet(opponent.y) > botBehavior.opponentAllDeep,
   );
   let depth: number;
-  if (isLob) {
+  if (isOffOwnGlass) {
+    depth = botBehavior.contraparedDepth;
+  } else if (isLob) {
     depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
   } else if (areOpponentsDeep && Math.random() < botBehavior.dropChance) {
     depth = botBehavior.dropDepth;
@@ -357,8 +387,18 @@ function botHit(player: Player): void {
   strike(player, isLob, plan, error, botPower(plan, depth, player.aimError));
 }
 
-/** The bot only volleys at the net or if it planned to. */
+/**
+ * The bot lets a low rising ball climb to a comfortable height, and only volleys at the net
+ * or if it planned to.
+ */
 function botWantsBall(player: Player): boolean {
+  // A ball flying into the bot is played whatever the plan.
+  if (distanceToBall(player) < selfDefenseDistance && ball.z < bodyHit.height) {
+    return true;
+  }
+  if (isClimbing(ball)) {
+    return false;
+  }
   if (rallyState.bounces >= 1) {
     return true;
   }
@@ -383,6 +423,11 @@ export function checkHits(): void {
     }
     if (player.controls) {
       if (player.swingRemaining > 0 && !player.swingHasHit) {
+        // The racket waits at the contact point for a low ball to climb, unless it flies into the player.
+        if (isClimbing(ball) && distance >= selfDefenseDistance) {
+          player.swingRemaining = Math.max(player.swingRemaining, swingTime * (1 - swingContact));
+          continue;
+        }
         if (isWhiff(player)) {
           whiff(player);
           continue;

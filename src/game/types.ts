@@ -135,13 +135,16 @@ export type Player = {
   chargeElapsed: number;
   /** The current swing has already hit the ball. */
   swingHasHit: boolean;
-  walkAnimationElapsed: number;
+  /** Stride cycles run so far: grows with the speed, so the steps quicken as the player speeds up. */
+  stridesRun: number;
   isMoving: boolean;
-  /** Current velocity, m/s; a human's builds up and dies down over `human.accelerationTime`. */
+  /** Current velocity, m/s; builds up and dies down with the player's `inertia`. */
   velocityX: number;
   velocityY: number;
-  /** How long the player has been running across the court without slowing or turning along it, s. */
-  runAcrossElapsed: number;
+  /** The player slowed down on the last step. */
+  isBraking: boolean;
+  /** How long the player has been running at `sprint.minSpeed` or faster without slowing below it, s. */
+  sprintElapsed: number;
   /** What the player shouts, shown above the head while `shoutRemaining` > 0, s. */
   shout: string;
   shoutRemaining: number;

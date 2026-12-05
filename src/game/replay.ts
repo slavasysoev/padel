@@ -9,11 +9,12 @@ type PlayerFrame = AbilityEffects &
     Player,
     | 'x'
     | 'y'
-    | 'walkAnimationElapsed'
+    | 'stridesRun'
     | 'isMoving'
     | 'velocityX'
     | 'velocityY'
-    | 'runAcrossElapsed'
+    | 'isBraking'
+    | 'sprintElapsed'
     | 'swingRemaining'
     | 'swingStyle'
     | 'isBackhand'
@@ -46,11 +47,12 @@ export function recordFrame(deltaTime: number): void {
     players: matchState.players.map((player) => ({
       x: player.x,
       y: player.y,
-      walkAnimationElapsed: player.walkAnimationElapsed,
+      stridesRun: player.stridesRun,
       isMoving: player.isMoving,
       velocityX: player.velocityX,
       velocityY: player.velocityY,
-      runAcrossElapsed: player.runAcrossElapsed,
+      isBraking: player.isBraking,
+      sprintElapsed: player.sprintElapsed,
       swingRemaining: player.swingRemaining,
       swingStyle: player.swingStyle,
       isBackhand: player.isBackhand,

@@ -2,6 +2,8 @@
 export const reach = 1.15;
 /** Balls above this height can't be reached. */
 export const hitMaxZ = 2.6;
+/** A ball is met at least this high: a lower one still rising is let climb to it, m. */
+export const comfortZ = 0.5;
 /** Ideal distance to the ball: the further from it, the less accurate the hit. */
 export const sweetSpot = 0.55;
 export const swingTime = 0.3;
@@ -11,6 +13,8 @@ export const swingContact = 0.5;
 export const lunge = { minDistance: 0.75, maxOffset: 0.45 };
 /** The ball touching a player's body loses them the point. The hitting team is safe for `hitterGrace` s after the hit. */
 export const bodyHit = { radius: 0.25, height: 1.8, hitterGrace: 0.25 };
+/** Closer than this, a ball flying into a player is played at once, not to be hit by it, m. */
+export const selfDefenseDistance = 0.4;
 /** Time to charge a hit to full power, s. Holding the key builds power; releasing it hits. */
 export const chargeTime = 1.0;
 
@@ -19,8 +23,6 @@ export const human = {
   speedX: 5.2,
   /** Speed along the court: faster than sideways, since perspective shrinks depth on screen. */
   speedY: 7,
-  /** Time to reach full speed from a standstill, or to stop from it, s. */
-  accelerationTime: 0.08,
   /** Base shot spread for human players, meters. */
   aimError: 0.35,
   /** Extra spread per meter of deviation from sweetSpot. */
@@ -28,10 +30,22 @@ export const human = {
 };
 
 /**
- * Moving mostly across the court at `minSpeed` m/s or faster for longer than `turnDelay` s, the
- * player turns side-on and runs instead of shuffling.
+ * Every player, human or bot, takes `accelerationTime` s to reach the top speed from a standstill
+ * and `brakingTime` s to stop from it.
  */
-export const runAcross = { turnDelay: 0.25, minSpeed: 2.5 };
+export const inertia = { accelerationTime: 0.3, brakingTime: 0.2 };
+
+/**
+ * Stride cycles (two steps each) a second: from `standing` as the player sets off up to
+ * `topSpeed` at the human's top speed — the faster the run, the quicker the steps.
+ */
+export const strideRate = { standing: 0.5, topSpeed: 2.4 };
+
+/**
+ * Running at `minSpeed` m/s or faster the player turns the way they run: forward at once,
+ * sideways or backward after `turnDelay` s instead of shuffling or stepping back.
+ */
+export const sprint = { turnDelay: 0.25, minSpeed: 2.5 };
 
 /** How long a shout stays above the player's head, s. */
 export const shoutTime = 1;

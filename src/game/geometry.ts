@@ -40,3 +40,13 @@ export function yFromBaseline(team: Team, distance: number): number {
 export function handSignOf(player: Player): number {
   return player.team === 0 ? 1 : -1;
 }
+
+/** A ball at x is on the side away from the racket arm: the player takes it on the backhand. */
+export function isOnBackhandSide(player: Player, x: number): boolean {
+  return (player.x - x) * handSignOf(player) > 0;
+}
+
+/** Speed on the floor, m/s. */
+export function speedOf(player: Player): number {
+  return Math.hypot(player.velocityX, player.velocityY);
+}

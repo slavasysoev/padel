@@ -5,7 +5,8 @@ import {
   human,
   netMargin,
   positions,
-  runAcross,
+  sprint,
+  strideRate,
   swingTime,
   wallMargin,
 } from '../config/players.js';
@@ -14,13 +15,18 @@ import { tapped } from '../input/keyboard.js';
 import { clamp } from '../utils/math.js';
 import { isRooted, noAbilityEffects, randomAbility, speedScaleOf } from './abilities.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
-import { forwardOf, handSignOf, opponentOf, yFromNet } from './geometry.js';
+import {
+  forwardOf,
+  handSignOf,
+  isOnBackhandSide,
+  opponentOf,
+  speedOf,
+  yFromNet,
+} from './geometry.js';
+import { arrivalSpeed, standStill, steer, type Move, type TopSpeed } from './movement.js';
 import { aimSwing, chargingRallyPlan, swingStyleOf } from './shots.js';
-import { ball, celebrationOf, matchState, teamPlayers } from './state.js';
+import { ball, celebrationOf, matchState, teamPlayers, type Celebration } from './state.js';
 import { BotState, Phase, SwingStyle, type Intercept, type Player, type Team } from './types.js';
-
-/** Velocity of a step, m/s. */
-type Move = { velocityX: number; velocityY: number };
 
 export function makePlayer(
   team: Team,
@@ -52,11 +58,12 @@ export function makePlayer(
     chargeIsLob: false,
     chargeElapsed: 0,
     swingHasHit: false,
-    walkAnimationElapsed: 0,
+    stridesRun: 0,
     isMoving: false,
     velocityX: 0,
     velocityY: 0,
-    runAcrossElapsed: 0,
+    isBraking: false,
+    sprintElapsed: 0,
     shout: '',
     shoutRemaining: 0,
     previousDistance: Infinity,
@@ -80,7 +87,8 @@ export function resetForPoint(player: Player): void {
   player.isMoving = false;
   player.velocityX = 0;
   player.velocityY = 0;
-  player.runAcrossElapsed = 0;
+  player.isBraking = false;
+  player.sprintElapsed = 0;
   player.previousDistance = Infinity;
   player.botState = BotState.Home;
   player.chaseTarget = null;
@@ -92,35 +100,62 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   const canMove = matchState.phase !== Phase.Serve && !isRooted(player);
   const afterPoint = celebrationOf();
   const isDashing = player.dashRemaining > 0;
-  let move: Move | null = null;
+  const previousSpeed = speedOf(player);
+  // The dash keeps its velocity; a player who can't move stops dead.
   if (isDashing) {
-    move = { velocityX: player.velocityX, velocityY: player.velocityY };
     player.dashRemaining = Math.max(0, player.dashRemaining - deltaTime);
-  } else if (afterPoint) {
-    move = celebrationMove(player, afterPoint.winner, afterPoint.elapsed, deltaTime);
-  } else if (player.controls) {
-    move = humanInput(player, player.controls, canMove, deltaTime);
-  } else if (canMove) {
-    move = botMove(player, deltaTime);
+  } else if (afterPoint || canMove) {
+    const target = intendedMove(player, afterPoint, deltaTime);
+    Object.assign(player, steer(player, target, topSpeedOf(player), deltaTime));
+  } else {
+    Object.assign(player, standStill);
   }
 
-  if (move) {
-    player.x += move.velocityX * deltaTime;
-    player.y += move.velocityY * deltaTime;
-    player.isMoving = true;
-    player.walkAnimationElapsed += deltaTime;
-  } else {
-    player.isMoving = false;
+  player.x += player.velocityX * deltaTime;
+  player.y += player.velocityY * deltaTime;
+  player.isMoving = player.velocityX !== 0 || player.velocityY !== 0;
+  if (player.isMoving) {
+    player.stridesRun += strideRateOf(player) * deltaTime;
   }
   // The dash stops dead at its end.
-  const isDashOver = isDashing && player.dashRemaining <= 0;
-  player.velocityX = isDashOver ? 0 : (move?.velocityX ?? 0);
-  player.velocityY = isDashOver ? 0 : (move?.velocityY ?? 0);
-  const isRunningAcross =
-    move !== null &&
-    Math.abs(move.velocityX) >= Math.max(Math.abs(move.velocityY), runAcross.minSpeed);
-  player.runAcrossElapsed = isRunningAcross ? player.runAcrossElapsed + deltaTime : 0;
+  if (isDashing && player.dashRemaining <= 0) {
+    Object.assign(player, standStill);
+  }
+  const speed = speedOf(player);
+  player.isBraking = speed < previousSpeed;
+  player.sprintElapsed = speed >= sprint.minSpeed ? player.sprintElapsed + deltaTime : 0;
   clampToHalf(player);
+}
+
+/** The velocity the player runs toward: after a point, by the keys or by the bot's plan. */
+function intendedMove(player: Player, afterPoint: Celebration | null, deltaTime: number): Move {
+  if (afterPoint) {
+    return celebrationMove(player, afterPoint.winner, afterPoint.elapsed, deltaTime);
+  }
+  return player.controls
+    ? humanInput(player, player.controls, deltaTime)
+    : botMove(player, deltaTime);
+}
+
+/** A bot runs equally fast both ways; a human faster along the court (see `human.speedY`). */
+function topSpeedOf(player: Player): TopSpeed {
+  if (player.controls) {
+    const speedScale = speedScaleOf(player);
+    return { speedX: human.speedX * speedScale, speedY: human.speedY * speedScale };
+  }
+  const speed = runSpeedOf(player);
+  return { speedX: speed, speedY: speed };
+}
+
+/** The player's top running speed with abilities applied, m/s: a human's across the court. */
+export function runSpeedOf(player: Player): number {
+  return player.speed * speedScaleOf(player);
+}
+
+/** Stride cycles a second: the faster the player runs, the quicker the steps. */
+function strideRateOf(player: Player): number {
+  const speedShare = Math.hypot(player.velocityX / human.speedX, player.velocityY / human.speedY);
+  return strideRate.standing + (strideRate.topSpeed - strideRate.standing) * speedShare;
 }
 
 /**
@@ -128,14 +163,9 @@ export function updatePlayer(player: Player, deltaTime: number): void {
  * stand still. After the match, once the winners have cheered, everyone walks to the net to meet
  * the opponent across it.
  */
-function celebrationMove(
-  player: Player,
-  winner: Team,
-  elapsed: number,
-  deltaTime: number,
-): Move | null {
+function celebrationMove(player: Player, winner: Team, elapsed: number, deltaTime: number): Move {
   if (elapsed < celebration.cheerTime) {
-    return null;
+    return standStill;
   }
   if (matchState.phase === Phase.GameOver) {
     const opponent = netOpponentOf(player);
@@ -150,7 +180,7 @@ function celebrationMove(
   }
   const partner = partnerOf(player);
   if (player.team !== winner || !partner) {
-    return null;
+    return standStill;
   }
   // Each stops half the high-five distance from the middle between them.
   const deltaX = partner.x - player.x;
@@ -178,15 +208,7 @@ export function netOpponentOf(player: Player): Player {
   return opponents[Math.min(own.indexOf(player), opponents.length - 1)];
 }
 
-function humanInput(
-  player: Player,
-  controls: Controls,
-  canMove: boolean,
-  deltaTime: number,
-): Move | null {
-  if (!canMove) {
-    return null;
-  }
+function humanInput(player: Player, controls: Controls, deltaTime: number): Move {
   if (!player.isCharging && player.swingRemaining <= 0 && tapped(controls.hitOrLob)) {
     beginCharge(player, !tapped(controls.hit));
   } else if (
@@ -206,41 +228,24 @@ function humanInput(
   }
   // From pressing hit until the contact the arrows only aim the shot: the player runs to the ball on their own.
   if (player.isCharging || (player.swingRemaining > 0 && !player.swingHasHit)) {
-    return player.chaseTarget ? moveToChaseSpot(player, player.chaseTarget, deltaTime) : null;
+    return player.chaseTarget ? moveToChaseSpot(player, player.chaseTarget, deltaTime) : standStill;
   }
   const aim = aimAxes(controls);
   const length = Math.hypot(aim.x, aim.y) || 1;
-  const speedScale = speedScaleOf(player);
+  const topSpeed = topSpeedOf(player);
   // "Up" on screen means decreasing y.
-  const targetX = (aim.x / length) * human.speedX * speedScale;
-  const targetY = (-aim.y / length) * human.speedY * speedScale;
-  player.velocityX = approach(
-    player.velocityX,
-    targetX,
-    (human.speedX / human.accelerationTime) * deltaTime,
-  );
-  player.velocityY = approach(
-    player.velocityY,
-    targetY,
-    (human.speedY / human.accelerationTime) * deltaTime,
-  );
-  if (player.velocityX === 0 && player.velocityY === 0) {
-    return null;
-  }
-  return { velocityX: player.velocityX, velocityY: player.velocityY };
+  return {
+    velocityX: (aim.x / length) * topSpeed.speedX,
+    velocityY: (-aim.y / length) * topSpeed.speedY,
+  };
 }
 
-/** Moves `value` toward `target` by at most `maxStep`. */
-function approach(value: number, target: number, maxStep: number): number {
-  return value + clamp(target - value, -maxStep, maxStep);
-}
-
-function botMove(player: Player, deltaTime: number): Move | null {
+function botMove(player: Player, deltaTime: number): Move {
   if (player.botState === BotState.Chase && player.chaseTarget) {
     return moveToChaseSpot(player, player.chaseTarget, deltaTime);
   }
   if (player.botState === BotState.Wait) {
-    return null;
+    return standStill;
   }
   return moveTo(
     player,
@@ -254,9 +259,8 @@ function botMove(player: Player, deltaTime: number): Move | null {
  * Runs to the side of the ball and slightly behind it: on the hitting-arm side, unless the
  * player is already on the other side and takes it on the backhand instead of running around it.
  */
-function moveToChaseSpot(player: Player, target: Intercept, deltaTime: number): Move | null {
-  const isOnBackhandSide = (player.x - target.x) * handSignOf(player) > 0;
-  const side = isOnBackhandSide ? 1 : -1;
+function moveToChaseSpot(player: Player, target: Intercept, deltaTime: number): Move {
+  const side = isOnBackhandSide(player, target.x) ? 1 : -1;
   return moveTo(
     player,
     target.x + side * handSignOf(player) * botBehavior.chaseSide,
@@ -270,16 +274,22 @@ function moveTo(
   targetX: number,
   targetY: number,
   deltaTime: number,
-  maxSpeed = player.speed * speedScaleOf(player),
-): Move | null {
+  maxSpeed = runSpeedOf(player),
+): Move {
   const deltaX = targetX - player.x;
   const deltaY = targetY - player.y;
   const distance = Math.hypot(deltaX, deltaY);
-  if (distance <= botBehavior.arriveTolerance) {
-    return null;
+  const gap = distance - botBehavior.arriveTolerance;
+  if (gap <= 0) {
+    return standStill;
   }
-  // Don't overshoot the target in one step.
-  const speed = Math.min(maxSpeed, distance / deltaTime);
+  // Slow down in time to stop as the spot is reached, so that following a spot that creeps
+  // along doesn't stop and go; and don't overshoot it in one step.
+  const speed = Math.min(
+    maxSpeed,
+    arrivalSpeed(gap, runSpeedOf(player)),
+    distance / deltaTime,
+  );
   return { velocityX: (deltaX / distance) * speed, velocityY: (deltaY / distance) * speed };
 }
 

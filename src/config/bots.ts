@@ -56,6 +56,8 @@ export const botBehavior = {
   bandejaChance: 0.5,
   /** Closer than this to its own back glass, with the ball flying into it, the bot plays off the glass. */
   contraparedWallDistance: 1.2,
+  /** Depth the bot aims a shot off its own glass at: well short of the lob, which it can barely reach. */
+  contraparedDepth: 6,
   lobDepth: 8.2,
   lobDepthRandom: 0.4,
   opponentAllDeep: 6,
@@ -74,5 +76,5 @@ export const botError = {
   speedBase: 0.7,
   speedDivisor: 22,
   volley: 1.25,
-  perRallyHit: 0.15,
+  perRallyHit: 0.1,
 };

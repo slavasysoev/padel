@@ -22,7 +22,7 @@ import { Ability, ImpactKind, Phase, SwingStyle, type Impact, type Player } from
 import type { Point } from '../utils/geometry.js';
 import { fullTurn } from '../utils/math.js';
 import { hashRandom } from '../utils/random.js';
-import { walkFrameOf } from './scene.js';
+import { strideFrameOf } from './scene.js';
 
 type WorldPoint = { x: number; y: number; z: number };
 
@@ -78,7 +78,7 @@ let flashRemaining = 0;
 /** Recent ball positions with the game time they were taken at, oldest first. */
 const trail: (WorldPoint & { time: number })[] = [];
 let trailPhase: Phase = Phase.Serve;
-const walkFrameByPlayer = new WeakMap<Player, number>();
+const strideFrameByPlayer = new WeakMap<Player, number>();
 const smashingPlayers = new WeakSet<Player>();
 
 /** Spawns the effects of this frame and moves them by `step` of game time. */
@@ -263,11 +263,11 @@ function pointOnPane(pane: GlassPane, wallPoint: WorldPoint): WorldPoint {
 /** Dust as a running foot comes down and as a smash lands. */
 function spawnPlayerDust(player: Player): void {
   const at = { x: player.x, y: player.y, z: 0 };
-  const walkFrame = player.isMoving ? walkFrameOf(player) : -1;
-  if (walkFrame !== walkFrameByPlayer.get(player) && footDownFrames.includes(walkFrame)) {
+  const strideFrame = strideFrameOf(player) ?? -1;
+  if (strideFrame !== strideFrameByPlayer.get(player) && footDownFrames.includes(strideFrame)) {
     spawnBurst(effects.step, at);
   }
-  walkFrameByPlayer.set(player, walkFrame);
+  strideFrameByPlayer.set(player, strideFrame);
 
   const isSmashing = player.swingRemaining > 0 && player.swingStyle === SwingStyle.Smash;
   if (smashingPlayers.has(player) && !isSmashing) {

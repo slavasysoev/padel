@@ -65,7 +65,7 @@ export const bandeja = { angle: 0, speedAtZero: 9, speedAtFull: 24, spin: -0.9, 
 export const contrapared = {
   trajectory: { angle: 50, speedAtZero: 8.3, speedAtFull: 23.8, spin: 0, weight: 1 },
   /** Aim point depth from the net: negative — behind the hitter's own back wall. */
-  aimDepth: -15,
+  aimDepth: -25,
 };
 export const lobSpec = { angle: 45, speedAtZero: 6.6, speedAtFull: 18, spin: 0.1, weight: 1 };
 

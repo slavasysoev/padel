@@ -1,10 +1,11 @@
 import { botBehavior } from '../config/bots.js';
 import { centerX } from '../config/court.js';
 import { prediction } from '../config/physics.js';
-import { reach, swingContact, swingTime } from '../config/players.js';
-import { reachOf, speedScaleOf } from './abilities.js';
+import { comfortZ, inertia, reach, swingContact, swingTime } from '../config/players.js';
+import { reachOf } from './abilities.js';
 import { courtHalfOf, distanceFrom, distanceToNet, teams } from './geometry.js';
 import { judgeBallEvent, type RallySituation } from './judge.js';
+import { runSpeedOf } from './players.js';
 import { stepBall } from './physics.js';
 import { callShout, shout } from './rally.js';
 import { ballSeenBy } from './shotAbilities.js';
@@ -65,7 +66,22 @@ function predictIntercepts(team: Team): Intercept[] {
   return results;
 }
 
-/** The first point the bot can reach in time; otherwise the one where it is least late. */
+/** How much farther the player has to run than they can by the intercept; ≤ 0 — in time. */
+function slackOf(player: Player, intercept: Intercept): number {
+  // Long arms reach farther.
+  const distanceToRun =
+    distanceFrom(player, intercept.x, intercept.y) -
+    botBehavior.reachSlack -
+    (reachOf(player) - reach);
+  // Setting off from a standstill, half the acceleration time is lost to speeding up.
+  const runTime = Math.max(0, intercept.time - inertia.accelerationTime / 2);
+  return distanceToRun - runSpeedOf(player) * runTime;
+}
+
+/**
+ * The first point at a comfortable height the bot can reach in time; otherwise the first one
+ * in time at any height; otherwise the one where it is least late.
+ */
 function chooseIntercept(player: Player, intercepts: Intercept[]): Intercept {
   const isDeep = distanceToNet(player.y) > botBehavior.volleyZone;
   const bounced = intercepts.filter((intercept) => intercept.bounces >= 1);
@@ -73,15 +89,16 @@ function chooseIntercept(player: Player, intercepts: Intercept[]): Intercept {
   if (isDeep && bounced.length) {
     intercepts = bounced;
   }
+  const comfortable = intercepts.find(
+    (intercept) => intercept.z >= comfortZ && slackOf(player, intercept) <= 0,
+  );
+  if (comfortable) {
+    return comfortable;
+  }
   let best = intercepts[0];
   let bestSlack = Infinity;
   for (const intercept of intercepts) {
-    // Long arms reach farther.
-    const distanceToRun =
-      distanceFrom(player, intercept.x, intercept.y) -
-      botBehavior.reachSlack -
-      (reachOf(player) - reach);
-    const slack = distanceToRun - player.speed * speedScaleOf(player) * intercept.time;
+    const slack = slackOf(player, intercept);
     if (slack <= 0) {
       return intercept;
     }
