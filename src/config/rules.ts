@@ -1,7 +1,8 @@
-/** At 40:40 a "golden point" is played, so a game always ends on the 4th point. */
+/** A game needs 4 points and a 2-point lead: from 40:40 (deuce) play goes on through advantage. */
 export const pointsToWinGame = 4;
-export const pointLabels = ['0', '15', '30', '40'];
-export const goldenPoint = pointsToWinGame - 1;
+export const minPointLead = 2;
+export const pointLabels = ['0', '15', '30', '40', 'AD'];
+export const deucePoints = pointsToWinGame - 1;
 
 const shortSetGames = 3;
 const longSetGames = 6;

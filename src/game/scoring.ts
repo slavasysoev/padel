@@ -1,7 +1,13 @@
 // The score: points, games, who serves, and when the match is over.
 import { crowd } from '../config/crowd.js';
 import { bannerDuration } from '../config/render.js';
-import { minGameLead, pointsToWinGame, setLengths } from '../config/rules.js';
+import {
+  deucePoints,
+  minGameLead,
+  minPointLead,
+  pointsToWinGame,
+  setLengths,
+} from '../config/rules.js';
 import { opponentOf } from './geometry.js';
 import { celebratePoint, shout, winnerShout } from './rally.js';
 import { setupServe } from './serve.js';
@@ -20,8 +26,15 @@ export function resolvePending(): void {
 }
 
 function awardPoint(winner: Team): void {
-  matchState.points[winner]++;
-  if (matchState.points[winner] >= pointsToWinGame) {
+  const points = matchState.points;
+  const loser = opponentOf(winner);
+  points[winner]++;
+  if (points[winner] === points[loser]) {
+    // Advantage lost: back to deuce, so the score never runs past "AD".
+    points[winner] = deucePoints;
+    points[loser] = deucePoints;
+  }
+  if (points[winner] >= pointsToWinGame && points[winner] - points[loser] >= minPointLead) {
     matchState.points = [0, 0];
     matchState.games[winner]++;
     const servingTeam = matchState.servingTeam;

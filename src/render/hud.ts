@@ -1,6 +1,6 @@
 import { difficulties } from '../config/bots.js';
 import { colors, screenHeight, screenWidth } from '../config/render.js';
-import { goldenPoint, pointLabels, setLengths, timing } from '../config/rules.js';
+import { deucePoints, pointLabels, setLengths, timing } from '../config/rules.js';
 import { Align, drawText, textWidth } from '../gfx/font.js';
 import { drawPanel, drawRectangle, fillCircle } from '../gfx/primitives.js';
 import { displayState, matchState, menuState, requireServer } from '../game/state.js';
@@ -93,10 +93,8 @@ export function drawHud(): void {
 
   const layout = hudLayout;
   const [leftPoints, rightPoints] = matchState.points;
-  const isGolden = leftPoints === goldenPoint && rightPoints === goldenPoint;
-  const pointsText = isGolden
-    ? 'GOLDEN POINT'
-    : `${pointLabels[leftPoints]} - ${pointLabels[rightPoints]}`;
+  const isDeuce = leftPoints === deucePoints && rightPoints === deucePoints;
+  const pointsText = isDeuce ? 'DEUCE' : `${pointLabels[leftPoints]} - ${pointLabels[rightPoints]}`;
   const width = textWidth(pointsText, layout.scoreScale) + layout.pointsPadding * 2;
   drawPanel(
     Math.round(middleX - width / 2),
@@ -110,7 +108,7 @@ export function drawHud(): void {
     pointsText,
     middleX,
     layout.y + layout.scoreY,
-    isGolden ? colors.warning : colors.accent,
+    isDeuce ? colors.warning : colors.accent,
     layout.scoreScale,
     Align.Center,
   );

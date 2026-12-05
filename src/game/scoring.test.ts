@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { pointsToWinGame, setLengths } from '../config/rules.js';
+import { deucePoints, pointsToWinGame, setLengths } from '../config/rules.js';
 import { buildPlayers } from './roster.js';
 import { resolvePending } from './scoring.js';
 import { matchState, menuState } from './state.js';
@@ -53,14 +53,34 @@ describe('resolvePending', () => {
 });
 
 describe('games', () => {
-  it('the game is won on the 4th point (golden point at 40:40)', () => {
-    winPoint(0);
-    winPoint(0);
-    winPoint(0);
-    winPoint(1);
-    winPoint(1);
+  function reachDeuce(): void {
+    for (let point = 0; point < deucePoints; point++) {
+      winPoint(0);
+      winPoint(1);
+    }
+  }
+
+  it('at deuce the next point gives advantage, not the game', () => {
+    reachDeuce();
     winPoint(1);
     expect(matchState.games).toEqual([0, 0]);
+    expect(matchState.points).toEqual([deucePoints, deucePoints + 1]);
+  });
+
+  it('losing the advantage goes back to deuce', () => {
+    reachDeuce();
+    winPoint(1);
+    winPoint(0);
+    expect(matchState.points).toEqual([deucePoints, deucePoints]);
+    winPoint(0);
+    winPoint(1);
+    expect(matchState.points).toEqual([deucePoints, deucePoints]);
+    expect(matchState.games).toEqual([0, 0]);
+  });
+
+  it('winning the point on advantage wins the game', () => {
+    reachDeuce();
+    winPoint(1);
     winPoint(1);
     expect(matchState.games).toEqual([0, 1]);
     expect(matchState.points).toEqual([0, 0]);
