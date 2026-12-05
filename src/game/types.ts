@@ -20,11 +20,11 @@ export type Ball = {
   /** 1 — strong topspin, −1 — strong backspin, relative to the direction of flight. */
   spin: number;
   /**
-   * Until its first bounce: how many times heavier than normal it flies (a heavy shot), and its
-   * push along x, m/s² (a curve shot).
+   * Until its first bounce: how many times heavier than normal it flies (a heavy shot), and the
+   * speed along x it gains on that bounce, m/s (a curve shot's kick).
    */
   weight: number;
-  curve: number;
+  kick: number;
   /** The ball flew over the wall and is no longer in play. */
   isOut: boolean;
 };

@@ -14,7 +14,7 @@ function makeBall(overrides: Partial<Ball> = {}): Ball {
     velocityZ: 0,
     spin: 0,
     weight: 1,
-    curve: 0,
+    kick: 0,
     isOut: false,
     ...overrides,
   };
@@ -187,20 +187,23 @@ describe('stepBall: heavy and curving balls', () => {
     expect(heavy.velocityZ).toBeLessThan(normal.velocityZ);
   });
 
-  it('a curving ball is pushed sideways', () => {
-    const ball = makeBall({ velocityY: -10, curve: 4 });
+  it('a kicking ball flies straight and kicks sideways off its bounce', () => {
+    const ball = makeBall({ velocityY: -10, kick: 4 });
     stepBall(ball, deltaTime);
-    expect(ball.velocityX).toBeGreaterThan(0);
+    expect(ball.velocityX).toBe(0);
+    const bouncing = makeBall({ z: 0.01, velocityZ: -5, kick: 4 });
+    stepBall(bouncing, deltaTime);
+    expect(bouncing.velocityX).toBeGreaterThan(0);
+    expect(bouncing.kick).toBe(0);
   });
 
-  it('the first bounce kills a heavy ball and ends the curve', () => {
+  it('the first bounce kills a heavy ball', () => {
     const normal = makeBall({ z: 0.01, velocityZ: -5 });
-    const heavy = makeBall({ z: 0.01, velocityZ: -5, weight: 2, curve: 4 });
+    const heavy = makeBall({ z: 0.01, velocityZ: -5, weight: 2 });
     stepBall(normal, deltaTime);
     stepBall(heavy, deltaTime);
     expect(heavy.velocityZ).toBeLessThan(normal.velocityZ);
     expect(heavy.weight).toBe(1);
-    expect(heavy.curve).toBe(0);
   });
 
   it('a wall event tells which wall and how hard', () => {

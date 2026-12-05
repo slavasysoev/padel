@@ -95,18 +95,32 @@ export function abilityEffectsOf(player: Player): AbilityEffects {
   return effects;
 }
 
+/** The prices of the player's game: singles or doubles. */
+function formatOf(player: Player): 'singles' | 'doubles' {
+  return partnerOf(player) ? 'doubles' : 'singles';
+}
+
+/** Mana the player's ability costs. */
+export function abilityCostOf(player: Player): number {
+  return abilityCost[formatOf(player)][player.ability];
+}
+
+function abilityCooldownOf(player: Player): number {
+  return abilityCooldown[formatOf(player)][player.ability];
+}
+
 /** Off cooldown, enough mana for it, and no shot armed already. */
 export function isAbilityReady(player: Player): boolean {
   return (
     player.abilityCooldownRemaining <= 0 &&
-    player.mana >= abilityCost[player.ability] &&
+    player.mana >= abilityCostOf(player) &&
     player.armedShot === null
   );
 }
 
 /** Share of the cooldown run down, 0..1. */
 export function abilityCharge(player: Player): number {
-  return 1 - player.abilityCooldownRemaining / abilityCooldown[player.ability];
+  return 1 - player.abilityCooldownRemaining / abilityCooldownOf(player);
 }
 
 /** A stunned player or one stomping stays in place and does not hit. */
@@ -234,8 +248,8 @@ const abilityActions: Record<Ability, (player: Player) => void> = {
 };
 
 function useAbility(player: Player): void {
-  player.mana -= abilityCost[player.ability];
-  player.abilityCooldownRemaining = abilityCooldown[player.ability];
+  player.mana -= abilityCostOf(player);
+  player.abilityCooldownRemaining = abilityCooldownOf(player);
   shout(player, abilityShouts[player.ability]);
   playSound(SoundName.AbilityUse);
   abilityActions[player.ability](player);
@@ -270,8 +284,29 @@ function enrage(player: Player): void {
   player.berserkRemaining = berserk.time;
 }
 
+/** Defense abilities: control breaks them, they stop attacks. */
+const defenseAbilities: Ability[] = [
+  Ability.Shield,
+  Ability.LongArms,
+  Ability.Dash,
+  Ability.TimeSlow,
+];
+
+/** A player about to attack (a shot armed, or in a rage) shrugs off control: a stomp, a freeze. */
+function isFocused(player: Player): boolean {
+  return player.armedShot !== null || player.berserkRemaining > 0;
+}
+
 function landStomp(player: Player): void {
-  for (const opponent of teamPlayers(opponentOf(player.team))) {
+  const opponentTeam = opponentOf(player.team);
+  rallyState.shieldRemaining[opponentTeam] = 0;
+  if (rallyState.timeSlowCaster?.team === opponentTeam) {
+    rallyState.timeSlowRemaining = 0;
+  }
+  for (const opponent of teamPlayers(opponentTeam)) {
+    if (isFocused(opponent)) {
+      continue;
+    }
     opponent.stunRemaining = stomp.stunTime;
     opponent.shakenRemaining = stomp.stunTime + stomp.shakeTime;
     opponent.isCharging = false;
@@ -282,6 +317,11 @@ function landStomp(player: Player): void {
 
 function freezeOpponents(player: Player): void {
   for (const opponent of teamPlayers(opponentOf(player.team))) {
+    opponent.longArmsRemaining = 0;
+    opponent.dashRemaining = 0;
+    if (isFocused(opponent)) {
+      continue;
+    }
     opponent.slowRemaining = freeze.time;
     displayState.impacts.push({ kind: ImpactKind.Freeze, x: opponent.x, y: opponent.y, z: 0 });
   }
@@ -290,7 +330,10 @@ function freezeOpponents(player: Player): void {
 
 function drainMana(player: Player): void {
   for (const opponent of teamPlayers(opponentOf(player.team))) {
-    const taken = Math.min(opponent.mana, manaDrain.amount);
+    const amount = defenseAbilities.includes(opponent.ability)
+      ? manaDrain.amount * manaDrain.defenseScale
+      : manaDrain.amount;
+    const taken = Math.min(opponent.mana, amount);
     opponent.mana -= taken;
     player.mana = Math.min(manaSpec.max, player.mana + taken);
     displayState.impacts.push({
@@ -346,7 +389,9 @@ export function saveByShield(team: Team): boolean {
   if (rallyState.shieldRemaining[team] <= 0) {
     return false;
   }
-  rallyState.shieldRemaining[team] = 0;
+  if (rallyState.lastShotAbility === null) {
+    rallyState.shieldRemaining[team] = 0;
+  }
   ball.z = shield.liftZ;
   const plan = {
     from: ball,

@@ -5,7 +5,7 @@ import { centerX, netY } from '../config/court.js';
 import { forwardOf } from './geometry.js';
 import { stepBall } from './physics.js';
 import { botPower, launchBall, powerShotPlan, type ShotPlan } from './power.js';
-import { ball, displayState, rallyState, timeSinceLastHit } from './state.js';
+import { ball, displayState, rallyState, teamPlayers, timeSinceLastHit } from './state.js';
 import { Ability, ImpactKind, type Ball, type Player, type Team } from './types.js';
 
 /** A hit about to be launched: where to, how hard, and how far it may stray. */
@@ -18,10 +18,12 @@ export function takeShotAbility(player: Player): Ability | null {
   return shotAbility;
 }
 
-/** Returning a power shot or a fire ball goes wild: the spread is multiplied by this. */
-export function returnErrorScale(): number {
+/** The player returning a power shot or a fire ball goes wild: their spread is multiplied by this. */
+export function returnErrorScale(player: Player): number {
   if (rallyState.lastShotAbility === Ability.PowerShot) {
-    return powerShot.returnErrorScale;
+    return teamPlayers(player.team).length > 1
+      ? powerShot.doublesReturnErrorScale
+      : powerShot.returnErrorScale;
   }
   if (rallyState.lastShotAbility === Ability.FireBall) {
     return fireBall.returnErrorScale;
@@ -49,9 +51,10 @@ export function strokeWithShotAbility(shotAbility: Ability | null, stroke: Strok
     };
   }
   if (shotAbility === Ability.HeavyShot) {
-    // Over the net, even from a hit planned off the own glass.
+    // Over the net, even from a hit planned off the own glass; closer to the middle.
     const plan = {
       ...stroke.plan,
+      aimX: stroke.plan.aimX + (centerX - stroke.plan.aimX) * heavyShot.towardMiddle,
       aimY: netY + forwardOf(stroke.plan.team) * heavyShot.depth,
       trajectory: heavyShot.trajectory,
     };
@@ -60,14 +63,14 @@ export function strokeWithShotAbility(shotAbility: Ability | null, stroke: Strok
   return stroke;
 }
 
-/** Right after the launch: a curve shot starts bending toward the middle, a decoy flies off too. */
+/** Right after the launch: a curve shot gets its kick out toward the side, a decoy flies off too. */
 export function startShotAbilityFlight(
   shotAbility: Ability | null,
   plan: ShotPlan,
   power: number,
 ): void {
   if (shotAbility === Ability.CurveShot) {
-    ball.curve = towardMiddleOf(plan) * curveShot.acceleration;
+    ball.kick = -towardMiddleOf(plan) * curveShot.kickSpeed;
   } else if (shotAbility === Ability.Decoy) {
     launchDecoy(plan, power);
   }
@@ -109,7 +112,7 @@ export function popDecoy(): void {
 
 /**
  * The ball as the team sees it coming: for a moment after a decoy shot the fake one, if it fools
- * them; and never bending, for nobody sees a curve coming. The bots and the landing hint predict
+ * them; and never kicking, for nobody sees a curve shot's kick coming. The bots and the landing hint predict
  * from it.
  */
 export function ballSeenBy(team: Team): Ball {
@@ -119,5 +122,5 @@ export function ballSeenBy(team: Team): Ball {
     rallyState.isDecoyFooling &&
     team !== rallyState.lastHitTeam &&
     timeSinceLastHit() < decoy.foolTime;
-  return { ...(isFooled ? fake : ball), curve: 0 };
+  return { ...(isFooled ? fake : ball), kick: 0 };
 }

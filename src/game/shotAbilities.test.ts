@@ -49,8 +49,9 @@ describe('strokeWithShotAbility', () => {
     expect(powered.error).toBe(stroke.error * powerShot.errorScale);
   });
 
-  it('a heavy shot drops just past the net, along its own trajectory', () => {
+  it('a heavy shot drops just past the net, closer to the middle, along its own trajectory', () => {
     const heavy = strokeWithShotAbility(Ability.HeavyShot, stroke);
+    expect(heavy.plan.aimX).toBe(plan.aimX + (centerX - plan.aimX) * heavyShot.towardMiddle);
     expect(heavy.plan.aimY).toBe(netY - heavyShot.depth);
     expect(heavy.plan.trajectory).toBe(heavyShot.trajectory);
   });
@@ -58,15 +59,15 @@ describe('strokeWithShotAbility', () => {
 
 describe('startShotAbilityFlight', () => {
   beforeEach(() => {
-    ball.curve = 0;
+    ball.kick = 0;
     rallyState.decoy = null;
   });
 
-  it('a curve shot bends toward the middle', () => {
+  it('a curve shot kicks out toward the side', () => {
     startShotAbilityFlight(Ability.CurveShot, plan, stroke.power);
-    expect(ball.curve).toBe(curveShot.acceleration);
+    expect(ball.kick).toBe(-curveShot.kickSpeed);
     startShotAbilityFlight(Ability.CurveShot, { ...plan, aimX: 2 * centerX - plan.aimX }, 0);
-    expect(ball.curve).toBe(-curveShot.acceleration);
+    expect(ball.kick).toBe(curveShot.kickSpeed);
   });
 
   /** Where across the court the decoy flies to at the depth of the plan's aim. */

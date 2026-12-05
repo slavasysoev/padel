@@ -191,11 +191,12 @@ function strike(
   power: number,
 ): void {
   const style = swingStyleOf(plan.trajectory, rallyState.bounces === 0);
-  const shotAbility = takeShotAbility(player);
+  // A bot keeps its armed shot (or the rage) for a drive or a smash, not a lob.
+  const shotAbility = player.controls || !isLob ? takeShotAbility(player) : null;
   const stroke = strokeWithShotAbility(shotAbility, {
     plan,
     power,
-    error: error * returnErrorScale(),
+    error: error * returnErrorScale(player),
   });
   aimSwing(player, ball.x, ball.y);
   launchBall(ball, stroke.plan, stroke.power, stroke.error);

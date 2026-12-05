@@ -23,7 +23,7 @@ const from: Ball = {
   velocityZ: 0,
   spin: 0,
   weight: 1,
-  curve: 0,
+  kick: 0,
   isOut: false,
 };
 

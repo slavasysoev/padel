@@ -39,7 +39,6 @@ export function stepBall(ball: Ball, deltaTime: number): readonly PhysicsEvent[]
   // Magnus effect: topspin pulls the ball down, backspin holds it up.
   const magnus = spinEffect.magnus * ball.spin * Math.hypot(ball.velocityX, ball.velocityY);
   ball.velocityZ -= (gravity * ball.weight + magnus) * deltaTime;
-  ball.velocityX += ball.curve * deltaTime;
   ball.spin *= 1 - spinEffect.decay * deltaTime;
   const drag = airDrag * Math.hypot(ball.velocityX, ball.velocityY, ball.velocityZ) * deltaTime;
   ball.velocityX -= ball.velocityX * drag;
@@ -105,10 +104,11 @@ function collideWithFloor(ball: Ball): void {
     return;
   }
   const impact = -ball.velocityZ;
-  // A heavy ball dies on its first bounce; the curve is gone with it.
+  // A heavy ball dies on its first bounce; a curve shot kicks sideways off it.
   const weight = ball.weight;
   ball.weight = 1;
-  ball.curve = 0;
+  ball.velocityX += ball.kick;
+  ball.kick = 0;
   if (impact > floor.minBounceSpeed) {
     // Backspin makes the ball sit low and slow; topspin makes it kick on.
     ball.velocityZ =

@@ -1,4 +1,4 @@
-import { abilityCost, manaSpec, stomp } from '../config/abilities.js';
+import { manaSpec, stomp } from '../config/abilities.js';
 import { cameraPan } from '../config/camera.js';
 import { backWallHeight, courtLength, courtWidth, netHeight, netY } from '../config/court.js';
 import { playerPalettes } from '../config/palettes.js';
@@ -50,7 +50,7 @@ import {
 } from '../gfx/projection.js';
 import { ballSprites, markerSprite } from '../gfx/sprites.js';
 import { chargeHint, serve } from '../config/shots.js';
-import { abilityCharge, isAbilityReady } from '../game/abilities.js';
+import { abilityCharge, abilityCostOf, isAbilityReady } from '../game/abilities.js';
 import { chargeFraction } from '../game/charge.js';
 import { chargeHintRange } from '../game/chargeHint.js';
 import {
@@ -849,7 +849,7 @@ function drawAbilityBar(player: Player, footX: number, top: number): void {
   drawRectangle(x - 1, y - 1, chargeBarWidth + 2, chargeBarFrameHeight, colors.outline);
   const manaWidth = Math.round((chargeBarWidth * player.mana) / manaSpec.max);
   drawRectangle(x, y, manaWidth, 2, colors.manaBar);
-  const costX = x + Math.round((chargeBarWidth * abilityCost[player.ability]) / manaSpec.max);
+  const costX = x + Math.round((chargeBarWidth * abilityCostOf(player)) / manaSpec.max);
   drawRectangle(costX, y, 1, 2, colors.manaCost);
   // Outlined, bottom-aligned with the bar's frame, a pixel apart.
   const iconBottom = y - 1 + chargeBarFrameHeight;

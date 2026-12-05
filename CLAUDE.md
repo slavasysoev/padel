@@ -65,3 +65,4 @@ For multi-step tasks, state a brief plan:
 
 - Spec ./docs/spec.md
 - Code style ./docs/codestyle.md
+- Ability balance (after changing abilities: `npm run balance`) ./docs/balance.md

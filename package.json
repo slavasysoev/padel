@@ -12,7 +12,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "balance": "tsc -p tsconfig.build.json && node scripts/balance.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

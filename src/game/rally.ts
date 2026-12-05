@@ -34,6 +34,7 @@ import {
 /** What a winner of a point or the match shouts, and what a bot shouts calling the ball. */
 export const winnerShout = 'VAMOS!';
 export const callShout = 'MIA!';
+const glassBrokenReason = 'GLASS BROKEN!';
 
 /** Resets the rally counters for a new hit by `team`; a serve starts a fresh rally. */
 export function registerHit(team: Team, isServe: boolean): void {
@@ -147,8 +148,12 @@ export function onBallEvent(event: PhysicsEvent): void {
     return;
   }
   if (crackedPane?.isBroken) {
-    // The ball is out through the glass: the hitter's error, bounce or not.
-    fault(rallyState.lastHitTeam, 'GLASS BROKEN!');
+    // The ball is out through the glass: a winner after its bounce, else the hitter's error.
+    if (rallyState.bounces >= 1) {
+      endPoint(rallyState.lastHitTeam, glassBrokenReason);
+    } else {
+      fault(rallyState.lastHitTeam, glassBrokenReason);
+    }
     return;
   }
   if (event.type === PhysicsEventType.Floor) {
