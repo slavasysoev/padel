@@ -4,46 +4,48 @@ import type { LightCycle } from './render.js';
 
 export const stationColors = {
   /** Deep space from the top, in bands dithered into each other. */
-  space: ['#04030c', '#06061a', '#0a0a24', '#0e0c2e', '#130f36', '#18123c', '#1c1642', '#221a4a'],
-  stars: ['#ffffff', '#cfe0ff', '#fff0c8', '#ffd0e8'],
+  space: ['#010207', '#02040b', '#03060f', '#040814', '#050a19', '#060c1e', '#080f24', '#0a122a'],
+  stars: ['#ffffff', '#cfe0ff', '#a8c8ff', '#fff0c8'],
 
   /** The station's hull far behind the court and nearer to it: body, lit top edge. */
-  farHull: '#1e2238',
-  farHullEdge: '#343c5e',
-  nearHull: '#2e3452',
-  nearHullEdge: '#4e5882',
-  windows: ['#ffd870', '#7ce8ff', '#a8f0d0'],
-  beacon: '#ff4048',
+  farHull: '#12161f',
+  farHullEdge: '#2a3142',
+  nearHull: '#1c212c',
+  nearHullEdge: '#3c4558',
+  windows: ['#4aa8ff', '#8ad4ff', '#ffb040'],
+  beacon: '#ff3a30',
 
-  deck: '#454b62',
-  deckPlate: '#4e556e',
-  deckSeam: '#363b50',
-  pad: '#353a50',
-  padSeam: '#2c3044',
-  hazard: ['#f2c230', '#1d1828'],
-  guideLight: '#6ef0ff',
-  rail: '#8a94b4',
+  /** Gunmetal deck plates, their seams and the bolts at their corners. */
+  deck: '#2a2f3a',
+  deckPlate: '#333946',
+  deckSeam: '#181b23',
+  deckBolt: '#56607a',
+  pad: '#20242d',
+  padSeam: '#15181f',
+  hazard: ['#f2b820', '#14121a'],
+  guideLight: '#4ab0ff',
+  rail: '#5c667c',
 
-  truss: '#4e5874',
-  trussLight: '#8a94b0',
-  dish: ['#6a7490', '#a8b2cc', '#d8e0f0'],
+  truss: '#343b4a',
+  trussLight: '#626c84',
+  dish: ['#3c4456', '#626c84', '#9aa4bc'],
 
-  crate: '#4a5068',
-  crateTop: '#6c7492',
-  crateShade: '#363b50',
-  statusLights: ['#5af078', '#ff5050', '#6ef0ff'],
+  crate: '#2c313c',
+  crateTop: '#454e60',
+  crateShade: '#1c2028',
+  statusLights: ['#4ab0ff', '#ff4a3a', '#ffb040'],
 
-  /** The stands are metal here. */
-  standMain: '#6a7488',
-  standLight: '#9aa4bc',
-  standDark: '#454d62',
-  standShadow: '#2c3242',
-  standEnd: '#3a4154',
+  /** The stands are gunmetal here. */
+  standMain: '#4a5262',
+  standLight: '#7a8498',
+  standDark: '#323846',
+  standShadow: '#1e222c',
+  standEnd: '#282e3a',
 };
 
 /** The station's light never changes: lamps always on, the far sun casting faint shadows. */
 const stationKeyframe = {
-  tint: '#a8b0dc',
+  tint: '#9caae0',
   sun: { right: 0.9, down: 0.2, alpha: 0.22 },
   floodlights: 0.85,
 };
@@ -63,28 +65,47 @@ export const stationLight: LightCycle = {
  * The ring is an ellipse between `ring.inner` and `ring.outer` shares of its half-axes.
  */
 export const planet = {
-  x: 176,
-  y: 34,
-  radius: 46,
-  drift: { x: 26, y: 6, period: 150 },
+  x: 470,
+  y: 40,
+  radius: 58,
+  drift: { x: 20, y: 5, period: 150 },
   rotationPeriod: 40,
   lightPeriod: 240,
   lightAngle: 2.4,
   /** Height of the sun above the planet's equator: a share of the direction toward it. */
   lightTilt: -0.35,
-  bands: ['#e8c898', '#c07850', '#d8a070', '#f0d8b0', '#a05a48', '#d89060', '#e8c898'],
+  bands: ['#a8683c', '#7a4026', '#b47a48', '#cc9a62', '#8a4a2c', '#a8643a', '#c08854', '#9a5a34'],
   bandWave: 0.4,
   /** How many waves the band edges make around the planet. */
   bandWaves: 3,
   /** The night side's color; the light rises from `nightLight` there to full in `lightSteps` steps. */
-  night: '#120a16',
-  nightLight: 0.12,
-  lightSteps: 4,
+  night: '#0a0608',
+  nightLight: 0.1,
+  lightSteps: 5,
+  /** The thin atmosphere glows on the lit limb: where the disc is this close to its edge. */
+  rim: { color: '#ffd8a0', edge: 0.32, minLight: 0.12 },
+  /**
+   * A wide dusty ring of fine bands; each band shows `density` of its pixels, so the sky and the
+   * planet show through the thinner ones.
+   */
   ring: {
-    radiusX: 84,
-    radiusY: 12,
-    inner: 0.66,
-    colors: ['#b8a080', '#d8c8a8', '#8a7458', '#e8dcc0', '#c8b490'],
+    radiusX: 140,
+    radiusY: 24,
+    inner: 0.5,
+    bands: [
+      { color: '#4a3020', density: 0.3 },
+      { color: '#6a4a30', density: 0.5 },
+      { color: '#8a6440', density: 0.8 },
+      { color: '#5a3c26', density: 0.6 },
+      { color: '#a07850', density: 0.9 },
+      { color: '#c49868', density: 1 },
+      { color: '#7a5636', density: 0.7 },
+      { color: '#b08458', density: 0.9 },
+      { color: '#d8b080', density: 1 },
+      { color: '#8a6440', density: 0.6 },
+      { color: '#6a4a30', density: 0.45 },
+      { color: '#4a3020', density: 0.25 },
+    ],
   },
   /** The planet and the ring move by this share of the camera pan: they are far away. */
   parallax: 0.1,
@@ -110,9 +131,9 @@ export const spaceStars = {
  */
 export const nebulae = {
   clouds: [
-    { x: 420, y: 36, radiusX: 190, radiusY: 46, color: '#a04aa8', alpha: 0.5 },
-    { x: 600, y: 70, radiusX: 120, radiusY: 34, color: '#2a9cb8', alpha: 0.45 },
-    { x: 40, y: 64, radiusX: 110, radiusY: 30, color: '#5a4ad0', alpha: 0.4 },
+    { x: 160, y: 40, radiusX: 180, radiusY: 44, color: '#1a4aa8', alpha: 0.4 },
+    { x: 300, y: 24, radiusX: 60, radiusY: 22, color: '#4ab0ff', alpha: 0.5 },
+    { x: 600, y: 70, radiusX: 150, radiusY: 30, color: '#6a3a1c', alpha: 0.35 },
   ],
   levels: 3,
   drift: 10,
@@ -120,4 +141,22 @@ export const nebulae = {
   shimmer: 0.25,
   shimmerPeriod: 12,
   parallax: 0.08,
+};
+
+/**
+ * Rocks drifting across the sky, lit from the top left: each a few lumps around `radius`, the
+ * palette shadow, middle, light, highlight; they move at `speed` pixels/s and by `parallax` of
+ * the camera pan.
+ */
+export const asteroids = {
+  rocks: [
+    { x: 60, y: 22, radius: 8, speed: 1.2 },
+    { x: 230, y: 12, radius: 4, speed: 2 },
+    { x: 330, y: 52, radius: 6, speed: 1.6 },
+    { x: 620, y: 14, radius: 10, speed: 0.9 },
+    { x: 400, y: 4, radius: 3, speed: 2.4 },
+  ],
+  lumps: 3,
+  palette: ['#22160e', '#4e3622', '#7e5a3c', '#b08a62'],
+  parallax: 0.15,
 };

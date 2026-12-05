@@ -47,12 +47,13 @@ import {
   shieldY,
 } from './abilityEffects.js';
 import { CrowdMode } from './stands.js';
+import { cityTheme } from './themes/city.js';
 import { clubTheme } from './themes/club.js';
 import { stationTheme } from './themes/station.js';
 import type { Theme } from './themes/theme.js';
 
 /** Each match is played at one of these venues, picked at random. */
-const themes: readonly Theme[] = [clubTheme, stationTheme];
+const themes: readonly Theme[] = [clubTheme, stationTheme, cityTheme];
 let theme = clubTheme;
 /** The start time of the match the theme was picked for. */
 let themeMatchStartTime = NaN;

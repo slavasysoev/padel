@@ -1,7 +1,8 @@
 // Open space behind the station: twinkling stars, shimmering nebulae drifting to and fro, and a
-// ringed gas giant that turns, drifts, and is lit from a side that slowly moves round.
+// ringed gas giant that turns, drifts, and is lit from a side that slowly moves round, its limb
+// glowing; rocks drift across.
 import { screenHeight, screenWidth } from '../../config/render.js';
-import { nebulae, planet, spaceStars, stationColors } from '../../config/station.js';
+import { asteroids, nebulae, planet, spaceStars, stationColors } from '../../config/station.js';
 import {
   contextOf,
   createCanvas,
@@ -9,13 +10,19 @@ import {
   drawInto,
   renderOffscreen,
 } from '../../gfx/canvas.js';
-import { drawCross, drawRectangle } from '../../gfx/primitives.js';
+import { drawCross, drawFoliage, drawRectangle, type Blob } from '../../gfx/primitives.js';
 import { clamp, fullTurn } from '../../utils/math.js';
 import { randomPick, seededRandom } from '../../utils/random.js';
 import { bakeGlow, bayerThreshold, channelsOf } from '../lighting.js';
 import { drawSkyBands } from './skyBands.js';
 
 const starsSeed = 31;
+const rocksSeed = 37;
+/** Lumps of a rock sit this share of its radius from its center and are this share smaller. */
+const lumpSpread = 0.7;
+const lumpShrink = 0.55;
+/** Room around a rock sprite for its shading, pixels. */
+const rockPadding = 4;
 /** Nebulae are baked this much wider than the screen on each side, so they can drift. */
 const nebulaMargin = 40;
 const nebulaHeight = 140;
@@ -52,6 +59,7 @@ const skyContext = contextOf(skyCanvas);
 let spaceLayer: HTMLCanvasElement | null = null;
 let nebulaLayers: HTMLCanvasElement[] = [];
 let stars: Star[] = [];
+let rockSprites: HTMLCanvasElement[] = [];
 
 const ringWidth = 2 * planet.ring.radiusX + 1;
 const planetHeight = 2 * planet.radius + 1;
@@ -62,6 +70,7 @@ const discPixels: DiscPixel[] = [];
 const ringPixels: RingPixel[] = [];
 /** Each band's color at each step of light: [band][step] → [red, green, blue]. */
 let bandShades: number[][][] = [];
+const rimColor = channelsOf(planet.rim.color);
 
 /** The sky `elapsed` s into the match; panX is the camera's pan, pixels. */
 export function stationSkyImage(elapsed: number, panX: number): HTMLCanvasElement {
@@ -74,6 +83,7 @@ export function stationSkyImage(elapsed: number, panX: number): HTMLCanvasElemen
     drawNebulae(elapsed, panX);
     drawStars(elapsed, panX);
     drawPlanet(elapsed, panX);
+    drawAsteroids(elapsed, panX);
   });
   return skyCanvas;
 }
@@ -169,7 +179,7 @@ function preparePlanet(): void {
       });
     }
   }
-  const ringColors = ring.colors.map(channelsOf);
+  const ringColors = ring.bands.map((band) => channelsOf(band.color));
   for (let y = -ring.radiusY; y <= ring.radiusY; y++) {
     for (let x = -ring.radiusX; x <= ring.radiusX; x++) {
       const distance = Math.hypot(x / ring.radiusX, y / ring.radiusY);
@@ -180,6 +190,9 @@ function preparePlanet(): void {
         ringColors.length - 1,
         Math.floor(((distance - ring.inner) / (1 - ring.inner)) * ringColors.length),
       );
+      if (bayerThreshold(x + centerX, y + radius) >= ring.bands[band].density) {
+        continue;
+      }
       ringPixels.push({
         index: ((y + radius) * ringWidth + x + centerX) * pixelBytes,
         color: ringColors[band],
@@ -234,6 +247,10 @@ function drawPlanet(elapsed: number, panX: number): void {
       0,
       1,
     );
+    if (pixel.normalZ < planet.rim.edge && light > planet.rim.minLight) {
+      setPixel(pixel.index, rimColor);
+      continue;
+    }
     const step = Math.min(stepCount - 1, Math.floor(light * (stepCount - 1) + pixel.threshold));
     setPixel(pixel.index, bandShades[band][step]);
   }
@@ -253,4 +270,38 @@ function drawPlanet(elapsed: number, panX: number): void {
     Math.round(centerX - planet.ring.radiusX),
     Math.round(centerY - planet.radius),
   );
+}
+
+/** A rock of a few lumps around its center, shaded like foliage. */
+function bakeRock(radius: number, random: () => number): HTMLCanvasElement {
+  const size = 2 * (radius + rockPadding);
+  const center = size / 2;
+  const blobs: Blob[] = [{ x: center, y: center, radius }];
+  for (let lump = 0; lump < asteroids.lumps; lump++) {
+    const angle = random() * fullTurn;
+    blobs.push({
+      x: Math.round(center + Math.cos(angle) * radius * lumpSpread),
+      y: Math.round(center + Math.sin(angle) * radius * lumpSpread),
+      radius: Math.max(1, Math.round(radius * lumpShrink)),
+    });
+  }
+  const canvas = createCanvas(size, size);
+  drawInto(contextOf(canvas), () => {
+    drawFoliage(blobs, asteroids.palette);
+  });
+  return canvas;
+}
+
+function drawAsteroids(elapsed: number, panX: number): void {
+  if (rockSprites.length === 0) {
+    const random = seededRandom(rocksSeed);
+    rockSprites = asteroids.rocks.map((rock) => bakeRock(rock.radius, random));
+  }
+  asteroids.rocks.forEach((rock, index) => {
+    const sprite = rockSprites[index];
+    const span = screenWidth + sprite.width;
+    const travelled = rock.x + elapsed * rock.speed - panX * asteroids.parallax;
+    const x = (((travelled % span) + span) % span) - sprite.width;
+    drawingContext.drawImage(sprite, Math.round(x), rock.y);
+  });
 }

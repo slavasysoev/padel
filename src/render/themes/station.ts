@@ -138,7 +138,7 @@ function drawHullBlocks(
   }
 }
 
-/** Metal plates with seams between them, and the railing along the deck's far edge. */
+/** Metal plates with seams and bolts between them, and the railing along the deck's far edge. */
 function drawDeck(): void {
   const random = seededRandom(deckSeed);
   drawRectangle(left, deckTop, right - left, bottom - deckTop, stationColors.deck);
@@ -156,6 +156,12 @@ function drawDeck(): void {
   }
   for (let y = minY; y <= maxY; y += plate) {
     drawLine(projectToScreen(minX, y, 0), projectToScreen(maxX, y, 0), stationColors.deckSeam);
+  }
+  for (let x = minX; x <= maxX; x += plate) {
+    for (let y = minY; y <= maxY; y += plate) {
+      const [boltX, boltY] = projectToScreen(x, y, 0);
+      drawRectangle(boltX, boltY, 1, 1, stationColors.deckBolt);
+    }
   }
   drawRectangle(left, deckTop - railHeight, right - left, 1, stationColors.rail);
   drawRectangle(left, deckTop, right - left, 1, stationColors.deckSeam);
