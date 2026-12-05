@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { difficulties } from '../config/bots.js';
+import { centerX } from '../config/court.js';
 import { controlsPlayerOne } from '../input/controls.js';
 import { comfortZ, lunge, sweetSpot } from '../config/players.js';
-import { bandeja, drive, lobSpec, smashSpec } from '../config/shots.js';
+import { bandeja, drive, humanAim, lobSpec, smashSpec } from '../config/shots.js';
 import { makePlayer } from './players.js';
-import { aimSwing, chargingRallyPlan, swingStyleOf } from './shots.js';
+import { aimSwing, chargingRallyPlan, rallyAimX, swingStyleOf, updateRallyAim } from './shots.js';
 import { ball } from './state.js';
 import { SwingStyle, type Player, type Team } from './types.js';
 
@@ -83,5 +84,31 @@ describe('chargingRallyPlan', () => {
     ballAt(0.3, -1);
     const plan = chargingRallyPlan(playerAt(5, 16), controlsPlayerOne);
     expect(plan.from.z).toBeLessThan(comfortZ);
+  });
+});
+
+describe('rallyAimX', () => {
+  it('aims at the center line with no side held', () => {
+    expect(rallyAimX(0, 0)).toBe(centerX);
+    expect(rallyAimX(0, 1)).toBe(centerX);
+  });
+
+  it('aims further aside the longer the side is held, up to maxOffset', () => {
+    expect(rallyAimX(-1, 0)).toBeCloseTo(centerX - humanAim.minOffset);
+    expect(rallyAimX(1, humanAim.fullOffsetTime / 2)).toBeCloseTo(
+      centerX + (humanAim.minOffset + humanAim.maxOffset) / 2,
+    );
+    expect(rallyAimX(1, humanAim.fullOffsetTime * 2)).toBeCloseTo(centerX + humanAim.maxOffset);
+  });
+});
+
+describe('updateRallyAim', () => {
+  it('keeps the side and its time when no side is held', () => {
+    const player = playerAt(5, 16);
+    player.aimSide = 1;
+    player.aimHeldTime = 0.3;
+    updateRallyAim(player, controlsPlayerOne, 0.1);
+    expect(player.aimSide).toBe(1);
+    expect(player.aimHeldTime).toBeCloseTo(0.3);
   });
 });

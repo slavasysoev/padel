@@ -90,6 +90,7 @@ export function setupServe(): void {
   rallyState.serveRelease = null;
   rallyState.botServeDelay = botBehavior.serveDelay + Math.random() * botBehavior.serveDelayRandom;
   rallyState.serveAimAngle = angleTowardBox(server.x, server.y, 0);
+  rallyState.serveTurnElapsed = 0;
   rallyState.lastHitTeam = servingTeam;
   rallyState.bounces = 0;
   rallyState.isServe = true;
@@ -127,9 +128,11 @@ export function updateServe(deltaTime: number): void {
 
 function updateHumanServe(server: Player, controls: Controls, deltaTime: number): void {
   const turn = held(controls.right) - held(controls.left);
+  rallyState.serveTurnElapsed = turn === 0 ? 0 : rallyState.serveTurnElapsed + deltaTime;
+  const step = turn * serveTurnSpeed(rallyState.serveTurnElapsed) * deltaTime;
   rallyState.serveAimAngle = Math.max(
     -serve.aimMaxAngle,
-    Math.min(serve.aimMaxAngle, rallyState.serveAimAngle + turn * serve.aimTurnSpeed * deltaTime),
+    Math.min(serve.aimMaxAngle, rallyState.serveAimAngle + step),
   );
   if (!server.isCharging) {
     if (rallyState.serveElapsed > timing.serveInputDelay && tapped(controls.hitOrLob)) {
@@ -140,6 +143,12 @@ function updateHumanServe(server: Player, controls: Controls, deltaTime: number)
     server.isCharging = false;
     releaseServe(chargeFraction(server), serve.humanError);
   }
+}
+
+/** Serve aim turn speed, deg/s, once left/right has been held `heldTime` s: a tap nudges, a hold sweeps. */
+export function serveTurnSpeed(heldTime: number): number {
+  const share = Math.min(1, heldTime / serve.aimTurnRampTime);
+  return serve.aimTurnSpeedStart + (serve.aimTurnSpeed - serve.aimTurnSpeedStart) * share;
 }
 
 /** The ball beside the server at height z, not flying. */

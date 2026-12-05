@@ -92,6 +92,8 @@ export const rallyState = {
   botServeDelay: 1,
   /** Serve aim, degrees from straight ahead; positive turns toward higher x. */
   serveAimAngle: 0,
+  /** How long left/right has been held turning the serve aim, s; 0 — not turning. */
+  serveTurnElapsed: 0,
   /** Set once the server releases the charge: the ball drops, bounces and is struck. */
   serveRelease: null as { power: number; error: number; elapsed: number } | null,
   /** The service box the serve must land in (x range). */

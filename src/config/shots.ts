@@ -20,8 +20,13 @@ export type Trajectory = {
 export const serve = {
   height: 0.8,
   trajectory: { angle: 17, speedAtZero: 9.3, speedAtFull: 19.8, spin: 0, weight: 1 },
-  /** Aim angle from straight ahead, degrees: turns while left/right is held, up to ±aimMaxAngle. */
+  /**
+   * Aim angle from straight ahead, degrees: turns while left/right is held, up to ±aimMaxAngle.
+   * The turn starts at aimTurnSpeedStart deg/s and speeds up to aimTurnSpeed over aimTurnRampTime s.
+   */
+  aimTurnSpeedStart: 15,
   aimTurnSpeed: 120,
+  aimTurnRampTime: 0.8,
   aimMaxAngle: 90,
   /** Length of the dashed aim line on the floor, m. */
   aimLineLength: 5,
@@ -77,15 +82,28 @@ export const powerSpec = {
   botNoise: 0.1,
 };
 
+/**
+ * Shot error multiplier from the situation, for humans and bots alike:
+ * (speedBase + incoming ball speed / speedDivisor) × volley before the bounce × (1 + perRallyHit per hit so far).
+ */
+export const situationError = {
+  speedBase: 0.7,
+  speedDivisor: 22,
+  volley: 1.25,
+  perRallyHit: 0.1,
+};
+
 /** How shot error is distributed: direction (meters at the aim point), speed (fraction) and lift (m/s). */
 export const shotNoise = { speedMultiplier: 0.04, liftMultiplier: 0.3 };
 
-/** Where the human aims depending on the held left/right. */
+/**
+ * Where the human aims: with no left/right held during the charge and the swing — the center
+ * line; a tap of left/right — minOffset aside of it, holding it fullOffsetTime s — maxOffset; m.
+ */
 export const humanAim = {
-  /** Left/right turn the shot by this angle from straight down the court, wherever the hitter stands; degrees. */
-  sideAngle: 20,
-  /** With no left/right held, the aim point wanders this much around the center line, m. */
-  randomSpread: 3,
+  minOffset: 1.5,
+  maxOffset: 4,
+  fullOffsetTime: 0.3,
   /** Depth of the aim point: it sets only the direction, power and trajectory set the length. */
   depth: 6,
 };

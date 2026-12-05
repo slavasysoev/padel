@@ -69,12 +69,8 @@ export const botBehavior = {
   callChance: 0.4,
 };
 
-/** Bot error multipliers: by position, ball speed, volleys and rally length. */
+/** Bot error multipliers by position; the situation adds more (see `situationError`). */
 export const botError = {
   base: 0.8,
   offCenter: 0.5,
-  speedBase: 0.7,
-  speedDivisor: 22,
-  volley: 1.25,
-  perRallyHit: 0.1,
 };

@@ -128,7 +128,7 @@ export function planBots(): void {
       continue;
     }
     rallyState.teamIsReturning[team] = true;
-    // A human runs there on their own once they press hit.
+    // A human steps there on their own once they press hit close to it.
     for (const player of players) {
       if (player.controls) {
         player.chaseTarget = chooseIntercept(player, intercepts);

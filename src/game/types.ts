@@ -135,6 +135,9 @@ export type Player = {
   isCharging: boolean;
   chargeIsLob: boolean;
   chargeElapsed: number;
+  /** A human's rally aim: the side (−1, 0, 1) last held since pressing hit, and for how long, s. */
+  aimSide: number;
+  aimHeldTime: number;
   /** The current swing has already hit the ball. */
   swingHasHit: boolean;
   /** Stride cycles run so far: grows with the speed, so the steps quicken as the player speeds up. */

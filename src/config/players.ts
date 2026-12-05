@@ -43,6 +43,12 @@ export const human = {
   aimError: 0.35,
   /** Extra spread per meter of deviation from sweetSpot. */
   offCenterError: 0.45,
+  /** Spread of the hit power (0..1 scale) times the situation multiplier: the shot falls short or long. */
+  powerError: 0.18,
+  /** Aiming at humanAim.maxOffset from the center multiplies the spread by 1 + angleRisk. */
+  angleRisk: 3,
+  /** After pressing hit the player steps to the ball on their own only from this close to it, m. */
+  assistRadius: 1.5,
 };
 
 /**

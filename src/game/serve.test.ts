@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { serve } from '../config/shots.js';
-import { droppedBallZ } from './serve.js';
+import { droppedBallZ, serveTurnSpeed } from './serve.js';
 
 describe('droppedBallZ', () => {
   it('starts at the hip, touches the floor after the drop and rises to the contact height', () => {
@@ -21,5 +21,15 @@ describe('droppedBallZ', () => {
 
   it('waits at the contact height once risen', () => {
     expect(droppedBallZ(serve.dropTime + 2 * serve.riseTime)).toBeCloseTo(serve.height);
+  });
+});
+
+describe('serveTurnSpeed', () => {
+  it('starts slow so that a tap nudges the aim, and speeds up to the full speed', () => {
+    expect(serveTurnSpeed(0)).toBe(serve.aimTurnSpeedStart);
+    expect(serveTurnSpeed(serve.aimTurnRampTime / 2)).toBeCloseTo(
+      (serve.aimTurnSpeedStart + serve.aimTurnSpeed) / 2,
+    );
+    expect(serveTurnSpeed(serve.aimTurnRampTime * 2)).toBe(serve.aimTurnSpeed);
   });
 });

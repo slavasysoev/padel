@@ -150,7 +150,8 @@ export const colors = {
   shadow: `rgba(${shadowRgb},0.35)`,
   /** The shadow color without the transparency, for shadows drawn at their caster's alpha. */
   shadowSolid: `rgb(${shadowRgb})`,
-  serveAim: 'rgba(255,255,255,0.75)',
+  /** The serve aim line and the rally aim cross. */
+  aim: 'rgba(255,255,255,0.75)',
   chargeHint: '#5fd35f',
   racketFrame: '#2b2633',
   racketGrip: '#e6e6e6',

@@ -16,6 +16,7 @@ import { clamp } from '../utils/math.js';
 import { isRooted, noAbilityEffects, randomAbility, speedScaleOf } from './abilities.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
 import {
+  distanceFrom,
   forwardOf,
   handSignOf,
   isOnBackhandSide,
@@ -24,7 +25,13 @@ import {
   yFromNet,
 } from './geometry.js';
 import { arrivalSpeed, standStill, steer, type Move, type TopSpeed } from './movement.js';
-import { aimSwing, chargingRallyPlan, swingStyleOf } from './shots.js';
+import {
+  aimSwing,
+  chargingRallyPlan,
+  isAimingShot,
+  swingStyleOf,
+  updateRallyAim,
+} from './shots.js';
 import { ball, celebrationOf, matchState, teamPlayers, type Celebration } from './state.js';
 import { BotState, Phase, SwingStyle, type Intercept, type Player, type Team } from './types.js';
 
@@ -57,6 +64,8 @@ export function makePlayer(
     isCharging: false,
     chargeIsLob: false,
     chargeElapsed: 0,
+    aimSide: 0,
+    aimHeldTime: 0,
     swingHasHit: false,
     stridesRun: 0,
     isMoving: false,
@@ -67,7 +76,7 @@ export function makePlayer(
     shout: '',
     shoutRemaining: 0,
     previousDistance: Infinity,
-    // A human runs on their own only to the ball after pressing hit, at their usual sideways speed.
+    // A human steps on their own only to a near ball after pressing hit, at their usual sideways speed.
     speed: controls ? human.speedX : difficulty.speed,
     aimError: difficulty.aimError,
     reactionDelay: difficulty.reactionDelay,
@@ -214,6 +223,8 @@ export function netOpponentOf(player: Player): Player {
 function humanInput(player: Player, controls: Controls, deltaTime: number): Move {
   if (!player.isCharging && player.swingRemaining <= 0 && tapped(controls.hitOrLob)) {
     beginCharge(player, !tapped(controls.hit));
+    player.aimSide = 0;
+    player.aimHeldTime = 0;
   } else if (
     player.isCharging &&
     advanceCharge(player, player.chargeIsLob ? controls.lob : controls.hit, deltaTime)
@@ -229,9 +240,14 @@ function humanInput(player: Player, controls: Controls, deltaTime: number): Move
     aimSwing(player, plan.from.x, plan.from.y);
     player.swingHasHit = false;
   }
-  // From pressing hit until the contact the arrows only aim the shot: the player runs to the ball on their own.
-  if (player.isCharging || (player.swingRemaining > 0 && !player.swingHasHit)) {
-    return player.chaseTarget ? moveToChaseSpot(player, player.chaseTarget, deltaTime) : standStill;
+  // From pressing hit until the contact the arrows only aim the shot: the player steps to a near
+  // ball on their own, a far one they should have run to before pressing hit.
+  if (isAimingShot(player)) {
+    updateRallyAim(player, controls, deltaTime);
+    const target = player.chaseTarget;
+    return target && distanceFrom(player, target.x, target.y) <= human.assistRadius
+      ? moveToChaseSpot(player, target, deltaTime)
+      : standStill;
   }
   const aim = aimAxes(controls);
   const length = Math.hypot(aim.x, aim.y) || 1;

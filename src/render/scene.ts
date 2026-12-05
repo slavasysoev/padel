@@ -49,7 +49,7 @@ import {
   projectToScreen,
 } from '../gfx/projection.js';
 import { ballSprites, markerSprite } from '../gfx/sprites.js';
-import { chargeHint, serve } from '../config/shots.js';
+import { chargeHint, humanAim, serve } from '../config/shots.js';
 import { abilityCharge, abilityCostOf, isAbilityReady } from '../game/abilities.js';
 import { chargeFraction } from '../game/charge.js';
 import { chargeHintRange } from '../game/chargeHint.js';
@@ -63,7 +63,7 @@ import {
 } from '../game/geometry.js';
 import { partnerOf } from '../game/players.js';
 import { servePlan } from '../game/serve.js';
-import { isOverheadHeight, isOverheadStyle } from '../game/shots.js';
+import { isAimingShot, isOverheadHeight, isOverheadStyle, rallyAimX } from '../game/shots.js';
 import {
   ball,
   type Celebration,
@@ -1054,13 +1054,30 @@ function drawServeAim(): void {
   drawLine(
     projectToScreen(plan.from.x, plan.from.y, 0),
     projectToScreen(plan.from.x + deltaX * scale, plan.from.y + deltaY * scale, 0),
-    colors.serveAim,
+    colors.aim,
     1,
     aimDash,
   );
 }
 
-/** Shadows, bounce marks and the serve aim — everything lying on the floor. */
+/** A cross on the opponents' floor where each human aiming a rally shot is aiming. */
+function drawRallyAims(): void {
+  if (matchState.phase !== Phase.Rally) {
+    return;
+  }
+  for (const player of matchState.players) {
+    if (player.controls && isAimingShot(player)) {
+      const [x, y] = projectToScreen(
+        rallyAimX(player.aimSide, player.aimHeldTime),
+        netY + forwardOf(player.team) * humanAim.depth,
+        0,
+      );
+      drawCross(Math.round(x), Math.round(y), colors.aim);
+    }
+  }
+}
+
+/** Shadows, bounce marks and the aims — everything lying on the floor. */
 export function drawGroundLayer(figures: readonly Figure[]): void {
   for (const mark of displayState.marks) {
     const [x, y] = projectToScreen(mark.x, mark.y, 0);
@@ -1085,4 +1102,5 @@ export function drawGroundLayer(figures: readonly Figure[]): void {
   }
 
   drawServeAim();
+  drawRallyAims();
 }

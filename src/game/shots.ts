@@ -21,6 +21,7 @@ import {
   drive,
   humanAim,
   lobSpec,
+  situationError,
   slice,
   smashSpec,
   type Trajectory,
@@ -29,7 +30,7 @@ import { SoundName } from '../config/sounds.js';
 import { playSound } from '../audio/effects.js';
 import { aimAxes, type Controls } from '../input/controls.js';
 import { held } from '../input/keyboard.js';
-import { degreesToRadians } from '../utils/math.js';
+import { normalNoise } from '../utils/random.js';
 import { isRooted, isWhiff, reachOf } from './abilities.js';
 import { clipPartner } from './bump.js';
 import {
@@ -159,25 +160,35 @@ function rallyPlan(
   };
 }
 
-/**
- * The shot a human plays from `from` with the keys held now.
- * Left/right turn it by `humanAim.sideAngle`; with neither held it goes toward `neutralAimX`.
- */
-function humanPlan(
-  player: Player,
-  controls: Controls,
-  from: Ball,
-  isLob: boolean,
-  neutralAimX: number,
-): ShotPlan {
-  const aim = aimAxes(controls);
-  const trajectory = shotTrajectory(isLob, aim.y, from.z, held(controls.slice) > 0);
-  const plan = rallyPlan(from, player, trajectory, neutralAimX, humanAim.depth);
-  if (aim.x !== 0) {
-    const sideSlope = Math.tan(degreesToRadians(humanAim.sideAngle));
-    plan.aimX = from.x + aim.x * sideSlope * Math.abs(plan.aimY - from.y);
+/** A human from pressing hit until the contact: the arrows aim the shot instead of running. */
+export function isAimingShot(player: Player): boolean {
+  return player.isCharging || (player.swingRemaining > 0 && !player.swingHasHit);
+}
+
+/** The side last held while aiming; holding it on sharpens the angle, switching sides starts over. */
+export function updateRallyAim(player: Player, controls: Controls, deltaTime: number): void {
+  const side = aimAxes(controls).x;
+  if (side === 0) {
+    return;
   }
-  return plan;
+  if (side !== player.aimSide) {
+    player.aimSide = side;
+    player.aimHeldTime = 0;
+  }
+  player.aimHeldTime += deltaTime;
+}
+
+/** Where along x a human aims: the center line, or toward `side`, the further the longer it was held. */
+export function rallyAimX(side: number, heldTime: number): number {
+  const share = Math.min(1, heldTime / humanAim.fullOffsetTime);
+  return centerX + side * (humanAim.minOffset + (humanAim.maxOffset - humanAim.minOffset) * share);
+}
+
+/** The shot a human plays from `from`: aimed by the side held while aiming, up/down pick the trajectory. */
+function humanPlan(player: Player, controls: Controls, from: Ball, isLob: boolean): ShotPlan {
+  const trajectory = shotTrajectory(isLob, aimAxes(controls).y, from.z, held(controls.slice) > 0);
+  const aimX = rallyAimX(player.aimSide, player.aimHeldTime);
+  return rallyPlan(from, player, trajectory, aimX, humanAim.depth);
 }
 
 /**
@@ -290,11 +301,26 @@ function humanHit(player: Player): void {
   if (!player.controls) {
     return;
   }
-  const targetX = centerX + (Math.random() - 1 / 2) * humanAim.randomSpread;
+  const situation = situationErrorScale();
+  const aimShare =
+    Math.abs(rallyAimX(player.aimSide, player.aimHeldTime) - centerX) / humanAim.maxOffset;
   const error =
-    human.aimError + Math.abs(distanceToBall(player) - sweetSpot) * human.offCenterError;
-  const plan = humanPlan(player, player.controls, ball, player.swingIsLob, targetX);
-  strike(player, player.swingIsLob, plan, error, player.power);
+    (human.aimError + Math.abs(distanceToBall(player) - sweetSpot) * human.offCenterError) *
+    situation *
+    (1 + human.angleRisk * aimShare);
+  const power = Math.max(0, player.power + normalNoise() * human.powerError * situation);
+  const plan = humanPlan(player, player.controls, ball, player.swingIsLob);
+  strike(player, player.swingIsLob, plan, error, power);
+}
+
+/** How much harder the ball is to place now: a fast incoming ball, a volley, a long rally. */
+function situationErrorScale(): number {
+  const incomingSpeed = Math.hypot(ball.velocityX, ball.velocityY);
+  return (
+    (situationError.speedBase + incomingSpeed / situationError.speedDivisor) *
+    (rallyState.bounces === 0 ? situationError.volley : 1) *
+    (1 + rallyState.hits * situationError.perRallyHit)
+  );
 }
 
 /** A ball below `comfortZ` and still rising: the racket lets it climb before meeting it. */
@@ -323,7 +349,7 @@ function expectedContact(player: Player): Ball {
 
 /** The rally hit the player is charging, from where they will likely meet the ball. */
 export function chargingRallyPlan(player: Player, controls: Controls): ShotPlan {
-  return humanPlan(player, controls, expectedContact(player), player.chargeIsLob, centerX);
+  return humanPlan(player, controls, expectedContact(player), player.chargeIsLob);
 }
 
 function botHit(player: Player): void {
@@ -380,13 +406,10 @@ function botHit(player: Player): void {
     depth = botBehavior.depthMin + Math.random() * botBehavior.depthRandom;
   }
 
-  const incomingSpeed = Math.hypot(ball.velocityX, ball.velocityY);
   const error =
     player.aimError *
     (botError.base + Math.abs(distanceToBall(player) - sweetSpot) * botError.offCenter) *
-    (botError.speedBase + incomingSpeed / botError.speedDivisor) *
-    (rallyState.bounces === 0 ? botError.volley : 1) *
-    (1 + rallyState.hits * botError.perRallyHit);
+    situationErrorScale();
   const plan = rallyPlan(ball, player, trajectory, bestX, depth);
   strike(player, isLob, plan, error, botPower(plan, depth, player.aimError));
 }
