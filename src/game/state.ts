@@ -1,7 +1,6 @@
 import { defaultDifficultyIndex } from '../config/bots.js';
 import { centerX, netY } from '../config/court.js';
 import { timing } from '../config/rules.js';
-import type { Point } from '../utils/geometry.js';
 import { distanceFrom } from './geometry.js';
 import {
   type Ability,
@@ -109,7 +108,6 @@ export const displayState = {
   marks: [] as BounceMark[],
   /** What the ball struck since the last update; emptied at the start of each update. */
   impacts: [] as Impact[],
-  landing: null as Point | null,
   /** How many more seconds the stands cheer after a point. */
   cheerRemaining: 0,
   /** The game stands still for a moment as a power shot is hit, s. */

@@ -110,8 +110,7 @@ export const stomp = { windUp: 0.3, stunTime: 0.5, shakeTime: 2, whiffChance: 0.
 
 /**
  * The curve shot (armed for the next hit): it flies as planned, and its first bounce kicks it out
- * toward the side at `kickSpeed` m/s. The bots and the landing hint don't see it coming: they
- * predict the ball as if it bounced straight.
+ * toward the side at `kickSpeed` m/s. The bots don't see it coming: they predict the ball as if it bounced straight.
  */
 export const curveShot = { kickSpeed: 4 };
 

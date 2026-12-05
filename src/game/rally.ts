@@ -71,7 +71,6 @@ function beginPointPause(
   displayState.pointReason = reason;
   displayState.pointHeadline = headline;
   matchState.pointPauseRemaining = duration;
-  displayState.landing = null;
 }
 
 export function endPoint(winner: Team, reason: string): void {

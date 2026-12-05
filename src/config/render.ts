@@ -138,7 +138,6 @@ export const colors = {
   shadow: `rgba(${shadowRgb},0.35)`,
   /** The shadow color without the transparency, for shadows drawn at their caster's alpha. */
   shadowSolid: `rgb(${shadowRgb})`,
-  landingMark: 'rgba(255,240,120,0.7)',
   serveAim: 'rgba(255,255,255,0.75)',
   chargeHint: '#5fd35f',
   racketFrame: '#2b2633',

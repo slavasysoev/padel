@@ -94,7 +94,6 @@ export function setupServe(): void {
   rallyState.bounces = 0;
   rallyState.isServe = true;
   rallyState.isNetTouched = false;
-  displayState.landing = null;
   ball.isOut = false;
 }
 

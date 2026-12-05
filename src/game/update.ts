@@ -11,13 +11,13 @@ import { updateGlass } from './glass.js';
 import { crowdMood } from './crowdMood.js';
 import { startDemo } from './match.js';
 import { canContinue, openMenu, pauseToMenu, updateMenu } from './menu.js';
-import { predictLanding, stepBall } from './physics.js';
+import { stepBall } from './physics.js';
 import { updatePlayer } from './players.js';
 import { checkBodyHits, endPoint, onBallEvent } from './rally.js';
 import { clearRecording, recordFrame, shouldReplay, startReplay, updateReplay } from './replay.js';
 import { resolvePending } from './scoring.js';
 import { updateServe } from './serve.js';
-import { ballSeenBy, updateDecoy } from './shotAbilities.js';
+import { updateDecoy } from './shotAbilities.js';
 import { checkHits } from './shots.js';
 import {
   ball,
@@ -116,17 +116,6 @@ function updatePlay(deltaTime: number): void {
     }
   }
 
-  // Hint for the player: where the opponent's ball will land; none while a decoy flies.
-  displayState.landing = null;
-  if (
-    matchState.phase === Phase.Rally &&
-    !matchState.isDemo &&
-    rallyState.lastHitTeam === 1 &&
-    rallyState.bounces === 0 &&
-    !rallyState.decoy
-  ) {
-    displayState.landing = predictLanding(ballSeenBy(0));
-  }
   // The replay shows the rally and a moment after the point, not the whole pause.
   if (
     matchState.phase === Phase.Rally ||

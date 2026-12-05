@@ -89,7 +89,6 @@ import { light } from './lighting.js';
 import type { Theme } from './themes/theme.js';
 
 const markerBobFps = 4;
-const landingBlinkFps = 8;
 const scaleStep = 10;
 /** Gaps above the head: the human marker, the player number, the charge bar, the shout bubble. */
 const markerGap = 7;
@@ -128,7 +127,6 @@ const abilityIcons: Record<Ability, readonly string[]> = {
 const abilityIconSize = 5;
 const ballShadowRadius = 2;
 const bounceMarkHalfWidth = 2;
-const landingMarkX = 3;
 /** Serve aim line dashes, pixels. */
 const aimDash = { drawn: 3, skipped: 2 };
 
@@ -984,7 +982,7 @@ function drawServeAim(): void {
   );
 }
 
-/** Shadows, bounce marks and the landing marker — everything lying on the floor. */
+/** Shadows, bounce marks and the serve aim — everything lying on the floor. */
 export function drawGroundLayer(figures: readonly Figure[]): void {
   for (const mark of displayState.marks) {
     const [x, y] = projectToScreen(mark.x, mark.y, 0);
@@ -1009,16 +1007,4 @@ export function drawGroundLayer(figures: readonly Figure[]): void {
   }
 
   drawServeAim();
-
-  if (displayState.landing && blinkFrame(matchState.time, landingBlinkFps) === 0) {
-    const [x, y] = projectToScreen(displayState.landing[0], displayState.landing[1], 0);
-    for (const [offsetX, offsetY] of [
-      [-landingMarkX, -1],
-      [landingMarkX, -1],
-      [-landingMarkX, 1],
-      [landingMarkX, 1],
-    ]) {
-      drawRectangle(x + offsetX, y + offsetY, 1, 1, colors.landingMark);
-    }
-  }
 }

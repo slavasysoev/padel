@@ -79,7 +79,7 @@ export const sim = {
   substeps: 4,
 };
 
-/** Trajectory look-ahead used by the bots and by the landing hint. */
+/** Trajectory look-ahead used by the bots. */
 export const prediction = {
   stepTime: 1 / framesPerSecond,
   interceptSteps: 220,

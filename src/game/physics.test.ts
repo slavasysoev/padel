@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { courtLength, netHeight, netY } from '../config/court.js';
 import { backWallRestitution, floor, netHit } from '../config/physics.js';
-import { launchVelocity, predictBounce, predictLanding, stepBall } from './physics.js';
+import { launchVelocity, predictBounce, stepBall } from './physics.js';
 import { CourtWall, PhysicsEventType, type Ball } from './types.js';
 
 function makeBall(overrides: Partial<Ball> = {}): Ball {
@@ -145,30 +145,17 @@ describe('launchVelocity', () => {
   });
 });
 
-describe('predictLanding / predictBounce', () => {
-  it('a dropped ball lands right below', () => {
-    const landing = predictLanding(makeBall());
-    expect(landing).not.toBeNull();
-    expect(landing?.[0]).toBeCloseTo(5);
-    expect(landing?.[1]).toBeCloseTo(15);
-  });
-
-  it('a ball flying over the back wall never lands', () => {
-    expect(predictLanding(makeBall({ velocityY: 30, velocityZ: 30 }))).toBeNull();
-  });
+describe('predictBounce', () => {
 
   it('does not modify the given ball', () => {
     const ball = makeBall({ velocityY: -10, velocityZ: 3 });
     const copy = { ...ball };
-    predictLanding(ball);
     predictBounce(ball, 0);
     expect(ball).toEqual(copy);
   });
 
-  it('a shot into the opponent glass: lands after the wall, but has no valid bounce', () => {
-    const shot = makeBall({ velocityY: -30, velocityZ: 4 });
-    expect(predictLanding(shot)).not.toBeNull();
-    expect(predictBounce(shot, 0)).toBeNull();
+  it('a shot into the opponent glass has no valid bounce', () => {
+    expect(predictBounce(makeBall({ velocityY: -30, velocityZ: 4 }), 0)).toBeNull();
   });
 
   it('a shot bouncing in the opponent half has a valid bounce there', () => {

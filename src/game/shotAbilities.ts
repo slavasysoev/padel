@@ -112,8 +112,7 @@ export function popDecoy(): void {
 
 /**
  * The ball as the team sees it coming: for a moment after a decoy shot the fake one, if it fools
- * them; and never kicking, for nobody sees a curve shot's kick coming. The bots and the landing hint predict
- * from it.
+ * them; and never kicking, for nobody sees a curve shot's kick coming. The bots predict from it.
  */
 export function ballSeenBy(team: Team): Ball {
   const fake = rallyState.decoy;

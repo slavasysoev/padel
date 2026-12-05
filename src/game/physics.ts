@@ -186,11 +186,6 @@ function spinOffWall(ball: Ball, impact: number): void {
   ball.spin *= spinEffect.keptOnBounce;
 }
 
-/** Where the ball will first touch the floor; null if it flies out first. */
-export function predictLanding(ball: Ball): Point | null {
-  return firstBounce(ball, () => false);
-}
-
 export type Velocity = { velocityX: number; velocityY: number; velocityZ: number };
 
 /**
