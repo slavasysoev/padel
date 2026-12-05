@@ -201,7 +201,7 @@ export type PendingResult =
 
 /**
  * What the ball struck: a racket (with a shot ability, an ability shot), the floor, a wall or the
- * net, or broke a pane; a decoy vanishing; where a stomp landed, a player froze, mana was drained
+ * net, or broke a pane; a player running into the net; a decoy vanishing; where a stomp landed, a player froze, mana was drained
  * from, a shield saved the ball, a player dashed from, the anthem was sung, or partners bumped.
  */
 export const ImpactKind = {
@@ -210,6 +210,7 @@ export const ImpactKind = {
   Floor: 'floor',
   Wall: 'wall',
   Net: 'net',
+  NetTouch: 'netTouch',
   PowerShot: 'powerShot',
   AbilityShot: 'abilityShot',
   Stomp: 'stomp',
@@ -226,8 +227,8 @@ export type ImpactKind = (typeof ImpactKind)[keyof typeof ImpactKind];
 
 /**
  * Something that happened this frame, and where; drained mana flies `toward` the drainer; the
- * ball struck a wall, or broke its glass, in `wall`; it struck a wall or the net `impactSpeed` m/s
- * straight into it.
+ * ball struck a wall, or broke its glass, in `wall`; it (or a player) struck a wall or the net
+ * `impactSpeed` m/s straight into it.
  */
 export type Impact = {
   kind: ImpactKind;

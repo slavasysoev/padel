@@ -398,11 +398,24 @@ export const effects = {
    */
   meshTremble: { amplitude: 2, fullSpeed: 12, frequency: 14, duration: 0.5, neighborShare: 0.4 },
   /**
-   * The net's top sags where the ball struck it, `pixelsPerSpeed` pixels per m/s of the ball, up
-   * to `maxPixels`, and swings back and forth `frequency` times a second, dying out over
-   * `duration` s; the sag spreads about `spread` m either side and is held at the posts.
+   * The net's top is a string of `points` points held at the posts. A strike by the ball (`ball`)
+   * or by a player running into the net (`body`) kicks it down `kickPerSpeed` pixels/s per m/s of
+   * the strike, most at the strike and nothing `width` m either side of it. The dent springs back
+   * `frequency` times a second and runs to the posts as a wave of `waveSpeed` m/s; the swing
+   * shrinks e-fold every 1 / `decay` s, and the top never moves more than `maxPixels`. The mesh
+   * is drawn toward the dent by the slope of the top, pixels/m, times `crumple` m, bunching up
+   * there.
    */
-  netSag: { pixelsPerSpeed: 0.3, maxPixels: 6, frequency: 5, duration: 0.8, spread: 2 },
+  net: {
+    points: 41,
+    waveSpeed: 10,
+    frequency: 2.5,
+    decay: 1.5,
+    maxPixels: 10,
+    crumple: 0.4,
+    ball: { kickPerSpeed: 26, width: 1 },
+    body: { kickPerSpeed: 60, width: 1.4 },
+  },
   /** Sparks where partners knock together. */
   bump: {
     count: 8,

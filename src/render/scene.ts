@@ -84,9 +84,9 @@ import {
   type Player,
 } from '../game/types.js';
 import { directionTo, type Point } from '../utils/geometry.js';
-import { blinkFrame, fullTurn } from '../utils/math.js';
+import { blinkFrame, clamp, fullTurn } from '../utils/math.js';
 import { light } from './lighting.js';
-import { isNetSagging, netSagAt } from './sway.js';
+import { isNetMoving, netCrumpleAt, netDropAt } from './sway.js';
 import type { Theme } from './themes/theme.js';
 
 const markerBobFps = 4;
@@ -152,7 +152,7 @@ function drawLayer(layer: HTMLCanvasElement): void {
   drawingContext.drawImage(layer, -cameraPan.marginX, -cameraPan.marginY);
 }
 
-/** The net is drawn between the halves when sorting by depth; its top sags where the ball struck. */
+/** The net is drawn between the halves when sorting by depth; it gives where it was struck. */
 export function drawNet(): void {
   netLayer ??= bakeWithPanMargin(() => {
     const quad = crossCourtWall(netY, netHeight);
@@ -172,18 +172,18 @@ export function drawNet(): void {
       drawRectangle(bottomX - 1, top, 2, bottomY - top, colors.netPost);
     }
   });
-  if (isNetSagging()) {
-    drawSaggingNet(netLayer);
+  if (isNetMoving()) {
+    drawGivingNet(netLayer);
   } else {
     drawLayer(netLayer);
   }
 }
 
 /**
- * The baked net with each pixel column between the posts squashed down to its sagging top; the
- * bottom and the posts stay put.
+ * The baked net with each pixel column between the posts squashed down to its swinging top and
+ * taken from the mesh drawn toward the dent; the bottom and the posts stay put.
  */
-function drawSaggingNet(layer: HTMLCanvasElement): void {
+function drawGivingNet(layer: HTMLCanvasElement): void {
   const { marginX, marginY } = cameraPan;
   const [bottomLeft, bottomRight, , topLeft] = crossCourtWall(netY, netHeight);
   const left = Math.round(bottomLeft[0]);
@@ -217,17 +217,19 @@ function drawSaggingNet(layer: HTMLCanvasElement): void {
   );
   const metersPerPixel = courtWidth / (bottomRight[0] - bottomLeft[0]);
   for (let column = left; column < right; column++) {
-    const sag = Math.round(netSagAt((column + 1 / 2 - bottomLeft[0]) * metersPerPixel));
+    const x = (column + 1 / 2 - bottomLeft[0]) * metersPerPixel;
+    const drop = Math.round(netDropAt(x));
+    const source = clamp(column - Math.round(netCrumpleAt(x)), left, right - 1);
     drawingContext.drawImage(
       layer,
-      column + marginX,
+      source + marginX,
       top + marginY,
       1,
       height,
       column,
-      top + sag,
+      top + drop,
       1,
-      height - sag,
+      height - drop,
     );
   }
 }

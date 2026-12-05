@@ -25,7 +25,7 @@ import { SoundName } from '../config/sounds.js';
 import { tapped } from '../input/keyboard.js';
 import { randomPick } from '../utils/random.js';
 import { distanceFrom, forwardOf, opponentOf, teams } from './geometry.js';
-import { partnerOf } from './players.js';
+import { partnerOf, shortOfNet } from './players.js';
 import { botPower, launchBall } from './power.js';
 import { registerHit, shout } from './rally.js';
 import { ball, displayState, matchState, rallyState, teamPlayers } from './state.js';
@@ -354,7 +354,8 @@ function drainMana(player: Player): void {
 function startDash(player: Player): void {
   const target = player.chaseTarget ?? ball;
   const deltaX = target.x - player.x;
-  const deltaY = target.y - player.y;
+  // Not into the net: the dash is aimed for the player, it mustn't lose them the point.
+  const deltaY = shortOfNet(player.team, target.y) - player.y;
   const distance = Math.hypot(deltaX, deltaY);
   const length = Math.min(dash.distance, distance - sweetSpot);
   if (length <= 0) {

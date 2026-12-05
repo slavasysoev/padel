@@ -169,8 +169,8 @@ function isBallInFlight(): boolean {
 }
 
 function spawnImpact(impact: Impact): void {
-  // The net only sags (see sway.ts).
-  if (impact.kind === ImpactKind.Net) {
+  // The net only gives (see sway.ts).
+  if (impact.kind === ImpactKind.Net || impact.kind === ImpactKind.NetTouch) {
     return;
   }
   if (impact.kind === ImpactKind.GlassBreak) {

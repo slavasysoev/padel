@@ -1,6 +1,7 @@
 // What happens during a rally: hits, ball events, faults and the end of a point.
 import { crowdReactToNet, crowdReactToPoint } from '../audio/crowd.js';
 import { playSound } from '../audio/effects.js';
+import { netHeight, netY } from '../config/court.js';
 import { crowd } from '../config/crowd.js';
 import { bodyHit, shoutTime } from '../config/players.js';
 import { servesPerPoint, timing } from '../config/rules.js';
@@ -189,6 +190,23 @@ export function onBallEvent(event: PhysicsEvent): void {
   } else if (judgement.kind === 'let') {
     beginPointPause({ kind: 'let' }, '', 'LET', timing.secondServePause);
   }
+}
+
+/** A player ran into the net: it shakes, and in a rally their team loses the point. */
+export function touchNet(player: Player, speed: number): void {
+  displayState.impacts.push({
+    kind: ImpactKind.NetTouch,
+    x: player.x,
+    y: netY,
+    z: netHeight,
+    impactSpeed: speed,
+  });
+  playSound(SoundName.Net);
+  if (matchState.phase !== Phase.Rally) {
+    return;
+  }
+  endPoint(opponentOf(player.team), 'NET TOUCH');
+  crowdReactToNet(crowd.faultOoh);
 }
 
 /** The ball touched a player's body: their team loses the point. */

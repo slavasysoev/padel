@@ -4,6 +4,7 @@ import {
   celebration,
   human,
   netMargin,
+  netTouch,
   positions,
   sprint,
   strideRate,
@@ -25,6 +26,7 @@ import {
   yFromNet,
 } from './geometry.js';
 import { arrivalSpeed, standStill, steer, type Move, type TopSpeed } from './movement.js';
+import { touchNet } from './rally.js';
 import {
   aimSwing,
   chargingRallyPlan,
@@ -136,7 +138,10 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   const speed = speedOf(player);
   player.isBraking = speed < previousSpeed;
   player.sprintElapsed = speed >= sprint.minSpeed ? player.sprintElapsed + deltaTime : 0;
-  clampToHalf(player);
+  const speedIntoNet = clampToHalf(player);
+  if (speedIntoNet >= netTouch.minSpeed) {
+    touchNet(player, speedIntoNet);
+  }
 }
 
 /** The velocity the player runs toward: after a point, by the keys or by the bot's plan. */
@@ -295,8 +300,9 @@ function moveTo(
   deltaTime: number,
   maxSpeed = runSpeedOf(player),
 ): Move {
+  // Stops short of the net, not to run into it.
   const deltaX = targetX - player.x;
-  const deltaY = targetY - player.y;
+  const deltaY = shortOfNet(player.team, targetY) - player.y;
   const distance = Math.hypot(deltaX, deltaY);
   const gap = distance - botBehavior.arriveTolerance;
   if (gap <= 0) {
@@ -312,11 +318,28 @@ function moveTo(
   return { velocityX: (deltaX / distance) * speed, velocityY: (deltaY / distance) * speed };
 }
 
-export function clampToHalf(player: Player): void {
+/**
+ * Keeps the player on their half; the net stops them dead. Returns how fast they ran into the
+ * net, m/s: 0 if they didn't reach it.
+ */
+export function clampToHalf(player: Player): number {
   player.x = clamp(player.x, wallMargin, courtWidth - wallMargin);
+  const isPastNet = shortOfNet(player.team, player.y) !== player.y;
   if (player.team === 0) {
     player.y = clamp(player.y, netY + netMargin, courtLength - wallMargin);
   } else {
     player.y = clamp(player.y, wallMargin, netY - netMargin);
   }
+  const speedIntoNet = player.velocityY * forwardOf(player.team);
+  if (!isPastNet || speedIntoNet <= 0) {
+    return 0;
+  }
+  player.velocityY = 0;
+  return speedIntoNet;
+}
+
+/** `y` moved back to the team's side of where the net stops a player. */
+export function shortOfNet(team: Team, y: number): number {
+  const limit = yFromNet(team, netMargin);
+  return team === 0 ? Math.max(y, limit) : Math.min(y, limit);
 }
