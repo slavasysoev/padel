@@ -17,23 +17,30 @@ export type Ball = {
   velocityX: number;
   velocityY: number;
   velocityZ: number;
-  /** 1 — strong topspin, −1 — strong backspin, relative to the direction of flight. */
+  /** 1 — strong topspin (a rulo has more), −1 — strong backspin, relative to the direction of flight. */
   spin: number;
   /**
-   * Until its first bounce: how many times heavier than normal it flies (a heavy shot), and the
-   * speed along x it gains on that bounce, m/s (a curve shot's kick).
+   * Until its first bounce: how many times heavier than normal it flies (a heavy shot; a por 4
+   * flies lighter and kicks up higher off the floor), and the speed along x it gains on that
+   * bounce, m/s (a curve shot's kick).
    */
   weight: number;
   kick: number;
-  /** The ball flew over the wall and is no longer in play. */
+  /** Out of play: gone over the back wall, through broken glass, into the stands or a wall from outside. */
   isOut: boolean;
 };
 
+/**
+ * What the ball did: bounced off the floor, struck a wall or the net; left the court beside it,
+ * over a side wall or through its opening, still in play; went out of play, or into the stands.
+ */
 export const PhysicsEventType = {
   Floor: 'floor',
   Wall: 'wall',
   Net: 'net',
+  Exit: 'exit',
   Out: 'out',
+  Stands: 'stands',
 } as const;
 export type PhysicsEventType = (typeof PhysicsEventType)[keyof typeof PhysicsEventType];
 
@@ -70,15 +77,17 @@ export const BotState = {
 export type BotState = (typeof BotState)[keyof typeof BotState];
 
 /**
- * How the swing looks: an underhand serve, an overhead bandeja or a jumping smash, a short volley
- * before the bounce, or any other hit.
+ * How the swing looks: an underhand serve, an overhead bandeja or víbora, a jumping smash or
+ * rulo, a short volley before the bounce, or any other hit.
  */
 export const SwingStyle = {
   Ground: 'ground',
   Volley: 'volley',
   Serve: 'serve',
   Bandeja: 'bandeja',
+  Vibora: 'vibora',
   Smash: 'smash',
+  Rulo: 'rulo',
 } as const;
 export type SwingStyle = (typeof SwingStyle)[keyof typeof SwingStyle];
 
@@ -215,8 +224,9 @@ export type PendingResult =
 
 /**
  * What the ball struck: a racket (with a shot ability, an ability shot), the floor, a wall or the
- * net, or broke a pane; a player running into the net; a decoy vanishing; where a stomp landed, a player froze, mana was drained
- * from, a shield saved the ball, a player dashed from, the anthem was sung, or partners bumped.
+ * net, or broke a pane, or flew into the stands; a player running into the net; a decoy vanishing;
+ * where a stomp landed, a player froze, mana was drained from, a shield saved the ball, a player
+ * dashed from, the anthem was sung, or partners bumped.
  */
 export const ImpactKind = {
   Hit: 'hit',
@@ -229,6 +239,7 @@ export const ImpactKind = {
   AbilityShot: 'abilityShot',
   Stomp: 'stomp',
   GlassBreak: 'glassBreak',
+  Stands: 'stands',
   DecoyPop: 'decoyPop',
   Freeze: 'freeze',
   ManaDrain: 'manaDrain',

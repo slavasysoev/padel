@@ -110,7 +110,7 @@ export function popDecoy(): void {
 
 /**
  * The ball as the team sees it coming: for a moment after a decoy shot the fake one, if it fools
- * them; and never kicking, for nobody sees a curve shot's kick coming. The bots predict from it.
+ * them; and with no curve shot's kick, for nobody sees it coming. The bots predict from it.
  */
 export function ballSeenBy(team: Team): Ball {
   const fake = rallyState.decoy;
@@ -119,5 +119,6 @@ export function ballSeenBy(team: Team): Ball {
     rallyState.isDecoyFooling &&
     team !== rallyState.lastHitTeam &&
     timeSinceLastHit() < decoy.foolTime;
-  return { ...(isFooled ? fake : ball), kick: 0 };
+  const seen = isFooled ? fake : ball;
+  return rallyState.lastShotAbility === Ability.CurveShot ? { ...seen, kick: 0 } : { ...seen };
 }

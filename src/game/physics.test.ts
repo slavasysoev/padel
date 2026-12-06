@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { courtLength, netHeight, netY } from '../config/court.js';
+import { courtLength, courtWidth, netHeight, netY } from '../config/court.js';
 import { backWallRestitution, floor, netHit } from '../config/physics.js';
+import { stands } from '../config/venue.js';
 import { launchVelocity, predictBounce, stepBall } from './physics.js';
 import { CourtWall, PhysicsEventType, type Ball } from './types.js';
 
@@ -105,6 +106,45 @@ describe('stepBall: walls', () => {
   it('an out ball does not report further bounces', () => {
     const ball = makeBall({ z: 0.01, velocityZ: -5, isOut: true });
     expect(stepBall(ball, deltaTime)).toEqual([]);
+  });
+});
+
+describe('stepBall: beside the court', () => {
+  it('a ball over a side wall leaves the court still in play', () => {
+    const ball = makeBall({ x: 0.04, y: 14, z: 3.5, velocityX: -5 });
+    expect(stepBall(ball, deltaTime)).toEqual([{ type: PhysicsEventType.Exit, courtHalf: 0 }]);
+    expect(ball.isOut).toBe(false);
+  });
+
+  it('a low ball leaves the court through the opening at the net', () => {
+    const ball = makeBall({ x: courtWidth - 0.04, y: netY + 0.5, velocityX: 5 });
+    expect(stepBall(ball, deltaTime)).toEqual([{ type: PhysicsEventType.Exit, courtHalf: 0 }]);
+  });
+
+  it('flies back into the court over the wall', () => {
+    const ball = makeBall({ x: -0.04, y: 14, z: 3.5, velocityX: 5 });
+    expect(stepBall(ball, deltaTime)).toEqual([]);
+    expect(ball.x).toBeGreaterThan(0);
+  });
+
+  it('striking the wall from outside, the ball bounces off it out of play', () => {
+    const ball = makeBall({ x: -0.04, y: 14, velocityX: 5 });
+    expect(stepBall(ball, deltaTime)).toEqual([{ type: PhysicsEventType.Out, courtHalf: 0 }]);
+    expect(ball.isOut).toBe(true);
+    expect(ball.velocityX).toBeLessThan(0);
+  });
+
+  it('flying into the stands, the ball drops in front of them out of play', () => {
+    const ball = makeBall({ x: -stands.firstOffset + 0.02, y: 14, velocityX: -5 });
+    expect(stepBall(ball, deltaTime)).toEqual([{ type: PhysicsEventType.Stands, courtHalf: 0 }]);
+    expect(ball.isOut).toBe(true);
+    expect(ball.x).toBe(-stands.firstOffset);
+    expect(ball.velocityX).toBeGreaterThan(0);
+  });
+
+  it('past the end of the court the ball is out of play', () => {
+    const ball = makeBall({ x: -1, y: courtLength - 0.02, velocityY: 5 });
+    expect(stepBall(ball, deltaTime)).toEqual([{ type: PhysicsEventType.Out, courtHalf: 0 }]);
   });
 });
 

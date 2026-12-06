@@ -11,7 +11,7 @@ import { projectToScreen, sideWall } from '../gfx/projection.js';
 import { displayState } from '../game/state.js';
 import { CourtWall, ImpactKind, type Impact } from '../game/types.js';
 import { clamp, fullTurn } from '../utils/math.js';
-import { frameThickness } from './background.js';
+import { frameThickness, sidePostsBetween, sideWallStretches } from './background.js';
 import { trembleOffset } from './glass.js';
 
 const netPoints = effects.net.points;
@@ -49,15 +49,25 @@ let meshLayer: HTMLCanvasElement | null = null;
 
 function makeMeshPanels(): MeshPanel[] {
   const panels: MeshPanel[] = [];
-  const count = Math.round((courtLength - 2 * sideGlassLength) / sidePostStep);
   for (const x of [0, courtWidth]) {
-    for (let index = 0; index < count; index++) {
-      const from = sideGlassLength + index * sidePostStep;
-      const to = from + sidePostStep;
-      panels.push({ x, from, to, screen: panelScreen(x, from, to), strength: 0, remaining: 0 });
+    for (const stretch of meshStretches()) {
+      const posts = sidePostsBetween(stretch.from, stretch.to);
+      for (let index = 0; index < posts.length - 1; index++) {
+        const from = posts[index];
+        const to = posts[index + 1];
+        panels.push({ x, from, to, screen: panelScreen(x, from, to), strength: 0, remaining: 0 });
+      }
     }
   }
   return panels;
+}
+
+/** The side walls' stretches between the glass at their ends. */
+function meshStretches(): { from: number; to: number }[] {
+  return sideWallStretches.map(({ from, to }) => ({
+    from: Math.max(from, sideGlassLength),
+    to: Math.min(to, courtLength - sideGlassLength),
+  }));
 }
 
 /** The panel's pixel columns: on a side wall each column is at one depth, so panels do not share one. */
@@ -220,12 +230,14 @@ export function drawMesh(): void {
 /** The mesh's wire, but not under the rail on top of it (baked with the walls' frames). */
 function bakeMesh(): void {
   for (const x of [0, courtWidth]) {
-    fillPolygon(
-      sideWall(x, sideGlassLength, courtLength - sideGlassLength, sideWallHeight),
-      colors.wallFrame,
-      (pixelX, pixelY) =>
-        (pixelX + pixelY) % meshPeriod === 0 && (pixelX - pixelY) % meshPeriod === 0,
-    );
+    for (const { from, to } of meshStretches()) {
+      fillPolygon(
+        sideWall(x, from, to, sideWallHeight),
+        colors.wallFrame,
+        (pixelX, pixelY) =>
+          (pixelX + pixelY) % meshPeriod === 0 && (pixelX - pixelY) % meshPeriod === 0,
+      );
+    }
     drawingContext.globalCompositeOperation = 'destination-out';
     drawLine(
       projectToScreen(x, 0, sideWallHeight),

@@ -1,4 +1,4 @@
-import { courtLength, netY } from '../config/court.js';
+import { courtLength, courtWidth, netY, sideOpening } from '../config/court.js';
 import type { Player, Team } from './types.js';
 
 export const teams: readonly Team[] = [0, 1];
@@ -24,6 +24,16 @@ export function distanceFrom(player: Player, x: number, y: number): number {
 
 export function distanceToNet(y: number): number {
   return Math.abs(y - netY);
+}
+
+/** Beside the court, past a side wall. */
+export function isBesideCourt(x: number): boolean {
+  return x < 0 || x > courtWidth;
+}
+
+/** Within the opening of the side walls at the net. */
+export function isInSideOpening(y: number): boolean {
+  return distanceToNet(y) < sideOpening.halfWidth;
 }
 
 /** y at distance from the net on the team's half. */

@@ -69,6 +69,7 @@ import { servePlan } from '../game/serve.js';
 import {
   canHit,
   isAimingShot,
+  isJumpingStyle,
   isOverheadHeight,
   isOverheadStyle,
   rallyAimX,
@@ -421,7 +422,7 @@ function strokeStanceOf(player: Player, progress: number): Stance {
   }
   if (isOverheadStyle(style)) {
     const isInAir = progress >= smashAirborne.from && progress < smashAirborne.to;
-    return style === SwingStyle.Smash && !isInAir ? Stance.Crouch : Stance.Stand;
+    return isJumpingStyle(style) && !isInAir ? Stance.Crouch : Stance.Stand;
   }
   if (style === SwingStyle.Volley) {
     return Stance.Crouch;
@@ -662,7 +663,7 @@ function hopOf(player: Player, afterPoint: Celebration | null, gait: Gait): Hop 
     return { progress: 1 - player.stompRemaining / stomp.windUp, shape: hops.stomp };
   }
   if (player.swingRemaining > 0) {
-    if (player.swingStyle !== SwingStyle.Smash) {
+    if (!isJumpingStyle(player.swingStyle)) {
       return null;
     }
     return { progress: swingProgressOf(player), shape: hops.smash };
@@ -988,7 +989,7 @@ function drawStunStars(footX: number, top: number): void {
 }
 
 /** A speech bubble, outlined, with a 1 pixel wide tail down to (tailX, bottom). */
-function drawShoutBubble(text: string, tailX: number, bottom: number): void {
+export function drawShoutBubble(text: string, tailX: number, bottom: number): void {
   const { gap, padding } = shoutBubble;
   const width = textWidth(text) + 2 * padding;
   const height = glyphHeight + 2 * padding;

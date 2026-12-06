@@ -10,7 +10,7 @@ import { crowdView } from '../config/venue.js';
 import { randomPick } from '../utils/random.js';
 import { saveByShield } from './abilities.js';
 import { opponentOf } from './geometry.js';
-import { alongWall, paneAt, strikeGlass } from './glass.js';
+import { alongWall, isBackWall, paneAt, strikeGlass } from './glass.js';
 import { judgeBallEvent } from './judge.js';
 import { popDecoy } from './shotAbilities.js';
 import {
@@ -43,6 +43,7 @@ export function registerHit(team: Team, isServe: boolean): void {
   rallyState.bounces = 0;
   rallyState.isServe = isServe;
   rallyState.isNetTouched = false;
+  rallyState.isOffBackGlass = false;
   rallyState.lastHitTime = matchState.time;
   rallyState.hits = isServe ? 0 : rallyState.hits + 1;
   rallyState.isBallCalled = false;
@@ -144,6 +145,10 @@ export function onBallEvent(event: PhysicsEvent): void {
       sound = paneAt(wall, alongWall(wall, ball)) ? SoundName.Wall : SoundName.Mesh;
     }
     playSound(sound);
+  } else if (event.type === PhysicsEventType.Stands) {
+    displayState.impacts.push({ kind: ImpactKind.Stands, x: ball.x, y: ball.y, z: ball.z });
+    playSound(SoundName.Ouch);
+    crowdReactToNet();
   } else if (event.type === PhysicsEventType.Net) {
     displayState.impacts.push({
       kind: ImpactKind.Net,
@@ -177,6 +182,9 @@ export function onBallEvent(event: PhysicsEvent): void {
   }
   if (event.type === PhysicsEventType.Floor) {
     rallyState.bounces++;
+  }
+  if (rallyState.bounces >= 1 && event.wallHit && isBackWall(event.wallHit.wall)) {
+    rallyState.isOffBackGlass = true;
   }
   const judgement = judgeBallEvent(event, ball, rallyState);
   if (judgement.kind === 'fault') {

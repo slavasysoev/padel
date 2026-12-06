@@ -1,0 +1,81 @@
+// A spectator struck by the ball flown into the stands: drawn live over the baked crowd,
+// crouched and yelling until the pain wears off.
+import { centerX } from '../config/court.js';
+import { playerScale } from '../config/render.js';
+import { struckSpectator } from '../config/venue.js';
+import { drawingContext } from '../gfx/canvas.js';
+import { characterHeight, spriteGrid } from '../gfx/characterSprites.js';
+import { limitedDepthScale, projectToScreen } from '../gfx/projection.js';
+import { displayState } from '../game/state.js';
+import { ImpactKind, type Impact } from '../game/types.js';
+import { trembleOffset } from './glass.js';
+import { drawShoutBubble } from './scene.js';
+import { struckSpectatorImage, type Spectator } from './spectators.js';
+import { placedCrowd } from './stands.js';
+
+/** What a spectator struck by the ball yells. */
+const struckShout = 'AY!';
+/** The spectator struck by the ball, as they look in pain, and the time left of it, s. */
+let struck: { spectator: Spectator; image: HTMLCanvasElement; remaining: number } | null = null;
+
+/** The ball flown into the stands strikes a spectator there; their pain wears off by `step` s. */
+export function updateStruckSpectator(step: number): void {
+  for (const impact of displayState.impacts) {
+    if (impact.kind === ImpactKind.Stands) {
+      const spectator = nearestSpectator(impact);
+      struck = {
+        spectator,
+        image: struckSpectatorImage(spectator),
+        remaining: struckSpectator.time,
+      };
+    }
+  }
+  if (struck) {
+    struck.remaining -= step;
+    if (struck.remaining <= 0) {
+      struck = null;
+    }
+  }
+}
+
+/** The spectator on the impact's side whose chest is nearest to it. */
+function nearestSpectator(impact: Impact): Spectator {
+  const facing = impact.x < centerX ? 1 : -1;
+  const distance = (spectator: Spectator): number =>
+    Math.hypot(spectator.y - impact.y, spectator.z + struckSpectator.chestHeight - impact.z);
+  return placedCrowd()
+    .flat(2)
+    .filter((spectator) => spectator.facing === facing)
+    .reduce((nearest, spectator) =>
+      distance(spectator) < distance(nearest) ? spectator : nearest,
+    );
+}
+
+/**
+ * The struck spectator, shaking, over the baked stands: crouched in front of their seat, so that
+ * they hide most of themselves as baked.
+ */
+export function drawStruckSpectator(): void {
+  if (!struck) {
+    return;
+  }
+  const { spectator, image } = struck;
+  const [shiftX, shiftY] = trembleOffset(struckSpectator.shake, struckSpectator.shakeFrequency);
+  const [x, y] = projectToScreen(spectator.standX, spectator.y, spectator.z);
+  drawingContext.drawImage(
+    image,
+    Math.round(x) - spriteGrid.originX + shiftX,
+    Math.round(y) - spriteGrid.originY + shiftY,
+  );
+}
+
+/** The struck spectator's yell, over everything. */
+export function drawStruckShout(): void {
+  if (!struck) {
+    return;
+  }
+  const { spectator } = struck;
+  const [x, y] = projectToScreen(spectator.standX, spectator.y, spectator.z);
+  const height = characterHeight * limitedDepthScale(spectator.y, playerScale) * spectator.height;
+  drawShoutBubble(struckShout, Math.round(x), Math.round(y - height));
+}

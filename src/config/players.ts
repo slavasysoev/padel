@@ -81,6 +81,8 @@ export const celebration = { cheerTime: 0.7, walkSpeed: 2.5, highFiveDistance: 0
 /** How close a player can get to the wall and the net. */
 export const wallMargin = 0.3;
 export const netMargin = 0.4;
+/** How far past a side wall a player can run, through its opening, m: short of the stands. */
+export const besideCourtReach = 1.4;
 /**
  * A player reaching the net still running into it at `minSpeed` m/s or faster touches it and
  * loses the point; slower, the net only stops them.

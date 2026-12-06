@@ -20,11 +20,13 @@ import {
   prediction,
   sideWallRestitution,
   spinEffect,
+  standsRebound,
 } from '../config/physics.js';
 import type { Point } from '../utils/geometry.js';
 import { degreesToRadians } from '../utils/math.js';
+import { stands } from '../config/venue.js';
 import { hashRandom } from '../utils/random.js';
-import { courtHalfOf } from './geometry.js';
+import { courtHalfOf, isBesideCourt, isInSideOpening } from './geometry.js';
 import { CourtWall, PhysicsEventType, type Ball, type PhysicsEvent, type Team } from './types.js';
 
 const events: PhysicsEvent[] = [];
@@ -35,6 +37,7 @@ const events: PhysicsEvent[] = [];
  */
 export function stepBall(ball: Ball, deltaTime: number): readonly PhysicsEvent[] {
   events.length = 0;
+  const previousX = ball.x;
   const previousY = ball.y;
   // Magnus effect: topspin pulls the ball down, backspin holds it up.
   const magnus = spinEffect.magnus * ball.spin * Math.hypot(ball.velocityX, ball.velocityY);
@@ -50,12 +53,15 @@ export function stepBall(ball: Ball, deltaTime: number): readonly PhysicsEvent[]
 
   collideWithNet(ball, previousY);
   collideWithFloor(ball);
-  if (!ball.isOut) {
-    collideWithSideWalls(ball);
+  if (ball.isOut) {
+    return events;
   }
-  if (!ball.isOut) {
-    collideWithBackWalls(ball);
+  if (isBesideCourt(previousX)) {
+    collideBesideCourt(ball, previousX);
+    return events;
   }
+  collideWithSideWalls(ball);
+  collideWithBackWalls(ball);
   return events;
 }
 
@@ -104,7 +110,7 @@ function collideWithFloor(ball: Ball): void {
     return;
   }
   const impact = -ball.velocityZ;
-  // A heavy ball dies on its first bounce; a curve shot kicks sideways off it.
+  // A heavy ball dies on its first bounce, a light one kicks up; a curve shot kicks sideways off it.
   const weight = ball.weight;
   ball.weight = 1;
   ball.velocityX += ball.kick;
@@ -127,13 +133,20 @@ function collideWithFloor(ball: Ball): void {
   }
 }
 
+/** No wall stops the ball over the side walls or in their opening. */
+function isPastSideWalls(ball: Ball): boolean {
+  return ball.z > sideWallHeight || isInSideOpening(ball.y);
+}
+
+/** Over a side wall or through its opening the ball leaves the court, still in play. */
 function collideWithSideWalls(ball: Ball): void {
   if (ball.x >= ballRadius && ball.x <= courtWidth - ballRadius) {
     return;
   }
-  if (ball.z > sideWallHeight) {
-    ball.isOut = true;
-    events.push({ type: PhysicsEventType.Out, courtHalf: courtHalfOf(ball.y) });
+  if (isPastSideWalls(ball)) {
+    if (isBesideCourt(ball.x)) {
+      events.push({ type: PhysicsEventType.Exit, courtHalf: courtHalfOf(ball.y) });
+    }
     return;
   }
   ball.x = ball.x < ballRadius ? ballRadius : courtWidth - ballRadius;
@@ -169,6 +182,36 @@ function collideWithBackWalls(ball: Ball): void {
     courtHalf: courtHalfOf(ball.y),
     wallHit: { wall: ball.y < netY ? CourtWall.Far : CourtWall.Near, impactSpeed },
   });
+}
+
+/**
+ * The ball beside the court, past the wall at `previousX`'s side, is out of play once it flies
+ * into the stands or past the ends of the court, or strikes the outside of the wall: it bounces
+ * off it. Over the wall or through the opening it flies back into the court.
+ */
+function collideBesideCourt(ball: Ball, previousX: number): void {
+  const wallX = previousX < 0 ? 0 : courtWidth;
+  const outward = previousX < 0 ? -1 : 1;
+  const fromWall = (ball.x - wallX) * outward;
+  if (fromWall >= stands.firstOffset) {
+    ball.x = wallX + outward * stands.firstOffset;
+    ball.velocityX = -ball.velocityX * standsRebound;
+    ball.velocityY *= standsRebound;
+    ball.isOut = true;
+    events.push({ type: PhysicsEventType.Stands, courtHalf: courtHalfOf(ball.y) });
+    return;
+  }
+  const isPastEnds = ball.y < 0 || ball.y > courtLength;
+  const isIntoWall =
+    fromWall < ballRadius && ball.velocityX * outward < 0 && !isPastSideWalls(ball);
+  if (isIntoWall) {
+    ball.x = wallX + outward * ballRadius;
+    ball.velocityX = -ball.velocityX * sideWallRestitution;
+  }
+  if (isPastEnds || isIntoWall) {
+    ball.isOut = true;
+    events.push({ type: PhysicsEventType.Out, courtHalf: courtHalfOf(ball.y) });
+  }
 }
 
 /** The mesh gives: a weak rebound that wanders, and the spin is gone. */
@@ -212,7 +255,7 @@ export function launchVelocity(
 }
 
 /**
- * Where the ball hit by `hitter` first bounces; null if it flies out or hits a wall before that.
+ * Where the ball hit by `hitter` first bounces; null if it leaves the court or hits a wall before that.
  * The hitter's own walls are allowed: the ball flies on off them.
  */
 export function predictBounce(ball: Ball, hitter: Team): Point | null {
@@ -230,7 +273,11 @@ function firstBounce(ball: Ball, isStopped: (event: PhysicsEvent) => boolean): P
       if (event.type === PhysicsEventType.Floor) {
         return [probe.x, probe.y];
       }
-      if (event.type === PhysicsEventType.Out || isStopped(event)) {
+      if (
+        event.type === PhysicsEventType.Out ||
+        event.type === PhysicsEventType.Exit ||
+        isStopped(event)
+      ) {
         return null;
       }
     }

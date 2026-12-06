@@ -51,9 +51,14 @@ export const botBehavior = {
   lobMaxZ: 1.6,
   lobChanceVsNet: 0.35,
   lobChance: 0.08,
-  /** Chance to slice a drive, and to play a bandeja instead of a smash. */
+  /** Chance to slice a drive. */
   sliceChance: 0.2,
-  bandejaChance: 0.5,
+  /** Chances of each overhead stroke other than the smash, which takes the rest. */
+  overheadChances: { bandeja: 0.35, vibora: 0.2, rulo: 0.15 },
+  /** Chance that a smash within reach of a por 4 goes for it. */
+  porCuatroChance: 0.5,
+  /** Chance to play a ball at the net that is high enough as a gancho. */
+  ganchoChance: 0.3,
   /** Closer than this to its own back glass, with the ball flying into it, the bot plays off the glass. */
   contraparedWallDistance: 1.2,
   /** Depth the bot aims a shot off its own glass at: well short of the lob, which it can barely reach. */
@@ -61,8 +66,12 @@ export const botBehavior = {
   lobDepth: 8.2,
   lobDepthRandom: 0.4,
   opponentAllDeep: 6,
-  dropChance: 0.15,
-  dropDepth: 3.2,
+  /** Chance of a dejada when all opponents are back, and its depth. */
+  dejadaChance: 0.15,
+  dejadaDepth: 2.5,
+  /** Chance of a chiquita at a net player's feet, and its depth. */
+  chiquitaChance: 0.25,
+  chiquitaDepth: 3,
   depthMin: 5,
   depthRandom: 3.2,
   /** Chance that a bot running to the ball in doubles calls it to its partner. */

@@ -29,12 +29,14 @@ export function separatePartners(): void {
       continue;
     }
     const push = (bump.bodyDistance - distance) / 2;
+    const firstBefore = { x: first.x, y: first.y };
+    const secondBefore = { x: second.x, y: second.y };
     first.x -= normalX * push;
     first.y -= normalY * push;
     second.x += normalX * push;
     second.y += normalY * push;
-    clampToHalf(first);
-    clampToHalf(second);
+    clampToHalf(first, firstBefore);
+    clampToHalf(second, secondBefore);
     // How fast each runs toward the other.
     const firstToward = first.velocityX * normalX + first.velocityY * normalY;
     const secondToward = -(second.velocityX * normalX + second.velocityY * normalY);

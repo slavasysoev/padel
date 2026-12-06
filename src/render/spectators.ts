@@ -19,6 +19,7 @@ import {
   SwingPose,
   type Appearance,
 } from '../gfx/characterSprites.js';
+import { contextOf, createCanvas } from '../gfx/canvas.js';
 import { limitedDepthScale, projectToScreen } from '../gfx/projection.js';
 import {
   drawSheetSprite,
@@ -291,7 +292,31 @@ export function stillCharacterSprite(
   appearance: Appearance,
   pose: StillPose,
 ): SheetSprite {
-  const bytes = characterBytes(palette, appearance, {
+  const bytes = stillCharacterBytes(palette, appearance, pose);
+  return { name, width: spriteGrid.width, height: spriteGrid.height, bytes };
+}
+
+/** The spectator struck by the ball, as a live sprite: crouched, hunched over the pain and yelling. */
+export function struckSpectatorImage(spectator: Spectator): HTMLCanvasElement {
+  const bytes = stillCharacterBytes(spectator.palette, spectator.appearance, {
+    scale: limitedDepthScale(spectator.y, playerScale) * spectator.height,
+    facing: spectator.facing,
+    stance: Stance.Crouch,
+    swing: SwingPose.Clap,
+    lean: 1,
+    mood: Mood.Shout,
+  });
+  const canvas = createCanvas(spriteGrid.width, spriteGrid.height);
+  contextOf(canvas).putImageData(new ImageData(bytes, spriteGrid.width, spriteGrid.height), 0, 0);
+  return canvas;
+}
+
+function stillCharacterBytes(
+  palette: CharacterPalette,
+  appearance: Appearance,
+  pose: StillPose,
+): Uint8ClampedArray<ArrayBuffer> {
+  return characterBytes(palette, appearance, {
     scale: pose.scale,
     heading: pose.facing > 0 ? quarterTurn : headingSteps - quarterTurn,
     strideFrame: null,
@@ -305,7 +330,6 @@ export function stillCharacterSprite(
     freeArm: FreeArm.Hang,
     mood: pose.mood,
   });
-  return { name, width: spriteGrid.width, height: spriteGrid.height, bytes };
 }
 
 /** The spectators' and the umpire's sprites: the same in every game, baked by `npm run sprites`. */

@@ -9,7 +9,7 @@ import { runSpeedOf } from './players.js';
 import { stepBall } from './physics.js';
 import { callShout, shout } from './rally.js';
 import { ballSeenBy } from './shotAbilities.js';
-import { aimSwing, botOverheadStyle, isOverheadHeight } from './shots.js';
+import { aimSwing, botGanchoStyle, botOverheadStyle, isOverheadHeight } from './shots.js';
 import { matchState, rallyState, teamPlayers, timeSinceLastHit } from './state.js';
 import {
   BotState,
@@ -176,8 +176,10 @@ function windUpSwing(player: Player, target: Intercept): void {
   player.swingHasHit = false;
   if (isOverheadHeight(target.z)) {
     player.swingStyle = botOverheadStyle();
+  } else if (target.bounces === 0) {
+    player.swingStyle = botGanchoStyle(target.z, target.y) ?? SwingStyle.Volley;
   } else {
-    player.swingStyle = target.bounces === 0 ? SwingStyle.Volley : SwingStyle.Ground;
+    player.swingStyle = SwingStyle.Ground;
   }
   aimSwing(player, target.x, target.y);
 }

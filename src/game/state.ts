@@ -68,6 +68,8 @@ export const rallyState = {
   bounces: 0,
   isServe: false,
   isNetTouched: false,
+  /** The ball came off the receiver's back glass after its bounce: it can be hit down (a bajada). */
+  isOffBackGlass: false,
   /** Game time of the last hit, s. */
   lastHitTime: 0,
   hits: 0,

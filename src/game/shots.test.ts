@@ -1,13 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import { difficulties } from '../config/bots.js';
-import { centerX } from '../config/court.js';
+import { backWallHeight, centerX, netY, sideWallHeight } from '../config/court.js';
 import { controlsPlayerOne } from '../input/controls.js';
 import { comfortZ, lunge, sweetSpot } from '../config/players.js';
-import { bandeja, drive, humanAim, lobSpec, smashSpec } from '../config/shots.js';
+import {
+  bajada,
+  bandeja,
+  chiquita,
+  contrapared,
+  dejada,
+  drive,
+  gancho,
+  humanAim,
+  lobSpec,
+  porCuatro,
+  rulo,
+  salidaLob,
+  smashSpec,
+  vibora,
+  type Trajectory,
+} from '../config/shots.js';
 import { makePlayer } from './players.js';
-import { aimSwing, chargingRallyPlan, rallyAimX, swingStyleOf, updateRallyAim } from './shots.js';
+import {
+  aimSwing,
+  chargingRallyPlan,
+  rallyAimX,
+  shotTrajectory,
+  swingStyleOf,
+  updateRallyAim,
+  type Contact,
+} from './shots.js';
+import { stepBall } from './physics.js';
+import { launchBall } from './power.js';
 import { ball } from './state.js';
-import { SwingStyle, type Player, type Team } from './types.js';
+import { PhysicsEventType, SwingStyle, type Ball, type Player, type Team } from './types.js';
 
 function playerAt(x: number, y: number, team: Team = 0): Player {
   const player = makePlayer(team, 0, null, 0, difficulties[0], false);
@@ -16,10 +42,61 @@ function playerAt(x: number, y: number, team: Team = 0): Player {
   return player;
 }
 
+describe('shotTrajectory', () => {
+  const baseline: Contact = { z: 1, netDistance: 8, isOffBackGlass: false, isBesideCourt: false };
+  const overhead: Contact = { z: 2.3, netDistance: 3, isOffBackGlass: false, isBesideCourt: false };
+  const atNet: Contact = { z: 1.7, netDistance: 2, isOffBackGlass: false, isBesideCourt: false };
+  const offGlass: Contact = { z: 1.4, netDistance: 9, isOffBackGlass: true, isBesideCourt: false };
+
+  it('plays a lob, a contrapared with down and a dejada with up', () => {
+    expect(shotTrajectory(true, 0, false, baseline)).toBe(lobSpec);
+    expect(shotTrajectory(true, -1, false, baseline)).toBe(contrapared.trajectory);
+    expect(shotTrajectory(true, 1, false, baseline)).toBe(dejada);
+  });
+
+  it('plays a salida lob from beside the court', () => {
+    expect(shotTrajectory(true, -1, false, { ...baseline, isBesideCourt: true })).toBe(salidaLob);
+  });
+
+  it('smashes for a por 4 with down held only close to the net', () => {
+    expect(shotTrajectory(false, -1, false, { ...overhead, netDistance: 2 })).toBe(
+      porCuatro.trajectory,
+    );
+    expect(shotTrajectory(false, -1, false, { ...overhead, netDistance: 5 })).toBe(
+      smashSpec.trajectory,
+    );
+  });
+
+  it('picks the overhead stroke from the arrows and slice', () => {
+    expect(shotTrajectory(false, 0, false, overhead)).toBe(smashSpec.trajectory);
+    expect(shotTrajectory(false, 1, false, overhead)).toBe(rulo);
+    expect(shotTrajectory(false, 0, true, overhead)).toBe(bandeja);
+    expect(shotTrajectory(false, -1, true, overhead)).toBe(vibora.trajectory);
+  });
+
+  it('plays a gancho at the net with down and slice, a chiquita elsewhere', () => {
+    expect(shotTrajectory(false, -1, true, atNet)).toBe(gancho.trajectory);
+    expect(shotTrajectory(false, -1, true, { ...atNet, netDistance: 6 })).toBe(chiquita);
+    expect(shotTrajectory(false, -1, true, { ...atNet, z: 1 })).toBe(chiquita);
+    expect(shotTrajectory(false, 0, false, atNet)).toBe(drive.normal);
+  });
+
+  it('hits a high ball come off the own back glass down as a bajada', () => {
+    expect(shotTrajectory(false, 0, false, offGlass)).toBe(bajada.trajectory);
+    expect(shotTrajectory(false, 1, false, offGlass)).toBe(bajada.trajectory);
+    expect(shotTrajectory(false, 0, false, { ...offGlass, z: 0.8 })).toBe(drive.normal);
+    expect(shotTrajectory(true, 0, false, offGlass)).toBe(lobSpec);
+  });
+});
+
 describe('swingStyleOf', () => {
   it('names the overhead trajectories and leaves the rest ground strokes', () => {
     expect(swingStyleOf(smashSpec.trajectory, false)).toBe(SwingStyle.Smash);
+    expect(swingStyleOf(rulo, false)).toBe(SwingStyle.Rulo);
     expect(swingStyleOf(bandeja, false)).toBe(SwingStyle.Bandeja);
+    expect(swingStyleOf(vibora.trajectory, false)).toBe(SwingStyle.Vibora);
+    expect(swingStyleOf(gancho.trajectory, true)).toBe(SwingStyle.Vibora);
+    expect(swingStyleOf(dejada, true)).toBe(SwingStyle.Volley);
     expect(swingStyleOf(drive.normal, false)).toBe(SwingStyle.Ground);
     expect(swingStyleOf(lobSpec, false)).toBe(SwingStyle.Ground);
   });
@@ -110,5 +187,71 @@ describe('updateRallyAim', () => {
     updateRallyAim(player, controlsPlayerOne, 0.1);
     expect(player.aimSide).toBe(1);
     expect(player.aimHeldTime).toBeCloseTo(0.3);
+  });
+});
+
+describe('named shots in flight', () => {
+  /**
+   * Flies a shot by team 0 from (x, y, z) at (aimX, net − 6) until its second bounce, out of play
+   * or out of the court.
+   */
+  function fly(
+    trajectory: Trajectory,
+    from: [number, number, number],
+    aimX: number,
+    power: number,
+  ) {
+    const [x, y, z] = from;
+    const flying: Ball = { ...ball, x, y, z, spin: 0, weight: 1, kick: 0, isOut: false };
+    launchBall(flying, { from: { ...flying }, team: 0, aimX, aimY: 4, trajectory }, power, 0);
+    const bounces: Ball[] = [];
+    let hasExited = false;
+    for (let step = 0; step < 2000 && !flying.isOut && !hasExited && bounces.length < 2; step++) {
+      for (const event of stepBall(flying, 1 / 240)) {
+        if (event.type === PhysicsEventType.Floor) {
+          bounces.push({ ...flying });
+        }
+        hasExited ||= event.type === PhysicsEventType.Exit;
+      }
+    }
+    return { flying, bounces, hasExited };
+  }
+
+  it('a hard rulo cross from the side goes out over a side wall after its bounce (por 3)', () => {
+    const { flying, bounces, hasExited } = fly(rulo, [2, 12, 2.4], 9.8, 1);
+    expect(hasExited).toBe(true);
+    expect(bounces).toHaveLength(1);
+    expect(flying.z).toBeGreaterThan(sideWallHeight);
+  });
+
+  it('a soft rulo and a hard one down the middle stay in the court', () => {
+    for (const shot of [fly(rulo, [2, 12, 2.4], 9.8, 0.5), fly(rulo, [5, 12, 2.4], 5, 1)]) {
+      expect(shot.hasExited || shot.flying.isOut).toBe(false);
+    }
+  });
+
+  it('a hard por 4 from the net kicks up out over the back wall after its bounce', () => {
+    const { flying, bounces } = fly(porCuatro.trajectory, [5, netY + 1.5, 2.4], 5, 1);
+    expect(bounces).toHaveLength(1);
+    expect(flying.isOut).toBe(true);
+    expect(flying.z).toBeGreaterThan(backWallHeight);
+    expect(flying.y).toBeLessThan(1);
+  });
+
+  it('a soft por 4 stays in the court', () => {
+    const { flying } = fly(porCuatro.trajectory, [5, netY + 1.5, 2.4], 5, 0.2);
+    expect(flying.isOut).toBe(false);
+  });
+
+  it('a víbora kicks out toward the side it flies to on its bounce', () => {
+    const { flying } = fly(vibora.trajectory, [5, 14, 2.3], 7, 0.3);
+    const straight = fly(bandeja, [5, 14, 2.3], 7, 0.3).flying;
+    expect(flying.x).toBeGreaterThan(straight.x);
+  });
+
+  it('a dejada from the service line lands just past the net and dies there', () => {
+    const { bounces } = fly(dejada, [5, 15, 0.8], 5, 0.2);
+    expect(bounces[0].y).toBeLessThan(netY);
+    expect(netY - bounces[0].y).toBeLessThan(4);
   });
 });

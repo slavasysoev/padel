@@ -1,6 +1,7 @@
 import { botBehavior, type Difficulty } from '../config/bots.js';
-import { centerX, courtLength, courtWidth, netY } from '../config/court.js';
+import { centerX, courtLength, courtWidth, netY, sideOpening } from '../config/court.js';
 import {
+  besideCourtReach,
   celebration,
   human,
   netMargin,
@@ -20,9 +21,11 @@ import {
   distanceFrom,
   forwardOf,
   handSignOf,
+  isBesideCourt,
   isOnBackhandSide,
   opponentOf,
   speedOf,
+  teams,
   yFromNet,
 } from './geometry.js';
 import { arrivalSpeed, standStill, steer, type Move, type TopSpeed } from './movement.js';
@@ -125,6 +128,7 @@ export function updatePlayer(player: Player, deltaTime: number): void {
     Object.assign(player, standStill);
   }
 
+  const previous = { x: player.x, y: player.y };
   player.x += player.velocityX * deltaTime;
   player.y += player.velocityY * deltaTime;
   player.isMoving = player.velocityX !== 0 || player.velocityY !== 0;
@@ -138,7 +142,7 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   const speed = speedOf(player);
   player.isBraking = speed < previousSpeed;
   player.sprintElapsed = speed >= sprint.minSpeed ? player.sprintElapsed + deltaTime : 0;
-  const speedIntoNet = clampToHalf(player);
+  const speedIntoNet = clampToHalf(player, previous);
   if (speedIntoNet >= netTouch.minSpeed) {
     touchNet(player, speedIntoNet);
   }
@@ -273,12 +277,9 @@ function botMove(player: Player, deltaTime: number): Move {
   if (player.botState === BotState.Wait) {
     return standStill;
   }
-  return moveTo(
-    player,
-    player.homeX + (ball.x - centerX) * botBehavior.followBall,
-    player.homeY,
-    deltaTime,
-  );
+  // A ball beside the court doesn't draw the bot out of it.
+  const homeX = player.homeX + (ball.x - centerX) * botBehavior.followBall;
+  return moveTo(player, clamp(homeX, wallMargin, courtWidth - wallMargin), player.homeY, deltaTime);
 }
 
 /**
@@ -303,10 +304,13 @@ function moveTo(
   maxSpeed = runSpeedOf(player),
 ): Move {
   // Stops short of the net, not to run into it.
-  const deltaX = targetX - player.x;
-  const deltaY = shortOfNet(player.team, targetY) - player.y;
+  const target = { x: targetX, y: shortOfNet(player.team, targetY) };
+  const way = waypointTo(player, target);
+  const deltaX = way.x - player.x;
+  const deltaY = way.y - player.y;
   const distance = Math.hypot(deltaX, deltaY);
-  const gap = distance - botBehavior.arriveTolerance;
+  const gap =
+    distance + Math.hypot(target.x - way.x, target.y - way.y) - botBehavior.arriveTolerance;
   if (gap <= 0) {
     return standStill;
   }
@@ -316,12 +320,66 @@ function moveTo(
   return { velocityX: (deltaX / distance) * speed, velocityY: (deltaY / distance) * speed };
 }
 
+/** A spot on the floor, m. */
+type Spot = { x: number; y: number };
+
+/** -1 — beside the court past the left wall, 1 — past the right one, 0 — in the court. */
+function wallSideOf(x: number): number {
+  if (!isBesideCourt(x)) {
+    return 0;
+  }
+  return x < 0 ? -1 : 1;
+}
+
+/** Each team's doorway, by team: the y range of their half of the side walls' opening, short of the walls' edges. */
+const doorways = teams.map((team) => {
+  const ends = [yFromNet(team, netMargin), yFromNet(team, sideOpening.halfWidth - wallMargin)];
+  return { min: Math.min(...ends), max: Math.max(...ends) };
+});
+
+function isInDoorway(player: Player): boolean {
+  const doorway = doorways[player.team];
+  return player.y >= doorway.min && player.y <= doorway.max;
+}
+
 /**
- * Keeps the player on their half; the net stops them dead. Returns how fast they ran into the
+ * Where to run first on the way to `target`: on the other side of a side wall, to the doorway,
+ * lined up with it and then through it.
+ */
+function waypointTo(player: Player, target: Spot): Spot {
+  const playerSide = wallSideOf(player.x);
+  const targetSide = wallSideOf(target.x);
+  if (playerSide === targetSide) {
+    return target;
+  }
+  const side = playerSide === 0 ? targetSide : playerSide;
+  const wallX = side < 0 ? 0 : courtWidth;
+  const towardTarget = Math.sign(target.x - wallX);
+  const doorway = doorways[player.team];
+  const passX = wallX + (isInDoorway(player) ? towardTarget : -towardTarget) * 2 * wallMargin;
+  return { x: passX, y: (doorway.min + doorway.max) / 2 };
+}
+
+/**
+ * Keeps the player on their half, in the court or beside it: from `previous` they pass a side
+ * wall only through the doorway, and the net stops them dead. Returns how fast they ran into the
  * net, m/s: 0 if they didn't reach it.
  */
-export function clampToHalf(player: Player): number {
-  player.x = clamp(player.x, wallMargin, courtWidth - wallMargin);
+export function clampToHalf(player: Player, previous: Spot): number {
+  const wallX = previous.x < centerX ? 0 : courtWidth;
+  const doorway = doorways[player.team];
+  if (Math.abs(previous.x - wallX) < wallMargin) {
+    // In the doorway: its edges hold the player.
+    player.y = clamp(player.y, doorway.min, doorway.max);
+  } else if (
+    Math.abs(player.x - wallX) < wallMargin ||
+    Math.sign(player.x - wallX) !== Math.sign(previous.x - wallX)
+  ) {
+    if (!isInDoorway(player)) {
+      player.x = wallX + Math.sign(previous.x - wallX) * wallMargin;
+    }
+  }
+  player.x = clamp(player.x, -besideCourtReach, courtWidth + besideCourtReach);
   const isPastNet = shortOfNet(player.team, player.y) !== player.y;
   if (player.team === 0) {
     player.y = clamp(player.y, netY + netMargin, courtLength - wallMargin);

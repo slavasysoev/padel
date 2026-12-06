@@ -32,6 +32,7 @@ export const SoundName = {
   Anthem: 'anthem',
   DecoyPop: 'decoyPop',
   Bump: 'bump',
+  Ouch: 'ouch',
 } as const;
 export type SoundName = (typeof SoundName)[keyof typeof SoundName];
 
@@ -127,5 +128,17 @@ export const sounds: Record<SoundName, Tone[]> = {
   bump: [
     { frequency: 1500, duration: 0.03, type: 'triangle', volume: 0.06, endFrequency: 900 },
     { frequency: 180, duration: 0.08, volume: 0.05, endFrequency: 70, delay: 0.01 },
+  ],
+  /** A spectator struck by the ball yelps, and the yelp breaks down into a wail. */
+  ouch: [
+    { frequency: 700, duration: 0.1, type: 'sawtooth', volume: 0.05, endFrequency: 1100 },
+    {
+      frequency: 1000,
+      duration: 0.35,
+      type: 'sawtooth',
+      volume: 0.05,
+      endFrequency: 350,
+      delay: 0.1,
+    },
   ],
 };

@@ -76,7 +76,7 @@ const wallSides: readonly WallSide[] = [-1, 1];
  */
 let crowd: Spectator[][][] | null = null;
 
-function placedCrowd(): Spectator[][][] {
+export function placedCrowd(): Spectator[][][] {
   return (crowd ??= placeCrowd());
 }
 

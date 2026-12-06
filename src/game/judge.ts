@@ -1,6 +1,7 @@
 // The rules of a rally in one place: used both by the match (for real events)
 // and by the bots (to predict whether a flying ball can still be returned).
 import { lineTolerance, netY, serviceDistance } from '../config/court.js';
+import { isBesideCourt } from './geometry.js';
 import { rallyState } from './state.js';
 import { PhysicsEventType, type Ball, type PhysicsEvent, type Team } from './types.js';
 
@@ -38,10 +39,10 @@ export function judgeBallEvent(
 ): Judgement {
   if (event.type === PhysicsEventType.Floor) {
     if (situation.bounces > 1) {
-      return {
-        kind: 'pointForLastHitter',
-        reason: situation.isServe ? 'ACE!' : 'TWO BOUNCES',
-      };
+      return { kind: 'pointForLastHitter', reason: secondBounceReason(ball, situation) };
+    }
+    if (isBesideCourt(ball.x)) {
+      return { kind: 'fault', reason: 'OUT' };
     }
     if (event.courtHalf === situation.lastHitTeam) {
       return { kind: 'fault', reason: situation.isNetTouched ? 'NET' : 'SHORT' };
@@ -64,11 +65,27 @@ export function judgeBallEvent(
     }
     return inPlay;
   }
-  if (event.type === PhysicsEventType.Out) {
+  // Out of the court before the bounce is out; after it the ball is played on beside the court.
+  if (event.type === PhysicsEventType.Exit && situation.bounces === 0) {
+    return { kind: 'fault', reason: 'OUT' };
+  }
+  if (event.type === PhysicsEventType.Out || event.type === PhysicsEventType.Stands) {
     if (situation.bounces >= 1) {
-      return { kind: 'pointForLastHitter', reason: 'BALL OUT!' };
+      return { kind: 'pointForLastHitter', reason: outReason(ball) };
     }
     return { kind: 'fault', reason: 'OUT' };
   }
   return inPlay;
+}
+
+/** Out after the bounce: over a side wall (por 3), not played back; or over the back wall (por 4). */
+function outReason(ball: Ball): string {
+  return isBesideCourt(ball.x) ? 'POR 3!' : 'POR 4!';
+}
+
+function secondBounceReason(ball: Ball, situation: RallySituation): string {
+  if (situation.isServe) {
+    return 'ACE!';
+  }
+  return isBesideCourt(ball.x) ? outReason(ball) : 'TWO BOUNCES';
 }

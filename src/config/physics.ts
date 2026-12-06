@@ -12,7 +12,7 @@ export const floor = {
 };
 
 /**
- * Ball spin: 1 — strong topspin, −1 — strong backspin (slice), relative to the direction of flight.
+ * Ball spin: 1 — strong topspin (a rulo has more), −1 — strong backspin (slice), relative to the direction of flight.
  * magnus — downward pull per unit of spin per m/s of horizontal speed, m/s².
  */
 export const spinEffect = {
@@ -51,6 +51,8 @@ export const netCord = {
 };
 
 export const sideWallRestitution = 0.65;
+/** A ball flying into the stands drops in front of them, keeping this share of its speed along the floor. */
+export const standsRebound = 0.2;
 export const backWallRestitution = 0.7;
 
 /**

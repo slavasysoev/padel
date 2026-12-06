@@ -6,7 +6,7 @@ import { contextOf, createCanvas, drawingContext, drawInto } from '../gfx/canvas
 import { clamp } from '../utils/math.js';
 import { randomPick } from '../utils/random.js';
 import { ball, displayState, matchState, menuState, rallyState } from '../game/state.js';
-import { teams } from '../game/geometry.js';
+import { isBesideCourt, teams } from '../game/geometry.js';
 import { Phase } from '../game/types.js';
 import { buildBackground } from './background.js';
 import {
@@ -43,6 +43,7 @@ import {
   drawNet,
   drawPlayer,
   figureOf,
+  type Figure,
 } from './scene.js';
 import {
   drawAfterimages,
@@ -53,6 +54,7 @@ import {
   shieldY,
 } from './abilityEffects.js';
 import { CrowdMode } from './spectators.js';
+import { drawStruckShout, drawStruckSpectator, updateStruckSpectator } from './struckSpectator.js';
 import { drawMesh, updateSway } from './sway.js';
 import { cityTheme } from './themes/city.js';
 import { clubTheme } from './themes/club.js';
@@ -168,25 +170,15 @@ function currentBackground(): HTMLCanvasElement {
   );
 }
 
-function drawWorld(view: CameraView): void {
-  drawingContext.setTransform(1, 0, 0, 1, 0, 0);
-  drawingContext.clearRect(0, 0, screenWidth, screenHeight);
-  drawingContext.setTransform(1, 0, 0, 1, -view.x, -view.y);
-  drawingContext.drawImage(currentBackground(), -cameraPan.marginX, -cameraPan.marginY);
-  drawMesh();
-  drawGlass();
-  const figures = matchState.players.map(figureOf);
-  drawGroundLayer(figures);
-  drawReachRings();
-  drawShockwaves();
-  recordAfterimages(figures);
-  drawAfterimages();
+/** Something drawn in depth order, `y` deep; the net, the players, the balls and the shields. */
+type DepthLayer = { y: number; isBesideCourt: boolean; draw: () => void };
 
-  // Depth sorting: far objects first, the net between the halves.
-  const layers: { y: number; draw: () => void }[] = [{ y: netY, draw: drawNet }];
+function depthLayers(figures: readonly Figure[]): DepthLayer[] {
+  const layers: DepthLayer[] = [{ y: netY, isBesideCourt: false, draw: drawNet }];
   matchState.players.forEach((player, index) => {
     layers.push({
       y: player.y,
+      isBesideCourt: isBesideCourt(player.x),
       draw: () => {
         drawPlayer(player, figures[index]);
       },
@@ -194,6 +186,7 @@ function drawWorld(view: CameraView): void {
   });
   layers.push({
     y: ball.y + ballDepthBias,
+    isBesideCourt: isBesideCourt(ball.x),
     draw: () => {
       drawTrail();
       drawBall();
@@ -203,6 +196,7 @@ function drawWorld(view: CameraView): void {
   if (decoy) {
     layers.push({
       y: decoy.y + ballDepthBias,
+      isBesideCourt: isBesideCourt(decoy.x),
       draw: () => {
         drawBall(decoy);
       },
@@ -211,16 +205,45 @@ function drawWorld(view: CameraView): void {
   for (const team of teams) {
     layers.push({
       y: shieldY(team),
+      isBesideCourt: false,
       draw: () => {
         drawShield(team);
       },
     });
   }
+  return layers;
+}
+
+/** The layers beside the court, or those in it: far ones first. */
+function drawLayers(layers: DepthLayer[], areBesideCourt: boolean): void {
   layers.sort((first, second) => first.y - second.y);
   for (const layer of layers) {
-    layer.draw();
+    if (layer.isBesideCourt === areBesideCourt) {
+      layer.draw();
+    }
   }
+}
+
+function drawWorld(view: CameraView): void {
+  drawingContext.setTransform(1, 0, 0, 1, 0, 0);
+  drawingContext.clearRect(0, 0, screenWidth, screenHeight);
+  drawingContext.setTransform(1, 0, 0, 1, -view.x, -view.y);
+  drawingContext.drawImage(currentBackground(), -cameraPan.marginX, -cameraPan.marginY);
+  drawStruckSpectator();
+  const figures = matchState.players.map(figureOf);
+  drawGroundLayer(figures);
+  const layers = depthLayers(figures);
+  // Beside the court the side walls stand in front: what is there is drawn before them.
+  drawLayers(layers, true);
+  drawMesh();
+  drawGlass();
+  drawReachRings();
+  drawShockwaves();
+  recordAfterimages(figures);
+  drawAfterimages();
+  drawLayers(layers, false);
   drawParticles();
+  drawStruckShout();
 
   drawForeground(theme);
   drawNearGlassCracks();
@@ -246,6 +269,7 @@ export function render(): void {
   const view = updateCamera(step);
   updateEffects(step);
   updateSway(step);
+  updateStruckSpectator(step);
   updateLight(theme.lightCycle);
   drawInto(sceneContext, () => {
     drawWorld(view);

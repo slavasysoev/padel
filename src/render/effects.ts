@@ -18,7 +18,8 @@ import { depthScale, projectToScreen } from '../gfx/projection.js';
 import { ballSprites } from '../gfx/sprites.js';
 import { ball, displayState, matchState, rallyState } from '../game/state.js';
 import { alongWall, isBackWall, paneAt, type GlassPane } from '../game/glass.js';
-import { Ability, ImpactKind, Phase, SwingStyle, type Impact, type Player } from '../game/types.js';
+import { isJumpingStyle } from '../game/shots.js';
+import { Ability, ImpactKind, Phase, type Impact, type Player } from '../game/types.js';
 import type { Point } from '../utils/geometry.js';
 import { fullTurn } from '../utils/math.js';
 import { hashRandom } from '../utils/random.js';
@@ -79,7 +80,7 @@ let flashRemaining = 0;
 const trail: (WorldPoint & { time: number })[] = [];
 let trailPhase: Phase = Phase.Serve;
 const strideFrameByPlayer = new WeakMap<Player, number>();
-const smashingPlayers = new WeakSet<Player>();
+const jumpingPlayers = new WeakSet<Player>();
 
 /** Spawns the effects of this frame and moves them by `step` of game time. */
 export function updateEffects(step: number): void {
@@ -169,8 +170,12 @@ function isBallInFlight(): boolean {
 }
 
 function spawnImpact(impact: Impact): void {
-  // The net only gives (see sway.ts).
-  if (impact.kind === ImpactKind.Net || impact.kind === ImpactKind.NetTouch) {
+  // The net only gives (see sway.ts); a spectator struck in the stands only yells (see stands.ts).
+  if (
+    impact.kind === ImpactKind.Net ||
+    impact.kind === ImpactKind.NetTouch ||
+    impact.kind === ImpactKind.Stands
+  ) {
     return;
   }
   if (impact.kind === ImpactKind.GlassBreak) {
@@ -273,14 +278,14 @@ function spawnPlayerDust(player: Player): void {
   }
   strideFrameByPlayer.set(player, strideFrame);
 
-  const isSmashing = player.swingRemaining > 0 && player.swingStyle === SwingStyle.Smash;
-  if (smashingPlayers.has(player) && !isSmashing) {
+  const isJumping = player.swingRemaining > 0 && isJumpingStyle(player.swingStyle);
+  if (jumpingPlayers.has(player) && !isJumping) {
     spawnBurst(effects.landing, at);
   }
-  if (isSmashing) {
-    smashingPlayers.add(player);
+  if (isJumping) {
+    jumpingPlayers.add(player);
   } else {
-    smashingPlayers.delete(player);
+    jumpingPlayers.delete(player);
   }
 }
 

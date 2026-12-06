@@ -97,6 +97,13 @@ export const stands = {
   emptySeatChance: 0.25,
 };
 
+/**
+ * The ball flown into the stands strikes the spectator whose chest, `chestHeight` m above their
+ * step, is nearest to it: they crouch and yell for `time` s, shaking `shake` pixels
+ * `shakeFrequency` times a second.
+ */
+export const struckSpectator = { chestHeight: 1, time: 1.5, shake: 1, shakeFrequency: 9 };
+
 /** Umpire chair by the net, on the right. */
 export const umpire = { wallOffset: 1.7 };
 

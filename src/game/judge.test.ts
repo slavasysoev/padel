@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { centerX, netY, serviceDistance } from '../config/court.js';
+import { centerX, courtWidth, netY, serviceDistance } from '../config/court.js';
 import { inServiceBox, judgeBallEvent, type RallySituation } from './judge.js';
 import { rallyState } from './state.js';
 import { PhysicsEventType, type Ball, type PhysicsEvent, type Team } from './types.js';
@@ -184,13 +184,13 @@ describe('judgeBallEvent: out and net', () => {
     expect(judgement).toEqual({ kind: 'fault', reason: 'OUT' });
   });
 
-  it('out after the bounce gives the point to the last hitter', () => {
+  it('out over the back wall after the bounce gives the point to the last hitter: por 4', () => {
     const judgement = judgeBallEvent(
       event(PhysicsEventType.Out, 1),
       ballAt(2, 0),
       situation({ bounces: 1 }),
     );
-    expect(judgement).toEqual({ kind: 'pointForLastHitter', reason: 'BALL OUT!' });
+    expect(judgement).toEqual({ kind: 'pointForLastHitter', reason: 'POR 4!' });
   });
 
   it('touching the net alone keeps the ball in play', () => {
@@ -200,5 +200,54 @@ describe('judgeBallEvent: out and net', () => {
       situation({ bounces: 0 }),
     );
     expect(judgement).toEqual({ kind: 'inPlay' });
+  });
+});
+
+describe('judgeBallEvent: beside the court', () => {
+  const besideX = courtWidth + 1;
+
+  it('leaving the court before the bounce is a fault: OUT', () => {
+    const judgement = judgeBallEvent(
+      event(PhysicsEventType.Exit, 1),
+      ballAt(courtWidth, opponentHalfY),
+      situation({ bounces: 0 }),
+    );
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT' });
+  });
+
+  it('leaving the court after the bounce keeps the ball in play', () => {
+    const judgement = judgeBallEvent(
+      event(PhysicsEventType.Exit, 1),
+      ballAt(courtWidth, opponentHalfY),
+      situation({ bounces: 1 }),
+    );
+    expect(judgement).toEqual({ kind: 'inPlay' });
+  });
+
+  it('a bounce beside the court after the bounce in it gives the point to the last hitter: por 3', () => {
+    const judgement = judgeBallEvent(
+      event(PhysicsEventType.Floor, 1),
+      ballAt(besideX, opponentHalfY),
+      situation({ bounces: 2 }),
+    );
+    expect(judgement).toEqual({ kind: 'pointForLastHitter', reason: 'POR 3!' });
+  });
+
+  it('into the stands after the bounce gives the point to the last hitter: por 3', () => {
+    const judgement = judgeBallEvent(
+      event(PhysicsEventType.Stands, 1),
+      ballAt(besideX, opponentHalfY),
+      situation({ bounces: 1 }),
+    );
+    expect(judgement).toEqual({ kind: 'pointForLastHitter', reason: 'POR 3!' });
+  });
+
+  it('a ball played back from beside the court landing beside it is a fault: OUT', () => {
+    const judgement = judgeBallEvent(
+      event(PhysicsEventType.Floor, 1),
+      ballAt(besideX, opponentHalfY),
+      situation({ bounces: 1 }),
+    );
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT' });
   });
 });

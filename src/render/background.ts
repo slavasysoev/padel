@@ -9,6 +9,7 @@ import {
   courtWidth,
   netY,
   serviceDistance,
+  sideOpening,
   sideWallHeight,
 } from '../config/court.js';
 import { colors, screenHeight, screenWidth } from '../config/render.js';
@@ -51,6 +52,22 @@ const nearLineThickness = 2;
 export const frameThickness = 2;
 /** Posts of the side walls closer than this are drawn thicker. */
 const thickPostFromY = 12;
+
+/** A side wall's stretches either side of its opening at the net, m along it. */
+export const sideWallStretches = [
+  { from: 0, to: netY - sideOpening.halfWidth },
+  { from: netY + sideOpening.halfWidth, to: courtLength },
+];
+
+/** Where the posts of a side wall stand from `from` to `to` m: at both ends and every `sidePostStep` m between. */
+export function sidePostsBetween(from: number, to: number): number[] {
+  const posts = [from];
+  for (let y = (Math.floor(from / sidePostStep) + 1) * sidePostStep; y < to; y += sidePostStep) {
+    posts.push(y);
+  }
+  posts.push(to);
+  return posts;
+}
 
 /**
  * Everything but the spectators, baked once per theme: the layers between the stand segments'
@@ -171,18 +188,17 @@ function drawFarWall(): void {
 
 function drawSideWalls(): void {
   for (const x of [0, courtWidth]) {
-    for (let y = 0; y <= courtLength; y += sidePostStep) {
-      drawLine(
-        projectToScreen(x, y, 0),
-        projectToScreen(x, y, sideWallHeight),
-        colors.wallFrame,
-        y > thickPostFromY ? frameThickness : 1,
-      );
+    for (const { from, to } of sideWallStretches) {
+      for (const y of sidePostsBetween(from, to)) {
+        drawLine(
+          projectToScreen(x, y, 0),
+          projectToScreen(x, y, sideWallHeight),
+          colors.wallFrame,
+          y > thickPostFromY ? frameThickness : 1,
+        );
+      }
+      drawRail(projectToScreen(x, from, sideWallHeight), projectToScreen(x, to, sideWallHeight));
+      drawLine(projectToScreen(x, from, 0), projectToScreen(x, to, 0), colors.wallFrame);
     }
-    drawRail(
-      projectToScreen(x, 0, sideWallHeight),
-      projectToScreen(x, courtLength, sideWallHeight),
-    );
-    drawLine(projectToScreen(x, 0, 0), projectToScreen(x, courtLength, 0), colors.wallFrame);
   }
 }

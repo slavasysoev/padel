@@ -15,15 +15,24 @@ import {
   swingTime,
 } from '../config/players.js';
 import {
+  bajada,
   bandeja,
   chargeHint,
+  chiquita,
   contrapared,
+  dejada,
   drive,
+  gancho,
   humanAim,
   lobSpec,
+  porCuatro,
+  rulo,
+  salidaLob,
+  shotCalls,
   situationError,
   slice,
   smashSpec,
+  vibora,
   type Trajectory,
 } from '../config/shots.js';
 import { SoundName } from '../config/sounds.js';
@@ -38,6 +47,8 @@ import {
   distanceFrom,
   distanceToNet,
   forwardOf,
+  isBesideCourt,
+  isInSideOpening,
   isOnBackhandSide,
   yFromBaseline,
 } from './geometry.js';
@@ -84,6 +95,10 @@ export function canHit(player: Player): boolean {
   if (courtHalfOf(ball.y) !== player.team) {
     return false;
   }
+  // Not through a side wall.
+  if (isBesideCourt(ball.x) !== isBesideCourt(player.x) && !isInSideOpening(ball.y)) {
+    return false;
+  }
   if (ball.z > hitMaxZ) {
     return false;
   }
@@ -93,25 +108,52 @@ export function canHit(player: Player): boolean {
   return distanceToBall(player) < reachOf(player);
 }
 
+/** Where the racket meets the ball, as far as the choice of the shot goes. */
+export type Contact = {
+  z: number;
+  netDistance: number;
+  isOffBackGlass: boolean;
+  isBesideCourt: boolean;
+};
+
 /**
- * Trajectory of a shot hit at height `contactZ`. `arc` is up/down held: 1, 0, −1.
- * A lob with down held goes off the hitter's own glass. A high ball is automatically smashed,
- * or played as a bandeja with slice. Otherwise `arc` picks a high, normal or flat drive.
+ * Trajectory of a shot hit at `contact`. `arc` is up/down held: 1, 0, −1.
+ * A lob from beside the court is a salida lob; otherwise with down held it goes off the hitter's
+ * own glass, with up held is a dejada. A high ball is hit overhead (see overheadTrajectory); a
+ * lower one at the net with down and slice is a gancho.
+ * A high ball come off the own back glass is hit down as a bajada. Down with slice is a chiquita;
+ * otherwise `arc` picks a high, normal or flat drive.
  */
 export function shotTrajectory(
   isLob: boolean,
   arc: number,
-  contactZ: number,
   isSlice: boolean,
+  contact: Contact,
 ): Trajectory {
+  if (isLob && contact.isBesideCourt) {
+    return salidaLob;
+  }
   if (isLob && arc < 0) {
     return contrapared.trajectory;
   }
-  if (!isLob && isOverheadHeight(contactZ)) {
-    return isSlice ? bandeja : smashSpec.trajectory;
+  if (isLob && arc > 0) {
+    return dejada;
   }
   if (isLob) {
     return isSlice ? { ...lobSpec, spin: slice.spin } : lobSpec;
+  }
+  if (isOverheadHeight(contact.z)) {
+    return overheadTrajectory(arc, isSlice, contact.netDistance);
+  }
+  const isDownSlice = isSlice && arc < 0;
+  if (isDownSlice && isGanchoContact(contact.z, contact.netDistance)) {
+    return gancho.trajectory;
+  }
+  if (contact.isOffBackGlass && contact.z >= bajada.minZ) {
+    return bajada.trajectory;
+  }
+  if (isDownSlice) {
+    return chiquita;
   }
   let trajectory = drive.normal;
   if (arc > 0) {
@@ -127,6 +169,37 @@ export function shotTrajectory(
     speedAtZero: trajectory.speedAtZero * slice.driveSpeedScale,
     speedAtFull: trajectory.speedAtFull * slice.driveSpeedScale,
     spin: slice.spin,
+  };
+}
+
+/**
+ * A smash, with down held at the net a por 4; with up held a rulo; with slice a bandeja, with
+ * down too a víbora.
+ */
+function overheadTrajectory(arc: number, isSlice: boolean, netDistance: number): Trajectory {
+  if (isSlice) {
+    return arc < 0 ? vibora.trajectory : bandeja;
+  }
+  if (arc > 0) {
+    return rulo;
+  }
+  if (arc < 0 && netDistance < porCuatro.netDistance) {
+    return porCuatro.trajectory;
+  }
+  return smashSpec.trajectory;
+}
+
+function isGanchoContact(z: number, netDistance: number): boolean {
+  return z >= gancho.minZ && netDistance < gancho.netDistance;
+}
+
+/** The contact with the ball `at` now, in this rally. */
+function contactAt(at: Ball): Contact {
+  return {
+    z: at.z,
+    netDistance: distanceToNet(at.y),
+    isOffBackGlass: rallyState.isOffBackGlass,
+    isBesideCourt: isBesideCourt(at.x),
   };
 }
 
@@ -186,7 +259,12 @@ export function rallyAimX(side: number, heldTime: number): number {
 
 /** The shot a human plays from `from`: aimed by the side held while aiming, up/down pick the trajectory. */
 function humanPlan(player: Player, controls: Controls, from: Ball, isLob: boolean): ShotPlan {
-  const trajectory = shotTrajectory(isLob, aimAxes(controls).y, from.z, held(controls.slice) > 0);
+  const trajectory = shotTrajectory(
+    isLob,
+    aimAxes(controls).y,
+    held(controls.slice) > 0,
+    contactAt(from),
+  );
   const aimX = rallyAimX(player.aimSide, player.aimHeldTime);
   return rallyPlan(from, player, trajectory, aimX, humanAim.depth);
 }
@@ -214,6 +292,9 @@ function strike(
   });
   aimSwing(player, ball.x, ball.y);
   launchBall(ball, stroke.plan, stroke.power, stroke.error);
+  if (plan.trajectory === vibora.trajectory) {
+    ball.kick = Math.sign(ball.velocityX) * vibora.kick;
+  }
   registerHit(player.team, false);
   rallyState.lastShotAbility = shotAbility;
   startShotAbilityFlight(shotAbility, stroke.plan, stroke.power);
@@ -237,6 +318,10 @@ function strike(
     impact = ImpactKind.AbilityShot;
     sound = SoundName.AbilityShot;
   }
+  const call = shotCalls.get(plan.trajectory);
+  if (call && shotAbility === null) {
+    shout(player, call);
+  }
   displayState.impacts.push({ kind: impact, x: ball.x, y: ball.y, z: ball.z });
   playSound(sound);
 }
@@ -253,30 +338,78 @@ function whiff(player: Player): void {
   shout(player, whiffShout);
 }
 
-/** The swing for a shot along `trajectory`; a drive or a lob before the bounce is a volley. */
+/**
+ * The swing for a shot along `trajectory`: a gancho swings like a víbora; any other drive or lob
+ * before the bounce is a volley.
+ */
 export function swingStyleOf(trajectory: Trajectory, isVolley: boolean): SwingStyle {
-  if (trajectory === smashSpec.trajectory) {
-    return SwingStyle.Smash;
-  }
-  if (trajectory === bandeja) {
-    return SwingStyle.Bandeja;
+  const overhead = overheadStyles.get(trajectory);
+  if (overhead) {
+    return overhead;
   }
   return isVolley ? SwingStyle.Volley : SwingStyle.Ground;
 }
 
-export function isOverheadStyle(style: SwingStyle): boolean {
-  return style === SwingStyle.Smash || style === SwingStyle.Bandeja;
+const overheadStyles = new Map<Trajectory, SwingStyle>([
+  [smashSpec.trajectory, SwingStyle.Smash],
+  [porCuatro.trajectory, SwingStyle.Smash],
+  [rulo, SwingStyle.Rulo],
+  [bandeja, SwingStyle.Bandeja],
+  [vibora.trajectory, SwingStyle.Vibora],
+  [gancho.trajectory, SwingStyle.Vibora],
+]);
+
+export function isOverheadStyle(style: SwingStyle): style is OverheadStyle {
+  return style in overheadKeys;
 }
 
-/** A ball this high is hit overhead: smashed or played as a bandeja. */
+/** A smash or a rulo: the player jumps for it. */
+export function isJumpingStyle(style: SwingStyle): boolean {
+  return style === SwingStyle.Smash || style === SwingStyle.Rulo;
+}
+
+/** A ball this high is hit overhead: a smash, a rulo, a bandeja or a víbora. */
 export function isOverheadHeight(z: number): boolean {
   return z > smashSpec.minZ;
 }
 
 /** A bot's overhead stroke, picked at random. */
-export function botOverheadStyle(): SwingStyle {
-  return Math.random() < botBehavior.bandejaChance ? SwingStyle.Bandeja : SwingStyle.Smash;
+export function botOverheadStyle(): OverheadStyle {
+  const roll = Math.random();
+  const chances = botBehavior.overheadChances;
+  if (roll < chances.bandeja) {
+    return SwingStyle.Bandeja;
+  }
+  if (roll < chances.bandeja + chances.vibora) {
+    return SwingStyle.Vibora;
+  }
+  if (roll < chances.bandeja + chances.vibora + chances.rulo) {
+    return SwingStyle.Rulo;
+  }
+  return SwingStyle.Smash;
 }
+
+/** A bot at the net plays a ball this high and close as a gancho now and then. */
+export function botGanchoStyle(z: number, y: number): SwingStyle | null {
+  if (isGanchoContact(z, distanceToNet(y)) && Math.random() < botBehavior.ganchoChance) {
+    return SwingStyle.Vibora;
+  }
+  return null;
+}
+
+type OverheadStyle =
+  | typeof SwingStyle.Smash
+  | typeof SwingStyle.Rulo
+  | typeof SwingStyle.Bandeja
+  | typeof SwingStyle.Vibora;
+
+/** The arrow and slice a bot "holds" for each overhead style. */
+const overheadKeys: Record<OverheadStyle, { arc: number; isSlice: boolean }> = {
+  [SwingStyle.Smash]: { arc: 0, isSlice: false },
+  [SwingStyle.Rulo]: { arc: 1, isSlice: false },
+  [SwingStyle.Bandeja]: { arc: 0, isSlice: true },
+  [SwingStyle.Vibora]: { arc: -1, isSlice: true },
+};
 
 /**
  * Aims the swing at a ball at (x, y): a backhand if it is on the side away from the racket arm,
@@ -363,18 +496,47 @@ function botHit(player: Player): void {
   const isOffOwnGlass =
     ball.velocityY * forwardOf(player.team) < 0 &&
     Math.abs(ball.y - yFromBaseline(player.team, 0)) < botBehavior.contraparedWallDistance;
-  const isLob =
-    isOffOwnGlass ||
-    (ball.z < botBehavior.lobMaxZ &&
-      Math.random() < (isOpponentAtNet ? botBehavior.lobChanceVsNet : botBehavior.lobChance));
+  // An overhead swing begun at the wind-up keeps its choice of stroke.
+  const plannedOverhead =
+    player.swingRemaining > 0 && isOverheadStyle(player.swingStyle) ? player.swingStyle : null;
+  // Shortened if all opponents are back.
+  const areOpponentsDeep = opponents.every(
+    (opponent) => distanceToNet(opponent.y) > botBehavior.opponentAllDeep,
+  );
+  let isLob = false;
+  let arc = 0;
   let isSlice = Math.random() < botBehavior.sliceChance;
-  if (isOverheadHeight(ball.z)) {
-    // An overhead swing begun at the wind-up keeps its choice of bandeja or smash.
-    const isSwingPlanned = player.swingRemaining > 0 && isOverheadStyle(player.swingStyle);
-    const style = isSwingPlanned ? player.swingStyle : botOverheadStyle();
-    isSlice = style === SwingStyle.Bandeja;
+  let depth = botBehavior.depthMin + Math.random() * botBehavior.depthRandom;
+  if (isOffOwnGlass) {
+    isLob = true;
+    arc = -1;
+    depth = botBehavior.contraparedDepth;
+  } else if (isBesideCourt(ball.x)) {
+    // Beside the court only a lob clears the wall.
+    isLob = true;
+    depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
+  } else if (plannedOverhead !== null || isOverheadHeight(ball.z)) {
+    ({ arc, isSlice } = overheadKeys[plannedOverhead ?? botOverheadStyle()]);
+    // A smash at the net now and then goes for a por 4.
+    if (arc === 0 && !isSlice && Math.random() < botBehavior.porCuatroChance) {
+      arc = -1;
+    }
+  } else if (
+    ball.z < botBehavior.lobMaxZ &&
+    Math.random() < (isOpponentAtNet ? botBehavior.lobChanceVsNet : botBehavior.lobChance)
+  ) {
+    isLob = true;
+    depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
+  } else if (areOpponentsDeep && Math.random() < botBehavior.dejadaChance) {
+    isLob = true;
+    arc = 1;
+    depth = botBehavior.dejadaDepth;
+  } else if (isOpponentAtNet && Math.random() < botBehavior.chiquitaChance) {
+    arc = -1;
+    isSlice = true;
+    depth = botBehavior.chiquitaDepth;
   }
-  const trajectory = shotTrajectory(isLob, isOffOwnGlass ? -1 : 0, ball.z, isSlice);
+  const trajectory = shotTrajectory(isLob, arc, isSlice, contactAt(ball));
 
   // Direction — away from opponents, with some randomness.
   let bestX = centerX;
@@ -389,21 +551,6 @@ function botHit(player: Player): void {
       bestScore = score;
       bestX = targetX;
     }
-  }
-
-  // Shortened if all opponents are back.
-  const areOpponentsDeep = opponents.every(
-    (opponent) => distanceToNet(opponent.y) > botBehavior.opponentAllDeep,
-  );
-  let depth: number;
-  if (isOffOwnGlass) {
-    depth = botBehavior.contraparedDepth;
-  } else if (isLob) {
-    depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
-  } else if (areOpponentsDeep && Math.random() < botBehavior.dropChance) {
-    depth = botBehavior.dropDepth;
-  } else {
-    depth = botBehavior.depthMin + Math.random() * botBehavior.depthRandom;
   }
 
   const error =

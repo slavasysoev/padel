@@ -77,7 +77,7 @@ export const menuLayout = {
   /** Gap before the settings block. */
   settingsGap: 4,
   cursorGap: 10,
-  helpY: 206,
+  helpY: 200,
   helpStep: 11,
   helpPanelWidth: 260,
   helpPadding: 5,
