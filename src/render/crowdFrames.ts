@@ -1,13 +1,13 @@
-// The baked frames of the stands: each crowd mood and each step of the way between two moods.
+// The frames of the stands: each crowd mood and each step of the way between two moods.
 import { crowdView } from '../config/venue.js';
 import { linearInterpolation } from '../utils/math.js';
 import { CrowdMode } from './spectators.js';
 
-/** Stand mood; `crowdFrames` background frames are baked for each. */
+/** Stand mood; the crowd has `crowdFrames` animation frames in each. */
 export const crowdModes: readonly CrowdMode[] = [CrowdMode.Calm, CrowdMode.Tense, CrowdMode.Cheer];
 export const crowdFrames = 2;
 
-/** A background frame of the stands in the mood `to` at `step` of the way from `from`; 0 — arrived. */
+/** A frame of the stands in the mood `to` at `step` of the way from `from`; 0 — arrived. */
 export type BackgroundFrame = { from: CrowdMode; to: CrowdMode; step: number; frameIndex: number };
 
 /** The frames of every mood and of every way between two moods. */

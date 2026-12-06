@@ -1,6 +1,6 @@
 // The baked world behind the players: the theme's surroundings, the court, the frames of its
-// walls (the glass and the mesh are drawn live, see glass.ts and sway.ts), and the stands in each
-// crowd mood.
+// walls (the glass and the mesh are drawn live, see glass.ts and sway.ts), and the stands with
+// the crowd in its latest mood, redrawn when the crowd changes.
 import { cameraPan } from '../config/camera.js';
 import {
   backWallHeight,
@@ -21,12 +21,18 @@ import {
   sidePostStep,
   stands,
 } from '../config/venue.js';
-import { drawingContext, renderOffscreen } from '../gfx/canvas.js';
+import {
+  contextOf,
+  createCanvas,
+  drawingContext,
+  drawInto,
+  renderOffscreen,
+} from '../gfx/canvas.js';
 import { drawLine, drawRectangle, fillPolygon } from '../gfx/primitives.js';
 import { floorQuad, projectToScreen } from '../gfx/projection.js';
 import type { Point } from '../utils/geometry.js';
 import { seededRandom } from '../utils/random.js';
-import type { CrowdMode } from './spectators.js';
+import type { CrowdLook, CrowdMode } from './spectators.js';
 import { drawSegmentCrowd, drawStandsLayer } from './stands.js';
 import type { Theme, WallPalette } from './themes/theme.js';
 
@@ -81,15 +87,21 @@ export function sidePostsBetween(from: number, to: number): number[] {
  */
 const standsLayers = new Map<Theme, HTMLCanvasElement[]>();
 
+/** The one canvas the background is redrawn into: larger than the screen by the pan margin. */
+let backgroundCanvas: HTMLCanvasElement | null = null;
+
 /**
  * The world behind the players at the theme's venue for one crowd mood frame, with `standShare`
- * of the crowd standing. The canvas is larger than the screen by the camera pan margin on each side.
+ * of the crowd standing and looking where `look` says. The canvas is
+ * larger than the screen by the camera pan margin on each side; it is the same one every time, so
+ * draw it before the next redraw.
  */
-export function buildBackground(
+export function redrawBackground(
   theme: Theme,
   mode: CrowdMode,
   frame: number,
   standShare: number,
+  look: CrowdLook,
 ): HTMLCanvasElement {
   let layers = standsLayers.get(theme);
   if (!layers) {
@@ -111,18 +123,22 @@ export function buildBackground(
     standsLayers.set(theme, layers);
   }
   const baked = layers;
-  return renderOffscreen(
-    () => {
-      baked.forEach((layer, index) => {
-        drawingContext.drawImage(layer, -marginX, -marginY);
-        if (index < stands.segments.length) {
-          drawSegmentCrowd(index, mode, frame, standShare);
-        }
-      });
-    },
-    marginX,
-    marginY,
-  );
+  const canvas =
+    backgroundCanvas ?? createCanvas(screenWidth + 2 * marginX, screenHeight + 2 * marginY);
+  if (!backgroundCanvas) {
+    contextOf(canvas).translate(marginX, marginY);
+    backgroundCanvas = canvas;
+  }
+  drawInto(contextOf(canvas), () => {
+    drawingContext.clearRect(-marginX, -marginY, canvas.width, canvas.height);
+    baked.forEach((layer, index) => {
+      drawingContext.drawImage(layer, -marginX, -marginY);
+      if (index < stands.segments.length) {
+        drawSegmentCrowd(index, mode, frame, standShare, look);
+      }
+    });
+  });
+  return canvas;
 }
 
 /** The theme's backdrop, the court with its lines and walls, and what stands beside it. */

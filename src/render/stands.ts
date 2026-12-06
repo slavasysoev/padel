@@ -22,9 +22,13 @@ import {
   bakeSpectatorSprite,
   drawAtFeet,
   drawSpectator,
+  type Gaze,
+  gazes,
+  gazeToward,
   makeSpectator,
   spectatorSpriteName,
   stillCharacterSprite,
+  type CrowdLook,
   type CrowdMode,
   type Spectator,
 } from './spectators.js';
@@ -56,7 +60,16 @@ const benchSampleStep = 1;
 
 /** The umpire looks like a player in trousers, without a racket. */
 const umpireAppearance = { ...playerAppearance, hasTrousers: true, held: Held.Nothing };
-const umpireSpriteName = 'umpire';
+/** The umpire sits in the gap between the segments: drawn after the layer of the gap. */
+const gapLayer = 1;
+
+function umpireChairSpot(): Point {
+  return projectToScreen(courtWidth + umpire.wallOffset, netY, 0);
+}
+
+function umpireSpriteName(gaze: Gaze): string {
+  return `umpire|${gaze}`;
+}
 
 /** What the stands and the bench are made of: the top of a step, its lit edge, the riser, joints and shade, the end face. */
 export type StandPalette = {
@@ -102,7 +115,7 @@ export function drawStandsLayer(layer: number, palette: StandPalette): void {
       drawStandEnd(side, segment.toY, palette);
     }
     // The umpire and the bench stand in the gap between the far and the near segments.
-    if (layer === 1) {
+    if (layer === gapLayer) {
       drawUmpireChair();
       drawBench(palette);
     }
@@ -115,16 +128,23 @@ export function drawStandsLayer(layer: number, palette: StandPalette): void {
   }
 }
 
-/** The segment's spectators in the poses of the mode's frame with `standShare` of them standing. */
+/**
+ * The segment's spectators in the poses of the mode's frame with `standShare` of them standing,
+ * looking where the crowd does.
+ */
 export function drawSegmentCrowd(
   segmentIndex: number,
   mode: CrowdMode,
   frame: number,
   standShare: number,
+  look: CrowdLook,
 ): void {
+  if (segmentIndex === gapLayer) {
+    drawUmpire(look);
+  }
   for (const sideCrowd of placedCrowd()[segmentIndex]) {
     for (const spectator of sideCrowd) {
-      drawSpectator(spectator, mode, frame, standShare);
+      drawSpectator(spectator, mode, frame, standShare, look);
     }
   }
 }
@@ -134,25 +154,30 @@ export function drawSegmentCrowd(
  * into the crowd sheet.
  */
 export function crowdSheetSprites(): SheetSprite[] {
-  const sprites = [
-    stillCharacterSprite(umpireSpriteName, umpirePalette, umpireAppearance, {
+  const sprites = gazes.map((gaze) =>
+    stillCharacterSprite(umpireSpriteName(gaze), umpirePalette, umpireAppearance, {
       scale: umpireScale(),
       facing: -1,
       stance: Stance.Sit,
       swing: SwingPose.Rest,
       lean: 0,
       mood: Mood.Neutral,
+      gaze,
     }),
-  ];
+  );
   const names = new Set<string>();
   const frames = allBackgroundFrames();
   for (const spectator of placedCrowd().flat(2)) {
     for (const frame of frames) {
       const standShare = standShareOf(frame);
-      const name = spectatorSpriteName(spectator, frame.to, frame.frameIndex, standShare);
-      if (!names.has(name)) {
-        names.add(name);
-        sprites.push(bakeSpectatorSprite(spectator, frame.to, frame.frameIndex, standShare));
+      for (const gaze of gazes) {
+        const name = spectatorSpriteName(spectator, frame.to, frame.frameIndex, standShare, gaze);
+        if (!names.has(name)) {
+          names.add(name);
+          sprites.push(
+            bakeSpectatorSprite(spectator, frame.to, frame.frameIndex, standShare, gaze),
+          );
+        }
       }
     }
   }
@@ -286,7 +311,7 @@ function drawStandEnd(side: WallSide, y: number, palette: StandPalette): void {
 }
 
 function drawUmpireChair(): void {
-  const [x, y] = projectToScreen(courtWidth + umpire.wallOffset, netY, 0);
+  const [x, y] = umpireChairSpot();
   for (const direction of [-1, 1]) {
     drawLine(
       [x + direction * chair.legSpread, y],
@@ -320,13 +345,14 @@ function drawUmpireChair(): void {
     chair.backHeight,
     colors.chairSeat,
   );
-  drawUmpire(x, y - chair.seatHeight);
   fillEllipse(x, y + 1, chair.shadowRadiusX, chair.shadowRadiusY, colors.shadow);
 }
 
-/** The umpire seated at (x, seatY) on the screen, built like a player there, facing the court. */
-function drawUmpire(x: number, seatY: number): void {
-  drawAtFeet(umpireSpriteName, x, seatY + seatHeight * umpireScale());
+/** The umpire on the chair, built like a player seated there, facing the court and following the ball. */
+function drawUmpire(look: CrowdLook): void {
+  const [x, y] = umpireChairSpot();
+  const gaze = gazeToward({ y: netY }, look.ballY);
+  drawAtFeet(umpireSpriteName(gaze), x, y - chair.seatHeight + seatHeight * umpireScale());
 }
 
 function umpireScale(): number {

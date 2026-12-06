@@ -8,13 +8,9 @@ import { randomPick } from '../utils/random.js';
 import { ball, displayState, matchState, menuState, rallyState } from '../game/state.js';
 import { isBesideCourt, teams } from '../game/geometry.js';
 import { Phase } from '../game/types.js';
-import { buildBackground } from './background.js';
-import {
-  allBackgroundFrames,
-  crowdFrames,
-  standShareOf,
-  type BackgroundFrame,
-} from './crowdFrames.js';
+import { redrawBackground } from './background.js';
+import { crowdFrames, standShareOf } from './crowdFrames.js';
+import { updateCrowdLook } from './crowdLook.js';
 import { replayCrop, updateCamera, type CameraView } from './camera.js';
 import {
   drawFlash,
@@ -81,11 +77,8 @@ let theme = clubTheme;
 /** The start time of the match the theme was picked for. */
 let themeMatchStartTime = NaN;
 
-/** Baked background frames by theme and their key, and the frames still to bake. */
-const backgrounds = new Map<
-  Theme,
-  { frames: Map<string, HTMLCanvasElement>; unbaked: BackgroundFrame[] }
->();
+/** What the background was last drawn as, to redraw it only when the crowd changes. */
+let drawnBackground: { theme: Theme; key: string; canvas: HTMLCanvasElement } | null = null;
 /**
  * The stands' latest change of mood: from which, to which, and when it began, s of match time;
  * at first they have long been calm.
@@ -125,34 +118,7 @@ function updateTheme(): void {
   }
 }
 
-function backgroundKey(from: CrowdMode, to: CrowdMode, step: number, frameIndex: number): string {
-  return step === 0 ? `${to}${frameIndex}` : `${from}>${to}${step}:${frameIndex}`;
-}
-
-function bakeBackground(
-  frames: Map<string, HTMLCanvasElement>,
-  frame: BackgroundFrame,
-): HTMLCanvasElement {
-  const canvas = buildBackground(theme, frame.to, frame.frameIndex, standShareOf(frame));
-  frames.set(backgroundKey(frame.from, frame.to, frame.step, frame.frameIndex), canvas);
-  return canvas;
-}
-
 function currentBackground(): HTMLCanvasElement {
-  let baked = backgrounds.get(theme);
-  if (!baked) {
-    // The moods' own frames up front; the ways between them one a frame later, to load faster.
-    const all = allBackgroundFrames();
-    const frames = new Map<string, HTMLCanvasElement>();
-    all.filter((frame) => frame.step === 0).forEach((frame) => bakeBackground(frames, frame));
-    baked = { frames, unbaked: all.filter((frame) => frame.step > 0) };
-    backgrounds.set(theme, baked);
-  } else {
-    const next = baked.unbaked.pop();
-    if (next && !baked.frames.has(backgroundKey(next.from, next.to, next.step, next.frameIndex))) {
-      bakeBackground(baked.frames, next);
-    }
-  }
   const mode = currentCrowdMode();
   if (mode !== crowdChange.to) {
     crowdChange.from = crowdChange.to;
@@ -166,11 +132,19 @@ function currentBackground(): HTMLCanvasElement {
   const tick = Math.floor(matchState.time * crowdView.fps[mode]);
   const frameIndex = ((tick % crowdFrames) + crowdFrames) % crowdFrames;
   const { from } = crowdChange;
-  // A way between moods needed before its turn is baked at once.
-  return (
-    baked.frames.get(backgroundKey(from, mode, step, frameIndex)) ??
-    bakeBackground(baked.frames, { from, to: mode, step, frameIndex })
-  );
+  const look = updateCrowdLook();
+  const key = [from, mode, step, frameIndex, look.hit, look.y, look.stage, look.ballY].join('|');
+  if (drawnBackground?.theme !== theme || drawnBackground.key !== key) {
+    const canvas = redrawBackground(
+      theme,
+      mode,
+      frameIndex,
+      standShareOf({ from, to: mode, step, frameIndex }),
+      look,
+    );
+    drawnBackground = { theme, key, canvas };
+  }
+  return drawnBackground.canvas;
 }
 
 /** Something drawn in depth order, `y` deep; the net, the players, the balls and the shields. */

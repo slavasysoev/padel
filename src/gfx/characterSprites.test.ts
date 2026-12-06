@@ -7,6 +7,7 @@ import {
   Mood,
   playerAppearance,
   Stance,
+  spriteGrid,
   Stride,
   SwingPose,
   type CharacterPose,
@@ -57,5 +58,30 @@ describe('a falling body', () => {
         }
       }
     }
+  });
+});
+
+describe('a turned head', () => {
+  const sideOn = { ...standing, heading: 2 };
+  const spriteRows = spriteGrid.height;
+  /** The sprite's rows from the top, `rows` of them: the head and the neck of a standing body. */
+  const upperRows = (bytes: Uint8ClampedArray, rows: number): Uint8ClampedArray =>
+    bytes.subarray(0, rows * spriteGrid.width * 4);
+
+  it('without a turn is the body as it was', () => {
+    expect(characterBytes(palette, playerAppearance, { ...sideOn, headYaw: 0 })).toEqual(
+      characterBytes(palette, playerAppearance, sideOn),
+    );
+  });
+
+  it('changes the sprite but not the legs', () => {
+    const straight = characterBytes(palette, playerAppearance, sideOn);
+    const turned = characterBytes(palette, playerAppearance, { ...sideOn, headYaw: Math.PI / 4 });
+    expect(turned).not.toEqual(straight);
+    const legRows = spriteRows / 2;
+    const fromRow = (bytes: Uint8ClampedArray): Uint8ClampedArray =>
+      bytes.subarray(legRows * spriteGrid.width * 4);
+    expect(fromRow(turned)).toEqual(fromRow(straight));
+    expect(upperRows(turned, legRows)).not.toEqual(upperRows(straight, legRows));
   });
 });

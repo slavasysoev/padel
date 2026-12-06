@@ -28,7 +28,7 @@ import {
   type SpriteSheet,
 } from '../gfx/spriteSheet.js';
 import { mixColors } from '../utils/color.js';
-import { linearInterpolation } from '../utils/math.js';
+import { degreesToRadians, linearInterpolation } from '../utils/math.js';
 import { integerHashRandom, pickByChance, randomPick } from '../utils/random.js';
 
 export const CrowdMode = {
@@ -38,9 +38,21 @@ export const CrowdMode = {
 } as const;
 export type CrowdMode = (typeof CrowdMode)[keyof typeof CrowdMode];
 
+/** Where a spectator looks along the court: toward the far end, straight on, or toward the near end. */
+export const Gaze = {
+  Far: 'far',
+  Ahead: 'ahead',
+  Near: 'near',
+} as const;
+export type Gaze = (typeof Gaze)[keyof typeof Gaze];
+export const gazes: readonly Gaze[] = Object.values(Gaze);
+
 /** Salts of the spectator's traits that don't change with the mood frame. */
 const armsSalt = 99;
 const standSalt = 98;
+const delaySalt = 97;
+/** Whether the spectator misses a hit is drawn with this salt plus the hit's number. */
+const reactSalt = 1000;
 
 /**
  * A spectator on a step of the stands: the seat, and the spot in front of it where they stand,
@@ -135,9 +147,50 @@ function makePalette(random: () => number): CharacterPalette {
   };
 }
 
+/**
+ * Where the crowd looks: at `y` m along the court (null — straight on) since hit number `hit`,
+ * before it at `previousY`; `stage` steps of the spectators' delays have passed since the hit.
+ * The ball is at `ballY` m (null — not in play), over the stands' segment `ballStretch` if any.
+ */
+export type CrowdLook = {
+  y: number | null;
+  previousY: number | null;
+  hit: number;
+  stage: number;
+  ballY: number | null;
+  ballStretch: { fromY: number; toY: number } | null;
+};
+
+/**
+ * Where the spectator looks at the crowd's look: those under the ball watch it, the others turn
+ * after their own delay, or not at all.
+ */
+export function gazeAt(spectator: SpectatorPlace, look: CrowdLook): Gaze {
+  const { ballStretch } = look;
+  if (ballStretch && spectator.y >= ballStretch.fromY && spectator.y <= ballStretch.toY) {
+    return gazeToward(spectator, look.ballY);
+  }
+  const { delaySteps, ignoreShare } = crowdView.look;
+  const reacts = integerHashRandom(spectator.index, reactSalt + look.hit) >= ignoreShare;
+  const delay = Math.floor(integerHashRandom(spectator.index, delaySalt) * (delaySteps + 1));
+  return gazeToward(spectator, reacts && look.stage >= delay ? look.y : look.previousY);
+}
+
+/**
+ * Where the spectator looks when they watch the court at `lookY` m (null — straight on):
+ * toward it, unless it is within the dead zone.
+ */
+export function gazeToward(spectator: { y: number }, lookY: number | null): Gaze {
+  if (lookY === null || Math.abs(lookY - spectator.y) <= crowdView.lookDeadZone) {
+    return Gaze.Ahead;
+  }
+  return lookY < spectator.y ? Gaze.Far : Gaze.Near;
+}
+
 /** What the spectator does in a frame of the mood. */
 type Action = {
   isStanding: boolean;
+  gaze: Gaze;
   /** Up in a jump or a sway, pixels. */
   lift: number;
   swing: SwingPose;
@@ -147,13 +200,14 @@ type Action = {
 
 /**
  * The poses depend on the spectator's number, not on how the stands were filled; `standShare` of
- * the crowd stands.
+ * the crowd stands. Cheering, they look straight on whatever `gaze` is.
  */
 function actionOf(
   spectator: Spectator,
   mode: CrowdMode,
   frame: number,
   standShare: number,
+  gaze: Gaze,
 ): Action {
   const { index } = spectator;
   const trait = integerHashRandom(index, 0);
@@ -168,6 +222,7 @@ function actionOf(
   const swing = spectator.appearance.held === Held.Phone ? SwingPose.Film : SwingPose.Rest;
   const calm = {
     isStanding,
+    gaze,
     lift: 0,
     swing,
     lean: 0,
@@ -195,6 +250,7 @@ function actionOf(
   }
   return {
     ...calm,
+    gaze: Gaze.Ahead,
     lift,
     swing: hasArmsUp ? cheeringSwingOf(spectator.appearance.held, isUpFrame) : swing,
     mood: isUpFrame ? Mood.Shout : Mood.Happy,
@@ -218,8 +274,9 @@ export function spectatorSpriteName(
   mode: CrowdMode,
   frame: number,
   standShare: number,
+  gaze: Gaze,
 ): string {
-  return spriteNameOf(spectator, actionOf(spectator, mode, frame, standShare));
+  return spriteNameOf(spectator, actionOf(spectator, mode, frame, standShare, gaze));
 }
 
 function stanceOf(action: Action): Stance {
@@ -227,7 +284,14 @@ function stanceOf(action: Action): Stance {
 }
 
 function spriteNameOf(spectator: Spectator, action: Action): string {
-  return [spectator.index, stanceOf(action), action.swing, action.lean, action.mood].join('|');
+  return [
+    spectator.index,
+    stanceOf(action),
+    action.swing,
+    action.lean,
+    action.mood,
+    action.gaze,
+  ].join('|');
 }
 
 /** The spectator's sprite in the pose of the mood's frame, to bake into the crowd sheet. */
@@ -236,8 +300,9 @@ export function bakeSpectatorSprite(
   mode: CrowdMode,
   frame: number,
   standShare: number,
+  gaze: Gaze,
 ): SheetSprite {
-  const action = actionOf(spectator, mode, frame, standShare);
+  const action = actionOf(spectator, mode, frame, standShare, gaze);
   return stillCharacterSprite(
     spriteNameOf(spectator, action),
     spectator.palette,
@@ -249,21 +314,24 @@ export function bakeSpectatorSprite(
       swing: action.swing,
       lean: action.lean,
       mood: action.mood,
+      gaze: action.gaze,
     },
   );
 }
 
 /**
  * The spectator in the pose of the mood's frame: seated on the bench of their step, as high as
- * a seated player's hips at their depth, or standing in front of it.
+ * a seated player's hips at their depth, or standing in front of it, looking where the
+ * crowd does.
  */
 export function drawSpectator(
   spectator: Spectator,
   mode: CrowdMode,
   frame: number,
   standShare: number,
+  look: CrowdLook,
 ): void {
-  const action = actionOf(spectator, mode, frame, standShare);
+  const action = actionOf(spectator, mode, frame, standShare, gazeAt(spectator, look));
   const depth = limitedDepthScale(spectator.y, playerScale);
   const x = action.isStanding ? spectator.standX : spectator.seatX;
   const [screenX, screenY] = projectToScreen(x, spectator.y, spectator.z);
@@ -282,6 +350,7 @@ type StillPose = {
   swing: SwingPose;
   lean: number;
   mood: Mood;
+  gaze: Gaze;
   facing: number;
 };
 
@@ -308,6 +377,7 @@ export function struckSpectatorImage(spectator: Spectator): HTMLCanvasElement {
     swing: SwingPose.Clap,
     lean: 1,
     mood: Mood.Shout,
+    gaze: Gaze.Ahead,
   });
   const canvas = createCanvas(spriteGrid.width, spriteGrid.height);
   contextOf(canvas).putImageData(new ImageData(bytes, spriteGrid.width, spriteGrid.height), 0, 0);
@@ -332,7 +402,14 @@ function stillCharacterBytes(
     lean: pose.lean,
     freeArm: FreeArm.Hang,
     mood: pose.mood,
+    headYaw: headYawOf(pose),
   });
+}
+
+/** The head turned toward the near end of the court (+) or the far one (−) from a side-on body. */
+function headYawOf(pose: StillPose): number {
+  const way = { [Gaze.Far]: -1, [Gaze.Ahead]: 0, [Gaze.Near]: 1 }[pose.gaze];
+  return pose.facing * way * degreesToRadians(crowdView.headTurn);
 }
 
 /** The spectators' and the umpire's sprites: the same in every game, baked by `npm run sprites`. */

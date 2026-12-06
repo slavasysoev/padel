@@ -175,6 +175,8 @@ export type CharacterPose = Motion &
     scale: number;
     /** Absent — upright. */
     tumble?: Tumble;
+    /** The head turned beyond the body's heading, radians clockwise seen from above; absent — 0. */
+    headYaw?: number;
   };
 
 type Vector = { x: number; y: number; z: number };
@@ -794,6 +796,11 @@ class View {
     return this.fall.isFallen;
   }
 
+  /** The same body seen with a part of it (the head) turned `yaw` radians further. */
+  turnedBy(yaw: number): View {
+    return new View(this.angle + yaw, this.girth, this.fall);
+  }
+
   /** A direction of the upright body (a head's feature, an offset), turned as the body has fallen. */
   rotate(vector: Vector): Vector {
     return this.fall.rotate(vector);
@@ -1305,6 +1312,7 @@ function drawCharacter(
     }
   }
   const [freeArm, racketArm] = skeleton.arms;
+  const headView = view.turnedBy(pose.headYaw ?? 0);
   const headLocal = headCenterOf(pose, skeleton);
   const headCenter = skeleton.fall.place(headLocal);
   const parts: Part[] = [
@@ -1318,10 +1326,10 @@ function drawCharacter(
     {
       depth: isFallen ? view.project(headCenter).depth : headDepth,
       draw: () => {
-        drawHead(sprite, view, palette, appearance, pose.mood, skeleton, headLocal);
+        drawHead(sprite, view, headView, palette, appearance, pose.mood, skeleton, headLocal);
       },
     },
-    ...hairTailParts(sprite, view, palette, appearance.hairStyle, headCenter),
+    ...hairTailParts(sprite, headView, palette, appearance.hairStyle, headCenter),
     ...armParts(sprite, view, palette, freeArm, pose.freeArm === FreeArm.Up),
     ...armParts(sprite, view, palette, racketArm, false),
     ...heldParts(sprite, view, palette, appearance, racketArm.end, skeleton),
@@ -1522,10 +1530,14 @@ function headCenterOf(pose: CharacterPose, skeleton: Skeleton): Vector {
   return point(0, body.headHeight - skeleton.drop - hung, lean * leanShift.head);
 }
 
-/** The head at `headLocal`, a spot of the upright body; the fall places it. */
+/**
+ * The head at `headLocal`, a spot of the upright body; the fall places it. The neck is seen by
+ * the body's `view`, the head itself by `headView`, which may be turned.
+ */
 function drawHead(
   sprite: SpriteCanvas,
   view: View,
+  headView: View,
   palette: CharacterPalette,
   appearance: Appearance,
   mood: Mood,
@@ -1542,11 +1554,11 @@ function drawHead(
   );
   const { hat } = appearance;
   if (hat) {
-    drawBrim(sprite, view, hat, headCenter, false);
+    drawBrim(sprite, headView, hat, headCenter, false);
   }
-  const center = view.project(headCenter);
+  const center = headView.project(headCenter);
   sprite.oval({ x: center.x, y: center.y, ...head }, (u, v) => {
-    const surface = view.headSurfaceAt(u, v);
+    const surface = headView.headSurfaceAt(u, v);
     if (hat && surface.y > hats[hat.style].crownY) {
       return hat.color;
     }
@@ -1562,9 +1574,9 @@ function drawHead(
     }
     return palette.skin;
   });
-  drawFace(sprite, view, palette, mood, center);
+  drawFace(sprite, headView, palette, mood, center);
   if (hat) {
-    drawBrim(sprite, view, hat, headCenter, true);
+    drawBrim(sprite, headView, hat, headCenter, true);
   }
 }
 

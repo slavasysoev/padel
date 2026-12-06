@@ -35,6 +35,20 @@ export const crowdView = {
   lowLiftChance: 0.3,
   /** Jumps while cheering, pixels: those with arms raised jump high, the others low. */
   jump: { high: 3, low: 1 },
+  /**
+   * At every hit the spectators turn their heads, degrees, toward the receiving half of the court,
+   * all but those within `lookDeadZone` m of its middle along the court: they look straight on.
+   */
+  headTurn: 45,
+  lookDeadZone: 3,
+  /**
+   * The spectators don't turn all at once: each has their own delay, a share of `delayStep`
+   * seconds up to `delaySteps` of them, and `ignoreShare` of them miss any given hit, keeping
+   * their eyes where they were. The spectators of the stands' segment the ball is over, and the
+   * umpire, follow the ball all the time without delay or misses; its place along the court is
+   * rounded to `followStep` m, so that the stands are not redrawn at every pixel it moves.
+   */
+  look: { delayStep: 0.1, delaySteps: 5, ignoreShare: 0.2, followStep: 2 },
 };
 
 /**

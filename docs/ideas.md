@@ -1,4 +1,10 @@
-- weather change and sunset sunrise night/day change
-- player tiredness
-- tournament
+- choose character
+- experience
+- statistics
+
+- free game
+- p2p matches agains bots and not
+- tournaments
+- more animations
+- more themes
 - relativistic effects
