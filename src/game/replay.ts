@@ -2,8 +2,15 @@
 import { replay } from '../config/camera.js';
 import { abilityEffectsOf } from './abilities.js';
 import { type Crack, glassPanes } from './glass.js';
-import { ball, matchState, rallyState } from './state.js';
-import { type AbilityEffects, Phase, type PlayerMotion } from './types.js';
+import { ball, displayState, matchState, rallyState } from './state.js';
+import {
+  type Ability,
+  type AbilityEffects,
+  type Ball,
+  type Impact,
+  Phase,
+  type PlayerMotion,
+} from './types.js';
 
 type PlayerFrame = PlayerMotion & AbilityEffects;
 
@@ -14,6 +21,10 @@ type ReplayFrame = {
   players: PlayerFrame[];
   /** In the order of glassPanes. */
   panes: { isBroken: boolean; crackCount: number; trembleRemaining: number }[];
+  /** What the ball struck in this frame: the effects are born of it. */
+  impacts: Impact[];
+  /** What the effects read of the rally: the trail, the sparkles, the fake ball. */
+  shot: { ability: Ability | null; rage: number; decoy: Ball | null };
 };
 
 /** The last `replay.duration` seconds of the current rally. */
@@ -23,7 +34,13 @@ let recordedTime = 0;
 const playback = { frames: [] as ReplayFrame[], index: 0, elapsed: 0 };
 
 /** The glass as the rally left it: the replay changes it, and endReplay puts it back. */
+let finalShot: ReplayFrame['shot'] = { ability: null, rage: 0, decoy: null };
 let finalGlass: { isBroken: boolean; cracks: Crack[]; trembleRemaining: number }[] = [];
+
+function shotOf(): ReplayFrame['shot'] {
+  const { lastShotAbility, lastRage, decoy } = rallyState;
+  return { ability: lastShotAbility, rage: lastRage, decoy: decoy && { ...decoy } };
+}
 
 export function clearRecording(): void {
   recording.length = 0;
@@ -60,6 +77,8 @@ export function recordFrame(deltaTime: number): void {
       crackCount: pane.cracks.length,
       trembleRemaining: pane.trembleRemaining,
     })),
+    impacts: displayState.impacts.slice(),
+    shot: shotOf(),
   });
   recordedTime += deltaTime;
   while (recording.length > 1 && recordedTime - recording[0].deltaTime >= replay.duration) {
@@ -88,11 +107,13 @@ export function startReplay(): void {
     cracks,
     trembleRemaining,
   }));
+  finalShot = shotOf();
   matchState.phase = Phase.Replay;
   for (const player of matchState.players) {
     player.isCharging = false;
   }
   applyFrame(playback.frames[0]);
+  displayState.impacts.push(...playback.frames[0].impacts);
 }
 
 /** Advances the playback; returns true once the last frame is shown. */
@@ -104,17 +125,26 @@ export function updateReplay(deltaTime: number): boolean {
   ) {
     playback.elapsed -= playback.frames[playback.index].deltaTime;
     playback.index++;
+    displayState.impacts.push(...playback.frames[playback.index].impacts);
   }
   applyFrame(playback.frames[playback.index]);
   return playback.index >= playback.frames.length - 1;
 }
 
-/** Puts the glass back as the rally left it. */
+/** Puts the glass and the shot back as the rally left them. */
 export function endReplay(): void {
+  applyShot(finalShot);
   glassPanes.forEach((pane, index) => Object.assign(pane, finalGlass[index]));
 }
 
+function applyShot({ ability, rage, decoy }: ReplayFrame['shot']): void {
+  rallyState.lastShotAbility = ability;
+  rallyState.lastRage = rage;
+  rallyState.decoy = decoy && { ...decoy };
+}
+
 function applyFrame(frame: ReplayFrame): void {
+  applyShot(frame.shot);
   Object.assign(ball, frame.ball);
   frame.players.forEach((playerFrame, index) => {
     Object.assign(matchState.players[index], playerFrame);
