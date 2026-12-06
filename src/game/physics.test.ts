@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courtLength, courtWidth, netHeight, netY } from '../config/court.js';
+import { courtLength, courtWidth, netHeight, netY, sideOpening } from '../config/court.js';
 import { backWallRestitution, floor, netHit } from '../config/physics.js';
 import { stands } from '../config/venue.js';
 import { launchVelocity, predictBounce, stepBall } from './physics.js';
@@ -119,6 +119,13 @@ describe('stepBall: beside the court', () => {
   it('a low ball leaves the court through the opening at the net', () => {
     const ball = makeBall({ x: courtWidth - 0.04, y: netY + 0.5, velocityX: 5 });
     expect(stepBall(ball, deltaTime)).toEqual([{ type: PhysicsEventType.Exit, courtHalf: 0 }]);
+  });
+
+  it('the mesh above the opening stops the ball', () => {
+    const z = sideOpening.height + 0.5;
+    const ball = makeBall({ x: courtWidth - 0.04, y: netY + 0.5, z, velocityX: 5 });
+    expect(stepBall(ball, deltaTime)).toMatchObject([{ type: PhysicsEventType.Wall }]);
+    expect(ball.velocityX).toBeLessThan(0);
   });
 
   it('flies back into the court over the wall', () => {

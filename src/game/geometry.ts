@@ -31,9 +31,9 @@ export function isBesideCourt(x: number): boolean {
   return x < 0 || x > courtWidth;
 }
 
-/** Within the opening of the side walls at the net. */
-export function isInSideOpening(y: number): boolean {
-  return distanceToNet(y) < sideOpening.halfWidth;
+/** Within the opening of the side walls at the net, under the mesh above it. */
+export function isInSideOpening(y: number, z: number): boolean {
+  return distanceToNet(y) < sideOpening.halfWidth && z < sideOpening.height;
 }
 
 /** y at distance from the net on the team's half. */

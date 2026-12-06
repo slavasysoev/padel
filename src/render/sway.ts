@@ -2,17 +2,30 @@
 // string that a strike dents and sets rippling to the posts, a struck panel of the mesh trembles.
 // They calm down on the game time.
 import { cameraPan } from '../config/camera.js';
-import { courtLength, courtWidth, sideGlassLength, sideWallHeight } from '../config/court.js';
-import { colors, effects } from '../config/render.js';
-import { meshPeriod, sidePostStep } from '../config/venue.js';
+import {
+  courtLength,
+  courtWidth,
+  sideGlassLength,
+  sideOpening,
+  sideWallHeight,
+} from '../config/court.js';
+import { effects } from '../config/render.js';
+import { meshPeriod } from '../config/venue.js';
 import { drawingContext, renderOffscreen } from '../gfx/canvas.js';
 import { drawLine, fillPolygon } from '../gfx/primitives.js';
 import { projectToScreen, sideWall } from '../gfx/projection.js';
 import { displayState } from '../game/state.js';
 import { CourtWall, ImpactKind, type Impact } from '../game/types.js';
+import type { Point } from '../utils/geometry.js';
 import { clamp, fullTurn } from '../utils/math.js';
-import { frameThickness, sidePostsBetween, sideWallStretches } from './background.js';
+import {
+  frameThickness,
+  openingStretch,
+  sidePostsBetween,
+  sideWallStretches,
+} from './background.js';
 import { trembleOffset } from './glass.js';
+import type { Theme } from './themes/theme.js';
 
 const netPoints = effects.net.points;
 /** Distance between the points of the net's top, m. */
@@ -32,7 +45,7 @@ const netRest = { drop: 0.3, speed: 8 };
 type ScreenRectangle = { left: number; top: number; width: number; height: number };
 
 /**
- * A panel of the mesh between two posts, `from`..`to` m along its wall at `x`, and where it is on
+ * A panel of the mesh between two posts or above the opening, `from`..`to` m along its wall at `x`, and where it is on
  * the screen; how strong its tremble began, pixels, and the time left of it, s.
  */
 type MeshPanel = {
@@ -45,19 +58,22 @@ type MeshPanel = {
 };
 
 const meshPanels: MeshPanel[] = makeMeshPanels();
-let meshLayer: HTMLCanvasElement | null = null;
+/** The mesh in each theme's color, baked once. */
+const meshLayers = new Map<Theme, HTMLCanvasElement>();
 
 function makeMeshPanels(): MeshPanel[] {
   const panels: MeshPanel[] = [];
   for (const x of [0, courtWidth]) {
+    const addPanel = (from: number, to: number): void => {
+      panels.push({ x, from, to, screen: panelScreen(x, from, to), strength: 0, remaining: 0 });
+    };
     for (const stretch of meshStretches()) {
       const posts = sidePostsBetween(stretch.from, stretch.to);
       for (let index = 0; index < posts.length - 1; index++) {
-        const from = posts[index];
-        const to = posts[index + 1];
-        panels.push({ x, from, to, screen: panelScreen(x, from, to), strength: 0, remaining: 0 });
+        addPanel(posts[index], posts[index + 1]);
       }
     }
+    addPanel(openingStretch.from, openingStretch.to);
   }
   return panels;
 }
@@ -163,7 +179,7 @@ function strikeMesh(impact: Impact): void {
   const { amplitude, fullSpeed, duration, neighborShare } = effects.meshTremble;
   const strength = amplitude * Math.min(1, (impact.impactSpeed ?? 0) / fullSpeed);
   for (const panel of meshPanels) {
-    if (panel.x !== x || Math.abs(panel.from - struck.from) > sidePostStep) {
+    if (panel.x !== x || panel.to < struck.from || panel.from > struck.to) {
       continue;
     }
     const share = panel === struck ? 1 : neighborShare;
@@ -202,9 +218,19 @@ function alongNet(values: number[], x: number): number {
 }
 
 /** The mesh of the side walls, each panel shifted by its tremble: over the baked walls. */
-export function drawMesh(): void {
-  meshLayer ??= renderOffscreen(bakeMesh, cameraPan.marginX, cameraPan.marginY);
+export function drawMesh(theme: Theme): void {
   const { marginX, marginY } = cameraPan;
+  let meshLayer = meshLayers.get(theme);
+  if (!meshLayer) {
+    meshLayer = renderOffscreen(
+      () => {
+        bakeMesh(theme.walls.frame);
+      },
+      marginX,
+      marginY,
+    );
+    meshLayers.set(theme, meshLayer);
+  }
   if (meshPanels.every((panel) => panel.remaining <= 0)) {
     drawingContext.drawImage(meshLayer, -marginX, -marginY);
     return;
@@ -227,22 +253,36 @@ export function drawMesh(): void {
   }
 }
 
+function fillMesh(corners: Point[], color: string): void {
+  fillPolygon(
+    corners,
+    color,
+    (pixelX, pixelY) =>
+      (pixelX + pixelY) % meshPeriod === 0 && (pixelX - pixelY) % meshPeriod === 0,
+  );
+}
+
 /** The mesh's wire, but not under the rail on top of it (baked with the walls' frames). */
-function bakeMesh(): void {
+function bakeMesh(color: string): void {
   for (const x of [0, courtWidth]) {
     for (const { from, to } of meshStretches()) {
-      fillPolygon(
-        sideWall(x, from, to, sideWallHeight),
-        colors.wallFrame,
-        (pixelX, pixelY) =>
-          (pixelX + pixelY) % meshPeriod === 0 && (pixelX - pixelY) % meshPeriod === 0,
-      );
+      fillMesh(sideWall(x, from, to, sideWallHeight), color);
     }
+    const { from, to } = openingStretch;
+    fillMesh(
+      [
+        projectToScreen(x, from, sideOpening.height),
+        projectToScreen(x, to, sideOpening.height),
+        projectToScreen(x, to, sideWallHeight),
+        projectToScreen(x, from, sideWallHeight),
+      ],
+      color,
+    );
     drawingContext.globalCompositeOperation = 'destination-out';
     drawLine(
       projectToScreen(x, 0, sideWallHeight),
       projectToScreen(x, courtLength, sideWallHeight),
-      colors.wallFrame,
+      color,
       frameThickness,
     );
     drawingContext.globalCompositeOperation = 'source-over';

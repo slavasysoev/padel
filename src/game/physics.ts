@@ -135,7 +135,7 @@ function collideWithFloor(ball: Ball): void {
 
 /** No wall stops the ball over the side walls or in their opening. */
 function isPastSideWalls(ball: Ball): boolean {
-  return ball.z > sideWallHeight || isInSideOpening(ball.y);
+  return ball.z > sideWallHeight || isInSideOpening(ball.y, ball.z);
 }
 
 /** Over a side wall or through its opening the ball leaves the court, still in play. */

@@ -28,7 +28,7 @@ import type { Point } from '../utils/geometry.js';
 import { seededRandom } from '../utils/random.js';
 import type { CrowdMode } from './spectators.js';
 import { drawSegmentCrowd, drawStandsLayer } from './stands.js';
-import type { Theme } from './themes/theme.js';
+import type { Theme, WallPalette } from './themes/theme.js';
 
 const marginX = cameraPan.marginX;
 const marginY = cameraPan.marginY;
@@ -53,10 +53,16 @@ export const frameThickness = 2;
 /** Posts of the side walls closer than this are drawn thicker. */
 const thickPostFromY = 12;
 
+/** The opening of a side wall at the net, m along it. */
+export const openingStretch = {
+  from: netY - sideOpening.halfWidth,
+  to: netY + sideOpening.halfWidth,
+};
+
 /** A side wall's stretches either side of its opening at the net, m along it. */
 export const sideWallStretches = [
-  { from: 0, to: netY - sideOpening.halfWidth },
-  { from: netY + sideOpening.halfWidth, to: courtLength },
+  { from: 0, to: openingStretch.from },
+  { from: openingStretch.to, to: courtLength },
 ];
 
 /** Where the posts of a side wall stand from `from` to `to` m: at both ends and every `sidePostStep` m between. */
@@ -124,8 +130,8 @@ function drawLandscape(theme: Theme): void {
   theme.drawBackdrop();
   drawCourtSurface();
   drawLines();
-  drawFarWall();
-  drawSideWalls();
+  drawFarWall(theme.walls);
+  drawSideWalls(theme.walls);
   theme.drawBesideCourt();
 }
 
@@ -168,37 +174,64 @@ function drawLines(): void {
   line(centerX, netY, centerX, nearServiceY);
 }
 
-/** Top rail: a dark bar with a light edge. */
-function drawRail(from: Point, to: Point): void {
-  drawLine(from, to, colors.wallFrame, frameThickness);
-  drawLine(from, to, colors.wallFrameLight);
+/** Top rail: a bar with a lit edge. */
+function drawRail(from: Point, to: Point, palette: WallPalette): void {
+  drawLine(from, to, palette.frame, frameThickness);
+  drawLine(from, to, palette.light);
 }
 
-function drawFarWall(): void {
+function drawFarWall(palette: WallPalette): void {
   for (let x = 0; x <= courtWidth; x += backPostStep) {
     drawLine(
       projectToScreen(x, 0, 0),
       projectToScreen(x, 0, backWallHeight),
-      colors.wallFrame,
+      palette.frame,
       frameThickness,
     );
   }
-  drawRail(projectToScreen(0, 0, backWallHeight), projectToScreen(courtWidth, 0, backWallHeight));
+  drawRail(
+    projectToScreen(0, 0, backWallHeight),
+    projectToScreen(courtWidth, 0, backWallHeight),
+    palette,
+  );
 }
 
-function drawSideWalls(): void {
+function drawSideWalls(palette: WallPalette): void {
   for (const x of [0, courtWidth]) {
     for (const { from, to } of sideWallStretches) {
       for (const y of sidePostsBetween(from, to)) {
         drawLine(
           projectToScreen(x, y, 0),
           projectToScreen(x, y, sideWallHeight),
-          colors.wallFrame,
+          palette.frame,
           y > thickPostFromY ? frameThickness : 1,
         );
       }
-      drawRail(projectToScreen(x, from, sideWallHeight), projectToScreen(x, to, sideWallHeight));
-      drawLine(projectToScreen(x, from, 0), projectToScreen(x, to, 0), colors.wallFrame);
+      drawRail(
+        projectToScreen(x, from, sideWallHeight),
+        projectToScreen(x, to, sideWallHeight),
+        palette,
+      );
+      drawLine(projectToScreen(x, from, 0), projectToScreen(x, to, 0), palette.frame);
     }
+    drawOpeningFrame(x, palette);
   }
+}
+
+/** Around the opening: the threshold, the lintel, and the wall's middle post and rail above it. */
+function drawOpeningFrame(x: number, palette: WallPalette): void {
+  const { from, to } = openingStretch;
+  const { height } = sideOpening;
+  drawLine(projectToScreen(x, from, 0), projectToScreen(x, to, 0), palette.frame);
+  drawLine(projectToScreen(x, from, height), projectToScreen(x, to, height), palette.frame);
+  drawLine(
+    projectToScreen(x, netY, height),
+    projectToScreen(x, netY, sideWallHeight),
+    palette.frame,
+  );
+  drawRail(
+    projectToScreen(x, from, sideWallHeight),
+    projectToScreen(x, to, sideWallHeight),
+    palette,
+  );
 }

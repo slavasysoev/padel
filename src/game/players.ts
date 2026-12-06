@@ -143,7 +143,11 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   player.isBraking = speed < previousSpeed;
   player.sprintElapsed = speed >= sprint.minSpeed ? player.sprintElapsed + deltaTime : 0;
   const speedIntoNet = clampToHalf(player, previous);
-  if (speedIntoNet >= netTouch.minSpeed) {
+  // Leaving the court or coming back through the doorway, a player doesn't brush the net.
+  const isByWall = [previous.x, player.x].some(
+    (x) => x < wallMargin || x > courtWidth - wallMargin,
+  );
+  if (speedIntoNet >= netTouch.minSpeed && !isByWall) {
     touchNet(player, speedIntoNet);
   }
 }

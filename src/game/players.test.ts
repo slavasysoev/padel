@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties } from '../config/bots.js';
-import { courtWidth, netY } from '../config/court.js';
+import { courtWidth, netY, sideOpening } from '../config/court.js';
 import { besideCourtReach, wallMargin } from '../config/players.js';
 import { clampToHalf, makePlayer, updatePlayer } from './players.js';
 import { matchState } from './state.js';
@@ -46,7 +46,7 @@ describe('clampToHalf: the side walls', () => {
     const player = playerAt(0, doorwayY);
     stepTo(player, 0, 12);
     expect(player.x).toBe(0);
-    expect(player.y).toBeLessThan(netY + 1);
+    expect(player.y).toBeLessThan(netY + sideOpening.halfWidth);
   });
 
   it('beside the court the player stays short of the stands', () => {
@@ -72,6 +72,6 @@ describe('a bot running to a ball beside the court', () => {
       minY = Math.min(minY, player.y);
     }
     expect(player.x).toBeGreaterThan(courtWidth + wallMargin);
-    expect(minY).toBeLessThan(netY + 1);
+    expect(minY).toBeLessThan(netY + sideOpening.halfWidth);
   });
 });

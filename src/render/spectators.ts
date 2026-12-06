@@ -296,12 +296,15 @@ export function stillCharacterSprite(
   return { name, width: spriteGrid.width, height: spriteGrid.height, bytes };
 }
 
-/** The spectator struck by the ball, as a live sprite: crouched, hunched over the pain and yelling. */
+/**
+ * The spectator struck by the ball, as a live sprite: on their feet, as tall as the baked one
+ * they cover, hunched over the pain and yelling.
+ */
 export function struckSpectatorImage(spectator: Spectator): HTMLCanvasElement {
   const bytes = stillCharacterBytes(spectator.palette, spectator.appearance, {
     scale: limitedDepthScale(spectator.y, playerScale) * spectator.height,
     facing: spectator.facing,
-    stance: Stance.Crouch,
+    stance: Stance.Stand,
     swing: SwingPose.Clap,
     lean: 1,
     mood: Mood.Shout,

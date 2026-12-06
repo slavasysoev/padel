@@ -143,7 +143,6 @@ const bounceMarkHalfWidth = 2;
 /** Serve aim line dashes, pixels. */
 const aimDash = { drawn: 3, skipped: 2 };
 
-const netPostOverhang = 0.1;
 const netPostHeight = 1.0;
 /** Net post in pixels: outlined, 2 wide inside. */
 const netPostOutlineWidth = 4;
@@ -177,7 +176,7 @@ export function drawNet(): void {
       [topRight[0], topRight[1] + netTapeThickness],
       colors.netTapeShade,
     );
-    for (const x of [-netPostOverhang, courtWidth + netPostOverhang]) {
+    for (const x of [0, courtWidth]) {
       const [bottomX, bottomY] = projectToScreen(x, netY, 0);
       const top = projectToScreen(x, netY, netPostHeight)[1];
       drawRectangle(bottomX - 2, top - 1, netPostOutlineWidth, bottomY - top + 2, colors.outline);
@@ -198,8 +197,9 @@ export function drawNet(): void {
 function drawGivingNet(layer: HTMLCanvasElement): void {
   const { marginX, marginY } = cameraPan;
   const [bottomLeft, bottomRight, , topLeft] = crossCourtWall(netY, netHeight);
-  const left = Math.round(bottomLeft[0]);
-  const right = Math.round(bottomRight[0]);
+  // The posts stand at the ends of the net, half of each over it.
+  const left = Math.round(bottomLeft[0]) + netPostOutlineWidth / 2;
+  const right = Math.round(bottomRight[0]) - netPostOutlineWidth / 2;
   const top = Math.round(topLeft[1]);
   const height = Math.round(bottomLeft[1]) - top + 1;
   // Left of the net with its post, and right of it with the other.

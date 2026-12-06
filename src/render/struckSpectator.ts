@@ -38,11 +38,21 @@ export function updateStruckSpectator(step: number): void {
   }
 }
 
-/** The spectator on the impact's side whose chest is nearest to it. */
+/**
+ * The spectator on the impact's side whose chest is nearest to it on the screen: the ball stops
+ * at the first row at any height, so only the picture tells which spectator it hit.
+ */
 function nearestSpectator(impact: Impact): Spectator {
   const facing = impact.x < centerX ? 1 : -1;
-  const distance = (spectator: Spectator): number =>
-    Math.hypot(spectator.y - impact.y, spectator.z + struckSpectator.chestHeight - impact.z);
+  const [impactX, impactY] = projectToScreen(impact.x, impact.y, impact.z);
+  const distance = (spectator: Spectator): number => {
+    const [x, y] = projectToScreen(
+      spectator.standX,
+      spectator.y,
+      spectator.z + struckSpectator.chestHeight,
+    );
+    return Math.hypot(x - impactX, y - impactY);
+  };
   return placedCrowd()
     .flat(2)
     .filter((spectator) => spectator.facing === facing)
@@ -52,8 +62,8 @@ function nearestSpectator(impact: Impact): Spectator {
 }
 
 /**
- * The struck spectator, shaking, over the baked stands: crouched in front of their seat, so that
- * they hide most of themselves as baked.
+ * The struck spectator, shaking, over the baked stands: on their feet where they stand, hiding
+ * themselves as baked.
  */
 export function drawStruckSpectator(): void {
   if (!struck) {

@@ -96,7 +96,7 @@ export function canHit(player: Player): boolean {
     return false;
   }
   // Not through a side wall.
-  if (isBesideCourt(ball.x) !== isBesideCourt(player.x) && !isInSideOpening(ball.y)) {
+  if (isBesideCourt(ball.x) !== isBesideCourt(player.x) && !isInSideOpening(ball.y, ball.z)) {
     return false;
   }
   if (ball.z > hitMaxZ) {

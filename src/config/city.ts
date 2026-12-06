@@ -28,6 +28,10 @@ export const cityColors = {
   standDark: '#525a6a',
   standShadow: '#363c4a',
   standEnd: '#444b5a',
+
+  /** The court's walls are light gray here: dark ones would be lost against the roof. */
+  wallFrame: '#8e96a6',
+  wallFrameLight: '#c4cad6',
 };
 
 /**

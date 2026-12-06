@@ -51,6 +51,7 @@ export const cityTheme: Theme = {
     shadow: cityColors.standShadow,
     end: cityColors.standEnd,
   },
+  walls: { frame: cityColors.wallFrame, light: cityColors.wallFrameLight },
   drawBackdrop: () => {
     drawRoof();
     drawDeck();

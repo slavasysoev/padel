@@ -235,7 +235,7 @@ function drawWorld(view: CameraView): void {
   const layers = depthLayers(figures);
   // Beside the court the side walls stand in front: what is there is drawn before them.
   drawLayers(layers, true);
-  drawMesh();
+  drawMesh(theme);
   drawGlass();
   drawReachRings();
   drawShockwaves();

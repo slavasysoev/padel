@@ -91,6 +91,7 @@ export const stationTheme: Theme = {
     shadow: stationColors.standShadow,
     end: stationColors.standEnd,
   },
+  walls: { frame: colors.wallFrame, light: colors.wallFrameLight },
   drawBackdrop: () => {
     drawHull();
     drawDeck();

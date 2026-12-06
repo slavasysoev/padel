@@ -94,6 +94,7 @@ export const clubTheme: Theme = {
     shadow: colors.woodShadow,
     end: colors.woodEnd,
   },
+  walls: { frame: colors.wallFrame, light: colors.wallFrameLight },
   drawBackdrop,
   drawBesideCourt: () => {
     drawFloodlightMasts();
