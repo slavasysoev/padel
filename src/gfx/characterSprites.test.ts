@@ -9,6 +9,7 @@ import {
   headingSteps,
   Mood,
   playerAppearance,
+  quarterTurn,
   Stance,
   spriteGrid,
   Stride,
@@ -65,7 +66,7 @@ describe('a falling body', () => {
 });
 
 describe('a turned head', () => {
-  const sideOn = { ...standing, heading: 2 };
+  const sideOn = { ...standing, heading: quarterTurn };
   const spriteRows = spriteGrid.height;
   /** The sprite's rows from the top, `rows` of them: the head and the neck of a standing body. */
   const upperRows = (bytes: Uint8ClampedArray, rows: number): Uint8ClampedArray =>

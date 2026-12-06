@@ -22,7 +22,7 @@ export const playerScale = { min: 0.7, max: 1, boost: 1.05 };
 /** A ball this far behind a player, m, turns them to the back glass to follow it. */
 export const turnToGlassDistance = 0.5;
 /**
- * The body turns an eighth of a turn every `turnStepTime` s, toward a way it has wanted to face
+ * The body turns a sixteenth of a turn every `turnStepTime` s, toward a way it has wanted to face
  * for `settleTime` s, so that a wish that comes and goes doesn't twitch it. Running to the ball, the player
  * takes the racket back over the last `preparationTime` s before the swing; after the swing the
  * racket comes back to the ready position over `recoveryTime` s. Slower than `minStepSpeed` m/s
@@ -30,7 +30,7 @@ export const turnToGlassDistance = 0.5;
  * player walks rather than runs.
  */
 export const playerMotion = {
-  turnStepTime: 0.04,
+  turnStepTime: 0.0125,
   settleTime: 0.08,
   preparationTime: 0.25,
   recoveryTime: 0.2,

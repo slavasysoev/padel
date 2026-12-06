@@ -92,10 +92,19 @@
       } from '../dist/gfx/characterSprites.js';
       import { playerPalettes } from '../dist/config/palettes.js';
 
-      const headingNames = ['↑ спиной', '↗', '→ вправо', '↘', '↓ лицом', '↙', '← влево', '↖'];
+      const headingNames = {
+        0: '↑ спиной',
+        2: '↗',
+        4: '→ вправо',
+        6: '↘',
+        8: '↓ лицом',
+        10: '↙',
+        12: '← влево',
+        14: '↖',
+      };
       const base = {
         scale: 1,
-        heading: 4,
+        heading: 8,
         strideFrame: null,
         stride: Stride.Walk,
         stepHeading: 0,
@@ -108,7 +117,7 @@
         mood: Mood.Neutral,
       };
       let speed = 1;
-      let globalHeading = 4;
+      let globalHeading = 8;
       let team = 0;
 
       // Each animation: (t seconds, heading) → pose (+ optional hop in px). fixed — own heading.
@@ -201,7 +210,7 @@
             ],
             ['Пружинка готовности', (t) => ({ hop: Math.abs(Math.sin((t / 0.45) * Math.PI)) })],
             ['Выпад', () => ({ stance: Stance.Lunge })],
-            ['Все 8 направлений (круг)', (t) => ({ heading: Math.floor(t * 2) % 8 }), true],
+            ['Все 16 направлений (круг)', (t) => ({ heading: Math.floor(t * 4) % 16 }), true],
           ],
         ],
         [
@@ -217,14 +226,14 @@
               'Торможение (наклон назад)',
               (t) => ({ strideFrame: run(t), stride: Stride.Run, lean: -1 }),
             ],
-            ['Приставной шаг вправо', (t) => ({ strideFrame: walk(t), stepHeading: 2 })],
-            ['Приставной шаг влево', (t) => ({ strideFrame: walk(t), stepHeading: 6 })],
-            ['Пятится назад', (t) => ({ strideFrame: walk(t), stepHeading: 4 })],
-            ['Шаг по диагонали вперёд-вправо', (t) => ({ strideFrame: walk(t), stepHeading: 1 })],
-            ['Шаг по диагонали назад-влево', (t) => ({ strideFrame: walk(t), stepHeading: 5 })],
+            ['Приставной шаг вправо', (t) => ({ strideFrame: walk(t), stepHeading: 4 })],
+            ['Приставной шаг влево', (t) => ({ strideFrame: walk(t), stepHeading: 12 })],
+            ['Пятится назад', (t) => ({ strideFrame: walk(t), stepHeading: 8 })],
+            ['Шаг по диагонали вперёд-вправо', (t) => ({ strideFrame: walk(t), stepHeading: 2 })],
+            ['Шаг по диагонали назад-влево', (t) => ({ strideFrame: walk(t), stepHeading: 10 })],
             [
               'Бег по кругу (разворот по ходу)',
-              (t) => ({ strideFrame: run(t), stride: Stride.Run, heading: Math.floor(t * 2) % 8 }),
+              (t) => ({ strideFrame: run(t), stride: Stride.Run, heading: Math.floor(t * 4) % 16 }),
               true,
             ],
           ],
@@ -365,10 +374,10 @@
       );
       buttons(
         'headings',
-        [0, 1, 2, 3, 4, 5, 6, 7],
-        (v) => `${v} ${headingNames[v]}`,
+        Array.from({ length: 16 }, (_, index) => index),
+        (v) => `${v} ${headingNames[v] ?? ''}`,
         (v) => (globalHeading = v),
-        4,
+        8,
       );
       buttons(
         'teams',

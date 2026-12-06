@@ -36,6 +36,7 @@ import {
   FreeArm,
   headingAngle,
   headingSteps,
+  stepWays,
   isForwardStep,
   Mood,
   spriteGrid,
@@ -693,6 +694,12 @@ function headingAlong(deltaX: number, deltaY: number): number {
   return wrapHeading(Math.round((Math.atan2(deltaX, -deltaY) / fullTurn) * headingSteps));
 }
 
+/** Which way the player's steps go relative to a body at `heading`, one of `stepWays`. */
+function stepHeadingOf(player: Player, heading: number): number {
+  const turn = (Math.atan2(player.velocityX, -player.velocityY) - headingAngle(heading)) / fullTurn;
+  return wrapHeading(Math.round(turn * stepWays) * (headingSteps / stepWays));
+}
+
 /** Screen side of the racket arm at a heading: 1 right, −1 left, 0 — side-on. */
 function racketSideOf(heading: number): number {
   return Math.round(Math.cos(headingAngle(heading)));
@@ -732,17 +739,16 @@ function wantedHeadingOf(player: Player, afterPoint: Celebration | null, gait: G
   if (!isStepping) {
     return playHeading;
   }
-  const runHeading = headingAlong(player.velocityX, player.velocityY);
   const isFast = speedOf(player) >= sprint.minSpeed;
-  const isForward = isForwardStep(wrapHeading(runHeading - playHeading));
+  const isForward = isForwardStep(stepHeadingOf(player, playHeading));
   if ((isFast && isForward) || player.sprintElapsed >= sprint.turnDelay) {
-    return runHeading;
+    return headingAlong(player.velocityX, player.velocityY);
   }
   return playHeading;
 }
 
 /**
- * The shown heading turns toward the wanted one an eighth of a turn at a time, the short way,
+ * The shown heading turns toward the wanted one one heading at a time, the short way,
  * once the player has wanted it long enough.
  */
 function turnedHeading(look: PlayerLook, wanted: number): number {
@@ -784,7 +790,7 @@ function motionOf(player: Player, heading: number, strideFrame: number | null): 
   if (strideFrame === null) {
     return { heading, strideFrame, stride: Stride.Run, stepHeading: 0, lean: 0 };
   }
-  const stepHeading = wrapHeading(headingAlong(player.velocityX, player.velocityY) - heading);
+  const stepHeading = stepHeadingOf(player, heading);
   const isRunning = speedOf(player) >= playerMotion.walkMaxSpeed;
   let lean = 0;
   if (isRunning && isForwardStep(stepHeading)) {

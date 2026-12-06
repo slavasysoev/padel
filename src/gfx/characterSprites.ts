@@ -1,5 +1,5 @@
 // Sprites of the players, the spectators and the umpire: a body of joints posed in 3D, turned to
-// face one of eight ways, drawn into a pixel grid from simple shapes, outlined; the players' are
+// face one of sixteen ways, drawn into a pixel grid from simple shapes, outlined; the players' are
 // cached per pose.
 // Body space is in sprite units: x to the body's right, y up from the floor, z forward. Sprite
 // space: x to the screen's right from the body's center, y down from the feet; a sprite of
@@ -15,9 +15,11 @@ export const spriteGrid = { width: 72, height: 64, originX: 36, originY: 52 };
 /** Top of the head (headband included) at scale 1, sprite units above the feet. */
 export const characterHeight = 38;
 /** The body faces one of this many ways; a heading counts them clockwise seen from above. */
-export const headingSteps = 8;
+export const headingSteps = 16;
 /** A quarter of a turn, in headings. */
-export const quarterTurn = 2;
+export const quarterTurn = 4;
+/** The legs step one of this many ways relative to the body: coarser than the body turns. */
+export const stepWays = 8;
 
 /**
  * Low… — the underhand serve swing, over… — the overhead bandeja and smash, volley… — the short
@@ -178,7 +180,7 @@ export type Motion = {
   strideFrame: number | null;
   stride: Stride;
   /**
-   * Which way the steps go relative to the body, in headings: 0 — forward, a quarter turn
+   * Which way the steps go relative to the body, in headings, one of `stepWays`: 0 — forward, a quarter turn
    * either way — sideways in a shuffle, more — backward.
    */
   stepHeading: number;
