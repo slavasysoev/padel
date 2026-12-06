@@ -4,6 +4,7 @@ import { courtLength, courtWidth } from '../config/court.js';
 import { glass } from '../config/physics.js';
 import { colors, effects } from '../config/render.js';
 import { glare } from '../config/venue.js';
+import { drawingContext } from '../gfx/canvas.js';
 import { drawLine, fillPolygon } from '../gfx/primitives.js';
 import { projectToScreen } from '../gfx/projection.js';
 import { glassPanes, isBackWall, paneAt, type Crack, type GlassPane } from '../game/glass.js';
@@ -44,14 +45,43 @@ export function drawGlass(): void {
   }
 }
 
-/** The near glass is not drawn, but its cracks are: in front of everything. */
+/**
+ * The near glass is not drawn, except a struck pane for a moment, and its cracks: in front of
+ * everything. A broken pane shows only its teeth for the moment.
+ */
 export function drawNearGlassCracks(): void {
   for (const pane of glassPanes) {
-    if (pane.wall === CourtWall.Near && !pane.isBroken) {
-      const shift = trembleShift(pane);
-      drawCracks(pane, (along, z) => wallPoint(pane.wall, along, z, shift));
+    if (pane.wall !== CourtWall.Near) {
+      continue;
     }
+    const shift = trembleShift(pane);
+    const point = (along: number, z: number): Point => wallPoint(pane.wall, along, z, shift);
+    if (pane.isBroken) {
+      if (pane.trembleRemaining > 0) {
+        drawBrokenEdges(pane, point);
+      }
+      continue;
+    }
+    if (pane.trembleRemaining > 0) {
+      drawNearGlassFlash(pane, point);
+    }
+    drawCracks(pane, point);
   }
+}
+
+/** A struck near pane is see-through glass for as long as its tremble lasts, fading out with it. */
+function drawNearGlassFlash(pane: GlassPane, point: (along: number, z: number) => Point): void {
+  drawingContext.globalAlpha = pane.trembleRemaining / glass.trembleTime;
+  fillPolygon(
+    [
+      point(pane.from, 0),
+      point(pane.to, 0),
+      point(pane.to, pane.height),
+      point(pane.from, pane.height),
+    ],
+    colors.nearGlassFlash,
+  );
+  drawingContext.globalAlpha = 1;
 }
 
 /** A point on the wall, `along` it and `z` up it, m, on the screen moved by `shift`. */

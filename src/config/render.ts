@@ -88,6 +88,8 @@ export const colors = {
   courtSpeckle: '#3786d2',
   lines: '#f2f6fa',
   glass: 'rgba(200,232,250,0.16)',
+  /** The near pane when struck: shown for a moment, fading out with its tremble. */
+  nearGlassFlash: 'rgba(200,232,250,0.3)',
   glassGlare: 'rgba(255,255,255,0.22)',
   wallFrame: '#2b3245',
   wallFrameLight: '#66718c',
