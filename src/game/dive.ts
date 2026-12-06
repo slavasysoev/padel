@@ -75,8 +75,8 @@ export function startDive(player: Player): void {
   player.diveRemaining = dive.time;
   player.velocityX = (deltaX / distance) * speed;
   player.velocityY = (deltaY / distance) * speed;
-  // Court x grows to the screen's right: the body falls that way.
-  player.diveSide = deltaX >= 0 ? 1 : -1;
+  player.diveDirectionX = deltaX / distance;
+  player.diveDirectionY = deltaY / distance;
   displayState.impacts.push({ kind: ImpactKind.Dash, x: player.x, y: player.y, z: 0 });
   playSound(SoundName.Dash);
 }

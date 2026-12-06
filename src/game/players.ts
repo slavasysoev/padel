@@ -96,7 +96,8 @@ export function makePlayer(
     bumpRemaining: 0,
     diveRemaining: 0,
     lieRemaining: 0,
-    diveSide: 1,
+    diveDirectionX: 0,
+    diveDirectionY: 1,
   };
 }
 

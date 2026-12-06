@@ -311,16 +311,19 @@ export const ballLook = {
 };
 
 /**
- * The dive is drawn as the standing sprite falling over about the hip (`pivotHeight`, sprite
- * units): in `tiltSteps` steps from upright to lying, the hip ending `lyingHipHeight` above the
- * floor and the body `lyingHeight` tall; in flight it rises `flightHeight` at the top.
+ * The dive is drawn as the body falling over about the hip in `tiltSteps` steps from upright to
+ * lying, within the first `fallShare` of the flight; lying it is `lyingHeight` tall (sprite
+ * units), in flight it rises `flightHeight` at the top. Getting up, the player first braces a hand
+ * on the floor, from `riseLift` of the rise the body comes up in a crouch, and from `riseStand`
+ * straightens.
  */
 export const diveLook = {
-  pivotHeight: 11,
-  lyingHipHeight: 4,
+  fallShare: 0.4,
   lyingHeight: 10,
   flightHeight: 6,
-  tiltSteps: 2,
+  tiltSteps: 6,
+  riseLift: 0.3,
+  riseStand: 0.85,
 };
 
 /**

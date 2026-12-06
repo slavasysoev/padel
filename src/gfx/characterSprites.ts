@@ -11,7 +11,7 @@ import { clamp, degreesToRadians, fullTurn, linearInterpolation } from '../utils
 import { contextOf, createCanvas, opaque, pixelBytes } from './canvas.js';
 
 /** Sprite canvas size; the feet are at (originX, originY). */
-export const spriteGrid = { width: 50, height: 56, originX: 25, originY: 52 };
+export const spriteGrid = { width: 72, height: 64, originX: 36, originY: 52 };
 /** Top of the head (headband included) at scale 1, sprite units above the feet. */
 export const characterHeight = 38;
 /** The body faces one of this many ways; a heading counts them clockwise seen from above. */
@@ -22,7 +22,9 @@ export const quarterTurn = 2;
 /**
  * Low… — the underhand serve swing, over… — the overhead bandeja and smash, volley… — the short
  * punch before the bounce, backhand… — the strokes across the body. Carry — the racket held up
- * while running or ready, raise — held high in joy or to tap rackets, droop — hanging in sorrow.
+ * while running or ready, raise — held high in joy or to tap rackets, droop — hanging in sorrow,
+ * dive — both arms stretched up past the head (forward, as the body falls over), sprawl — the
+ * arms thrown out, the body lying.
  * Without a racket: hold — something held up before the chest, film — a phone before the face,
  * cheer — both hands thrown up forward, so that they show side-on too, clap — hands together
  * before the chest.
@@ -54,6 +56,8 @@ export const SwingPose = {
   LowHit: 'lowHit',
   OverBack: 'overBack',
   OverHit: 'overHit',
+  Dive: 'dive',
+  Sprawl: 'sprawl',
 } as const;
 export type SwingPose = (typeof SwingPose)[keyof typeof SwingPose];
 
@@ -159,10 +163,18 @@ export type Preparation = { swingTo: SwingPose; swingBlend: number };
 /** The racket goes from `swing` toward `swingTo`. */
 export type SwingAndStance = Preparation & { swing: SwingPose; stance: Stance };
 export type BodyPose = SwingAndStance & { freeArm: FreeArm; mood: Mood };
+/**
+ * The body falling over about the hips: `share` of a quarter turn, toward `way` (headings from the
+ * way the body faces: 0 — forward onto the chest, a quarter turn — to its right, and so on).
+ * The free hand is `brace` of the way down to the floor.
+ */
+export type Tumble = { share: number; way: number; brace: number };
 export type CharacterPose = Motion &
   BodyPose & {
     /** Depth scale: 1 near the camera, smaller farther away. */
     scale: number;
+    /** Absent — upright. */
+    tumble?: Tumble;
   };
 
 type Vector = { x: number; y: number; z: number };
@@ -424,6 +436,64 @@ function point(x: number, y: number, z: number): Vector {
   return { x, y, z };
 }
 
+/**
+ * A body falling over turns about the hips, and sinks by `sink` as it comes to lie; the feet are
+ * drawn up toward `tuck` (relative to standing) behind it, the further the more it has fallen. A hand
+ * bracing on the floor is `braceReach` from the shoulder.
+ */
+const fallLook = {
+  sink: 7,
+  braceReach: 10,
+  tuck: [
+    { x: 0.5, y: 4, z: -3 },
+    { x: 0.5, y: 4, z: -5 },
+  ],
+};
+
+/** The body turned about the hips toward a horizontal direction, as far as `share` of a quarter turn. */
+class Fall {
+  readonly isFallen: boolean;
+  private readonly axis: Vector;
+  private readonly cosine: number;
+  private readonly sine: number;
+
+  constructor(readonly tumble: Tumble) {
+    const way = headingAngle(tumble.way);
+    const angle = (tumble.share * Math.PI) / 2;
+    this.isFallen = tumble.share > 0;
+    // The upright body's up (0, 1, 0) turns toward the way (sin, 0, cos).
+    this.axis = point(Math.cos(way), 0, -Math.sin(way));
+    this.cosine = Math.cos(angle);
+    this.sine = Math.sin(angle);
+  }
+
+  /** A direction turned. */
+  rotate(vector: Vector): Vector {
+    return this.turnedBy(vector, this.sine);
+  }
+
+  /** What `rotate` turned into `vector`. */
+  unrotate(vector: Vector): Vector {
+    return this.turnedBy(vector, -this.sine);
+  }
+
+  /** A point of the upright body, where it is once fallen. */
+  place(vector: Vector): Vector {
+    const pivot = point(0, body.hipHeight, 0);
+    const swung = add(pivot, this.rotate(subtract(vector, pivot)));
+    return point(swung.x, swung.y - fallLook.sink * this.sine, swung.z);
+  }
+
+  private turnedBy(vector: Vector, sine: number): Vector {
+    return add(
+      add(scaled(vector, this.cosine), scaled(cross(this.axis, vector), sine)),
+      scaled(this.axis, dot(this.axis, vector) * (1 - this.cosine)),
+    );
+  }
+}
+
+const upright: Tumble = { share: 0, way: 0, brace: 0 };
+
 const handPoses: Record<SwingPose, HandPose> = {
   rest: {
     hand: { x: 7.5, y: 15, z: 1 },
@@ -600,6 +670,20 @@ const handPoses: Record<SwingPose, HandPose> = {
     twist: -10,
     freeHand: { x: -7, y: 20, z: 2 },
   },
+  dive: {
+    hand: { x: 4, y: 35, z: 1 },
+    heldDirection: { x: 0.2, y: 1, z: 0.1 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -4, y: 35, z: 1 },
+  },
+  sprawl: {
+    hand: { x: 9, y: 29, z: 0 },
+    heldDirection: { x: 0.8, y: 0.6, z: 0 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -9, y: 27, z: 0 },
+  },
 };
 
 const cache = new WeakMap<CharacterPalette, Map<string, HTMLCanvasElement>>();
@@ -628,6 +712,9 @@ export function characterSprite(palette: CharacterPalette, pose: CharacterPose):
     pose.lean,
     pose.freeArm,
     pose.mood,
+    pose.tumble?.share,
+    pose.tumble?.way,
+    pose.tumble?.brace,
   ].join('|');
   let sprite = sprites.get(key);
   if (sprite) {
@@ -696,10 +783,20 @@ class View {
 
   constructor(
     readonly angle: number,
-    private readonly girth: number,
+    readonly girth: number,
+    private readonly fall: Fall,
   ) {
     this.cosine = Math.cos(angle);
     this.sine = Math.sin(angle);
+  }
+
+  get isFallen(): boolean {
+    return this.fall.isFallen;
+  }
+
+  /** A direction of the upright body (a head's feature, an offset), turned as the body has fallen. */
+  rotate(vector: Vector): Vector {
+    return this.fall.rotate(vector);
   }
 
   project(vector: Vector): Projected {
@@ -722,11 +819,14 @@ class View {
     const outward = Math.sqrt(Math.max(0, 1 - u * u - v * v));
     const toward = v * Math.sin(viewTilt) + outward * Math.cos(viewTilt);
     const up = -v * Math.cos(viewTilt) + outward * Math.sin(viewTilt);
-    return point(u * this.cosine + toward * this.sine, up, u * this.sine - toward * this.cosine);
+    return this.fall.unrotate(
+      point(u * this.cosine + toward * this.sine, up, u * this.sine - toward * this.cosine),
+    );
   }
 
   /** Where a point of the head (body space, head radii) shows on its oval, and how much it faces the camera. */
-  headSpotOf(vector: Vector): { u: number; v: number; facing: number } {
+  headSpotOf(feature: Vector): { u: number; v: number; facing: number } {
+    const vector = this.fall.rotate(feature);
     const { across, toward } = this.toCourt(vector);
     const facing =
       (toward * Math.cos(viewTilt) + vector.y * Math.sin(viewTilt)) /
@@ -767,7 +867,7 @@ class SpriteCanvas {
     spriteGrid.width * spriteGrid.height,
   ).fill(null);
 
-  constructor(private readonly scale: number) {}
+  constructor(readonly scale: number) {}
 
   box(shape: Shape, color: string): void {
     const left = Math.round(shape.x * this.scale);
@@ -930,6 +1030,8 @@ type Skeleton = {
   /** How far the body drops, and its upper part leans forward, sprite units. */
   drop: number;
   lean: number;
+  /** The body's fall: every joint is already placed by it; the rest of the body is placed by it when drawn. */
+  fall: Fall;
 };
 
 export function buildCharacter(
@@ -954,20 +1056,27 @@ export function characterBytes(
   pose: CharacterPose,
 ): Uint8ClampedArray<ArrayBuffer> {
   const sprite = new SpriteCanvas(pose.scale);
-  const view = new View(headingAngle(pose.heading), appearance.girth);
-  drawCharacter(sprite, palette, appearance, pose, skeletonOf(pose, appearance.girth), view);
+  const fall = new Fall(pose.tumble ?? upright);
+  const view = new View(headingAngle(pose.heading), appearance.girth, fall);
+  drawCharacter(sprite, palette, appearance, pose, skeletonOf(pose, appearance.girth, fall), view);
   sprite.outline(colors.outline);
   return sprite.toBytes();
 }
 
-function skeletonOf(pose: CharacterPose, girth: number): Skeleton {
-  const { ankles, drop } = feetOf(pose);
+function skeletonOf(pose: CharacterPose, girth: number, fall: Fall): Skeleton {
+  const { ankles, drop } = feetOf(pose, fall);
   const from = handPoses[pose.swing];
   const to = handPoses[pose.swingTo];
   const fraction = pose.swingBlend;
   const shoulderTurn = degreesToRadians(linearInterpolation(from.twist, to.twist, fraction));
   const hipTurn = shoulderTurn * hipTurnShare;
-  const lean = pose.lean * leanShift.shoulders;
+  // A falling body doesn't lean: it falls.
+  const lean = fall.isFallen ? 0 : pose.lean * leanShift.shoulders;
+  const placedLimb = (limb: Limb): Limb => ({
+    root: fall.place(limb.root),
+    joint: fall.place(limb.joint),
+    end: fall.place(limb.end),
+  });
   const lowered = (vector: Vector): Vector => point(vector.x, vector.y - drop, vector.z);
 
   const legs = sides.map((side, index) => {
@@ -976,7 +1085,7 @@ function skeletonOf(pose: CharacterPose, girth: number): Skeleton {
       point(side * body.hipHalfWidth, body.hipHeight - drop, hipsForward),
       hipTurn,
     );
-    return bentLimb(hip, ankles[index], body.thigh, body.shin, sided(kneePole, side));
+    return placedLimb(bentLimb(hip, ankles[index], body.thigh, body.shin, sided(kneePole, side)));
   });
 
   const shoulderCenter = point(0, body.shoulderHeight - drop, lean);
@@ -996,20 +1105,26 @@ function skeletonOf(pose: CharacterPose, girth: number): Skeleton {
       fraction,
     );
   }
+  if (fall.tumble.brace > 0) {
+    // Down in the body's own frame, which the fall has turned.
+    const floor = add(shoulders[0], scaled(fall.unrotate(point(0, -1, 0)), fallLook.braceReach));
+    freeHand = mix(freeHand, floor, fall.tumble.brace);
+  }
   const freeElbowPole = isPumping(pose) ? pumpingElbowPole : sided(elbowPole, -1);
   const arms = [
     bentLimb(shoulders[0], freeHand, body.upperArm, body.forearm, freeElbowPole),
     bentLimb(shoulders[1], racketHand, body.upperArm, body.forearm, sided(elbowPole, 1)),
-  ];
+  ].map(placedLimb);
   return {
     legs,
     arms,
-    heldDirection,
-    racketFace: normalized(mix(normalized(from.face), normalized(to.face), fraction)),
+    heldDirection: fall.rotate(heldDirection),
+    racketFace: fall.rotate(normalized(mix(normalized(from.face), normalized(to.face), fraction))),
     hipTurn,
     shoulderTurn,
     drop,
     lean,
+    fall,
   };
 }
 
@@ -1038,7 +1153,7 @@ function bentLimb(root: Vector, target: Vector, upper: number, lower: number, po
 }
 
 /** Where the ankles are, and how far the body drops: the stance, plus the stride's bob or hop. */
-function feetOf(pose: CharacterPose): { ankles: Vector[]; drop: number } {
+function feetOf(pose: CharacterPose, fall: Fall): { ankles: Vector[]; drop: number } {
   const stance = stances[pose.stance];
   const standing = sides.map((side) =>
     point(
@@ -1047,6 +1162,13 @@ function feetOf(pose: CharacterPose): { ankles: Vector[]; drop: number } {
       (side < 0 ? stance.step : 0) + stance.reach,
     ),
   );
+  if (fall.isFallen) {
+    // The knees bend and the feet come up behind the falling body.
+    const ankles = standing.map((ankle, index) =>
+      add(ankle, scaled(fallLook.tuck[index], Math.sin((fall.tumble.share * Math.PI) / 2))),
+    );
+    return { ankles, drop: stance.drop * (1 - fall.tumble.share) };
+  }
   if (pose.strideFrame === null) {
     return { ankles: standing, drop: stance.drop };
   }
@@ -1164,28 +1286,39 @@ function drawCharacter(
   skeleton: Skeleton,
   view: View,
 ): void {
-  // The legs are behind the shorts: the far one first.
   const legs = sides
     .map((side, index) => ({ side, leg: skeleton.legs[index] }))
     .sort(
       (first, second) => view.project(first.leg.root).depth - view.project(second.leg.root).depth,
     );
+  const { isFallen } = skeleton.fall;
+  const legParts: Part[] = [];
   for (const { side, leg } of legs) {
-    drawLeg(sprite, view, palette, appearance.hasTrousers, leg, side);
+    const draw = (): void => {
+      drawLeg(sprite, view, palette, appearance.hasTrousers, leg, side);
+    };
+    if (isFallen) {
+      legParts.push({ depth: view.project(leg.joint).depth, draw });
+    } else {
+      // Upright, the legs are behind the shorts: the far one first.
+      draw();
+    }
   }
   const [freeArm, racketArm] = skeleton.arms;
-  const headCenter = headCenterOf(pose, skeleton);
+  const headLocal = headCenterOf(pose, skeleton);
+  const headCenter = skeleton.fall.place(headLocal);
   const parts: Part[] = [
+    ...legParts,
     {
-      depth: torsoDepth,
+      depth: isFallen ? view.project(fallenTorsoCenter(skeleton)).depth : torsoDepth,
       draw: () => {
         drawTorso(sprite, view, palette, skeleton);
       },
     },
     {
-      depth: headDepth,
+      depth: isFallen ? view.project(headCenter).depth : headDepth,
       draw: () => {
-        drawHead(sprite, view, palette, appearance, pose.mood, skeleton, headCenter);
+        drawHead(sprite, view, palette, appearance, pose.mood, skeleton, headLocal);
       },
     },
     ...hairTailParts(sprite, view, palette, appearance.hairStyle, headCenter),
@@ -1215,6 +1348,7 @@ function drawLeg(
   const knee = view.project(leg.joint);
   const ankle = view.project(leg.end);
   const isShaded = hip.depth < -1;
+  const { isFallen } = view;
   const shade = hasTrousers ? palette.shortsShade : palette.skinShade;
   let color = hasTrousers ? palette.shorts : palette.skin;
   if (isShaded) {
@@ -1222,7 +1356,7 @@ function drawLeg(
   }
   sprite.stroke(hip, knee, color, body.legThickness);
   sprite.stroke(knee, ankle, color, body.legThickness);
-  if (!isShaded) {
+  if (!isShaded && !isFallen) {
     const edge = (spot: Spot): Spot => ({ x: spot.x + 1, y: spot.y });
     sprite.stroke(edge(hip), edge(knee), shade, 1);
     sprite.stroke(edge(knee), edge(ankle), shade, 1);
@@ -1230,7 +1364,7 @@ function drawLeg(
   const sockTop = add(leg.end, scaled(normalized(subtract(leg.joint, leg.end)), sock.height));
   const sockColor = hasTrousers ? color : palette.socks;
   sprite.stroke(ankle, view.project(sockTop), sockColor, body.legThickness);
-  drawShoe(sprite, view, palette, add(leg.end, point(side * shoe.outward, 0, 0)));
+  drawShoe(sprite, view, palette, add(leg.end, view.rotate(point(side * shoe.outward, 0, 0))));
 }
 
 /** A box from the heel to the toe, filled point by point from the far side to the near one. */
@@ -1241,7 +1375,6 @@ function drawShoe(
   ankle: Vector,
 ): void {
   const samples: { spot: Projected; color: string }[] = [];
-  const floor = ankle.y - body.ankleHeight;
   for (
     let across = -shoe.halfWidth + sampleStep / 2;
     across < shoe.halfWidth;
@@ -1250,7 +1383,9 @@ function drawShoe(
     for (let along = shoe.heel + sampleStep / 2; along < shoe.toe; along += sampleStep) {
       for (let height = sampleStep / 2; height < shoe.height; height += sampleStep) {
         samples.push({
-          spot: view.project(point(ankle.x + across, floor + height, ankle.z + along)),
+          spot: view.project(
+            add(ankle, view.rotate(point(across, height - body.ankleHeight, along))),
+          ),
           color: height < shoe.soleHeight ? palette.shoesShade : palette.shoes,
         });
       }
@@ -1273,6 +1408,10 @@ function drawTorso(
   palette: CharacterPalette,
   skeleton: Skeleton,
 ): void {
+  if (skeleton.fall.isFallen) {
+    drawFallenTorso(sprite, view, palette, skeleton);
+    return;
+  }
   const { drop, lean, hipTurn, shoulderTurn } = skeleton;
   const hips = (height: number): Section => view.section(point(0, height - drop, 0), hipTurn);
   const shorts = hips(body.shortsBottom);
@@ -1319,12 +1458,71 @@ function drawTorso(
   }
 }
 
+/** The middle of the fallen torso, in body space. */
+function fallenTorsoCenter(skeleton: Skeleton): Vector {
+  const middle = (body.shortsBottom + body.shirtTop) / 2;
+  return skeleton.fall.place(point(0, middle, 0));
+}
+
+/**
+ * The torso lying or falling: a column of slices up the spine from the shorts to the collar, each
+ * a flat oval across the spine, drawn from the far one to the near.
+ */
+function drawFallenTorso(
+  sprite: SpriteCanvas,
+  view: View,
+  palette: CharacterPalette,
+  skeleton: Skeleton,
+): void {
+  const { fall } = skeleton;
+  const slices: { center: Projected; across: Spot; deep: Spot; color: string }[] = [];
+  const offsetOf = (center: Vector, axis: Vector, centerSpot: Spot): Spot => {
+    const end = view.project(add(center, fall.rotate(axis)));
+    return { x: end.x - centerSpot.x, y: end.y - centerSpot.y };
+  };
+  for (let height = body.shortsBottom; height <= body.shirtTop; height += sampleStep) {
+    const center = fall.place(point(0, height, 0));
+    const centerSpot = view.project(center);
+    slices.push({
+      center: centerSpot,
+      across: offsetOf(center, point(body.halfWidth * view.girth, 0, 0), centerSpot),
+      deep: offsetOf(center, point(0, 0, body.halfDepth), centerSpot),
+      color: height < body.shirtBottom ? palette.shorts : palette.shirt,
+    });
+  }
+  slices.sort((first, second) => first.center.depth - second.center.depth);
+  for (const { center, across, deep, color } of slices) {
+    const isShorts = color === palette.shorts;
+    const shade = isShorts ? palette.shortsShade : palette.shirtShade;
+    const light = isShorts ? palette.shorts : palette.shirtLight;
+    const halfWidth = Math.hypot(across.x, deep.x);
+    // Edge-on the slice is only a line along both its axes: the oval covers them when it shows.
+    for (const axis of [across, deep]) {
+      sprite.stroke(
+        { x: center.x - axis.x, y: center.y - axis.y },
+        { x: center.x + axis.x, y: center.y + axis.y },
+        color,
+        1,
+      );
+    }
+    sprite.disc(center, across, deep, (_radius, column) => {
+      const u = ((column + 1 / 2) / sprite.scale - center.x) / halfWidth;
+      if (u < torsoShading.shirtLightU) {
+        return light;
+      }
+      return u > torsoShading.shirtShadeU ? shade : color;
+    });
+  }
+}
+
 /** The head's center in body space: it leans with the body and hangs in sorrow. */
 function headCenterOf(pose: CharacterPose, skeleton: Skeleton): Vector {
   const hung = pose.mood === Mood.Sad ? hungHeadDrop : 0;
-  return point(0, body.headHeight - skeleton.drop - hung, pose.lean * leanShift.head);
+  const lean = skeleton.fall.isFallen ? 0 : pose.lean;
+  return point(0, body.headHeight - skeleton.drop - hung, lean * leanShift.head);
 }
 
+/** The head at `headLocal`, a spot of the upright body; the fall places it. */
 function drawHead(
   sprite: SpriteCanvas,
   view: View,
@@ -1332,11 +1530,13 @@ function drawHead(
   appearance: Appearance,
   mood: Mood,
   skeleton: Skeleton,
-  headCenter: Vector,
+  headLocal: Vector,
 ): void {
+  const { fall } = skeleton;
+  const headCenter = fall.place(headLocal);
   sprite.stroke(
-    view.project(point(0, body.neck.bottom - skeleton.drop, skeleton.lean)),
-    view.project(point(0, body.neck.top - skeleton.drop, headCenter.z)),
+    view.project(fall.place(point(0, body.neck.bottom - skeleton.drop, skeleton.lean))),
+    view.project(fall.place(point(0, body.neck.top - skeleton.drop, headLocal.z))),
     palette.skinShade,
     body.neck.thickness,
   );
@@ -1395,7 +1595,7 @@ function drawBrim(
   isFront: boolean,
 ): void {
   const { brimY, brimRadius, brimForward, brimFrom } = hats[hat.style];
-  const center = add(headCenter, point(0, brimY * head.radiusY, brimForward));
+  const center = add(headCenter, view.rotate(point(0, brimY * head.radiusY, brimForward)));
   const centerDepth = view.project(headCenter).depth;
   for (let across = -brimRadius; across <= brimRadius; across += sampleStep) {
     for (let along = -brimRadius; along <= brimRadius; along += sampleStep) {
@@ -1405,7 +1605,7 @@ function drawBrim(
       if (brimForward + along < brimFrom) {
         continue;
       }
-      const spot = view.project(add(center, point(across, 0, along)));
+      const spot = view.project(add(center, view.rotate(point(across, 0, along))));
       if (spot.depth > centerDepth === isFront) {
         sprite.plot(spot, () => hat.color);
       }
@@ -1425,12 +1625,13 @@ function hairTailParts(
   if (!tail) {
     return [];
   }
-  const from = view.project(add(headCenter, tail.from));
+  const from = view.project(add(headCenter, view.rotate(tail.from)));
   return [
     {
       depth: from.depth,
       draw: () => {
-        sprite.stroke(from, view.project(add(headCenter, tail.to)), palette.hair, tail.thickness);
+        const to = view.project(add(headCenter, view.rotate(tail.to)));
+        sprite.stroke(from, to, palette.hair, tail.thickness);
       },
     },
   ];
@@ -1572,7 +1773,7 @@ function armParts(
       draw: () => {
         sprite.stroke(shoulder, elbow, skin, body.armThickness);
         sprite.stroke(
-          view.project(add(arm.root, point(0, sleeve.above, 0))),
+          view.project(add(arm.root, view.rotate(point(0, sleeve.above, 0)))),
           view.project(mix(arm.root, arm.joint, sleeve.share)),
           sleeveColor,
           sleeve.thickness,

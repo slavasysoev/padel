@@ -91,7 +91,8 @@ describe('a dive', () => {
     startDive(player);
     expect(player.diveRemaining).toBe(dive.time);
     expect(player.velocityX).toBeGreaterThan(0);
-    expect(player.diveSide).toBe(1);
+    expect(player.diveDirectionX).toBeGreaterThan(0.5);
+    expect(Math.hypot(player.diveDirectionX, player.diveDirectionY)).toBeCloseTo(1);
     const startX = player.x;
     for (let time = 0; time < dive.time + frame; time += frame) {
       updatePlayer(player, frame);

@@ -34,6 +34,7 @@ import {
   type Motion,
   type Preparation,
   type SwingAndStance,
+  type Tumble,
 } from '../gfx/characterSprites.js';
 import { contextOf, createCanvas, drawingContext, renderOffscreen } from '../gfx/canvas.js';
 import { Align, drawText, glyphHeight, textWidth } from '../gfx/font.js';
@@ -337,10 +338,18 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
     return strokePoseOf(player);
   }
   if (player.diveRemaining > 0) {
-    return held(SwingPose.LowHit, Stance.Lunge);
+    return held(SwingPose.Dive, Stance.Stand);
   }
   if (player.lieRemaining > 0) {
-    return held(SwingPose.Droop, Stance.Stand);
+    // Getting up: the racket comes back as the body comes up, in a crouch until it is straight.
+    const rise = riseOf(player);
+    const lifted = liftedOf(rise);
+    return {
+      swing: SwingPose.Sprawl,
+      swingTo: SwingPose.Carry,
+      swingBlend: lifted,
+      stance: lifted > 0 && rise < diveLook.riseStand ? Stance.Crouch : Stance.Stand,
+    };
   }
   const isPlaying = matchState.phase === Phase.Rally || matchState.phase === Phase.Serve;
   const isStepping = gait.strideFrame !== null;
@@ -775,8 +784,6 @@ export type Figure = {
   lift: number;
   /** Vertical scale of the body; it keeps its volume, so it is 1 / stretchY wide. */
   stretchY: number;
-  /** Share of a quarter turn the body has fallen over: −1 to the left, 1 to the right. */
-  tilt: number;
   /** How high the body stands above the feet, pixels: the labels go above it. */
   height: number;
 };
@@ -805,15 +812,18 @@ export function figureOf(player: Player): Figure {
   if (player.swingRemaining > 0) {
     look.swingEndTime = matchState.time + player.swingRemaining;
   }
-  const heading = turnedHeading(look, wantedHeading);
+  // A body on the floor doesn't turn.
+  const isDown = player.diveRemaining > 0 || player.lieRemaining > 0;
+  const heading = isDown ? look.heading : turnedHeading(look, wantedHeading);
+  const tumble = tumbleOf(player, heading);
   const sprite = characterSprite(playerPalettes[player.team][player.indexInTeam], {
     scale,
     ...motionOf(player, heading, gait.strideFrame),
     ...bodyPoseOf(player, afterPoint, heading, look, gait),
+    tumble,
   });
   const hop = hopOf(player, afterPoint, gait);
   const stretchY = bodyStretchOf(hop);
-  const tilt = diveTiltOf(player);
   const standingHeight = characterHeight * scale * stretchY;
   const lyingHeight = diveLook.lyingHeight * scale;
   return {
@@ -823,20 +833,46 @@ export function figureOf(player: Player): Figure {
     scale,
     lift: Math.round((liftOf(hop) + diveFlightOf(player)) * scale),
     stretchY,
-    tilt,
-    height: Math.round(linearInterpolation(standingHeight, lyingHeight, Math.abs(tilt))),
+    height: Math.round(linearInterpolation(standingHeight, lyingHeight, tumble?.share ?? 0)),
   };
 }
 
-/** The body falls over as the dive goes, lies, and gets up over the last of the lying. */
-function diveTiltOf(player: Player): number {
+/**
+ * The body falls over in the first part of the dive toward the way it flew, lies, and gets up
+ * over the last of the lying; in steps, so that the sprites repeat.
+ */
+function tumbleOf(player: Player, heading: number): Tumble | undefined {
   let share = 0;
+  let brace = 0;
   if (player.diveRemaining > 0) {
-    share = 1 - player.diveRemaining / dive.time;
+    share = (1 - player.diveRemaining / dive.time) / diveLook.fallShare;
   } else if (player.lieRemaining > 0) {
-    share = Math.min(1, player.lieRemaining / dive.riseTime);
+    const rise = riseOf(player);
+    share = 1 - liftedOf(rise);
+    // The hand goes down before the body comes up, and leaves the floor as it does.
+    brace = Math.min(share, rise / diveLook.riseLift);
   }
-  return (player.diveSide * Math.round(share * diveLook.tiltSteps)) / diveLook.tiltSteps;
+  const step = steppedOf(share);
+  if (step === 0) {
+    return undefined;
+  }
+  const flown = headingAlong(player.diveDirectionX, player.diveDirectionY);
+  return { share: step, way: wrapHeading(flown - heading), brace: steppedOf(brace) };
+}
+
+/** How far the player has got in getting up, 0..1 (0 while lying still). */
+function riseOf(player: Player): number {
+  return 1 - Math.min(1, player.lieRemaining / dive.riseTime);
+}
+
+/** How far the body has come up from the floor, 0..1: it does so between `riseLift` and `riseStand`. */
+function liftedOf(rise: number): number {
+  return clamp((rise - diveLook.riseLift) / (diveLook.riseStand - diveLook.riseLift), 0, 1);
+}
+
+/** Limited to `tiltSteps` values, so that the sprites repeat. */
+function steppedOf(share: number): number {
+  return Math.round(Math.min(1, share) * diveLook.tiltSteps) / diveLook.tiltSteps;
 }
 
 /** How high the diving body flies, sprite units. */
@@ -850,17 +886,6 @@ function diveFlightOf(player: Player): number {
 /** Draws the figure's sprite (or its silhouette) with the feet at (0, 0) of the current transform. */
 export function drawFigureImage(figure: Figure, image: HTMLCanvasElement): void {
   const stretchX = 1 / figure.stretchY;
-  if (figure.tilt !== 0) {
-    // Falls over about the hip, which sinks to the floor as the body lies.
-    const pivotHeight = diveLook.pivotHeight * figure.scale;
-    const pivotY = -pivotHeight - figure.lift;
-    const sink = (pivotHeight - diveLook.lyingHipHeight * figure.scale) * Math.abs(figure.tilt);
-    drawingContext.save();
-    drawingContext.translate(0, sink);
-    drawingContext.translate(0, pivotY);
-    drawingContext.rotate((figure.tilt * Math.PI) / 2);
-    drawingContext.translate(0, -pivotY);
-  }
   drawingContext.drawImage(
     image,
     -Math.round(spriteGrid.originX * stretchX),
@@ -868,9 +893,6 @@ export function drawFigureImage(figure: Figure, image: HTMLCanvasElement): void 
     Math.round(image.width * stretchX),
     Math.round(image.height * figure.stretchY),
   );
-  if (figure.tilt !== 0) {
-    drawingContext.restore();
-  }
 }
 
 /** color → sprite → its silhouette. */

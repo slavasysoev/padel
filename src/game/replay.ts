@@ -51,7 +51,8 @@ export function recordFrame(deltaTime: number): void {
       bumpRemaining: player.bumpRemaining,
       diveRemaining: player.diveRemaining,
       lieRemaining: player.lieRemaining,
-      diveSide: player.diveSide,
+      diveDirectionX: player.diveDirectionX,
+      diveDirectionY: player.diveDirectionY,
       ...abilityEffectsOf(player),
     })),
     panes: glassPanes.map((pane) => ({

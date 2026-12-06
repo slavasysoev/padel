@@ -93,7 +93,7 @@ export const dive = {
   time: 0.25,
   distance: 1.6,
   lieTime: 0.8,
-  riseTime: 0.25,
+  riseTime: 0.4,
   maxZ: 1.2,
 };
 

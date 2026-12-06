@@ -140,10 +140,11 @@ export type PlayerMotion = {
   lungeY: number;
   /** Bumped by the partner: the body jolts away and the player can't hit, s. */
   bumpRemaining: number;
-  /** Flying in a dive, s; then lying on the floor, s; the screen side the body falls to: −1 or 1. */
+  /** Flying in a dive, s; then lying on the floor, s; the way the body flew, a unit vector across the court. */
   diveRemaining: number;
   lieRemaining: number;
-  diveSide: number;
+  diveDirectionX: number;
+  diveDirectionY: number;
 };
 
 /** The player's ability for the match and what is left to spend on it. */
