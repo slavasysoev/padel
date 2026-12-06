@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { powerShot } from '../config/abilities.js';
 import { difficulties } from '../config/bots.js';
 import { backWallHeight, centerX, netY, sideWallHeight } from '../config/court.js';
 import { controlsPlayerOne } from '../input/controls.js';
@@ -11,6 +12,7 @@ import {
   dejada,
   drive,
   gancho,
+  heavyHitStop,
   humanAim,
   lobSpec,
   porCuatro,
@@ -24,6 +26,7 @@ import { makePlayer } from './players.js';
 import {
   aimSwing,
   chargingRallyPlan,
+  hitStopOf,
   rallyAimX,
   shotTrajectory,
   swingStyleOf,
@@ -33,7 +36,14 @@ import {
 import { stepBall } from './physics.js';
 import { launchBall } from './power.js';
 import { ball } from './state.js';
-import { PhysicsEventType, SwingStyle, type Ball, type Player, type Team } from './types.js';
+import {
+  Ability,
+  PhysicsEventType,
+  SwingStyle,
+  type Ball,
+  type Player,
+  type Team,
+} from './types.js';
 
 function playerAt(x: number, y: number, team: Team = 0): Player {
   const player = makePlayer(team, 0, null, 0, difficulties[0], false);
@@ -253,5 +263,18 @@ describe('named shots in flight', () => {
     const { bounces } = fly(dejada, [5, 15, 0.8], 5, 0.2);
     expect(bounces[0].y).toBeLessThan(netY);
     expect(netY - bounces[0].y).toBeLessThan(4);
+  });
+});
+
+describe('hitStopOf', () => {
+  it('a smash and a rulo stop the game briefly, a bandeja does not', () => {
+    expect(hitStopOf(SwingStyle.Smash, null)).toBe(heavyHitStop);
+    expect(hitStopOf(SwingStyle.Rulo, null)).toBe(heavyHitStop);
+    expect(hitStopOf(SwingStyle.Bandeja, null)).toBe(0);
+    expect(hitStopOf(SwingStyle.Ground, null)).toBe(0);
+  });
+
+  it('a power shot stops it longer than a smash', () => {
+    expect(hitStopOf(SwingStyle.Smash, Ability.PowerShot)).toBe(powerShot.hitStop);
   });
 });

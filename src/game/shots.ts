@@ -23,6 +23,7 @@ import {
   dejada,
   drive,
   gancho,
+  heavyHitStop,
   humanAim,
   lobSpec,
   porCuatro,
@@ -42,6 +43,7 @@ import { held } from '../input/keyboard.js';
 import { normalNoise } from '../utils/random.js';
 import { isRooted, isWhiff, reachOf } from './abilities.js';
 import { clipPartner } from './bump.js';
+import { isDiveDue, startDive } from './dive.js';
 import {
   courtHalfOf,
   distanceFrom,
@@ -57,6 +59,7 @@ import { botPower, launchBall, type ShotPlan } from './power.js';
 import { registerHit, shout } from './rally.js';
 import {
   startShotAbilityFlight,
+  rageOf,
   returnErrorScale,
   strokeWithShotAbility,
   takeShotAbility,
@@ -75,7 +78,8 @@ import {
 /** What a player shouts missing the ball on the shaking court. */
 const whiffShout = 'OOPS!';
 
-export function canHit(player: Player): boolean {
+/** Whether the ball may be played by the player at all, were it within their reach. */
+function isBallPlayable(player: Player): boolean {
   if (matchState.phase !== Phase.Rally) {
     return false;
   }
@@ -105,7 +109,11 @@ export function canHit(player: Player): boolean {
   if (isRooted(player) || player.bumpRemaining > 0) {
     return false;
   }
-  return distanceToBall(player) < reachOf(player);
+  return true;
+}
+
+export function canHit(player: Player): boolean {
+  return isBallPlayable(player) && distanceToBall(player) < reachOf(player);
 }
 
 /** Where the racket meets the ball, as far as the choice of the shot goes. */
@@ -285,11 +293,12 @@ function strike(
   // A bot keeps its armed shot (or the rage) for a drive or a smash, not a lob.
   const shotAbility = player.controls || !isLob ? takeShotAbility(player) : null;
   const clipScale = clipPartner(player) ? bump.errorScale : 1;
-  const stroke = strokeWithShotAbility(shotAbility, {
-    plan,
-    power,
-    error: error * returnErrorScale(player) * clipScale,
-  });
+  const rage = rageOf(player);
+  const stroke = strokeWithShotAbility(
+    shotAbility,
+    { plan, power, error: error * returnErrorScale(player) * clipScale },
+    rage,
+  );
   aimSwing(player, ball.x, ball.y);
   launchBall(ball, stroke.plan, stroke.power, stroke.error);
   if (plan.trajectory === vibora.trajectory) {
@@ -297,6 +306,7 @@ function strike(
   }
   registerHit(player.team, false);
   rallyState.lastShotAbility = shotAbility;
+  rallyState.lastRage = rage;
   startShotAbilityFlight(shotAbility, stroke.plan, stroke.power);
   player.swingHasHit = true;
   if (player.swingRemaining <= 0) {
@@ -313,17 +323,28 @@ function strike(
   if (shotAbility === Ability.PowerShot) {
     impact = ImpactKind.PowerShot;
     sound = SoundName.PowerShot;
-    displayState.hitStopRemaining = powerShot.hitStop;
   } else if (shotAbility !== null) {
     impact = ImpactKind.AbilityShot;
     sound = SoundName.AbilityShot;
   }
+  displayState.hitStopRemaining = Math.max(
+    displayState.hitStopRemaining,
+    hitStopOf(style, shotAbility),
+  );
   const call = shotCalls.get(plan.trajectory);
   if (call && shotAbility === null) {
     shout(player, call);
   }
   displayState.impacts.push({ kind: impact, x: ball.x, y: ball.y, z: ball.z });
   playSound(sound);
+}
+
+/** How long the game stands still as the ball is hit, s: a power shot, a smash and a rulo are felt. */
+export function hitStopOf(style: SwingStyle, shotAbility: Ability | null): number {
+  if (shotAbility === Ability.PowerShot) {
+    return powerShot.hitStop;
+  }
+  return style === SwingStyle.Smash || style === SwingStyle.Rulo ? heavyHitStop : 0;
 }
 
 /** The swing on the shaking court passes the ball by; the player may swing again after it. */
@@ -592,6 +613,9 @@ export function checkHits(): void {
     const distance = distanceToBall(player);
     const previousDistance = player.previousDistance;
     player.previousDistance = distance;
+    if (isBallPlayable(player) && distance >= reachOf(player) && isDiveDue(player)) {
+      startDive(player);
+    }
     if (!canHit(player)) {
       continue;
     }

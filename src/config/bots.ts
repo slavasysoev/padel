@@ -6,12 +6,14 @@ export type Difficulty = {
   aimError: number;
   /** Reaction delay after the opponent's hit, s. */
   reactionDelay: number;
+  /** The chance that the bot dives for a ball out of reach in a point. */
+  diveChance: number;
 };
 
 export const difficulties: Difficulty[] = [
-  { name: 'EASY', speed: 3.6, aimError: 1.1, reactionDelay: 0.4 },
-  { name: 'NORMAL', speed: 4.2, aimError: 0.85, reactionDelay: 0.28 },
-  { name: 'HARD', speed: 4.8, aimError: 0.6, reactionDelay: 0.16 },
+  { name: 'EASY', speed: 3.6, aimError: 1.1, reactionDelay: 0.4, diveChance: 0.15 },
+  { name: 'NORMAL', speed: 4.2, aimError: 0.85, reactionDelay: 0.28, diveChance: 0.3 },
+  { name: 'HARD', speed: 4.8, aimError: 0.6, reactionDelay: 0.16, diveChance: 0.5 },
 ];
 
 export const defaultDifficultyIndex = 1;

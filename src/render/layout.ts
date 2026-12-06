@@ -14,7 +14,12 @@ export const hudLayout = {
   /** Inner padding of a pill, and the gap between the team name and its games. */
   pillPadding: 6,
   nameGap: 8,
-  nameY: 8,
+  nameY: 4,
+  /** A pip under the name for each set the match takes, filled once won. */
+  setPipsY: 14,
+  setPipWidth: 6,
+  setPipHeight: 3,
+  setPipGap: 2,
   scoreY: 4,
   scoreScale: 2,
   pointsPadding: 8,
@@ -25,6 +30,8 @@ export const hudLayout = {
   /** The serve ball beside the serving team's pill. */
   serveBallGap: 7,
   serveBallRadius: 3,
+  /** "SET POINT" / "MATCH POINT" under the points. */
+  stakeBlinkFps: 3,
 };
 
 const hintGap = 12;

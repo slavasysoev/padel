@@ -246,8 +246,14 @@ export const bounceMarkAlpha = 0.5;
 /** Bounce mark fade speed, 1/s. */
 export const bounceMarkFadeRate = 0.7;
 
+/**
+ * A changed number hops `popHeight` pixels over `popTime` s; a banner slides in over `slideTime` s;
+ * the curtain opens over `curtainTime` s.
+ */
+export const motion = { popTime: 0.3, popHeight: 3, slideTime: 0.2, curtainTime: 0.45 };
+
 /** How long the on-screen banners stay, s. */
-export const bannerDuration = { matchStart: 1.6, gameWon: 1.8 };
+export const bannerDuration = { matchStart: 1.6, gameWon: 1.8, setWon: 2.4 };
 
 /**
  * A spray of particles: how many, launch speed (m/s, in any horizontal direction),
@@ -283,6 +289,45 @@ export const abilityColors = {
   rage: ['#ffffff', '#ff6040', '#c01818'],
   reach: ['#d0ffd8', '#78ff90', '#30c050'],
 };
+
+/**
+ * The ball's look: it squashes for `squashTime` s of game time as it strikes something; spinning
+ * faster than `minSpin` its glint circles it `glintRate` steps a second per unit of spin, and
+ * its trail is tinted: warm for topspin, cold for backspin. The glint visits these cells of the
+ * near ball in turn.
+ */
+export const ballLook = {
+  squashTime: 0.05,
+  minSpin: 0.4,
+  glintRate: 10,
+  glintCells: [
+    { row: 1, column: 2 },
+    { row: 2, column: 4 },
+    { row: 4, column: 3 },
+    { row: 3, column: 1 },
+  ],
+  topspinTrail: '#ffb36a',
+  backspinTrail: '#9fd4ff',
+};
+
+/**
+ * The dive is drawn as the standing sprite falling over about the hip (`pivotHeight`, sprite
+ * units): in `tiltSteps` steps from upright to lying, the hip ending `lyingHipHeight` above the
+ * floor and the body `lyingHeight` tall; in flight it rises `flightHeight` at the top.
+ */
+export const diveLook = {
+  pivotHeight: 11,
+  lyingHipHeight: 4,
+  lyingHeight: 10,
+  flightHeight: 6,
+  tiltSteps: 2,
+};
+
+/**
+ * Between points, waiting for the serve, a player wipes their brow for `wipeTime` s every
+ * `period` s, each next player `stagger` s later.
+ */
+export const rituals = { period: 7, wipeTime: 0.9, stagger: 2.3 };
 
 export const effects = {
   /** Sparks off the racket. */
@@ -333,6 +378,18 @@ export const effects = {
     gravity: 0.5,
     lifetime: 0.3,
     colors: ['rgba(230,240,255,0.5)'],
+    isSparkle: false,
+  },
+  /** Dust kicked up by a hard stop: faster than `skidMinSpeed` m/s, `skidRate` bursts a second. */
+  skidMinSpeed: 4.5,
+  skidRate: 25,
+  skid: {
+    count: 3,
+    speed: 0.6,
+    rise: 0.5,
+    gravity: 0.5,
+    lifetime: 0.4,
+    colors: dustColors,
     isSparkle: false,
   },
   landing: {

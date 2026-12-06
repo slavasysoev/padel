@@ -2,13 +2,14 @@ import { manaSpec, stomp } from '../config/abilities.js';
 import { cameraPan } from '../config/camera.js';
 import { backWallHeight, courtLength, courtWidth, netHeight, netY } from '../config/court.js';
 import { playerPalettes } from '../config/palettes.js';
-import { bump, celebration, sprint, swingContact, swingTime } from '../config/players.js';
+import { bump, celebration, dive, sprint, swingContact, swingTime } from '../config/players.js';
 import {
   ballShadowHighZ,
   bigBallDepthScale,
   bodyTints,
   bounceMarkAlpha,
   colors,
+  diveLook,
   effects,
   hops,
   playerMotion,
@@ -51,7 +52,9 @@ import {
   limitedDepthScale,
   projectToScreen,
 } from '../gfx/projection.js';
-import { ballSprites, markerSprite } from '../gfx/sprites.js';
+import { markerSprite } from '../gfx/sprites.js';
+import { ballRows } from './ballLook.js';
+import { isWipingBrow, reactionPoseOf } from './reactions.js';
 import { chargeHint, humanAim, serve } from '../config/shots.js';
 import { abilityCharge, abilityCostOf, isAbilityReady } from '../game/abilities.js';
 import { chargeFraction } from '../game/charge.js';
@@ -94,7 +97,7 @@ import {
   type Player,
 } from '../game/types.js';
 import { directionTo, type Point } from '../utils/geometry.js';
-import { blinkFrame, clamp, fullTurn } from '../utils/math.js';
+import { blinkFrame, clamp, fullTurn, linearInterpolation } from '../utils/math.js';
 import { light } from './lighting.js';
 import { isNetMoving, netCrumpleAt, netDropAt } from './sway.js';
 import type { Theme } from './themes/theme.js';
@@ -328,13 +331,26 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
     if (release || player.isCharging) {
       return held(SwingPose.LowBack, Stance.Crouch);
     }
-    return held(SwingPose.Rest, Stance.Stand);
+    return serveWaitPoseOf();
   }
   if (player.swingRemaining > 0) {
     return strokePoseOf(player);
   }
+  if (player.diveRemaining > 0) {
+    return held(SwingPose.LowHit, Stance.Lunge);
+  }
+  if (player.lieRemaining > 0) {
+    return held(SwingPose.Droop, Stance.Stand);
+  }
   const isPlaying = matchState.phase === Phase.Rally || matchState.phase === Phase.Serve;
   const isStepping = gait.strideFrame !== null;
+  if (
+    !isStepping &&
+    matchState.phase === Phase.Serve &&
+    isWipingBrow(matchState.time, matchState.players.indexOf(player))
+  ) {
+    return held(SwingPose.Wipe, Stance.Stand);
+  }
   if (!isPlaying && !isStepping) {
     return held(SwingPose.Rest, Stance.Stand);
   }
@@ -349,6 +365,17 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
     return { swing, swingTo: SwingPose.Carry, swingBlend: blendStep(recovery), stance };
   }
   return held(SwingPose.Carry, stance);
+}
+
+/** The server waiting to serve: the racket hand follows the ball bouncing off the floor. */
+function serveWaitPoseOf(): SwingAndStance {
+  const ballHeight = Math.min(1, ball.z / serve.tossAmplitude);
+  return {
+    swing: SwingPose.Bounce,
+    swingTo: SwingPose.Rest,
+    swingBlend: blendStep(ballHeight),
+    stance: Stance.Stand,
+  };
 }
 
 /** The racket blends between two poses in this many steps: each is a sprite of its own. */
@@ -481,7 +508,10 @@ function celebrationPoseOf(player: Player, afterPoint: Celebration, heading: num
     mood,
   });
   if (afterPoint.elapsed < celebration.cheerTime) {
-    return isWinner ? pose(SwingPose.Raise, FreeArm.Up) : pose(SwingPose.Droop);
+    if (isWinner) {
+      return pose(SwingPose.Raise, FreeArm.Up);
+    }
+    return pose(reactionPoseOf(displayState.pointIsOwnError, player.indexInTeam));
   }
   if (matchState.phase === Phase.GameOver) {
     if (distanceToNet(player.y) < atNetDistance) {
@@ -745,6 +775,10 @@ export type Figure = {
   lift: number;
   /** Vertical scale of the body; it keeps its volume, so it is 1 / stretchY wide. */
   stretchY: number;
+  /** Share of a quarter turn the body has fallen over: −1 to the left, 1 to the right. */
+  tilt: number;
+  /** How high the body stands above the feet, pixels: the labels go above it. */
+  height: number;
 };
 
 /**
@@ -778,19 +812,55 @@ export function figureOf(player: Player): Figure {
     ...bodyPoseOf(player, afterPoint, heading, look, gait),
   });
   const hop = hopOf(player, afterPoint, gait);
+  const stretchY = bodyStretchOf(hop);
+  const tilt = diveTiltOf(player);
+  const standingHeight = characterHeight * scale * stretchY;
+  const lyingHeight = diveLook.lyingHeight * scale;
   return {
     sprite,
     footX: Math.round(screenX),
     footY: Math.round(screenY),
     scale,
-    lift: Math.round(liftOf(hop) * scale),
-    stretchY: bodyStretchOf(hop),
+    lift: Math.round((liftOf(hop) + diveFlightOf(player)) * scale),
+    stretchY,
+    tilt,
+    height: Math.round(linearInterpolation(standingHeight, lyingHeight, Math.abs(tilt))),
   };
+}
+
+/** The body falls over as the dive goes, lies, and gets up over the last of the lying. */
+function diveTiltOf(player: Player): number {
+  let share = 0;
+  if (player.diveRemaining > 0) {
+    share = 1 - player.diveRemaining / dive.time;
+  } else if (player.lieRemaining > 0) {
+    share = Math.min(1, player.lieRemaining / dive.riseTime);
+  }
+  return (player.diveSide * Math.round(share * diveLook.tiltSteps)) / diveLook.tiltSteps;
+}
+
+/** How high the diving body flies, sprite units. */
+function diveFlightOf(player: Player): number {
+  if (player.diveRemaining <= 0) {
+    return 0;
+  }
+  return Math.sin((1 - player.diveRemaining / dive.time) * Math.PI) * diveLook.flightHeight;
 }
 
 /** Draws the figure's sprite (or its silhouette) with the feet at (0, 0) of the current transform. */
 export function drawFigureImage(figure: Figure, image: HTMLCanvasElement): void {
   const stretchX = 1 / figure.stretchY;
+  if (figure.tilt !== 0) {
+    // Falls over about the hip, which sinks to the floor as the body lies.
+    const pivotHeight = diveLook.pivotHeight * figure.scale;
+    const pivotY = -pivotHeight - figure.lift;
+    const sink = (pivotHeight - diveLook.lyingHipHeight * figure.scale) * Math.abs(figure.tilt);
+    drawingContext.save();
+    drawingContext.translate(0, sink);
+    drawingContext.translate(0, pivotY);
+    drawingContext.rotate((figure.tilt * Math.PI) / 2);
+    drawingContext.translate(0, -pivotY);
+  }
   drawingContext.drawImage(
     image,
     -Math.round(spriteGrid.originX * stretchX),
@@ -798,6 +868,9 @@ export function drawFigureImage(figure: Figure, image: HTMLCanvasElement): void 
     Math.round(image.width * stretchX),
     Math.round(image.height * figure.stretchY),
   );
+  if (figure.tilt !== 0) {
+    drawingContext.restore();
+  }
 }
 
 /** color → sprite → its silhouette. */
@@ -899,7 +972,7 @@ function drawBallMark(): void {
 }
 
 export function drawPlayer(player: Player, figure: Figure): void {
-  const { footX, footY, scale, stretchY } = figure;
+  const { footX, footY } = figure;
   drawingContext.save();
   drawingContext.translate(footX, footY);
   drawFigureImage(figure, figure.sprite);
@@ -910,7 +983,7 @@ export function drawPlayer(player: Player, figure: Figure): void {
   }
   drawingContext.restore();
 
-  const top = footY - figure.lift - Math.round(characterHeight * scale * stretchY);
+  const top = footY - figure.lift - figure.height;
   drawAbilityBar(player, footX, top);
   if (player.stunRemaining > 0) {
     drawStunStars(footX, top);
@@ -1056,12 +1129,13 @@ function drawHumanMarker(player: Player, footX: number, top: number): void {
 /** The ball, or the decoy flying with it. */
 export function drawBall(drawn: Ball = ball): void {
   const [x, y] = projectToScreen(drawn.x, drawn.y, drawn.z);
-  const sprite = depthScale(drawn.y) > bigBallDepthScale ? ballSprites.big : ballSprites.small;
+  const isNear = depthScale(drawn.y) > bigBallDepthScale;
+  const rows = ballRows(drawn, isNear, matchState.time, drawn === ball);
   drawSprite(
-    sprite,
+    rows,
     ballPalette,
-    Math.round(x) - Math.floor(sprite.length / 2),
-    Math.round(y) - sprite.length,
+    Math.round(x) - Math.floor(rows[0].length / 2),
+    Math.round(y) - rows.length,
   );
 }
 

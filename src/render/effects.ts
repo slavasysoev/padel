@@ -3,7 +3,14 @@
 // starburst and flash, and the stomp's shockwave; the sparkles, auras and trails of the other
 // abilities. They run on the game time, so they freeze on pause.
 import { courtLength, courtWidth } from '../config/court.js';
-import { bigBallDepthScale, colors, effects, abilityColors, type Burst } from '../config/render.js';
+import {
+  abilityColors,
+  ballLook,
+  bigBallDepthScale,
+  colors,
+  effects,
+  type Burst,
+} from '../config/render.js';
 import { drawingContext } from '../gfx/canvas.js';
 import { footDownFrames } from '../gfx/characterSprites.js';
 import {
@@ -18,6 +25,7 @@ import { depthScale, projectToScreen } from '../gfx/projection.js';
 import { ballSprites } from '../gfx/sprites.js';
 import { ball, displayState, matchState, rallyState } from '../game/state.js';
 import { alongWall, isBackWall, paneAt, type GlassPane } from '../game/glass.js';
+import { speedOf } from '../game/geometry.js';
 import { isJumpingStyle } from '../game/shots.js';
 import { Ability, ImpactKind, Phase, type Impact, type Player } from '../game/types.js';
 import type { Point } from '../utils/geometry.js';
@@ -88,7 +96,7 @@ export function updateEffects(step: number): void {
     spawnImpact(impact);
   }
   for (const player of matchState.players) {
-    spawnPlayerDust(player);
+    spawnPlayerDust(player, step);
     spawnAuras(player, step);
   }
   if (
@@ -269,16 +277,21 @@ function pointOnPane(pane: GlassPane, wallPoint: WorldPoint): WorldPoint {
   return isBackWall(pane.wall) ? { x: along, y: wallPoint.y, z } : { x: wallPoint.x, y: along, z };
 }
 
-/** Dust as a running foot comes down and as a smash lands. */
-function spawnPlayerDust(player: Player): void {
+/** Dust as a running foot comes down, as a player skids to a stop or dives, and as a smash or a dive lands. */
+function spawnPlayerDust(player: Player, step: number): void {
   const at = { x: player.x, y: player.y, z: 0 };
   const strideFrame = strideFrameOf(player) ?? -1;
   if (strideFrame !== strideFrameByPlayer.get(player) && footDownFrames.includes(strideFrame)) {
     spawnBurst(effects.step, at);
   }
   strideFrameByPlayer.set(player, strideFrame);
-
-  const isJumping = player.swingRemaining > 0 && isJumpingStyle(player.swingStyle);
+  const isDiving = player.diveRemaining > 0;
+  const isSkidding = player.isBraking && speedOf(player) >= effects.skidMinSpeed;
+  if ((isSkidding || isDiving) && isSpawnDue(effects.skidRate, step)) {
+    // The dust slides on the way the player was running.
+    spawnBurst(effects.skid, at, player.velocityX / 2, player.velocityY / 2);
+  }
+  const isJumping = isDiving || (player.swingRemaining > 0 && isJumpingStyle(player.swingStyle));
   if (jumpingPlayers.has(player) && !isJumping) {
     spawnBurst(effects.landing, at);
   }
@@ -520,6 +533,14 @@ function trailDuration(): number {
   return blazeColors() ? effects.powerTrailDuration : effects.trailDuration;
 }
 
+/** An ordinary hit's trail is the ball's color, tinted by a strong spin. */
+function plainTrailColor(): string {
+  if (Math.abs(ball.spin) < ballLook.minSpin) {
+    return colors.ball;
+  }
+  return ball.spin > 0 ? ballLook.topspinTrail : ballLook.backspinTrail;
+}
+
 /** Fading segments behind the ball, thinning toward the oldest; drawn just before the ball. */
 export function drawTrail(): void {
   const now = matchState.time;
@@ -539,7 +560,7 @@ export function drawTrail(): void {
     drawLine(
       [fromX - shift, fromY - lift - shift],
       [toX - shift, toY - lift - shift],
-      palette ? palette[index % palette.length] : colors.ball,
+      palette ? palette[index % palette.length] : plainTrailColor(),
       thickness,
     );
   }

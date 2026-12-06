@@ -2,6 +2,8 @@ import type { Controls } from '../input/controls.js';
 
 /** 0 — the player's team (bottom), 1 — the bots (top). */
 export type Team = 0 | 1;
+/** Points or games of both teams, by team. */
+export type Score = [number, number];
 
 export const GameMode = {
   Singles: 0,
@@ -138,6 +140,10 @@ export type PlayerMotion = {
   lungeY: number;
   /** Bumped by the partner: the body jolts away and the player can't hit, s. */
   bumpRemaining: number;
+  /** Flying in a dive, s; then lying on the floor, s; the screen side the body falls to: −1 or 1. */
+  diveRemaining: number;
+  lieRemaining: number;
+  diveSide: number;
 };
 
 /** The player's ability for the match and what is left to spend on it. */
@@ -201,6 +207,9 @@ export type Player = PlayerMotion &
     speed: number;
     aimError: number;
     reactionDelay: number;
+    /** A bot's chance to dive in a point, and whether it has it in mind in this one. */
+    diveChance: number;
+    isDiver: boolean;
     botState: BotState;
     chaseTarget: Intercept | null;
 

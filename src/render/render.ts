@@ -24,9 +24,11 @@ import {
   drawTrail,
   updateEffects,
 } from './effects.js';
+import { updateBallSquash } from './ballLook.js';
 import { drawGlass, drawNearGlassCracks } from './glass.js';
 import {
   drawBanner,
+  drawCurtain,
   drawGameOver,
   drawHud,
   drawPause,
@@ -268,6 +270,7 @@ export function render(): void {
   updateTheme();
   const view = updateCamera(step);
   updateEffects(step);
+  updateBallSquash(displayState.impacts, matchState.time);
   updateSway(step);
   updateStruckSpectator(step);
   updateLight(theme.lightCycle);
@@ -309,5 +312,6 @@ export function render(): void {
   drawBanner();
   drawPointMessage();
   drawGameOver();
+  drawCurtain();
   drawPause();
 }

@@ -18,6 +18,7 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   matchState.players = buildPlayers(mode, isDemo);
   matchState.points = [0, 0];
   matchState.games = [0, 0];
+  matchState.setScores = [];
   matchState.serverIndexByTeam = [0, 0];
   matchState.servingTeam = randomPick(teams);
   matchState.faults = 0;

@@ -11,6 +11,7 @@ import {
   Phase,
   type PendingResult,
   type Player,
+  type Score,
   type Team,
 } from './types.js';
 
@@ -51,8 +52,11 @@ export const matchState = {
   serverIndexByTeam: [0, 0] as [number, number],
   faults: 0,
 
-  points: [0, 0] as [number, number],
-  games: [0, 0] as [number, number],
+  points: [0, 0] as Score,
+  /** Games of the current set; after the match, of its last set. */
+  games: [0, 0] as Score,
+  /** Games of each finished set. */
+  setScores: [] as Score[],
   winner: 0 as Team,
 
   pendingResult: null as PendingResult | null,
@@ -79,6 +83,8 @@ export const rallyState = {
   isBallCalled: false,
   /** The shot ability the last hit was played with: a power shot, a curve...; a berserk's hit. */
   lastShotAbility: null as Ability | null,
+  /** How far the rage had grown at the last hit, if it was a berserk's: 0 to 1. */
+  lastRage: 0,
   /** The fake ball flying with a decoy shot, until it touches anything. */
   decoy: null as Ball | null,
   /** The opponents run for the decoy for a moment after the hit. */
@@ -107,6 +113,8 @@ export const displayState = {
   /** Why the point ended ("NET", "TWO BOUNCES"...); empty — no reason line. */
   pointReason: '',
   pointHeadline: '',
+  /** The point is the loser's own error: they hit the last ball into the net, out... */
+  pointIsOwnError: false,
   banner: '',
   bannerRemaining: 0,
   marks: [] as BounceMark[],
@@ -116,6 +124,8 @@ export const displayState = {
   cheerRemaining: 0,
   /** The game stands still for a moment as a power shot is hit, s. */
   hitStopRemaining: 0,
+  /** The point that wins the match is played slowly for this long, s of real time. */
+  slowMotionRemaining: 0,
 };
 
 /** The player serving right now; the serve phase always has one. */

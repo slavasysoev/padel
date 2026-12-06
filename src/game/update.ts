@@ -2,7 +2,7 @@ import { updateCrowd } from '../audio/crowd.js';
 import { replay } from '../config/camera.js';
 import { sim } from '../config/physics.js';
 import { bounceMarkFadeRate } from '../config/render.js';
-import { rallyTimeout, timing } from '../config/rules.js';
+import { matchPointSlowMotion, rallyTimeout, timing } from '../config/rules.js';
 import { backKeys, menuKeys, pauseKeys } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
 import { timeScale, updateAbilities } from './abilities.js';
@@ -64,7 +64,12 @@ export function update(rawDeltaTime: number): void {
     return;
   }
 
-  const deltaTime = rawDeltaTime * sim.gameSpeed * timeScale();
+  let slowMotion = 1;
+  if (displayState.slowMotionRemaining > 0) {
+    displayState.slowMotionRemaining -= rawDeltaTime;
+    slowMotion = matchPointSlowMotion.scale;
+  }
+  const deltaTime = rawDeltaTime * sim.gameSpeed * timeScale() * slowMotion;
   matchState.time += deltaTime;
   if (displayState.bannerRemaining > 0) {
     displayState.bannerRemaining -= deltaTime;

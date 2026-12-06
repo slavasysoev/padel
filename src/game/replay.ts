@@ -43,6 +43,9 @@ export function recordFrame(deltaTime: number): void {
       lungeX: player.lungeX,
       lungeY: player.lungeY,
       bumpRemaining: player.bumpRemaining,
+      diveRemaining: player.diveRemaining,
+      lieRemaining: player.lieRemaining,
+      diveSide: player.diveSide,
       ...abilityEffectsOf(player),
     })),
   });

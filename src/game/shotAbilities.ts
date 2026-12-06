@@ -18,14 +18,28 @@ export function takeShotAbility(player: Player): Ability | null {
   return shotAbility;
 }
 
+/** How far the rage has grown, 0 as it starts to 1 as it ends; 0 for a player not in a rage. */
+export function rageOf(player: Player): number {
+  return player.berserkRemaining > 0 ? 1 - player.berserkRemaining / berserk.time : 0;
+}
+
+/** The value of a rage's setting at `rage`: from its start to its end. */
+function grownBy(setting: { start: number; end: number }, rage: number): number {
+  return setting.start + (setting.end - setting.start) * rage;
+}
+
 /** The player returning a power shot or a fire ball goes wild: their spread is multiplied by this. */
 export function returnErrorScale(player: Player): number {
+  const isDoubles = teamPlayers(player.team).length > 1;
   if (rallyState.lastShotAbility === Ability.PowerShot) {
-    const isDoubles = teamPlayers(player.team).length > 1;
     return isDoubles ? powerShot.doublesReturnErrorScale : powerShot.returnErrorScale;
   }
   if (rallyState.lastShotAbility === Ability.FireBall) {
     return fireBall.returnErrorScale;
+  }
+  if (rallyState.lastShotAbility === Ability.Berserk) {
+    const scale = isDoubles ? berserk.doublesReturnErrorScale : berserk.returnErrorScale;
+    return grownBy(scale, rallyState.lastRage);
   }
   return 1;
 }
@@ -34,7 +48,11 @@ export function returnErrorScale(player: Player): number {
  * The hit played with the shot ability: a power shot or a rage's hit flies faster, a heavy shot drops
  * short; the rest fly as the hit was planned, their effect comes after the launch.
  */
-export function strokeWithShotAbility(shotAbility: Ability | null, stroke: Stroke): Stroke {
+export function strokeWithShotAbility(
+  shotAbility: Ability | null,
+  stroke: Stroke,
+  rage = 0,
+): Stroke {
   if (shotAbility === Ability.PowerShot) {
     return {
       ...stroke,
@@ -45,8 +63,8 @@ export function strokeWithShotAbility(shotAbility: Ability | null, stroke: Strok
   if (shotAbility === Ability.Berserk) {
     return {
       ...stroke,
-      plan: powerShotPlan(stroke.plan, stroke.power, berserk.speedScale),
-      error: stroke.error * berserk.errorScale,
+      plan: powerShotPlan(stroke.plan, stroke.power, grownBy(berserk.speedScale, rage)),
+      error: stroke.error * grownBy(berserk.errorScale, rage),
     };
   }
   if (shotAbility === Ability.HeavyShot) {

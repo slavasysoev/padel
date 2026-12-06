@@ -5,6 +5,9 @@
 
 const botAimOffset = 0.8;
 
+/** The game stands still for this long, s, as a smash or a rulo is hit: it lands with weight. */
+export const heavyHitStop = 0.04;
+
 /**
  * Launch angle above the horizontal, degrees, launch speed range, m/s, and spin (see spinEffect);
  * a heavy shot's ball flies `weight` times heavier until its first bounce.

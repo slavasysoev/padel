@@ -4,19 +4,20 @@ import { teams } from './geometry.js';
 import { startMatch } from './match.js';
 import { makePlayer } from './players.js';
 import { setupServe } from './serve.js';
+import { setsWonBy } from './stakes.js';
 import { matchState } from './state.js';
 import { update } from './update.js';
-import { type Ability, GameMode, Phase, type Team } from './types.js';
+import { type Ability, GameMode, type Team } from './types.js';
 
 const framesPerSecond = 60;
 const frameTime = 1 / framesPerSecond;
 
 /**
- * Plays a match of bots of one skill to the end and tells who won. The abilities are dealt in
- * the order of the players: two for singles, four (two a team) for doubles; a player dealt null
- * never uses theirs.
+ * Plays one set of bots of one skill and tells who won it: a whole match would widen every edge
+ * and take longer. The abilities are dealt in the order of the players: two for singles, four
+ * (two a team) for doubles; a player dealt null never uses theirs.
  */
-export function playBotMatch(abilities: (Ability | null)[]): Team {
+export function playBotSet(abilities: (Ability | null)[]): Team {
   startMatch(GameMode.DoublesWithBot, true);
   if (abilities.length === teams.length) {
     matchState.players = teams.map((team) =>
@@ -32,8 +33,8 @@ export function playBotMatch(abilities: (Ability | null)[]): Team {
       player.ability = ability;
     }
   });
-  while (matchState.phase !== Phase.GameOver) {
+  while (matchState.setScores.length === 0) {
     update(frameTime);
   }
-  return matchState.winner;
+  return setsWonBy(0) > 0 ? 0 : 1;
 }

@@ -3,6 +3,7 @@ import { centerX, courtLength, courtWidth, netY, sideOpening } from '../config/c
 import {
   besideCourtReach,
   celebration,
+  dive,
   human,
   netMargin,
   netTouch,
@@ -85,12 +86,17 @@ export function makePlayer(
     speed: controls ? human.speedX : difficulty.speed,
     aimError: difficulty.aimError,
     reactionDelay: difficulty.reactionDelay,
+    diveChance: difficulty.diveChance,
+    isDiver: false,
     botState: BotState.Home,
     chaseTarget: null,
     ...randomAbility(hasPartner),
     armedShot: null,
     ...noAbilityEffects(),
     bumpRemaining: 0,
+    diveRemaining: 0,
+    lieRemaining: 0,
+    diveSide: 1,
   };
 }
 
@@ -108,19 +114,26 @@ export function resetForPoint(player: Player): void {
   player.botState = BotState.Home;
   player.chaseTarget = null;
   player.bumpRemaining = 0;
+  player.diveRemaining = 0;
+  player.lieRemaining = 0;
+  player.isDiver = !player.controls && Math.random() < player.diveChance;
   Object.assign(player, noAbilityEffects());
 }
 
 export function updatePlayer(player: Player, deltaTime: number): void {
   player.swingRemaining = Math.max(0, player.swingRemaining - deltaTime);
   player.bumpRemaining = Math.max(0, player.bumpRemaining - deltaTime);
+  player.lieRemaining = Math.max(0, player.lieRemaining - deltaTime);
   const canMove = matchState.phase !== Phase.Serve && !isRooted(player);
   const afterPoint = celebrationOf();
   const isDashing = player.dashRemaining > 0;
+  const isDiving = player.diveRemaining > 0;
   const previousSpeed = speedOf(player);
   // The dash keeps its velocity; a player who can't move stops dead.
   if (isDashing) {
     player.dashRemaining = Math.max(0, player.dashRemaining - deltaTime);
+  } else if (isDiving) {
+    player.diveRemaining = Math.max(0, player.diveRemaining - deltaTime);
   } else if (afterPoint || canMove) {
     const target = intendedMove(player, afterPoint, deltaTime);
     Object.assign(player, steer(player, target, topSpeedOf(player), deltaTime));
@@ -138,6 +151,11 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   // The dash stops dead at its end.
   if (isDashing && player.dashRemaining <= 0) {
     Object.assign(player, standStill);
+  }
+  // The dive ends on the floor: the body stops and lies.
+  if (isDiving && player.diveRemaining <= 0) {
+    Object.assign(player, standStill);
+    player.lieRemaining = dive.lieTime;
   }
   const speed = speedOf(player);
   player.isBraking = speed < previousSpeed;

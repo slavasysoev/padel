@@ -121,9 +121,9 @@ export function abilityCharge(player: Player): number {
   return 1 - player.abilityCooldownRemaining / abilityCooldownOf(player);
 }
 
-/** A stunned player or one stomping stays in place and does not hit. */
+/** A stunned player, one stomping or lying after a dive stays in place and does not hit. */
 export function isRooted(player: Player): boolean {
-  return player.stunRemaining > 0 || player.stompRemaining > 0;
+  return player.stunRemaining > 0 || player.stompRemaining > 0 || player.lieRemaining > 0;
 }
 
 /** A swing of a player on the shaking court may miss the ball. */

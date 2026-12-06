@@ -173,10 +173,18 @@ export const longArms = { reachScale: 1.6, time: 5 };
 export const anthem = { mana: 40, crowdHits: 10, cheerTime: 1.5 };
 
 /**
- * The berserk rage: for `time` s every hit is a lesser power shot, `speedScale` times faster
- * with its spread multiplied by `errorScale`.
+ * The berserk rage: for `time` s every hit is a power shot that grows as the rage does: from its
+ * `start` to its `end` value, its speed is multiplied by `speedScale`, its spread by `errorScale`,
+ * and whoever returns it has their spread multiplied by `returnErrorScale` (`doublesReturnErrorScale`
+ * in doubles, where a partner covers the court).
  */
-export const berserk = { time: 8, speedScale: 1.4, errorScale: 1 };
+export const berserk = {
+  time: 8,
+  speedScale: { start: 1.2, end: 1.8 },
+  errorScale: { start: 1, end: 0 },
+  returnErrorScale: { start: 1, end: 3 },
+  doublesReturnErrorScale: { start: 1, end: 2 },
+};
 
 /** A bot uses its ready ability when it makes sense, with this chance a second. */
 export const botAbilityChance = 0.8;

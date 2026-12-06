@@ -1,17 +1,12 @@
-// The score: points, games, who serves, and when the match is over.
+// The score: points, games, sets, who serves, and when the match is over.
 import { crowd } from '../config/crowd.js';
 import { bannerDuration } from '../config/render.js';
-import {
-  deucePoints,
-  minGameLead,
-  minPointLead,
-  pointsToWinGame,
-  setLengths,
-} from '../config/rules.js';
+import { deucePoints, setsToWinMatch } from '../config/rules.js';
 import { opponentOf } from './geometry.js';
 import { celebratePoint, shout, winnerShout } from './rally.js';
 import { setupServe } from './serve.js';
-import { displayState, matchState, menuState, teamPlayers } from './state.js';
+import { isGameWon, isSetWon, setsWonBy } from './stakes.js';
+import { displayState, matchState, teamPlayers } from './state.js';
 import { Phase, type Team } from './types.js';
 
 /** Ends the pause after a rally: awards the point or gives a second serve. */
@@ -34,18 +29,25 @@ function awardPoint(winner: Team): void {
     points[winner] = deucePoints;
     points[loser] = deucePoints;
   }
-  if (points[winner] >= pointsToWinGame && points[winner] - points[loser] >= minPointLead) {
+  if (isGameWon(points, winner)) {
     matchState.points = [0, 0];
     matchState.games[winner]++;
     const servingTeam = matchState.servingTeam;
     matchState.serverIndexByTeam[servingTeam]++;
     matchState.servingTeam = opponentOf(servingTeam);
-    if (isSetWon(winner)) {
-      finishMatch(winner);
-      return;
+    if (isSetWon(matchState.games, winner)) {
+      matchState.setScores.push([...matchState.games]);
+      if (setsWonBy(winner) >= setsToWinMatch) {
+        finishMatch(winner);
+        return;
+      }
+      matchState.games = [0, 0];
+      displayState.banner = winner === 0 ? 'YOUR SET!' : 'OPPONENT SET';
+      displayState.bannerRemaining = bannerDuration.setWon;
+    } else {
+      displayState.banner = winner === 0 ? 'YOUR GAME!' : 'OPPONENT GAME';
+      displayState.bannerRemaining = bannerDuration.gameWon;
     }
-    displayState.banner = winner === 0 ? 'YOUR GAME!' : 'OPPONENT GAME';
-    displayState.bannerRemaining = bannerDuration.gameWon;
   }
   matchState.faults = 0;
   setupServe();
@@ -61,14 +63,4 @@ function finishMatch(winner: Team): void {
   }
   // Cheer until leaving to the menu.
   displayState.cheerRemaining = Infinity;
-}
-
-function isSetWon(winner: Team): boolean {
-  const target = setLengths[menuState.setLengthIndex];
-  const winnerGames = matchState.games[winner];
-  const opponentGames = matchState.games[opponentOf(winner)];
-  return (
-    (winnerGames >= target && winnerGames - opponentGames >= minGameLead) ||
-    winnerGames >= target + 1
-  );
 }

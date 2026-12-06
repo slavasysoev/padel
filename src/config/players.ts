@@ -84,6 +84,20 @@ export const netMargin = 0.4;
 /** How far past a side wall a player can run, through its opening, m: short of the stands. */
 export const besideCourtReach = 1.4;
 /**
+ * The dive: a low ball (below `maxZ` m) that will pass the player no farther than `reach` m is
+ * met in a dive: the player flies up to `distance` m in `time` s, then lies for `lieTime` s
+ * unable to move or hit, getting up over the last `riseTime` s.
+ */
+export const dive = {
+  reach: 2.05,
+  time: 0.25,
+  distance: 1.6,
+  lieTime: 0.8,
+  riseTime: 0.25,
+  maxZ: 1.2,
+};
+
+/**
  * A player reaching the net still running into it at `minSpeed` m/s or faster touches it and
  * loses the point; slower, the net only stops them.
  */

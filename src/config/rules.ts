@@ -9,7 +9,15 @@ const longSetGames = 6;
 
 export const setLengths = [shortSetGames, longSetGames];
 export const minGameLead = 2;
+/** The match is the best of three sets. */
+export const setsToWinMatch = 2;
 export const servesPerPoint = 2;
+
+/**
+ * The point that wins the match plays in slow motion: the game runs at `scale` of its speed for
+ * `duration` s of real time.
+ */
+export const matchPointSlowMotion = { duration: 0.7, scale: 0.3 };
 
 /** A rally longer than this is forcibly ended (safeguard against hangs). */
 export const rallyTimeout = 10;

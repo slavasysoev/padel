@@ -4,7 +4,7 @@ import { playSound } from '../audio/effects.js';
 import { netHeight, netY } from '../config/court.js';
 import { crowd } from '../config/crowd.js';
 import { bodyHit, shoutTime } from '../config/players.js';
-import { servesPerPoint, timing } from '../config/rules.js';
+import { matchPointSlowMotion, servesPerPoint, timing } from '../config/rules.js';
 import { SoundName } from '../config/sounds.js';
 import { crowdView } from '../config/venue.js';
 import { randomPick } from '../utils/random.js';
@@ -13,6 +13,7 @@ import { opponentOf } from './geometry.js';
 import { alongWall, isBackWall, paneAt, strikeGlass } from './glass.js';
 import { judgeBallEvent } from './judge.js';
 import { popDecoy } from './shotAbilities.js';
+import { pointStake, Stake } from './stakes.js';
 import {
   ball,
   displayState,
@@ -85,7 +86,12 @@ export function endPoint(winner: Team, reason: string): void {
     winner === 0 ? 'YOUR POINT!' : 'OPPONENT POINT',
     timing.pointPause,
   );
+  displayState.pointIsOwnError = winner !== rallyState.lastHitTeam;
   celebratePoint(winner, rallyState.hits);
+  const atStake = pointStake();
+  if (atStake?.team === winner && atStake.stake === Stake.Match && !matchState.isDemo) {
+    displayState.slowMotionRemaining = matchPointSlowMotion.duration;
+  }
   const cheer = crowdView.cheer;
   displayState.cheerRemaining = Math.min(cheer.max, cheer.base + cheer.perHit * rallyState.hits);
   // Input isn't read while the players celebrate: a held charge would hang over the pause.

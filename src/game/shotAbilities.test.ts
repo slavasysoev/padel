@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { curveShot, decoy, heavyShot, powerShot } from '../config/abilities.js';
+import { berserk, curveShot, decoy, heavyShot, powerShot } from '../config/abilities.js';
 import { difficulties } from '../config/bots.js';
 import { centerX, netY } from '../config/court.js';
 import { drive } from '../config/shots.js';
 import { makePlayer } from './players.js';
 import type { ShotPlan } from './power.js';
 import {
+  rageOf,
+  returnErrorScale,
   startShotAbilityFlight,
   strokeWithShotAbility,
   takeShotAbility,
@@ -39,7 +41,38 @@ describe('takeShotAbility', () => {
   });
 });
 
+describe('returnErrorScale', () => {
+  it('whoever returns a rage hit goes wilder as the rage grows', () => {
+    const player = makePlayer(1, 0, null, 0, difficulties[0], false);
+    rallyState.lastShotAbility = Ability.Berserk;
+    rallyState.lastRage = 0;
+    expect(returnErrorScale(player)).toBe(berserk.returnErrorScale.start);
+    rallyState.lastRage = 1;
+    expect(returnErrorScale(player)).toBe(berserk.returnErrorScale.end);
+    rallyState.lastShotAbility = null;
+  });
+});
+
+describe('rageOf', () => {
+  it('grows from 0 as the rage starts to 1 as it ends, and is 0 outside it', () => {
+    const player = makePlayer(0, 0, null, 0, difficulties[0], false);
+    expect(rageOf(player)).toBe(0);
+    player.berserkRemaining = berserk.time;
+    expect(rageOf(player)).toBe(0);
+    player.berserkRemaining = berserk.time / 4;
+    expect(rageOf(player)).toBeCloseTo(0.75);
+  });
+});
+
 describe('strokeWithShotAbility', () => {
+  it('a rage hits truer and faster as it grows', () => {
+    const early = strokeWithShotAbility(Ability.Berserk, stroke, 0);
+    const late = strokeWithShotAbility(Ability.Berserk, stroke, 1);
+    expect(early.error).toBe(stroke.error * berserk.errorScale.start);
+    expect(late.error).toBe(stroke.error * berserk.errorScale.end);
+    expect(late.plan).not.toEqual(early.plan);
+  });
+
   it('leaves a hit without a shot ability as it is', () => {
     expect(strokeWithShotAbility(null, stroke)).toBe(stroke);
   });

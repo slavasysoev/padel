@@ -1,11 +1,13 @@
 import { difficulties } from '../config/bots.js';
 import { colors, screenHeight, screenWidth } from '../config/render.js';
-import { deucePoints, pointLabels, setLengths, timing } from '../config/rules.js';
+import { deucePoints, pointLabels, setLengths, setsToWinMatch, timing } from '../config/rules.js';
 import { Align, drawText, textWidth } from '../gfx/font.js';
 import { drawPanel, drawRectangle, fillCircle } from '../gfx/primitives.js';
+import { pointStake, setsWonBy, Stake } from '../game/stakes.js';
 import { displayState, matchState, menuState, requireServer } from '../game/state.js';
 import { GameMode, Phase, type Team } from '../game/types.js';
 import { blinkFrame } from '../utils/math.js';
+import { curtainBarHeight, elapsedSinceChange, popOffset, slideOffset } from './transitions.js';
 import {
   bannerLayout,
   gameOverLayout,
@@ -37,7 +39,16 @@ function teamName(team: Team): string {
   return matchState.mode === GameMode.DoublesTwoHumans ? 'PLAYERS' : 'YOU';
 }
 
-/** Team pill in its top corner: name and games; the serve ball beside it; a caption below. */
+function drawSetPips(team: Team, x: number, y: number): void {
+  const { setPipWidth, setPipHeight, setPipGap } = hudLayout;
+  const setsWon = setsWonBy(team);
+  for (let index = 0; index < setsToWinMatch; index++) {
+    const color = index < setsWon ? colors.accent : colors.outline;
+    drawRectangle(x + index * (setPipWidth + setPipGap), y, setPipWidth, setPipHeight, color);
+  }
+}
+
+/** Team pill in its top corner: name, sets and games; the serve ball beside it; a caption below. */
 function drawTeamPill(team: Team, caption: string): void {
   const layout = hudLayout;
   const name = teamName(team);
@@ -52,10 +63,11 @@ function drawTeamPill(team: Team, caption: string): void {
   const y = layout.y;
   drawPanel(x, y, width, layout.height, colors.teamDark[team], colors.team[team]);
   drawText(name, x + layout.pillPadding, y + layout.nameY, colors.white);
+  drawSetPips(team, x + layout.pillPadding, y + layout.setPipsY);
   drawText(
     games,
     x + width - layout.pillPadding,
-    y + layout.scoreY,
+    y + layout.scoreY + popOffset(elapsedSinceChange(`games${team}`, games, matchState.time)),
     colors.white,
     layout.scoreScale,
     Align.Right,
@@ -107,11 +119,36 @@ export function drawHud(): void {
   drawText(
     pointsText,
     middleX,
-    layout.y + layout.scoreY,
+    layout.y + layout.scoreY + popOffset(elapsedSinceChange('points', pointsText, matchState.time)),
     isDeuce ? colors.warning : colors.accent,
     layout.scoreScale,
     Align.Center,
   );
+  drawPointStake();
+}
+
+/** Under the points, blinking in the team's color: the point may win them the set or the match. */
+function drawPointStake(): void {
+  const atStake = pointStake();
+  // Once the point is won, the score is still the old one until the pause ends.
+  if (!atStake || matchState.pendingResult?.kind === 'point') {
+    return;
+  }
+  const layout = hudLayout;
+  const text = atStake.stake === Stake.Match ? 'MATCH POINT' : 'SET POINT';
+  const width = textWidth(text) + layout.captionPadding * 2;
+  const x = Math.round(middleX - width / 2);
+  const y = layout.y + layout.height + layout.captionGap;
+  const isLit = blinkFrame(matchState.time, layout.stakeBlinkFps) === 0;
+  drawPanel(
+    x,
+    y,
+    width,
+    layout.captionHeight,
+    colors.teamDark[atStake.team],
+    isLit ? colors.white : colors.team[atStake.team],
+  );
+  drawText(text, x + layout.captionPadding, y + layout.captionPadding, colors.white);
 }
 
 export function drawServeHint(): void {
@@ -139,16 +176,19 @@ export function drawServeHint(): void {
 }
 
 export function drawBanner(): void {
-  if (displayState.bannerRemaining <= 0 || matchState.phase !== Phase.Serve) {
+  const isShown = displayState.bannerRemaining > 0 && matchState.phase === Phase.Serve;
+  const elapsed = elapsedSinceChange('banner', String(isShown), matchState.time);
+  if (!isShown) {
     return;
   }
   const layout = bannerLayout;
+  const y = layout.y + slideOffset(elapsed, layout.y + layout.height);
   const width = textWidth(displayState.banner, layout.scale) + layout.padding * 2;
-  drawAccentPanel(Math.round(middleX - width / 2), layout.y, width, layout.height);
+  drawAccentPanel(Math.round(middleX - width / 2), y, width, layout.height);
   drawText(
     displayState.banner,
     middleX,
-    layout.y + layout.textOffset,
+    y + layout.textOffset,
     colors.accent,
     layout.scale,
     Align.Center,
@@ -165,13 +205,15 @@ function headlineColor(): string {
 }
 
 export function drawPointMessage(): void {
-  if (matchState.phase !== Phase.PointOver) {
+  const isShown = matchState.phase === Phase.PointOver;
+  const elapsed = elapsedSinceChange('pointMessage', String(isShown), matchState.time);
+  if (!isShown) {
     return;
   }
   const layout = pointMessageLayout;
   const hasReason = displayState.pointReason.length > 0;
   const height = hasReason ? layout.heightWithReason : layout.height;
-  const y = layout.y;
+  const y = layout.y + slideOffset(elapsed, layout.y + height);
   drawAccentPanel(middleX - layout.width / 2, y, layout.width, height);
   if (hasReason) {
     drawText(
@@ -211,7 +253,7 @@ export function drawGameOver(): void {
     Align.Center,
   );
   drawText(
-    `GAMES ${matchState.games[0]} : ${matchState.games[1]}`,
+    matchState.setScores.map((games) => games.join(':')).join('  '),
     middleX,
     y + layout.gamesOffset,
     colors.white,
@@ -221,6 +263,17 @@ export function drawGameOver(): void {
   if (matchState.gameOverElapsed > timing.gameOverInputDelay) {
     drawText('SPACE - MENU', middleX, y + layout.hintOffset, colors.textSoft, 1, Align.Center);
   }
+}
+
+/** Two bars open from the middle of the screen on a new match and a new set. */
+export function drawCurtain(): void {
+  const set = `${matchState.startTime}:${matchState.setScores.length}`;
+  const barHeight = curtainBarHeight(elapsedSinceChange('curtain', set, matchState.time));
+  if (barHeight === 0) {
+    return;
+  }
+  drawRectangle(0, 0, screenWidth, barHeight, colors.outline);
+  drawRectangle(0, screenHeight - barHeight, screenWidth, barHeight, colors.outline);
 }
 
 export function drawPause(): void {

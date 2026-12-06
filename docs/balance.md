@@ -1,6 +1,6 @@
 # Ability balance
 
-Bots of one skill play whole matches with dealt abilities, headless (`src/game/balance.ts`);
+Bots of one skill play one-set matches with dealt abilities, headless (`src/game/balance.ts`);
 `scripts/balance.mjs` spreads them over the cores and prints the win rates.
 
 ## Run
@@ -42,7 +42,7 @@ All numbers are in `src/config/abilities.ts`.
 - **Mechanic**: the ability's own numbers (stun time, speed scale, kick speed...) move it much more.
   When one ability is far off in one format only, or hurts its own player, look at how it plays:
   log the point endings of its rallies (`displayState.pointReason`, `rallyState.lastShotAbility`)
-  from a throwaway test that calls `playBotMatch`.
+  from a throwaway test that calls `playBotSet`.
 - **Counters** (rock, paper, scissors): attack (shot abilities, berserk) keeps its player focused
   against control (stomp, freeze); control breaks defense (stomp shatters the shield and ends the time
   slow, freeze ends long arms and dash, mana drain takes more from a defense ability); a shield saving a
