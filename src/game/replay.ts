@@ -1,6 +1,7 @@
 // Records the end of each rally and plays it back in slow motion after a long one.
 import { replay } from '../config/camera.js';
 import { abilityEffectsOf } from './abilities.js';
+import { type Crack, glassPanes } from './glass.js';
 import { ball, matchState, rallyState } from './state.js';
 import { type AbilityEffects, Phase, type PlayerMotion } from './types.js';
 
@@ -11,6 +12,8 @@ type ReplayFrame = {
   ball: { x: number; y: number; z: number };
   /** In the order of matchState.players. */
   players: PlayerFrame[];
+  /** In the order of glassPanes. */
+  panes: { isBroken: boolean; crackCount: number; trembleRemaining: number }[];
 };
 
 /** The last `replay.duration` seconds of the current rally. */
@@ -18,6 +21,9 @@ const recording: ReplayFrame[] = [];
 let recordedTime = 0;
 
 const playback = { frames: [] as ReplayFrame[], index: 0, elapsed: 0 };
+
+/** The glass as the rally left it: the replay changes it, and endReplay puts it back. */
+let finalGlass: { isBroken: boolean; cracks: Crack[]; trembleRemaining: number }[] = [];
 
 export function clearRecording(): void {
   recording.length = 0;
@@ -48,6 +54,11 @@ export function recordFrame(deltaTime: number): void {
       diveSide: player.diveSide,
       ...abilityEffectsOf(player),
     })),
+    panes: glassPanes.map((pane) => ({
+      isBroken: pane.isBroken,
+      crackCount: pane.cracks.length,
+      trembleRemaining: pane.trembleRemaining,
+    })),
   });
   recordedTime += deltaTime;
   while (recording.length > 1 && recordedTime - recording[0].deltaTime >= replay.duration) {
@@ -71,6 +82,11 @@ export function startReplay(): void {
   playback.index = 0;
   playback.elapsed = 0;
   clearRecording();
+  finalGlass = glassPanes.map(({ isBroken, cracks, trembleRemaining }) => ({
+    isBroken,
+    cracks,
+    trembleRemaining,
+  }));
   matchState.phase = Phase.Replay;
   for (const player of matchState.players) {
     player.isCharging = false;
@@ -92,9 +108,21 @@ export function updateReplay(deltaTime: number): boolean {
   return playback.index >= playback.frames.length - 1;
 }
 
+/** Puts the glass back as the rally left it. */
+export function endReplay(): void {
+  glassPanes.forEach((pane, index) => Object.assign(pane, finalGlass[index]));
+}
+
 function applyFrame(frame: ReplayFrame): void {
   Object.assign(ball, frame.ball);
   frame.players.forEach((playerFrame, index) => {
     Object.assign(matchState.players[index], playerFrame);
+  });
+  frame.panes.forEach(({ isBroken, crackCount, trembleRemaining }, index) => {
+    Object.assign(glassPanes[index], {
+      isBroken,
+      cracks: finalGlass[index].cracks.slice(0, crackCount),
+      trembleRemaining,
+    });
   });
 }

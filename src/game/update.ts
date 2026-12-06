@@ -15,7 +15,14 @@ import { canContinue, openMenu, pauseToMenu, updateMenu } from './menu.js';
 import { stepBall } from './physics.js';
 import { updatePlayer } from './players.js';
 import { checkBodyHits, endPoint, onBallEvent } from './rally.js';
-import { clearRecording, recordFrame, shouldReplay, startReplay, updateReplay } from './replay.js';
+import {
+  clearRecording,
+  endReplay,
+  recordFrame,
+  shouldReplay,
+  startReplay,
+  updateReplay,
+} from './replay.js';
 import { resolvePending } from './scoring.js';
 import { updateServe } from './serve.js';
 import { updateDecoy } from './shotAbilities.js';
@@ -91,6 +98,7 @@ export function update(rawDeltaTime: number): void {
     updateServe(deltaTime);
   } else if (matchState.phase === Phase.Replay) {
     if (updateReplay(deltaTime) || tapped(menuKeys.confirm)) {
+      endReplay();
       resolvePending();
     }
   } else if (matchState.phase === Phase.Rally || matchState.phase === Phase.PointOver) {
