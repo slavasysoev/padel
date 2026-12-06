@@ -153,6 +153,9 @@ export const colors = {
   /** The serve aim line and the rally aim cross. */
   aim: 'rgba(255,255,255,0.75)',
   chargeHint: '#5fd35f',
+  /** The mark on the floor under the ball: plain, and when a human player can hit it. */
+  ballMark: 'rgba(255,255,255,0.6)',
+  ballMarkInReach: '#5fd35f',
   racketFrame: '#2b2633',
   racketGrip: '#e6e6e6',
   racketStringsLight: '#f8f0c8',

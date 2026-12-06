@@ -63,7 +63,7 @@ import {
 } from '../game/geometry.js';
 import { partnerOf } from '../game/players.js';
 import { servePlan } from '../game/serve.js';
-import { isAimingShot, isOverheadHeight, isOverheadStyle, rallyAimX } from '../game/shots.js';
+import { canHit, isAimingShot, isOverheadHeight, isOverheadStyle, rallyAimX } from '../game/shots.js';
 import {
   ball,
   type Celebration,
@@ -127,6 +127,8 @@ const abilityIcons: Record<Ability, readonly string[]> = {
 };
 const abilityIconSize = 5;
 const ballShadowRadius = 2;
+/** Half the width of the cross under the ball, pixels. */
+const ballMarkArm = 2;
 const bounceMarkHalfWidth = 2;
 /** Serve aim line dashes, pixels. */
 const aimDash = { drawn: 3, skipped: 2 };
@@ -877,6 +879,18 @@ function drawBallShadow(caster: ShadowCaster, drawn: Ball): void {
   drawingContext.globalAlpha = 1;
 }
 
+/** The spot on the floor right under the ball, green when a human player can hit it. */
+function drawBallMark(): void {
+  if (matchState.phase !== Phase.Rally || ball.isOut) {
+    return;
+  }
+  const isInReach = matchState.players.some((player) => player.controls && canHit(player));
+  const [x, y] = projectToScreen(ball.x, ball.y, 0);
+  const color = isInReach ? colors.ballMarkInReach : colors.ballMark;
+  drawRectangle(x - ballMarkArm, y, ballMarkArm * 2 + 1, 1, color);
+  drawRectangle(x, y - 1, 1, ballMarkArm + 1, color);
+}
+
 export function drawPlayer(player: Player, figure: Figure): void {
   const { footX, footY, scale, stretchY } = figure;
   drawingContext.save();
@@ -1102,6 +1116,7 @@ export function drawGroundLayer(figures: readonly Figure[]): void {
       drawBallShadow(caster, rallyState.decoy);
     }
   }
+  drawBallMark();
 
   drawServeAim();
   drawRallyAims();
