@@ -250,6 +250,13 @@ function useAbility(player: Player): void {
   player.abilityCooldownRemaining = abilityCooldownOf(player);
   shout(player, abilityShouts[player.ability]);
   playSound(SoundName.AbilityUse);
+  displayState.impacts.push({
+    kind: ImpactKind.Cast,
+    x: player.x,
+    y: player.y,
+    z: 0,
+    ability: player.ability,
+  });
   abilityActions[player.ability](player);
 }
 

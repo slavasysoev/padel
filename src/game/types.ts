@@ -257,13 +257,14 @@ export const ImpactKind = {
   Dash: 'dash',
   Anthem: 'anthem',
   Bump: 'bump',
+  Cast: 'cast',
 } as const;
 export type ImpactKind = (typeof ImpactKind)[keyof typeof ImpactKind];
 
 /**
  * Something that happened this frame, and where; drained mana flies `toward` the drainer; the
  * ball struck a wall, or broke its glass, in `wall`; it (or a player) struck a wall or the net
- * `impactSpeed` m/s straight into it.
+ * `impactSpeed` m/s straight into it; the use of an ability (`Cast`) names it in `ability`.
  */
 export type Impact = {
   kind: ImpactKind;
@@ -273,6 +274,7 @@ export type Impact = {
   toward?: { x: number; y: number };
   wall?: CourtWall;
   impactSpeed?: number;
+  ability?: Ability;
 };
 
 /** A mark left by a bounce; `life` fades from 1 to 0. */

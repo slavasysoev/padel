@@ -32,7 +32,7 @@ export const bodyHit = { radius: 0.25, height: 1.8, hitterGrace: 0.25 };
 /** Closer than this, a ball flying into a player is played at once, not to be hit by it, m. */
 export const selfDefenseDistance = 0.4;
 /** Time to charge a hit to full power, s. Holding the key builds power; releasing it hits. */
-export const chargeTime = 1.0;
+export const chargeTime = 0.8;
 
 export const human = {
   /** Speed across the court, m/s. */

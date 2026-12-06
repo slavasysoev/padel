@@ -47,6 +47,7 @@ import {
   figureOf,
   type Figure,
 } from './scene.js';
+import { drawAbilityFloor, drawAbilityStars } from './abilityBlasts.js';
 import {
   drawAfterimages,
   drawReachRings,
@@ -241,6 +242,7 @@ function drawWorld(view: CameraView): void {
   drawGlass();
   drawReachRings();
   drawShockwaves();
+  drawAbilityFloor();
   recordAfterimages(figures);
   drawAfterimages();
   drawLayers(layers, false);
@@ -253,6 +255,7 @@ function drawWorld(view: CameraView): void {
   // The power shot's burst is not dimmed by the light: it blazes even at night.
   drawingContext.setTransform(1, 0, 0, 1, -view.x, -view.y);
   drawStarbursts();
+  drawAbilityStars();
   drawingContext.setTransform(1, 0, 0, 1, 0, 0);
 
   // The sky goes behind the world, untouched by the light: the theme colors it for the time.

@@ -9,6 +9,7 @@ import {
   bigBallDepthScale,
   colors,
   effects,
+  type BallTrail,
   type Burst,
 } from '../config/render.js';
 import { drawingContext } from '../gfx/canvas.js';
@@ -19,6 +20,7 @@ import {
   drawLine,
   drawRectangle,
   fillPolygon,
+  fillStar,
   fillScreen,
 } from '../gfx/primitives.js';
 import { depthScale, projectToScreen } from '../gfx/projection.js';
@@ -31,6 +33,13 @@ import { Ability, ImpactKind, Phase, type Impact, type Player } from '../game/ty
 import type { Point } from '../utils/geometry.js';
 import { fullTurn } from '../utils/math.js';
 import { hashRandom } from '../utils/random.js';
+import {
+  addCast,
+  addFloorStar,
+  addHitStar,
+  addScorch,
+  updateAbilityBlasts,
+} from './abilityBlasts.js';
 import { strideFrameOf } from './scene.js';
 
 type WorldPoint = { x: number; y: number; z: number };
@@ -80,6 +89,8 @@ const shotAbilityColors: Partial<Record<Ability, readonly string[]>> = {
   [Ability.Berserk]: abilityColors.rage,
 };
 
+/** No streams off the ball. */
+const noTrails: readonly BallTrail[] = [];
 const particles: Particle[] = [];
 const blasts: Blast[] = [];
 /** Time left of the white flash of a power shot, s. */
@@ -87,6 +98,8 @@ let flashRemaining = 0;
 /** Recent ball positions with the game time they were taken at, oldest first. */
 const trail: (WorldPoint & { time: number })[] = [];
 let trailPhase: Phase = Phase.Serve;
+/** The ball hit with a shot ability has not touched the floor yet. */
+let isFirstBounceOfAbility = false;
 const strideFrameByPlayer = new WeakMap<Player, number>();
 const jumpingPlayers = new WeakSet<Player>();
 
@@ -99,13 +112,8 @@ export function updateEffects(step: number): void {
     spawnPlayerDust(player, step);
     spawnAuras(player, step);
   }
-  if (
-    rallyState.lastShotAbility === Ability.FireBall &&
-    isBallInFlight() &&
-    isSpawnDue(effects.fireTrailRate, step)
-  ) {
-    spawnBurst(effects.fireTrail, ball);
-  }
+  spawnBallTrails(step);
+  updateAbilityBlasts(step);
   let kept = 0;
   for (const particle of particles) {
     moveParticle(particle, step);
@@ -124,6 +132,24 @@ export function updateEffects(step: number): void {
   blasts.length = kept;
   flashRemaining = Math.max(0, flashRemaining - step);
   recordTrail(matchState.time);
+}
+
+/** What streams off the ball in flight after a hit with a shot ability, and off its decoy. */
+function spawnBallTrails(step: number): void {
+  if (!isBallInFlight()) {
+    return;
+  }
+  const shotAbility = rallyState.lastShotAbility;
+  const trails = shotAbility ? (effects.ballTrails[shotAbility] ?? noTrails) : noTrails;
+  for (const { burst, rate, sway = 0 } of trails) {
+    if (isSpawnDue(rate * (1 + rallyState.lastRage), step)) {
+      spawnBurst(burst, ball, Math.sin(matchState.time * effects.swayRate) * sway);
+    }
+  }
+  const { burst, rate } = effects.decoyTrail;
+  if (rallyState.decoy && isSpawnDue(rate, step)) {
+    spawnBurst(burst, rallyState.decoy);
+  }
 }
 
 /**
@@ -177,6 +203,27 @@ function isBallInFlight(): boolean {
   );
 }
 
+/** The ball has bounced after a hit with a shot ability: its trick, if it has one. */
+function spawnShotAbilityBounce(impact: Impact): void {
+  const shotAbility = rallyState.lastShotAbility;
+  if (shotAbility === Ability.FireBall) {
+    spawnBurst(effects.embers, impact);
+    addScorch(impact);
+  }
+  if (!isFirstBounceOfAbility) {
+    return;
+  }
+  isFirstBounceOfAbility = false;
+  if (shotAbility === Ability.CurveShot) {
+    const push = Math.sign(ball.velocityX) * effects.curveKickPush;
+    spawnBurst(effects.curveKick, impact, push);
+    addFloorStar(shotAbility, impact);
+  } else if (shotAbility === Ability.HeavyShot) {
+    spawnBurst(effects.heavyDrop, impact);
+    addFloorStar(shotAbility, impact);
+  }
+}
+
 function spawnImpact(impact: Impact): void {
   // The net only gives (see sway.ts); a spectator struck in the stands only yells (see stands.ts).
   if (
@@ -190,11 +237,31 @@ function spawnImpact(impact: Impact): void {
     spawnShards(impact);
     return;
   }
+  if (impact.kind === ImpactKind.Cast) {
+    if (impact.ability) {
+      spawnCast(impact.ability, impact);
+    }
+    return;
+  }
   if (impact.kind === ImpactKind.ManaDrain) {
+    spawnCast(Ability.ManaDrain, impact);
     spawnManaStream(impact);
     return;
   }
+  if (impact.kind === ImpactKind.Freeze) {
+    spawnCast(Ability.Freeze, impact);
+  }
+  if (impact.kind === ImpactKind.DecoyPop) {
+    addFloorStar(Ability.Decoy, impact);
+  }
+  if (impact.kind === ImpactKind.Floor) {
+    spawnShotAbilityBounce(impact);
+  }
   if (impact.kind === ImpactKind.AbilityShot) {
+    isFirstBounceOfAbility = true;
+    if (rallyState.lastShotAbility) {
+      addHitStar(rallyState.lastShotAbility, impact, rallyState.lastRage);
+    }
     const sparkleColors =
       rallyState.lastShotAbility && shotAbilityColors[rallyState.lastShotAbility];
     spawnBurst(
@@ -222,6 +289,12 @@ function spawnImpact(impact: Impact): void {
   if (impact.kind === ImpactKind.PowerShot) {
     flashRemaining = effects.flash.duration;
   }
+}
+
+/** An ability is used at `at`: its ring and star, and a burst of sparkles around the chest. */
+function spawnCast(ability: Ability, at: Impact): void {
+  addCast(ability, at);
+  spawnBurst(effects.cast[ability].burst, { x: at.x, y: at.y, z: effects.abilityStar.chestHeight });
 }
 
 /** 0..1 over the blast's duration. */
@@ -475,9 +548,9 @@ function drawComicStar(
 ): void {
   const { radius, outline, layers, outlineColor } = effects.powerBurst;
   const turn = elapsed * burstTurnRate;
-  fillStar(center, seed, radius * scale, turn, outlineColor, outline);
+  fillJaggedStar(center, seed, radius * scale, turn, outlineColor, outline);
   for (const layer of layers) {
-    fillStar(center, seed, radius * scale * layer.share, turn, layer.colors[colorStep % 2]);
+    fillJaggedStar(center, seed, radius * scale * layer.share, turn, layer.colors[colorStep % 2]);
   }
 }
 
@@ -485,7 +558,7 @@ function drawComicStar(
  * A jagged star filled as triangles from the center, each spike its own length; `grow` pixels
  * wider all round, for an outline.
  */
-function fillStar(
+function fillJaggedStar(
   center: Point,
   seed: number,
   size: number,
@@ -494,19 +567,9 @@ function fillStar(
   grow = 0,
 ): void {
   const { spikes, innerShare, spikeJitter } = effects.powerBurst;
-  const pointAt = (angle: number, distance: number): Point => [
-    center[0] + Math.cos(angle + turn) * distance,
-    center[1] + Math.sin(angle + turn) * distance,
-  ];
-  const inner = size * innerShare + grow;
-  for (let spike = 0; spike < spikes; spike++) {
-    const angle = (spike / spikes) * fullTurn;
-    const halfStep = Math.PI / spikes;
-    const length = size * (1 + (hashRandom(seed, spike + spikes) * 2 - 1) * spikeJitter) + grow;
-    const tip = pointAt(angle, length);
-    fillPolygon([center, pointAt(angle - halfStep, inner), tip], color);
-    fillPolygon([center, tip, pointAt(angle + halfStep, inner)], color);
-  }
+  fillStar(center, spikes, size * innerShare + grow, turn, color, (spike) => {
+    return size * (1 + (hashRandom(seed, spike + spikes) * 2 - 1) * spikeJitter) + grow;
+  });
 }
 
 /** The whole screen flashes white as a power shot is hit; drawn in screen coordinates. */

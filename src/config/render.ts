@@ -290,6 +290,49 @@ export const abilityColors = {
   reach: ['#d0ffd8', '#78ff90', '#30c050'],
 };
 
+/** One stream of particles off a ball in flight; see `effects.ballTrails`. */
+export type BallTrail = { burst: Burst; rate: number; sway?: number };
+/** The size of a cast's ring and star, and the flight of its sparkles. */
+type CastSpec = {
+  ringRadius: number;
+  starRadius: number;
+  speed: number;
+  rise: number;
+  gravity: number;
+};
+/** What an ability lets off as it is used; see `effects.cast`. */
+export type CastEffect = {
+  colors: readonly string[];
+  ringRadius: number;
+  starRadius: number;
+  burst: Burst;
+};
+
+/** A single particle drifting off, to be tuned per use. */
+const flowBurst: Burst = {
+  count: 1,
+  speed: 0.3,
+  rise: 0,
+  gravity: 0,
+  lifetime: 0.3,
+  colors: [],
+  isSparkle: false,
+};
+
+/** A cast: its star's `colors`, ring and star size, and a burst of sparkles in the colors. */
+function cast(starColors: readonly string[], spec: CastSpec): CastEffect {
+  const { ringRadius, starRadius, ...flight } = spec;
+  const burst = {
+    ...flowBurst,
+    ...flight,
+    count: 20,
+    lifetime: 0.7,
+    colors: starColors,
+    isSparkle: true,
+  };
+  return { colors: starColors, ringRadius, starRadius, burst };
+}
+
 /**
  * The ball's look: it squashes for `squashTime` s of game time as it strikes something; spinning
  * faster than `minSpin` its glint circles it `glintRate` steps a second per unit of spin, and
@@ -580,17 +623,193 @@ export const effects = {
     colors: abilityColors.decoy,
     isSparkle: false,
   },
-  /** Flames streaming off a fire ball, `fireTrailRate` a second. */
-  fireTrail: {
-    count: 1,
-    speed: 0.3,
-    rise: 0.6,
-    gravity: -1,
-    lifetime: 0.3,
+  /**
+   * What streams off the ball in flight after a hit with the ability (keyed by it): each stream
+   * spawns `rate` particles a second, times one plus the rage of a berserk hit; one with a `sway`
+   * is thrown to the sides up to that fast (m/s), `swayRate` times a second, as a ribbon.
+   */
+  ballTrails: {
+    powerShot: [
+      {
+        burst: { ...flowBurst, speed: 0.5, lifetime: 0.3, colors: powerColors, isSparkle: true },
+        rate: 40,
+      },
+    ],
+    curveShot: [
+      {
+        burst: { ...flowBurst, lifetime: 0.35, colors: abilityColors.curve, isSparkle: true },
+        rate: 50,
+        sway: 3,
+      },
+    ],
+    heavyShot: [
+      { burst: { ...flowBurst, gravity: 6, lifetime: 0.5, colors: abilityColors.heavy }, rate: 40 },
+    ],
+    fireBall: [
+      { burst: { ...flowBurst, rise: 0.6, gravity: -1, colors: fireColors }, rate: 80 },
+      {
+        burst: { ...flowBurst, speed: 0.4, gravity: 8, lifetime: 0.6, colors: fireColors },
+        rate: 30,
+      },
+    ],
+    berserk: [
+      { burst: { ...flowBurst, rise: 0.5, gravity: -1, colors: abilityColors.rage }, rate: 50 },
+    ],
+  } as Partial<Record<string, readonly BallTrail[]>>,
+  swayRate: 30,
+  /** The fake ball of a decoy shimmers as it flies. */
+  decoyTrail: { burst: { ...flowBurst, colors: abilityColors.decoy, isSparkle: true }, rate: 40 },
+  /** Embers thrown up by a fire ball's bounce, and the scorch it leaves on the floor. */
+  embers: {
+    count: 8,
+    speed: 1.5,
+    rise: 2.5,
+    gravity: 8,
+    lifetime: 0.6,
     colors: fireColors,
     isSparkle: false,
   },
-  fireTrailRate: 80,
+  scorch: {
+    lifetime: 2,
+    radius: 0.28,
+    glowRadius: 0.12,
+    color: '#2a1a14',
+    alpha: 0.55,
+    glow: '#ff6a2a',
+  },
+  /** A curve shot's kick off the floor: sparkles flung `curveKickPush` m/s the way it kicks. */
+  curveKick: {
+    count: 14,
+    speed: 2,
+    rise: 1.5,
+    gravity: 4,
+    lifetime: 0.5,
+    colors: abilityColors.curve,
+    isSparkle: true,
+  },
+  curveKickPush: 3,
+  /** A heavy shot dying on its bounce: a thud of dust and rubble. */
+  heavyDrop: {
+    count: 22,
+    speed: 2.2,
+    rise: 1.2,
+    gravity: 3,
+    lifetime: 0.7,
+    colors: [...dustColors, ...abilityColors.heavy],
+    isSparkle: false,
+  },
+  /**
+   * What an ability lets off as it is used (keyed by it), for `castDuration` s: a ring on the floor
+   * growing to `ringRadius` m, a comic star `starRadius` pixels across at the chest and a burst of
+   * particles; the star's core, middle and rim are the `colors`.
+   */
+  castDuration: 0.5,
+  cast: {
+    powerShot: cast(['#ffffff', '#ffc23a', '#ff7a1a'], {
+      ringRadius: 2,
+      starRadius: 22,
+      speed: 3,
+      rise: 3,
+      gravity: -1,
+    }),
+    stomp: cast(['#fff4d0', '#c8b8a0', '#8a7a64'], {
+      ringRadius: 3,
+      starRadius: 20,
+      speed: 3,
+      rise: 2,
+      gravity: 8,
+    }),
+    curveShot: cast(abilityColors.curve, {
+      ringRadius: 1.5,
+      starRadius: 18,
+      speed: 2,
+      rise: 2,
+      gravity: 0,
+    }),
+    heavyShot: cast(abilityColors.heavy, {
+      ringRadius: 2,
+      starRadius: 20,
+      speed: 2.5,
+      rise: 1,
+      gravity: 6,
+    }),
+    fireBall: cast(fireColors, { ringRadius: 2, starRadius: 24, speed: 2, rise: 4, gravity: -3 }),
+    decoy: cast(abilityColors.decoy, {
+      ringRadius: 1.5,
+      starRadius: 16,
+      speed: 2,
+      rise: 1,
+      gravity: 0,
+    }),
+    freeze: cast(iceColors, { ringRadius: 3, starRadius: 22, speed: 2, rise: 3, gravity: 2 }),
+    manaDrain: cast(manaColors, {
+      ringRadius: 2,
+      starRadius: 18,
+      speed: 1.5,
+      rise: 2,
+      gravity: -1,
+    }),
+    timeSlow: cast(['#ffffff', '#c8b0ff', '#7a5ae0'], {
+      ringRadius: 5,
+      starRadius: 16,
+      speed: 4,
+      rise: 0.5,
+      gravity: 0,
+    }),
+    dash: cast(['#ffffff', '#d0e0ff', '#8aa0d0'], {
+      ringRadius: 1.5,
+      starRadius: 14,
+      speed: 3,
+      rise: 0.5,
+      gravity: 2,
+    }),
+    shield: cast(['#ffffff', '#aaf0ff', '#6ad8ff'], {
+      ringRadius: 4,
+      starRadius: 20,
+      speed: 3,
+      rise: 2,
+      gravity: 0,
+    }),
+    longArms: cast(abilityColors.reach, {
+      ringRadius: 2.5,
+      starRadius: 16,
+      speed: 2,
+      rise: 2,
+      gravity: -1,
+    }),
+    anthem: cast(goldColors, {
+      ringRadius: 3,
+      starRadius: 24,
+      speed: 1.5,
+      rise: 3.5,
+      gravity: -0.5,
+    }),
+    berserk: cast(abilityColors.rage, {
+      ringRadius: 3,
+      starRadius: 26,
+      speed: 3,
+      rise: 3,
+      gravity: -1,
+    }),
+  },
+  /**
+   * The comic stars of the abilities: `spikes` spikes, the inner corners at `innerShare` of the
+   * radius, outlined `outline` pixels; they pop `pop` larger and spin `turnRate` radians a second.
+   * A hit with a shot ability makes one of `hit.radius` pixels, `hit.perRage` more for a berserk's
+   * at full rage, lasting `hit.duration` s, and no sooner than `hit.minGap` s after the last.
+   */
+  abilityStar: {
+    spikes: 10,
+    innerShare: 0.45,
+    outline: 2,
+    outlineColor: '#1a1020',
+    pop: 0.3,
+    turnRate: 0.6,
+    chestHeight: 1,
+    /** The middle layer and the core, as a share of the radius. */
+    layers: { middle: 0.72, core: 0.4 },
+    hit: { radius: 14, perRage: 14, duration: 0.3, minGap: 0.6 },
+  },
   /** Ice bursting out around a frozen player. */
   freeze: {
     count: 30,
