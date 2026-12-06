@@ -10,24 +10,19 @@ import {
   type ShadowCaster,
 } from '../config/render.js';
 import { floodlightMasts } from '../config/venue.js';
-import { contextOf, createCanvas, drawingContext } from '../gfx/canvas.js';
+import { contextOf, createCanvas, drawingContext, opaque, pixelBytes } from '../gfx/canvas.js';
 import { drawRectangle } from '../gfx/primitives.js';
 import { projectToScreen } from '../gfx/projection.js';
 import { matchState } from '../game/state.js';
+import { channelsOf, mixColors } from '../utils/color.js';
 import { linearInterpolation } from '../utils/math.js';
 import type { CameraView } from './camera.js';
 
 const hexRadix = 16;
-const byteBits = 8;
-const byteMask = 0xff;
 /** Shadows fainter than this are not drawn. */
 const minShadowAlpha = 0.01;
 /** The tint of full daylight: the scene is left as is. */
 const white = '#ffffff';
-const hexDigitsPerChannel = 2;
-const opaque = 255;
-/** Bytes per pixel in image data: red, green, blue, alpha. */
-const pixelBytes = 4;
 /** 4×4 Bayer matrix, one hex digit a cell: the order in which pixels light up as a glow brightens. */
 const bayer = ['082a', 'c4e6', '3b19', 'f7d5'];
 const bayerCells = bayer.length * bayer.length;
@@ -86,25 +81,6 @@ export function updateLight(cycle: LightCycle): void {
       light.shadows.push(caster);
     }
   });
-}
-
-/** '#rrggbb' → [red, green, blue], 0..255 each. */
-export function channelsOf(color: string): number[] {
-  const value = parseInt(color.slice(1), hexRadix);
-  return [2, 1, 0].map((byte) => (value >> (byte * byteBits)) & byteMask);
-}
-
-/** '#rrggbb' `fraction` of the way from one color to the other. */
-export function mixColors(from: string, to: string, fraction: number): string {
-  const fromChannels = channelsOf(from);
-  const toChannels = channelsOf(to);
-  const channels = fromChannels.map((channel, index) =>
-    Math.round(linearInterpolation(channel, toChannels[index], fraction)),
-  );
-  const hex = channels.map((channel) =>
-    channel.toString(hexRadix).padStart(hexDigitsPerChannel, '0'),
-  );
-  return `#${hex.join('')}`;
 }
 
 /**

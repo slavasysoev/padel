@@ -14,10 +14,12 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "balance": "tsc -p tsconfig.build.json && node scripts/balance.mjs",
-    "perf": "tsc -p tsconfig.build.json && node scripts/perf.mjs"
+    "perf": "tsc -p tsconfig.build.json && node scripts/perf.mjs",
+    "sprites": "tsc -p tsconfig.build.json && node scripts/sprites.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.15.0",

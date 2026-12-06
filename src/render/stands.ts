@@ -14,13 +14,17 @@ import {
 } from '../gfx/characterSprites.js';
 import { drawLine, drawRectangle, fillEllipse, fillPolygon } from '../gfx/primitives.js';
 import { limitedDepthScale, projectToScreen } from '../gfx/projection.js';
+import type { SheetSprite } from '../gfx/spriteSheet.js';
 import type { Point } from '../utils/geometry.js';
 import { seededRandom } from '../utils/random.js';
+import { allBackgroundFrames, standShareOf } from './crowdFrames.js';
 import {
-  buildStillCharacter,
+  bakeSpectatorSprite,
   drawAtFeet,
   drawSpectator,
   makeSpectator,
+  spectatorSpriteName,
+  stillCharacterSprite,
   type CrowdMode,
   type Spectator,
 } from './spectators.js';
@@ -52,6 +56,7 @@ const benchSampleStep = 1;
 
 /** The umpire looks like a player in trousers, without a racket. */
 const umpireAppearance = { ...playerAppearance, hasTrousers: true, held: Held.Nothing };
+const umpireSpriteName = 'umpire';
 
 /** What the stands and the bench are made of: the top of a step, its lit edge, the riser, joints and shade, the end face. */
 export type StandPalette = {
@@ -67,9 +72,13 @@ const wallSides: readonly WallSide[] = [-1, 1];
 
 /**
  * The spectators by segment, then by wall side: placed once, they are the same in every frame
- * and at every venue, and keep their sprites.
+ * and at every venue.
  */
 let crowd: Spectator[][][] | null = null;
+
+function placedCrowd(): Spectator[][][] {
+  return (crowd ??= placeCrowd());
+}
 
 /** x of a row's front (or back) edge on the given side. */
 function rowX(side: WallSide, row: number, isBackEdge: boolean): number {
@@ -82,30 +91,72 @@ function rowZ(row: number): number {
 }
 
 /**
- * Stands, spectators in the poses of the mode's frame with `standShare` of them standing, the
- * umpire and the bench.
+ * The wood of the stands that lies between the segments' spectators, the same in every frame:
+ * layer 0 is under the first segment's spectators, layer i over segment i − 1's and under
+ * segment i's, the last one over the last segment's. The two wall sides don't overlap.
  */
-export function drawStands(
-  mode: CrowdMode,
-  frame: number,
-  standShare: number,
-  palette: StandPalette,
-): void {
-  const placed = (crowd ??= placeCrowd());
-  stands.segments.forEach((segment, segmentIndex) => {
-    wallSides.forEach((side, sideIndex) => {
-      drawStandRows(side, segment.fromY, segment.toY, palette);
-      for (const spectator of placed[segmentIndex][sideIndex]) {
-        drawSpectator(spectator, mode, frame, standShare);
-      }
+export function drawStandsLayer(layer: number, palette: StandPalette): void {
+  if (layer > 0) {
+    const segment = stands.segments[layer - 1];
+    for (const side of wallSides) {
       drawStandEnd(side, segment.toY, palette);
-    });
+    }
     // The umpire and the bench stand in the gap between the far and the near segments.
-    if (segmentIndex === 0) {
+    if (layer === 1) {
       drawUmpireChair();
       drawBench(palette);
     }
-  });
+  }
+  if (layer < stands.segments.length) {
+    const segment = stands.segments[layer];
+    for (const side of wallSides) {
+      drawStandRows(side, segment.fromY, segment.toY, palette);
+    }
+  }
+}
+
+/** The segment's spectators in the poses of the mode's frame with `standShare` of them standing. */
+export function drawSegmentCrowd(
+  segmentIndex: number,
+  mode: CrowdMode,
+  frame: number,
+  standShare: number,
+): void {
+  for (const sideCrowd of placedCrowd()[segmentIndex]) {
+    for (const spectator of sideCrowd) {
+      drawSpectator(spectator, mode, frame, standShare);
+    }
+  }
+}
+
+/**
+ * Every sprite of the umpire and of the spectators in every pose of every baked frame, to bake
+ * into the crowd sheet.
+ */
+export function crowdSheetSprites(): SheetSprite[] {
+  const sprites = [
+    stillCharacterSprite(umpireSpriteName, umpirePalette, umpireAppearance, {
+      scale: umpireScale(),
+      facing: -1,
+      stance: Stance.Sit,
+      swing: SwingPose.Rest,
+      lean: 0,
+      mood: Mood.Neutral,
+    }),
+  ];
+  const names = new Set<string>();
+  const frames = allBackgroundFrames();
+  for (const spectator of placedCrowd().flat(2)) {
+    for (const frame of frames) {
+      const standShare = standShareOf(frame);
+      const name = spectatorSpriteName(spectator, frame.to, frame.frameIndex, standShare);
+      if (!names.has(name)) {
+        names.add(name);
+        sprites.push(bakeSpectatorSprite(spectator, frame.to, frame.frameIndex, standShare));
+      }
+    }
+  }
+  return sprites;
 }
 
 /** The spectators of each segment, on each wall side, far ones first. */
@@ -275,16 +326,11 @@ function drawUmpireChair(): void {
 
 /** The umpire seated at (x, seatY) on the screen, built like a player there, facing the court. */
 function drawUmpire(x: number, seatY: number): void {
-  const scale = limitedDepthScale(netY, playerScale);
-  const sprite = buildStillCharacter(umpirePalette, umpireAppearance, {
-    scale,
-    facing: -1,
-    stance: Stance.Sit,
-    swing: SwingPose.Rest,
-    lean: 0,
-    mood: Mood.Neutral,
-  });
-  drawAtFeet(sprite, x, seatY + seatHeight * scale);
+  drawAtFeet(umpireSpriteName, x, seatY + seatHeight * umpireScale());
+}
+
+function umpireScale(): number {
+  return limitedDepthScale(netY, playerScale);
 }
 
 function drawBench(palette: StandPalette): void {

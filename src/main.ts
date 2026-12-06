@@ -5,14 +5,14 @@ import { update } from './game/update.js';
 import { initCanvas } from './gfx/canvas.js';
 import { endFrame, initKeyboard } from './input/keyboard.js';
 import { render } from './render/render.js';
+import { loadCrowdSheet } from './render/spectators.js';
 
 const millisecondsPerSecond = 1000;
 
 initCanvas('game');
 initKeyboard(initAudio);
-startDemo();
 
-let lastFrameTime = performance.now();
+let lastFrameTime = 0;
 function frame(now: number): void {
   // The first rAF frame timestamp can be earlier than performance.now() on load — deltaTime must not be < 0.
   const deltaTime = Math.max(
@@ -25,4 +25,9 @@ function frame(now: number): void {
   endFrame();
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+// The crowd is drawn from its baked sprite sheet: the game starts once it is loaded.
+void loadCrowdSheet().then(() => {
+  startDemo();
+  lastFrameTime = performance.now();
+  requestAnimationFrame(frame);
+});

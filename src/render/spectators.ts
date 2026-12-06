@@ -3,9 +3,8 @@
 import type { CharacterPalette } from '../config/palettes.js';
 import { colors, playerScale } from '../config/render.js';
 import { crowdView, spectatorLooks, stands } from '../config/venue.js';
-import { drawingContext } from '../gfx/canvas.js';
 import {
-  buildCharacter,
+  characterBytes,
   FreeArm,
   HairStyle,
   HatStyle,
@@ -22,9 +21,15 @@ import {
   type CharacterPose,
 } from '../gfx/characterSprites.js';
 import { limitedDepthScale, projectToScreen } from '../gfx/projection.js';
+import {
+  drawSheetSprite,
+  loadSpriteSheet,
+  type SheetSprite,
+  type SpriteSheet,
+} from '../gfx/spriteSheet.js';
+import { mixColors } from '../utils/color.js';
 import { linearInterpolation } from '../utils/math.js';
 import { integerHashRandom, pickByChance, randomPick } from '../utils/random.js';
-import { mixColors } from './lighting.js';
 
 export const CrowdMode = {
   Calm: 'calm',
@@ -53,8 +58,6 @@ export type Spectator = {
   height: number;
   palette: CharacterPalette;
   appearance: Appearance;
-  /** Built once for each pose and kept: the crowd is the same in every frame and at every venue. */
-  sprites: Map<string, HTMLCanvasElement>;
 };
 
 export type SpectatorPlace = Pick<
@@ -102,7 +105,6 @@ export function makeSpectator(place: SpectatorPlace, random: () => number): Spec
       held,
       flagStripes: held === Held.Flag ? randomPick(colors.crowdFlags, random) : [],
     },
-    sprites: new Map(),
   };
 }
 
@@ -211,6 +213,47 @@ function cheeringSwingOf(held: Held, isUpFrame: boolean): SwingPose {
   return isUpFrame ? SwingPose.Cheer : SwingPose.Clap;
 }
 
+/** The spectator's sprite in the pose of the mood's frame: its name in the crowd sheet. */
+export function spectatorSpriteName(
+  spectator: Spectator,
+  mode: CrowdMode,
+  frame: number,
+  standShare: number,
+): string {
+  return spriteNameOf(spectator, actionOf(spectator, mode, frame, standShare));
+}
+
+function stanceOf(action: Action): Stance {
+  return action.isStanding ? Stance.Stand : Stance.Sit;
+}
+
+function spriteNameOf(spectator: Spectator, action: Action): string {
+  return [spectator.index, stanceOf(action), action.swing, action.lean, action.mood].join('|');
+}
+
+/** The spectator's sprite in the pose of the mood's frame, to bake into the crowd sheet. */
+export function bakeSpectatorSprite(
+  spectator: Spectator,
+  mode: CrowdMode,
+  frame: number,
+  standShare: number,
+): SheetSprite {
+  const action = actionOf(spectator, mode, frame, standShare);
+  return stillCharacterSprite(
+    spriteNameOf(spectator, action),
+    spectator.palette,
+    spectator.appearance,
+    {
+      scale: limitedDepthScale(spectator.y, playerScale) * spectator.height,
+      facing: spectator.facing,
+      stance: stanceOf(action),
+      swing: action.swing,
+      lean: action.lean,
+      mood: action.mood,
+    },
+  );
+}
+
 /**
  * The spectator in the pose of the mood's frame: seated on the bench of their step, as high as
  * a seated player's hips at their depth, or standing in front of it.
@@ -223,27 +266,13 @@ export function drawSpectator(
 ): void {
   const action = actionOf(spectator, mode, frame, standShare);
   const depth = limitedDepthScale(spectator.y, playerScale);
-  const stance = action.isStanding ? Stance.Stand : Stance.Sit;
-  const key = [stance, action.swing, action.lean, action.mood].join('|');
-  let sprite = spectator.sprites.get(key);
-  if (!sprite) {
-    sprite = buildStillCharacter(spectator.palette, spectator.appearance, {
-      scale: depth * spectator.height,
-      facing: spectator.facing,
-      stance,
-      swing: action.swing,
-      lean: action.lean,
-      mood: action.mood,
-    });
-    spectator.sprites.set(key, sprite);
-  }
   const x = action.isStanding ? spectator.standX : spectator.seatX;
   const [screenX, screenY] = projectToScreen(x, spectator.y, spectator.z);
   // A child's feet hang above the step, a tall one's rest a little lower.
   const floorY = action.isStanding
     ? screenY
     : screenY - seatHeight * depth * (1 - spectator.height);
-  drawAtFeet(sprite, screenX, floorY - action.lift);
+  drawAtFeet(spriteNameOf(spectator, action), screenX, floorY - action.lift);
 }
 
 /** A pose kept still, without stepping or swinging; `facing`: 1 — to the screen's right, −1 — to the left. */
@@ -251,13 +280,14 @@ type StillPose = Pick<CharacterPose, 'scale' | 'stance' | 'swing' | 'lean' | 'mo
   facing: number;
 };
 
-/** A spectator or the umpire: not running and not swinging. */
-export function buildStillCharacter(
+/** A spectator or the umpire, not running and not swinging, as a sprite of the crowd sheet. */
+export function stillCharacterSprite(
+  name: string,
   palette: CharacterPalette,
   appearance: Appearance,
   pose: StillPose,
-): HTMLCanvasElement {
-  return buildCharacter(palette, appearance, {
+): SheetSprite {
+  const bytes = characterBytes(palette, appearance, {
     scale: pose.scale,
     heading: pose.facing > 0 ? quarterTurn : headingSteps - quarterTurn,
     strideFrame: null,
@@ -271,12 +301,26 @@ export function buildStillCharacter(
     freeArm: FreeArm.Hang,
     mood: pose.mood,
   });
+  return { name, width: spriteGrid.width, height: spriteGrid.height, bytes };
 }
 
-/** Draws a character's sprite with the feet at (x, floorY) on the screen. */
-export function drawAtFeet(sprite: HTMLCanvasElement, x: number, floorY: number): void {
-  drawingContext.drawImage(
-    sprite,
+/** The spectators' and the umpire's sprites: the same in every game, baked by `npm run sprites`. */
+const crowdSheetPath = 'assets/crowd';
+let crowdSheet: SpriteSheet | null = null;
+
+/** Must be done before the crowd is drawn. */
+export async function loadCrowdSheet(): Promise<void> {
+  crowdSheet = await loadSpriteSheet(crowdSheetPath);
+}
+
+/** Draws the crowd sheet's character sprite with the feet at (x, floorY) on the screen. */
+export function drawAtFeet(name: string, x: number, floorY: number): void {
+  if (!crowdSheet) {
+    throw new Error('the crowd sheet is not loaded');
+  }
+  drawSheetSprite(
+    crowdSheet,
+    name,
     Math.round(x) - spriteGrid.originX,
     Math.round(floorY) - spriteGrid.originY,
   );

@@ -8,12 +8,15 @@ import {
   createCanvas,
   drawingContext,
   drawInto,
+  opaque,
+  pixelBytes,
   renderOffscreen,
 } from '../../gfx/canvas.js';
 import { drawCross, drawFoliage, drawRectangle, type Blob } from '../../gfx/primitives.js';
+import { channelsOf } from '../../utils/color.js';
 import { clamp, fullTurn } from '../../utils/math.js';
 import { randomPick, seededRandom } from '../../utils/random.js';
-import { bakeGlow, bayerThreshold, channelsOf } from '../lighting.js';
+import { bakeGlow, bayerThreshold } from '../lighting.js';
 import { drawSkyBands } from './skyBands.js';
 
 const starsSeed = 31;
@@ -37,9 +40,6 @@ const wisps = {
   crossFrequencyY: 0.21,
   gain: 1.5,
 };
-const opaque = 255;
-/** Bytes per pixel in image data: red, green, blue, alpha. */
-const pixelBytes = 4;
 
 type Star = { x: number; y: number; speed: number; phase: number; color: string; isBig: boolean };
 /** A pixel of the planet's disc: where it is in the image and where on the sphere. */

@@ -18,14 +18,15 @@ import {
   courtTexture,
   paving,
   sidePostStep,
+  stands,
 } from '../config/venue.js';
 import { drawingContext, renderOffscreen } from '../gfx/canvas.js';
 import { drawLine, drawRectangle, fillPolygon } from '../gfx/primitives.js';
 import { floorQuad, projectToScreen } from '../gfx/projection.js';
 import type { Point } from '../utils/geometry.js';
 import { seededRandom } from '../utils/random.js';
-import { CrowdMode } from './spectators.js';
-import { drawStands } from './stands.js';
+import type { CrowdMode } from './spectators.js';
+import { drawSegmentCrowd, drawStandsLayer } from './stands.js';
 import type { Theme } from './themes/theme.js';
 
 const marginX = cameraPan.marginX;
@@ -51,12 +52,11 @@ export const frameThickness = 2;
 /** Posts of the side walls closer than this are drawn thicker. */
 const thickPostFromY = 12;
 
-/** Stand mood; 2 background frames are baked for each. */
-export const crowdModes: readonly CrowdMode[] = [CrowdMode.Calm, CrowdMode.Tense, CrowdMode.Cheer];
-export const crowdFrames = 2;
-
-/** Everything but the stands, baked once per theme. */
-const landscapes = new Map<Theme, HTMLCanvasElement>();
+/**
+ * Everything but the spectators, baked once per theme: the layers between the stand segments'
+ * spectators, the first with the landscape under the stands.
+ */
+const standsLayers = new Map<Theme, HTMLCanvasElement[]>();
 
 /**
  * The world behind the players at the theme's venue for one crowd mood frame, with `standShare`
@@ -68,22 +68,34 @@ export function buildBackground(
   frame: number,
   standShare: number,
 ): HTMLCanvasElement {
-  let landscape = landscapes.get(theme);
-  if (!landscape) {
-    landscape = renderOffscreen(
-      () => {
-        drawLandscape(theme);
-      },
-      marginX,
-      marginY,
-    );
-    landscapes.set(theme, landscape);
+  let layers = standsLayers.get(theme);
+  if (!layers) {
+    layers = [];
+    for (let layer = 0; layer <= stands.segments.length; layer++) {
+      layers.push(
+        renderOffscreen(
+          () => {
+            if (layer === 0) {
+              drawLandscape(theme);
+            }
+            drawStandsLayer(layer, theme.stands);
+          },
+          marginX,
+          marginY,
+        ),
+      );
+    }
+    standsLayers.set(theme, layers);
   }
-  const base = landscape;
+  const baked = layers;
   return renderOffscreen(
     () => {
-      drawingContext.drawImage(base, -marginX, -marginY);
-      drawStands(mode, frame, standShare, theme.stands);
+      baked.forEach((layer, index) => {
+        drawingContext.drawImage(layer, -marginX, -marginY);
+        if (index < stands.segments.length) {
+          drawSegmentCrowd(index, mode, frame, standShare);
+        }
+      });
     },
     marginX,
     marginY,

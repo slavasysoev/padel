@@ -1,5 +1,10 @@
 import { screenHeight, screenWidth } from '../config/render.js';
 
+/** Bytes per pixel in image data: red, green, blue, alpha. */
+export const pixelBytes = 4;
+/** The value of a fully opaque channel. */
+export const opaque = 255;
+
 /** Current drawing context. All primitives draw here. */
 export let drawingContext: CanvasRenderingContext2D;
 

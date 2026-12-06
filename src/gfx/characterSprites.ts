@@ -6,8 +6,9 @@
 // scale 1 has 1 pixel per unit.
 import type { CharacterPalette } from '../config/palettes.js';
 import { colors } from '../config/render.js';
+import { channelsOf } from '../utils/color.js';
 import { clamp, degreesToRadians, fullTurn, linearInterpolation } from '../utils/math.js';
-import { contextOf, createCanvas } from './canvas.js';
+import { contextOf, createCanvas, opaque, pixelBytes } from './canvas.js';
 
 /** Sprite canvas size; the feet are at (originX, originY). */
 export const spriteGrid = { width: 50, height: 56, originX: 25, originY: 52 };
@@ -715,19 +716,13 @@ class View {
   }
 }
 
-const bytesPerPixel = 4;
-/** Each color's RGBA bytes, read once from a pixel painted with it, to put a sprite at once. */
+/** Each color's RGBA bytes, to put a sprite at once. */
 const colorBytes = new Map<string, Uint8ClampedArray>();
-let colorProbe: CanvasRenderingContext2D | null = null;
 
 function bytesOf(color: string): Uint8ClampedArray {
   let bytes = colorBytes.get(color);
   if (!bytes) {
-    colorProbe ??= contextOf(createCanvas(1, 1));
-    colorProbe.clearRect(0, 0, 1, 1);
-    colorProbe.fillStyle = color;
-    colorProbe.fillRect(0, 0, 1, 1);
-    bytes = colorProbe.getImageData(0, 0, 1, 1).data;
+    bytes = new Uint8ClampedArray([...channelsOf(color), opaque]);
     colorBytes.set(color, bytes);
   }
   return bytes;
@@ -870,17 +865,15 @@ class SpriteCanvas {
     }
   }
 
-  toCanvas(): HTMLCanvasElement {
-    const canvas = createCanvas(spriteGrid.width, spriteGrid.height);
-    const context = contextOf(canvas);
-    const image = context.createImageData(spriteGrid.width, spriteGrid.height);
+  /** RGBA bytes, row by row. */
+  toBytes(): Uint8ClampedArray<ArrayBuffer> {
+    const bytes = new Uint8ClampedArray(spriteGrid.width * spriteGrid.height * pixelBytes);
     this.pixels.forEach((color, index) => {
       if (color) {
-        image.data.set(bytesOf(color), index * bytesPerPixel);
+        bytes.set(bytesOf(color), index * pixelBytes);
       }
     });
-    context.putImageData(image, 0, 0);
-    return canvas;
+    return bytes;
   }
 
   private set(x: number, y: number, color: string): void {
@@ -906,17 +899,32 @@ type Skeleton = {
   lean: number;
 };
 
-/** Not cached: the spectators keep their own sprites. */
 export function buildCharacter(
   palette: CharacterPalette,
   appearance: Appearance,
   pose: CharacterPose,
 ): HTMLCanvasElement {
+  const canvas = createCanvas(spriteGrid.width, spriteGrid.height);
+  const image = new ImageData(
+    characterBytes(palette, appearance, pose),
+    spriteGrid.width,
+    spriteGrid.height,
+  );
+  contextOf(canvas).putImageData(image, 0, 0);
+  return canvas;
+}
+
+/** The character's sprite as RGBA bytes of the sprite grid, row by row: needs no canvas. */
+export function characterBytes(
+  palette: CharacterPalette,
+  appearance: Appearance,
+  pose: CharacterPose,
+): Uint8ClampedArray<ArrayBuffer> {
   const sprite = new SpriteCanvas(pose.scale);
   const view = new View(headingAngle(pose.heading), appearance.girth);
   drawCharacter(sprite, palette, appearance, pose, skeletonOf(pose, appearance.girth), view);
   sprite.outline(colors.outline);
-  return sprite.toCanvas();
+  return sprite.toBytes();
 }
 
 function skeletonOf(pose: CharacterPose, girth: number): Skeleton {
