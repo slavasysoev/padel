@@ -91,6 +91,7 @@
         Mood,
       } from '../dist/gfx/characterSprites.js';
       import { playerPalettes } from '../dist/config/palettes.js';
+      import { gestures, gestureBlendOf } from '../dist/render/reactions.js';
 
       const headingNames = {
         0: '↑ спиной',
@@ -197,6 +198,30 @@
               }),
             ],
             ['Кубок над головой', still(S.Lift, { mood: Mood.Happy })],
+          ],
+        ],
+        [
+          'Реакции на очко',
+          [
+            ...Object.entries(gestures).map(([name, shown]) => [
+              name,
+              (t) => {
+                const elapsed = t % 1.8;
+                return {
+                  swing: shown.swing,
+                  swingTo: shown.swingTo,
+                  swingBlend: Math.round(gestureBlendOf(shown, elapsed) * 6) / 6,
+                  stance: shown.stance,
+                  freeArm: shown.freeArm,
+                  lean: shown.lean,
+                  hop: shown.hasHops ? Math.abs(Math.sin((elapsed / 0.35) * Math.PI)) * 5 : 0,
+                  tumble: shown.isLying
+                    ? { share: Math.min(1, Math.ceil(elapsed * 9) / 3), way: 12, brace: 0 }
+                    : undefined,
+                };
+              },
+            ]),
+            ['Хай-файв перед подачей', still(S.HighFive, { mood: Mood.Happy })],
           ],
         ],
         [

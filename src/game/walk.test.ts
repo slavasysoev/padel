@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { courtWidth } from '../config/court.js';
-import { serveWalk } from '../config/players.js';
+import { highFive, serveWalk } from '../config/players.js';
 import { speedOf } from './geometry.js';
 import { buildPlayers } from './roster.js';
 import { updateWalk, walkToServe } from './serve.js';
-import { matchState, rallyState } from './state.js';
-import { GameMode, Phase } from './types.js';
+import { displayState, matchState, rallyState, teamPlayers } from './state.js';
+import { GameMode, ImpactKind, Phase } from './types.js';
 
 const frame = 1 / 60;
 
@@ -68,6 +68,28 @@ describe('the walk to the serve', () => {
     for (let step = 0; rallyState.walkElapsed < serveWalk.arriveTime - 0.1; step++) {
       updateWalk(frame * (step % 2 === 0 ? 0.7 : 1.3), false);
       expect(matchState.players.map(speedOf)).toEqual(speeds);
+    }
+  });
+
+  it('brings the partners together for a high five, then on to their places', () => {
+    walkToServe(true);
+    let clapped = 0;
+    while (rallyState.highFive) {
+      updateWalk(frame, false);
+      if (displayState.impacts.some((impact) => impact.kind === ImpactKind.HighFive)) {
+        const [first, second] = teamPlayers(0);
+        const gap = Math.abs(first.x - second.x);
+        expect(Math.abs(gap - highFive.distance)).toBeLessThanOrEqual(2 * serveWalk.arriveDistance);
+        clapped++;
+        displayState.impacts.length = 0;
+      }
+    }
+    expect(clapped).toBe(1);
+    expect(matchState.phase).toBe(Phase.Walk);
+    walkToTheEnd();
+    for (const [player, place] of rallyState.servePlaces) {
+      expect(player.x).toBeCloseTo(place.x);
+      expect(player.y).toBeCloseTo(place.y);
     }
   });
 

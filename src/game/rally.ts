@@ -14,7 +14,7 @@ import { opponentOf } from './geometry.js';
 import { alongWall, isBackWall, paneAt, strikeGlass } from './glass.js';
 import { judgeBallEvent } from './judge.js';
 import { popDecoy } from './shotAbilities.js';
-import { pointStake, Stake } from './stakes.js';
+import { isGamePoint, pointStake, Stake } from './stakes.js';
 import { PointKind, pointKindOf, recordPoint } from './stats.js';
 import {
   ball,
@@ -42,8 +42,9 @@ export const callShout = 'MIA!';
 const glassBrokenReason = 'GLASS BROKEN!';
 
 /** Resets the rally counters for a new hit by `team`; a serve starts a fresh rally. */
-export function registerHit(team: Team, isServe: boolean): void {
+export function registerHit(team: Team, isServe: boolean, hitter: Player | null): void {
   rallyState.lastHitTeam = team;
+  rallyState.lastHitter = hitter;
   rallyState.bounces = 0;
   rallyState.isServe = isServe;
   rallyState.isNetTouched = false;
@@ -61,9 +62,9 @@ export function shout(player: Player, text: string): void {
   player.shoutRemaining = shoutTime;
 }
 
-/** Applause and the winner's/loser's jingle, and how the winners are going to rejoice. */
+/** Applause and the winner's/loser's jingle, and how the players are going to take it. */
 export function celebratePoint(winner: Team, rallyHits: number): void {
-  displayState.cheerVariant = Math.floor(Math.random() * celebration.cheerVariants);
+  displayState.reactionVariant = Math.floor(Math.random() * celebration.reactionVariants);
   playSound(winner === 0 ? SoundName.Win : SoundName.Lose);
   crowdReactToPoint(rallyHits);
 }
@@ -98,6 +99,7 @@ export function endPoint(
     timing.pointPause,
   );
   displayState.pointIsOwnError = winner !== rallyState.lastHitTeam;
+  displayState.pointWinsGame = isGamePoint(winner);
   celebratePoint(winner, rallyState.hits);
   const atStake = pointStake();
   if (atStake?.team === winner && atStake.stake === Stake.Match && !matchState.isDemo) {

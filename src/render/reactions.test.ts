@@ -1,19 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rituals } from '../config/render.js';
-import { SwingPose } from '../gfx/characterSprites.js';
-import { isWipingBrow, reactionPoseOf } from './reactions.js';
-
-describe('reactionPoseOf', () => {
-  it('after their own error the first player holds their head, the partner spreads their arms', () => {
-    expect(reactionPoseOf(true, 0)).toBe(SwingPose.Despair);
-    expect(reactionPoseOf(true, 1)).toBe(SwingPose.Shrug);
-  });
-
-  it('after a point won off them it is the other way round', () => {
-    expect(reactionPoseOf(false, 0)).toBe(SwingPose.Shrug);
-    expect(reactionPoseOf(false, 1)).toBe(SwingPose.Despair);
-  });
-});
+import { isWipingBrow } from './reactions.js';
 
 describe('isWipingBrow', () => {
   it('wipes for the wipe time once a period', () => {

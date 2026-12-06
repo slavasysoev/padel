@@ -26,11 +26,18 @@ export const flinch = { bodyHitTime: 1.2, netTouchTime: 1.2 };
  */
 export const serveWalk = { speed: 2.5, arriveTime: 1.3, maxTime: 1.5, arriveDistance: 0.05 };
 /**
- * After the match: from `trophyAt` s the winners come to the middle of their half, `fromNet` m from
+ * After the match: from `netAt` s everyone walks to the net; from `trophyAt` s the winners come to the middle of their half, `fromNet` m from
  * the net and `apart` m from each other, and lift the trophy once within `arriveSlack` m of it; the
  * results show from `panelAt` s.
  */
-export const ceremony = { trophyAt: 3, panelAt: 7, fromNet: 3, apart: 1, arriveSlack: 0.3 };
+export const ceremony = {
+  netAt: 2,
+  trophyAt: 4.5,
+  panelAt: 8,
+  fromNet: 3,
+  apart: 1,
+  arriveSlack: 0.3,
+};
 /** A ball farther than `minDistance` is reached with a lunge: the body leans toward it, up to `maxOffset` m. */
 export const lunge = { minDistance: 0.75, maxOffset: 0.45 };
 /**
@@ -94,16 +101,31 @@ export const sprint = { turnDelay: 0.25, minSpeed: 2.5 };
 /** How long a shout stays above the player's head, s. */
 export const shoutTime = 1;
 /**
- * After a point the winners cheer for `cheerTime` s, then walk to their partner at `walkSpeed`
- * m/s and high-five from `highFiveDistance` m. After the match everyone walks to the net to tap
- * rackets with the opponent across it.
+ * After a point everyone reacts to it, each picking one of `reactionVariants` ways; a rally of
+ * `longRallyHits` leaves the losers out of breath. A partner consoles at `consoleSpeed` m/s from
+ * `consoleDistance` m; a knee slide goes up to `kneeSlide.distance` m. After the match everyone
+ * walks to the net at `walkSpeed` m/s to tap rackets with the opponent across it.
  */
 export const celebration = {
-  cheerTime: 0.7,
   walkSpeed: 2.5,
-  highFiveDistance: 0.7,
-  /** How many ways the winners show their joy; one is picked for each point. */
-  cheerVariants: 3,
+  /** Divides evenly by the length of every list of reactions, so that each is as likely. */
+  reactionVariants: 60,
+  longRallyHits: 8,
+  consoleSpeed: 4,
+  consoleDistance: 0.6,
+  kneeSlide: { time: 0.6, speed: 3.5, distance: 1.2 },
+};
+
+/**
+ * On the way to the next serve, after `chance` of the points, partners meet `distance` m apart,
+ * reaching out from `reachDistance` m, and high-five, holding it `holdTime` s, `contactZ` m up.
+ */
+export const highFive = {
+  chance: 0.5,
+  distance: 0.6,
+  reachDistance: 1.6,
+  holdTime: 0.4,
+  contactZ: 1.1,
 };
 
 /** How close a player can get to the wall and the net. */

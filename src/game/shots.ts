@@ -319,7 +319,7 @@ function strike(
   if (plan.trajectory === vibora.trajectory) {
     ball.kick = Math.sign(ball.velocityX) * vibora.kick;
   }
-  registerHit(player.team, false);
+  registerHit(player.team, false, player);
   rallyState.lastShotAbility = shotAbility;
   rallyState.lastRage = rage;
   startShotAbilityFlight(shotAbility, stroke.plan, stroke.power);

@@ -379,8 +379,11 @@ export const diveLook = {
  */
 export const rituals = { period: 7, wipeTime: 0.9, stagger: 2.3 };
 
-/** A winner pumps the fist `fistPumps` times a second; a stunned player sways `daze` times a second. */
-export const swayRates = { fistPumps: 3, daze: 1.5 };
+/** A stunned player sways `daze` times a second. */
+export const swayRates = { daze: 1.5 };
+
+/** A player lying down after a lost game falls back over this long, s. */
+export const lieDownTime = 0.35;
 
 export const effects = {
   /** Sparks off the racket. */
@@ -530,6 +533,15 @@ export const effects = {
     body: { kickPerSpeed: 60, width: 1.4 },
   },
   /** Sparks where partners knock together. */
+  highFive: {
+    count: 6,
+    speed: 1.5,
+    rise: 1,
+    gravity: 5,
+    lifetime: 0.25,
+    colors: ['#ffffff', '#fff4a0'],
+    isSparkle: true,
+  },
   bump: {
     count: 8,
     speed: 2,

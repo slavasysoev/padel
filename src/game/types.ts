@@ -281,7 +281,7 @@ export type PendingResult =
  * What the ball struck: a racket (with a shot ability, an ability shot), the floor, a wall or the
  * net, or broke a pane, or flew into the stands; a player running into the net; a decoy vanishing;
  * where a stomp landed, a player froze, mana was drained from, a shield saved the ball, a player
- * dashed from, the anthem was sung, or partners bumped.
+ * dashed from, the anthem was sung, or partners bumped or high-fived.
  */
 export const ImpactKind = {
   Hit: 'hit',
@@ -302,6 +302,7 @@ export const ImpactKind = {
   Dash: 'dash',
   Anthem: 'anthem',
   Bump: 'bump',
+  HighFive: 'highFive',
   Cast: 'cast',
 } as const;
 export type ImpactKind = (typeof ImpactKind)[keyof typeof ImpactKind];

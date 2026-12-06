@@ -413,7 +413,7 @@ export function saveByShield(team: Team): boolean {
     trajectory: lobSpec,
   };
   launchBall(ball, plan, botPower(plan, shield.depth, 0), 0);
-  registerHit(team, false);
+  registerHit(team, false, null);
   displayState.impacts.push({ kind: ImpactKind.ShieldSave, x: ball.x, y: ball.y, z: ball.z });
   playSound(SoundName.ShieldSave);
   return true;

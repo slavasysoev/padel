@@ -1,5 +1,6 @@
 // The score: points, games, sets, who serves, and when the match is over.
 import { crowd } from '../config/crowd.js';
+import { highFive } from '../config/players.js';
 import { bannerDuration } from '../config/render.js';
 import { deucePoints, setsToWinMatch } from '../config/rules.js';
 import { opponentOf } from './geometry.js';
@@ -58,7 +59,7 @@ function awardPoint(winner: Team): void {
     passTiebreakServe();
   }
   matchState.faults = 0;
-  walkToServe();
+  walkToServe(Math.random() < highFive.chance);
 }
 
 /** In a tiebreak the first server serves one point, then the teams take turns serving two each. */

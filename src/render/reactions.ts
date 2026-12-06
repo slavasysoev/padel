@@ -1,54 +1,92 @@
-// How the teams take a point, and what the players do between points.
+// How the players' reactions to a point look, and what they do between points.
 import { FreeArm, Stance, SwingPose } from '../gfx/characterSprites.js';
 import { rituals } from '../config/render.js';
+import type { Reaction } from '../game/reactions.js';
+import { fullTurn } from '../utils/math.js';
 
-/** After their own error: head in the hands; the point was won off them: arms spread. */
-const ownErrorReactions = [SwingPose.Despair, SwingPose.Shrug];
-const wonOffThemReactions = [SwingPose.Shrug, SwingPose.Despair];
-
-/** The loser's pose in the moment after the point; the partners react differently. */
-export function reactionPoseOf(isOwnError: boolean, indexInTeam: number): SwingPose {
-  const reactions = isOwnError ? ownErrorReactions : wonOffThemReactions;
-  return reactions[indexInTeam % reactions.length];
-}
-
-/** A way to rejoice: the racket goes between `swing` and `swingTo`; `hasHops` — jumping with joy. */
-type Cheer = {
+/**
+ * A pose of a reaction. With a `rate` the arms go between `swing` and `swingTo` that many times a
+ * second, or, `isOnce`, from one to the other once, in a `rate`th of a second.
+ */
+export type Gesture = {
   swing: SwingPose;
   swingTo: SwingPose;
   stance: Stance;
   freeArm: FreeArm;
+  rate: number;
+  isOnce: boolean;
+  lean: number;
+  facesCamera: boolean;
   hasHops: boolean;
+  isLying: boolean;
 };
 
-/** The racket and the fist up; both arms thrown up; or pumping the fist, knees bent. */
-const cheers: readonly Cheer[] = [
-  {
-    swing: SwingPose.Raise,
-    swingTo: SwingPose.Raise,
-    stance: Stance.Stand,
-    freeArm: FreeArm.Up,
-    hasHops: true,
-  },
-  {
-    swing: SwingPose.Cheer,
-    swingTo: SwingPose.Cheer,
+function gesture(swing: SwingPose, look: Partial<Gesture> = {}): Gesture {
+  return {
+    swing,
+    swingTo: swing,
     stance: Stance.Stand,
     freeArm: FreeArm.Hang,
-    hasHops: true,
-  },
-  {
-    swing: SwingPose.FistLow,
+    rate: 0,
+    isOnce: false,
+    lean: 0,
+    facesCamera: false,
+    hasHops: false,
+    isLying: false,
+    ...look,
+  };
+}
+
+export const gestures: Record<Reaction, Gesture> = {
+  raise: gesture(SwingPose.Raise, { freeArm: FreeArm.Up, hasHops: true }),
+  cheer: gesture(SwingPose.Cheer, { hasHops: true }),
+  fistPump: gesture(SwingPose.FistLow, {
     swingTo: SwingPose.FistHigh,
     stance: Stance.Crouch,
-    freeArm: FreeArm.Hang,
-    hasHops: false,
-  },
-];
+    rate: 3,
+  }),
+  chestThump: gesture(SwingPose.ChestOut, {
+    swingTo: SwingPose.Chest,
+    rate: 3,
+    facesCamera: true,
+  }),
+  pointAtPartner: gesture(SwingPose.Point),
+  bow: gesture(SwingPose.Shrug, { stance: Stance.Crouch, lean: 1, facesCamera: true }),
+  kneeSlide: gesture(SwingPose.Cheer, { stance: Stance.Kneel, lean: -1 }),
+  despair: gesture(SwingPose.Despair),
+  shrug: gesture(SwingPose.Shrug),
+  facepalm: gesture(SwingPose.Droop, {
+    swingTo: SwingPose.Facepalm,
+    rate: 4,
+    isOnce: true,
+    facesCamera: true,
+  }),
+  racketSlam: gesture(SwingPose.OverBack, {
+    swingTo: SwingPose.Slam,
+    stance: Stance.Crouch,
+    rate: 3,
+    isOnce: true,
+    facesCamera: true,
+  }),
+  handsOnHips: gesture(SwingPose.Hips, { facesCamera: true }),
+  handsOnKnees: gesture(SwingPose.Knees, {
+    swingTo: SwingPose.KneesDeep,
+    stance: Stance.Crouch,
+    rate: 1.5,
+    lean: 1,
+  }),
+  kneel: gesture(SwingPose.Despair, { stance: Stance.Kneel, facesCamera: true }),
+  sit: gesture(SwingPose.Slump, { stance: Stance.Floor, lean: -1, facesCamera: true }),
+  lieDown: gesture(SwingPose.Sprawl, { facesCamera: true, isLying: true }),
+  console: gesture(SwingPose.Pat, { swingTo: SwingPose.PatDown, rate: 3 }),
+};
 
-/** The winner's way to rejoice after a point of this variant; the partners differ. */
-export function cheerOf(variant: number, indexInTeam: number): Cheer {
-  return cheers[(variant + indexInTeam) % cheers.length];
+/** How far the arms are from `swing` to `swingTo`, 0..1, `elapsed` s into the gesture. */
+export function gestureBlendOf({ rate, isOnce }: Gesture, elapsed: number): number {
+  if (isOnce) {
+    return Math.min(1, elapsed * rate);
+  }
+  return rate === 0 ? 0 : (1 + Math.sin(fullTurn * rate * elapsed)) / 2;
 }
 
 /** Whether the player at `playerIndex` wipes their brow at `time`: each in turn, now and then. */

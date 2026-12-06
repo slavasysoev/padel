@@ -29,6 +29,9 @@ export const stepWays = 8;
  * arms thrown out, the body lying. Each overhead stroke has its own contact and follow-through: the
  * smash goes down across the body, the bandeja is short and open, the víbora comes from the side,
  * the rulo goes up closing the wrist; on the backhand side all of them meet the ball across the head. Lob… lifts from low to high, dejada — a soft open touch.
+ * High five — the free palm reaching up forward; chest… — the fist beating the chest; point — the
+ * free arm stretched ahead; slam — the racket brought down to the floor; knees… — hands on the
+ * knees, catching breath; slump — hands resting, sitting; pat… — patting a partner's shoulder.
  * Dazed — the arms hanging loose, hurt — holding the body, recoil — the arms thrown back off the
  * net, fist… — pumping the fist, lift — both hands under a trophy overhead.
  * Bounce and ball hand — the server bouncing and holding the ball in the free hand, serve back —
@@ -85,6 +88,18 @@ export const SwingPose = {
   Lift: 'lift',
   Dive: 'dive',
   Sprawl: 'sprawl',
+  HighFive: 'highFive',
+  ChestOut: 'chestOut',
+  Chest: 'chest',
+  Point: 'point',
+  Facepalm: 'facepalm',
+  Slam: 'slam',
+  Hips: 'hips',
+  Knees: 'knees',
+  KneesDeep: 'kneesDeep',
+  Slump: 'slump',
+  Pat: 'pat',
+  PatDown: 'patDown',
 } as const;
 export type SwingPose = (typeof SwingPose)[keyof typeof SwingPose];
 
@@ -95,6 +110,8 @@ export const Stance = {
   DeepCrouch: 'deepCrouch',
   DeepLunge: 'deepLunge',
   Sit: 'sit',
+  Kneel: 'kneel',
+  Floor: 'floor',
 } as const;
 export type Stance = (typeof Stance)[keyof typeof Stance];
 
@@ -284,6 +301,10 @@ const stances: Record<
     reach: sittingHipsForward + body.thigh,
     step: 0,
   },
+  // The knees on the floor, the shins behind.
+  kneel: { drop: 6.5, hipsForward: 0, spread: 0.5, reach: -4, step: 0 },
+  // Sitting on the floor, the legs ahead with the knees up.
+  floor: { drop: 8, hipsForward: 0, spread: 1, reach: 7, step: 0 },
 };
 
 /** The stride cycle; the legs are half a cycle apart. */
@@ -850,6 +871,89 @@ const handPoses: Record<SwingPose, HandPose> = {
     face: { x: 0, y: 0, z: 1 },
     twist: 0,
     freeHand: { x: -9, y: 27, z: 0 },
+  },
+  highFive: {
+    hand: { x: 7, y: 15, z: 0.5 },
+    heldDirection: { x: 0.1, y: -1, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -3, y: 34, z: 8 },
+  },
+  chestOut: {
+    hand: { x: 7, y: 15, z: 0.5 },
+    heldDirection: { x: 0.1, y: -1, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -6, y: 23, z: 8 },
+  },
+  chest: {
+    hand: { x: 7, y: 15, z: 0.5 },
+    heldDirection: { x: 0.1, y: -1, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -1, y: 21, z: 4.5 },
+  },
+  point: {
+    hand: { x: 7, y: 15, z: 0.5 },
+    heldDirection: { x: 0.1, y: -1, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -7, y: 25, z: 11 },
+  },
+  facepalm: {
+    hand: { x: 7, y: 15, z: 0.5 },
+    heldDirection: { x: 0.1, y: -1, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -1, y: 34, z: 5 },
+  },
+  slam: {
+    hand: { x: 5, y: 9, z: 8 },
+    heldDirection: { x: 0.1, y: -0.8, z: 0.6 },
+    face: { x: 0, y: 1, z: 0 },
+    twist: -10,
+  },
+  hips: {
+    hand: { x: 5.5, y: 15.5, z: 0 },
+    heldDirection: { x: 0.3, y: -0.6, z: -0.8 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -5.5, y: 15.5, z: 0 },
+  },
+  knees: {
+    hand: { x: 4.5, y: 13, z: 4 },
+    heldDirection: { x: 0.2, y: -0.4, z: 1 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -4.5, y: 13, z: 4 },
+  },
+  kneesDeep: {
+    hand: { x: 4.5, y: 11.5, z: 4 },
+    heldDirection: { x: 0.2, y: -0.4, z: 1 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -4.5, y: 11.5, z: 4 },
+  },
+  slump: {
+    hand: { x: 4.5, y: 17, z: 6 },
+    heldDirection: { x: 0.2, y: -0.4, z: 1 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -4.5, y: 17, z: 6 },
+  },
+  pat: {
+    hand: { x: 7, y: 15, z: 0.5 },
+    heldDirection: { x: 0.1, y: -1, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -4, y: 28, z: 10 },
+  },
+  patDown: {
+    hand: { x: 7, y: 15, z: 0.5 },
+    heldDirection: { x: 0.1, y: -1, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -4, y: 24, z: 10 },
   },
 };
 

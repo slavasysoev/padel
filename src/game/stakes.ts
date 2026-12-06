@@ -45,12 +45,16 @@ export function setsWonBy(team: Team): number {
   return matchState.setScores.filter((games) => games[team] > games[opponentOf(team)]).length;
 }
 
+/** Whether the next point, won by the team, wins them the game. */
+export function isGamePoint(team: Team): boolean {
+  return isGameWon(withOneMore(matchState.points, team), team);
+}
+
 /** The team a single point away from the set or the match, if any. */
 export function pointStake(): { team: Team; stake: Stake } | null {
   const team = teams.find(
     (candidate) =>
-      isGameWon(withOneMore(matchState.points, candidate), candidate) &&
-      isSetWon(withOneMore(matchState.games, candidate), candidate),
+      isGamePoint(candidate) && isSetWon(withOneMore(matchState.games, candidate), candidate),
   );
   if (team === undefined) {
     return null;

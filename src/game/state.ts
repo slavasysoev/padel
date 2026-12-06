@@ -78,6 +78,8 @@ export const matchState = {
 /** The current rally and the serve that starts it. */
 export const rallyState = {
   lastHitTeam: 0 as Team,
+  /** Who hit the ball last; null — no player did (a shield). */
+  lastHitter: null as Player | null,
   bounces: 0,
   isServe: false,
   isNetTouched: false,
@@ -122,6 +124,14 @@ export const rallyState = {
   /** Where each player stands for the coming serve, and how long they have been going there, s. */
   servePlaces: new Map<Player, { x: number; y: number }>(),
   walkElapsed: 0,
+  /**
+   * The partners meeting on the way: where each goes, and for how long they have been
+   * high-fiving, s (null — not there yet).
+   */
+  highFive: null as {
+    spots: Map<Player, { x: number; y: number }>;
+    clapElapsed: number | null;
+  } | null,
 };
 
 /** What the screen shows on top of the simulation. */
@@ -131,10 +141,12 @@ export const displayState = {
   pointHeadline: '',
   /** The point is the loser's own error: they hit the last ball into the net, out... */
   pointIsOwnError: false,
+  /** The point wins its winner a game. */
+  pointWinsGame: false,
   /** What the umpire shows during the pause after a rally. */
   umpireSignal: null as UmpireSignal | null,
-  /** Which of the ways to rejoice the winners of the last point use. */
-  cheerVariant: 0,
+  /** Picks how the players take the last point. */
+  reactionVariant: 0,
   banner: '',
   bannerRemaining: 0,
   marks: [] as BounceMark[],

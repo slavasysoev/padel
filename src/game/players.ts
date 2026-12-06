@@ -32,6 +32,7 @@ import {
   yFromNet,
 } from './geometry.js';
 import { waitingYOf } from './formation.js';
+import { Reaction, reactionOf } from './reactions.js';
 import { arrivalSpeed, standStill, steer, type Move, type TopSpeed } from './movement.js';
 import { touchNet } from './rally.js';
 import {
@@ -196,7 +197,8 @@ export function updatePlayer(player: Player, deltaTime: number): void {
 
 /** Toward the place for the serve, through the doorway if need be, fast enough to be there in time. */
 function walkToPlace(player: Player, deltaTime: number): Move {
-  const place = rallyState.servePlaces.get(player) ?? player;
+  const place =
+    rallyState.highFive?.spots.get(player) ?? rallyState.servePlaces.get(player) ?? player;
   const way = waypointTo(player, place);
   const distance = distanceFrom(player, way.x, way.y);
   if (distance < serveWalk.arriveDistance) {
@@ -247,14 +249,11 @@ function strideRateOf(player: Player): number {
 }
 
 /**
- * After a point the winners cheer in place, then walk to their partner to high-five; the losers
- * stand still. After the match, once the winners have cheered, everyone walks to the net to meet
- * the opponent across it; then the winners go to lift the trophy.
+ * After a point everyone reacts to it where they are, but for a knee slide toward the net and a
+ * partner coming to console. After the match everyone then walks to the net to meet the opponent
+ * across it; then the winners go to lift the trophy.
  */
 function celebrationMove(player: Player, winner: Team, elapsed: number, deltaTime: number): Move {
-  if (elapsed < celebration.cheerTime) {
-    return standStill;
-  }
   if (matchState.phase === Phase.GameOver && elapsed >= ceremony.trophyAt) {
     if (player.team !== winner) {
       return standStill;
@@ -262,7 +261,7 @@ function celebrationMove(player: Player, winner: Team, elapsed: number, deltaTim
     const spot = trophySpotOf(player);
     return moveTo(player, spot.x, spot.y, deltaTime, celebration.walkSpeed);
   }
-  if (matchState.phase === Phase.GameOver) {
+  if (matchState.phase === Phase.GameOver && elapsed >= ceremony.netAt) {
     const opponent = netOpponentOf(player);
     const meetX = (player.x + opponent.x) / 2;
     return moveTo(
@@ -273,22 +272,18 @@ function celebrationMove(player: Player, winner: Team, elapsed: number, deltaTim
       celebration.walkSpeed,
     );
   }
-  const partner = partnerOf(player);
-  if (player.team !== winner || !partner) {
-    return standStill;
+  const reaction = reactionOf(player, winner);
+  const { kneeSlide, consoleDistance, consoleSpeed } = celebration;
+  if (reaction === Reaction.KneeSlide && elapsed < kneeSlide.time) {
+    const toY = player.y + forwardOf(player.team) * kneeSlide.distance;
+    return moveTo(player, player.x, toY, deltaTime, kneeSlide.speed);
   }
-  // Each stops half the high-five distance from the middle between them.
-  const deltaX = partner.x - player.x;
-  const deltaY = partner.y - player.y;
-  const distance = Math.hypot(deltaX, deltaY) || 1;
-  const fromMiddle = (distance - celebration.highFiveDistance) / 2;
-  return moveTo(
-    player,
-    player.x + (deltaX / distance) * fromMiddle,
-    player.y + (deltaY / distance) * fromMiddle,
-    deltaTime,
-    celebration.walkSpeed,
-  );
+  const hitter = rallyState.lastHitter;
+  if (reaction === Reaction.Console && hitter) {
+    const side = Math.sign(player.x - hitter.x) || 1;
+    return moveTo(player, hitter.x + side * consoleDistance, hitter.y, deltaTime, consoleSpeed);
+  }
+  return standStill;
 }
 
 /** Where a winner stands to lift the trophy: the pair side by side in the middle of their half. */

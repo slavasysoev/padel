@@ -160,7 +160,10 @@ function depthLayers(figures: readonly Figure[], held: ServeBall | null): DepthL
     isBesideCourt: isBesideCourt(held?.depth?.x ?? ball.x),
     draw: () => {
       drawTrail();
-      drawBall(ball, held);
+      // The server takes the ball out after the high five.
+      if (!rallyState.highFive) {
+        drawBall(ball, held);
+      }
     },
   });
   const decoy = rallyState.decoy;

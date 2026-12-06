@@ -1,13 +1,19 @@
 import { botBehavior } from '../config/bots.js';
 import { centerX, courtWidth, netY, serviceDistance } from '../config/court.js';
-import { positions, serveWalk, swingRemainingAfterContact } from '../config/players.js';
+import {
+  highFive,
+  positions,
+  serveWalk,
+  swingRemainingAfterContact,
+  wallMargin,
+} from '../config/players.js';
 import { timing } from '../config/rules.js';
 import { serve } from '../config/shots.js';
 import { SoundName } from '../config/sounds.js';
 import { playSound } from '../audio/effects.js';
 import type { Controls } from '../input/controls.js';
 import { held, tapped } from '../input/keyboard.js';
-import { degreesToRadians, radiansToDegrees } from '../utils/math.js';
+import { clamp, degreesToRadians, radiansToDegrees } from '../utils/math.js';
 import { randomPick } from '../utils/random.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
 import { resetFormations } from './formation.js';
@@ -16,6 +22,7 @@ import {
   forwardOf,
   handSignOf,
   opponentOf,
+  teams,
   yFromBaseline,
   yFromNet,
 } from './geometry.js';
@@ -45,9 +52,13 @@ export function setupServe(): void {
   startServe();
 }
 
-/** The players set off to their places for the next serve; it starts once they are there. */
-export function walkToServe(): void {
+/**
+ * The players set off to their places for the next serve; it starts once they are there. With
+ * `isHighFive` the partners meet and high-five on the way.
+ */
+export function walkToServe(isHighFive = false): void {
   prepareServe();
+  rallyState.highFive = isHighFive ? planHighFive() : null;
   rallyState.walkElapsed = 0;
   matchState.phase = Phase.Walk;
 }
@@ -59,12 +70,75 @@ export function updateWalk(deltaTime: number, isSkipped: boolean): void {
     updatePlayer(player, deltaTime);
   }
   placeServeBall(requireServer(), serve.holdZ);
-  const haveArrived = [...rallyState.servePlaces].every(
-    ([player, place]) => distanceFrom(player, place.x, place.y) < serveWalk.arriveDistance,
-  );
-  if (isSkipped || haveArrived || rallyState.walkElapsed >= serveWalk.maxTime) {
+  if (isSkipped) {
+    startServe();
+  } else if (rallyState.highFive) {
+    updateHighFive(deltaTime);
+  } else if (isWalkOver(rallyState.servePlaces)) {
     startServe();
   }
+}
+
+function isWalkOver(places: typeof rallyState.servePlaces): boolean {
+  const haveArrived = [...places].every(
+    ([player, place]) => distanceFrom(player, place.x, place.y) < serveWalk.arriveDistance,
+  );
+  return haveArrived || rallyState.walkElapsed >= serveWalk.maxTime;
+}
+
+/** Each pair meets side by side across the court, midway between them; null — no pairs. */
+function planHighFive(): typeof rallyState.highFive {
+  const spots = new Map<Player, { x: number; y: number }>();
+  const halfApart = highFive.distance / 2;
+  const margin = wallMargin + halfApart;
+  for (const team of teams) {
+    const pair = teamPlayers(team).sort((first, second) => first.x - second.x);
+    if (pair.length < 2) {
+      continue;
+    }
+    const [low, high] = pair;
+    const x = clamp((low.x + high.x) / 2, margin, courtWidth - margin);
+    const y = (low.y + high.y) / 2;
+    spots.set(low, { x: x - halfApart, y });
+    spots.set(high, { x: x + halfApart, y });
+  }
+  return spots.size > 0 ? { spots, clapElapsed: null } : null;
+}
+
+/** The hands clap once everyone is there; after a moment the walk to the places begins anew. */
+function updateHighFive(deltaTime: number): void {
+  const meeting = rallyState.highFive;
+  if (!meeting) {
+    return;
+  }
+  if (meeting.clapElapsed === null) {
+    if (isWalkOver(meeting.spots)) {
+      meeting.clapElapsed = 0;
+      clap(meeting.spots);
+    }
+    return;
+  }
+  meeting.clapElapsed += deltaTime;
+  if (meeting.clapElapsed >= highFive.holdTime) {
+    rallyState.highFive = null;
+    rallyState.walkElapsed = 0;
+  }
+}
+
+function clap(spots: typeof rallyState.servePlaces): void {
+  for (const team of teams) {
+    const pair = teamPlayers(team).filter((player) => spots.has(player));
+    if (pair.length === 2) {
+      const [first, second] = pair;
+      displayState.impacts.push({
+        kind: ImpactKind.HighFive,
+        x: (first.x + second.x) / 2,
+        y: (first.y + second.y) / 2,
+        z: highFive.contactZ,
+      });
+    }
+  }
+  playSound(SoundName.HighFive);
 }
 
 /** Who serves and receives, and where everyone is to stand. */
@@ -143,6 +217,7 @@ function prepareServe(): void {
 
 function startServe(): void {
   const server = requireServer();
+  rallyState.highFive = null;
   for (const [player, place] of rallyState.servePlaces) {
     Object.assign(player, place, { velocityX: 0, velocityY: 0, isMoving: false });
   }
@@ -280,7 +355,7 @@ function doServe(server: Player, power: number, error: number): void {
   server.swingStyle = SwingStyle.Serve;
   server.swingHasHit = true;
   matchState.phase = Phase.Rally;
-  registerHit(server.team, true);
+  registerHit(server.team, true, server);
   displayState.impacts.push({ kind: ImpactKind.Hit, x: ball.x, y: ball.y, z: ball.z });
   playSound(SoundName.Hit);
 }
