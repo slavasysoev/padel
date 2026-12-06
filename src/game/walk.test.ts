@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { courtWidth } from '../config/court.js';
+import { serveWalk } from '../config/players.js';
+import { buildPlayers } from './roster.js';
+import { updateWalk, walkToServe } from './serve.js';
+import { matchState, rallyState } from './state.js';
+import { GameMode, Phase } from './types.js';
+
+const frame = 1 / 60;
+
+/** Walks until the serve starts; how long it took, s. */
+function walkToTheEnd(): number {
+  let elapsed = 0;
+  while (matchState.phase === Phase.Walk && elapsed < 2 * serveWalk.maxTime) {
+    updateWalk(frame, false);
+    elapsed += frame;
+  }
+  return elapsed;
+}
+
+beforeEach(() => {
+  matchState.players = buildPlayers(GameMode.DoublesWithBot, false);
+  matchState.points = [0, 0];
+});
+
+describe('the walk to the serve', () => {
+  it('takes everyone to their places, from beside the court too', () => {
+    walkToServe();
+    for (const [player, place] of rallyState.servePlaces) {
+      player.x = courtWidth + 1;
+      player.y = place.y;
+    }
+    expect(walkToTheEnd()).toBeLessThanOrEqual(serveWalk.maxTime + frame);
+    expect(matchState.phase).toBe(Phase.Serve);
+    for (const [player, place] of rallyState.servePlaces) {
+      expect(player.x).toBeCloseTo(place.x);
+      expect(player.y).toBeCloseTo(place.y);
+    }
+  });
+
+  it.each([1, 6])('is a steady run, %d m from the places', (distance) => {
+    walkToServe();
+    for (const [player, place] of rallyState.servePlaces) {
+      // Aslant, so that the speed is split between the axes.
+      player.x = place.x + (place.x < courtWidth / 2 ? 0.6 : -0.6) * distance;
+      player.y = place.y + (player.team === 0 ? -0.1 : 0.1) * distance;
+    }
+    // The first frame sets off; the last one stops.
+    updateWalk(frame, false);
+    const isFast = matchState.players.map((player) => player.sprintElapsed > 0);
+    updateWalk(frame, false);
+    while (matchState.players.every((player) => player.isMoving)) {
+      expect(matchState.players.map((player) => player.isBraking)).not.toContain(true);
+      expect(matchState.players.map((player) => player.sprintElapsed > 0)).toEqual(isFast);
+      updateWalk(frame, false);
+    }
+  });
+
+  it('can be skipped', () => {
+    walkToServe();
+    updateWalk(frame, true);
+    expect(matchState.phase).toBe(Phase.Serve);
+  });
+});

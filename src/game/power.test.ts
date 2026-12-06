@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { arenaGravity } from '../config/arenas.js';
 import { powerShot } from '../config/abilities.js';
 import { netY } from '../config/court.js';
-import { drive, lobSpec, smashSpec } from '../config/shots.js';
+import { drive, lobSpec, porCuatro } from '../config/shots.js';
 import { launchVelocity } from './physics.js';
 import {
   botPower,
@@ -109,7 +109,7 @@ describe('inCourtPowerRange', () => {
 
   it('is null when no power can land the shot', () => {
     // A downward smash from waist height: lands on the hitter own half or goes into the net.
-    const smashFromLow: ShotPlan = { ...drivePlan, trajectory: smashSpec.trajectory };
+    const smashFromLow: ShotPlan = { ...drivePlan, trajectory: porCuatro.trajectory };
     expect(inCourtPowerRange(smashFromLow, 9)).toBeNull();
   });
 });

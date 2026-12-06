@@ -12,6 +12,8 @@ import {
   Stance,
   SwingPose,
 } from '../gfx/characterSprites.js';
+import { displayState, matchState } from '../game/state.js';
+import { Phase, UmpireSignal } from '../game/types.js';
 import { drawLine, drawRectangle, fillEllipse, fillPolygon } from '../gfx/primitives.js';
 import { limitedDepthScale, projectToScreen } from '../gfx/projection.js';
 import type { SheetSprite } from '../gfx/spriteSheet.js';
@@ -22,7 +24,7 @@ import {
   bakeSpectatorSprite,
   drawAtFeet,
   drawSpectator,
-  type Gaze,
+  Gaze,
   gazes,
   gazeToward,
   makeSpectator,
@@ -67,9 +69,15 @@ function umpireChairSpot(): Point {
   return projectToScreen(courtWidth + umpire.wallOffset, netY, 0);
 }
 
-function umpireSpriteName(gaze: Gaze): string {
-  return `umpire|${gaze}`;
+function umpireSpriteName(shown: Gaze | UmpireSignal): string {
+  return `umpire|${shown}`;
 }
+
+/** The umpire's arms: where the gaze follows the ball, or showing a call. */
+const umpireSignalPoses: Record<UmpireSignal, SwingPose> = {
+  [UmpireSignal.Out]: SwingPose.Raise,
+  [UmpireSignal.Let]: SwingPose.Cheer,
+};
 
 /** What the stands and the bench are made of: the top of a step, its lit edge, the riser, joints and shade, the end face. */
 export type StandPalette = {
@@ -154,17 +162,22 @@ export function drawSegmentCrowd(
  * into the crowd sheet.
  */
 export function crowdSheetSprites(): SheetSprite[] {
-  const sprites = gazes.map((gaze) =>
-    stillCharacterSprite(umpireSpriteName(gaze), umpirePalette, umpireAppearance, {
+  const umpireSprite = (shown: Gaze | UmpireSignal, swing: SwingPose, gaze: Gaze): SheetSprite =>
+    stillCharacterSprite(umpireSpriteName(shown), umpirePalette, umpireAppearance, {
       scale: umpireScale(),
       facing: -1,
       stance: Stance.Sit,
-      swing: SwingPose.Rest,
+      swing,
       lean: 0,
       mood: Mood.Neutral,
       gaze,
-    }),
-  );
+    });
+  const sprites = [
+    ...gazes.map((gaze) => umpireSprite(gaze, SwingPose.Rest, gaze)),
+    ...Object.values(UmpireSignal).map((signal) =>
+      umpireSprite(signal, umpireSignalPoses[signal], Gaze.Ahead),
+    ),
+  ];
   const names = new Set<string>();
   const frames = allBackgroundFrames();
   for (const spectator of placedCrowd().flat(2)) {
@@ -348,11 +361,15 @@ function drawUmpireChair(): void {
   fillEllipse(x, y + 1, chair.shadowRadiusX, chair.shadowRadiusY, colors.shadow);
 }
 
-/** The umpire on the chair, built like a player seated there, facing the court and following the ball. */
+/**
+ * The umpire on the chair, built like a player seated there, facing the court and following the
+ * ball; after a rally showing the call.
+ */
 function drawUmpire(look: CrowdLook): void {
   const [x, y] = umpireChairSpot();
-  const gaze = gazeToward({ y: netY }, look.ballY);
-  drawAtFeet(umpireSpriteName(gaze), x, y - chair.seatHeight + seatHeight * umpireScale());
+  const signal = matchState.phase === Phase.PointOver ? displayState.umpireSignal : null;
+  const shown = signal ?? gazeToward({ y: netY }, look.ballY);
+  drawAtFeet(umpireSpriteName(shown), x, y - chair.seatHeight + seatHeight * umpireScale());
 }
 
 function umpireScale(): number {

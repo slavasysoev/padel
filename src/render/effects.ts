@@ -28,7 +28,7 @@ import { ballSprites } from '../gfx/sprites.js';
 import { ball, displayState, matchState, rallyState } from '../game/state.js';
 import { alongWall, isBackWall, paneAt, type GlassPane } from '../game/glass.js';
 import { speedOf } from '../game/geometry.js';
-import { isJumpingStyle } from '../game/shots.js';
+import { jumpOf } from '../game/shots.js';
 import { Ability, ImpactKind, Phase, type Impact, type Player } from '../game/types.js';
 import type { Point } from '../utils/geometry.js';
 import { fullTurn } from '../utils/math.js';
@@ -364,7 +364,7 @@ function spawnPlayerDust(player: Player, step: number): void {
     // The dust slides on the way the player was running.
     spawnBurst(effects.skid, at, player.velocityX / 2, player.velocityY / 2);
   }
-  const isJumping = isDiving || (player.swingRemaining > 0 && isJumpingStyle(player.swingStyle));
+  const isJumping = isDiving || (player.swingRemaining > 0 && jumpOf(player) > 0);
   if (jumpingPlayers.has(player) && !isJumping) {
     spawnBurst(effects.landing, at);
   }

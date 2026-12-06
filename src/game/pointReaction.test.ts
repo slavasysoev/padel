@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { endPoint } from './rally.js';
+import { flinch, netTouch } from '../config/players.js';
+import { endPoint, touchNet } from './rally.js';
 import { buildPlayers } from './roster.js';
 import { displayState, matchState, rallyState } from './state.js';
 import { GameMode, Phase } from './types.js';
@@ -24,5 +25,13 @@ describe('endPoint', () => {
     rallyState.lastHitTeam = 1;
     endPoint(1, 'TWO BOUNCES');
     expect(displayState.pointIsOwnError).toBe(false);
+  });
+});
+
+describe('a player at fault with their body', () => {
+  it('shows running into the net', () => {
+    const [player] = matchState.players;
+    touchNet(player, netTouch.minSpeed);
+    expect(player.netTouchRemaining).toBe(flinch.netTouchTime);
   });
 });

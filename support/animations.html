@@ -89,8 +89,8 @@
         Stride,
         FreeArm,
         Mood,
-      } from './dist/gfx/characterSprites.js';
-      import { playerPalettes } from './dist/config/palettes.js';
+      } from '../dist/gfx/characterSprites.js';
+      import { playerPalettes } from '../dist/config/palettes.js';
 
       const headingNames = ['↑ спиной', '↗', '→ вправо', '↘', '↓ лицом', '↙', '← влево', '↖'];
       const base = {
@@ -142,9 +142,54 @@
         backhandVolley: [S.Carry, S.BackhandVolleyBack, S.BackhandVolleyHit, S.Carry],
         low: [S.Rest, S.LowBack, S.LowHit, S.Rest],
         overhead: [S.Carry, S.OverBack, S.OverHit, S.Carry],
+        smash: [S.Carry, S.OverBack, S.OverHit, S.SmashFollow, S.Carry],
+        bandeja: [S.Carry, S.OverBack, S.BandejaHit, S.BandejaFollow, S.Carry],
+        vibora: [S.Carry, S.ViboraBack, S.ViboraHit, S.ViboraFollow, S.Carry],
+        rulo: [S.Carry, S.OverBack, S.OverHit, S.RuloFollow, S.Carry],
+        lob: [S.Carry, S.LowBack, S.LobHit, S.LobFollow, S.Carry],
+        dejada: [S.Carry, S.VolleyBack, S.DejadaHit, S.Carry],
       };
+      const still =
+        (swing, extra = {}) =>
+        () => ({
+          stance: Stance.Stand,
+          swing,
+          swingTo: swing,
+          ...extra,
+        });
 
       const sections = [
+        [
+          'Новые удары',
+          [
+            ['Смэш', stroke(strokes.smash, () => Stance.Stand)],
+            ['Бандеха', stroke(strokes.bandeja, () => Stance.Stand)],
+            ['Вибора', stroke(strokes.vibora, () => Stance.Stand)],
+            ['Руло', stroke(strokes.rulo, () => Stance.Stand)],
+            ['Свеча / контрапаред', stroke(strokes.lob)],
+            ['Дехада', stroke(strokes.dejada)],
+            ['Низкий мяч: присед', stroke(strokes.forehand, () => Stance.DeepCrouch)],
+            ['Низкий мяч: выпад', stroke(strokes.forehand, () => Stance.DeepLunge)],
+          ],
+        ],
+        [
+          'Реакции и награждение',
+          [
+            ['Оглушён', still(S.Dazed, { stance: Stance.Crouch, mood: Mood.Sad })],
+            ['Мяч в тело', still(S.Hurt, { stance: Stance.Crouch, lean: 1, mood: Mood.Shout })],
+            ['Касание сетки', still(S.Recoil, { lean: -1, mood: Mood.Sad })],
+            [
+              'Кулак',
+              (t) => ({
+                swing: S.FistLow,
+                swingTo: S.FistHigh,
+                swingBlend: Math.round(((1 + Math.sin(t * 18)) / 2) * 6) / 6,
+                mood: Mood.Happy,
+              }),
+            ],
+            ['Кубок над головой', still(S.Lift, { mood: Mood.Happy })],
+          ],
+        ],
         [
           'Стойка',
           [

@@ -3,7 +3,14 @@ import { centerX } from '../config/court.js';
 import { prediction } from '../config/physics.js';
 import { comfortZ, inertia, reach, swingContact, swingTime } from '../config/players.js';
 import { reachOf } from './abilities.js';
-import { courtHalfOf, distanceFrom, distanceToNet, teams } from './geometry.js';
+import {
+  courtHalfOf,
+  distanceFrom,
+  distanceToNet,
+  forwardOf,
+  teams,
+  yFromBaseline,
+} from './geometry.js';
 import { judgeBallEvent, type RallySituation } from './judge.js';
 import { runSpeedOf } from './players.js';
 import { stepBall } from './physics.js';
@@ -60,10 +67,19 @@ function predictIntercepts(team: Team): Intercept[] {
         z: probe.z,
         time: (step + 1) * prediction.stepTime,
         bounces: situation.bounces,
+        isContraparedBall: isFlyingIntoOwnGlass(probe, team),
       });
     }
   }
   return results;
+}
+
+/** Whether the ball is flying back into the team's own glass, close enough to be played off it. */
+export function isFlyingIntoOwnGlass(ball: { y: number; velocityY: number }, team: Team): boolean {
+  return (
+    ball.velocityY * forwardOf(team) < 0 &&
+    Math.abs(ball.y - yFromBaseline(team, 0)) < botBehavior.contraparedWallDistance
+  );
 }
 
 /** How much farther the player has to run than they can by the intercept; ≤ 0 — in time. */
@@ -174,12 +190,14 @@ function windUpSwing(player: Player, target: Intercept): void {
   }
   player.swingRemaining = swingTime;
   player.swingHasHit = false;
-  if (isOverheadHeight(target.z)) {
+  if (target.isContraparedBall) {
+    player.swingStyle = SwingStyle.Contrapared;
+  } else if (isOverheadHeight(target.z)) {
     player.swingStyle = botOverheadStyle(player);
   } else if (target.bounces === 0) {
     player.swingStyle = botGanchoStyle(player, target.z, target.y) ?? SwingStyle.Volley;
   } else {
     player.swingStyle = SwingStyle.Ground;
   }
-  aimSwing(player, target.x, target.y);
+  aimSwing(player, target.x, target.y, target.z);
 }

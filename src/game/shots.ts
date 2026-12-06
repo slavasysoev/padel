@@ -9,10 +9,11 @@ import {
   selfDefenseDistance,
   hitMaxZ,
   human,
+  maxJump,
+  racketReachZ,
   lunge,
   sweetSpot,
-  swingContact,
-  swingTime,
+  swingRemainingAfterContact,
 } from '../config/players.js';
 import {
   bajada,
@@ -32,6 +33,7 @@ import {
   shotCalls,
   situationError,
   slice,
+  slicedLob,
   smashSpec,
   vibora,
   type Trajectory,
@@ -40,6 +42,7 @@ import { SoundName } from '../config/sounds.js';
 import { playSound } from '../audio/effects.js';
 import { aimAxes, type Controls } from '../input/controls.js';
 import { held } from '../input/keyboard.js';
+import { clamp } from '../utils/math.js';
 import { normalNoise, pickByChance } from '../utils/random.js';
 import { isRooted, isWhiff, reachOf } from './abilities.js';
 import { clipPartner } from './bump.js';
@@ -72,6 +75,7 @@ import {
   Phase,
   SwingStyle,
   type Ball,
+  type Intercept,
   type Player,
 } from './types.js';
 
@@ -148,7 +152,7 @@ export function shotTrajectory(
     return dejada;
   }
   if (isLob) {
-    return isSlice ? { ...lobSpec, spin: slice.spin } : lobSpec;
+    return isSlice ? slicedLob : lobSpec;
   }
   if (isOverheadHeight(contact.z)) {
     return overheadTrajectory(arc, isSlice, contact.netDistance);
@@ -241,6 +245,17 @@ function rallyPlan(
   };
 }
 
+/**
+ * The ball at `target` is going to be played off the own glass: a bot does so with a ball flying
+ * into it, a human charging a lob with down held.
+ */
+export function isContraparedBall(player: Player, target: Intercept): boolean {
+  if (!player.controls) {
+    return target.isContraparedBall;
+  }
+  return player.chargeIsLob && aimAxes(player.controls).y < 0 && !isBesideCourt(target.x);
+}
+
 /** A human from pressing hit until the contact: the arrows aim the shot instead of running. */
 export function isAimingShot(player: Player): boolean {
   return player.isCharging || (player.swingRemaining > 0 && !player.swingHasHit);
@@ -299,7 +314,7 @@ function strike(
     { plan, power, error: error * returnErrorScale(player) * clipScale },
     rage,
   );
-  aimSwing(player, ball.x, ball.y);
+  aimSwing(player, ball.x, ball.y, ball.z);
   launchBall(ball, stroke.plan, stroke.power, stroke.error);
   if (plan.trajectory === vibora.trajectory) {
     ball.kick = Math.sign(ball.velocityX) * vibora.kick;
@@ -309,9 +324,10 @@ function strike(
   rallyState.lastRage = rage;
   startShotAbilityFlight(shotAbility, stroke.plan, stroke.power);
   player.swingHasHit = true;
-  if (player.swingRemaining <= 0) {
-    // A bot that had no time to wind up: the swing shows from the contact on.
-    player.swingRemaining = swingTime * (1 - swingContact);
+  const isUnprepared = player.swingRemaining <= 0;
+  // However far the swing has got, from the hit on it shows from the contact.
+  player.swingRemaining = swingRemainingAfterContact;
+  if (isUnprepared) {
     player.swingIsLob = isLob;
     player.swingStyle = style;
   } else if (!(isOverheadStyle(style) && isOverheadStyle(player.swingStyle))) {
@@ -351,42 +367,48 @@ export function hitStopOf(style: SwingStyle, shotAbility: Ability | null): numbe
 function whiff(player: Player): void {
   if (player.swingRemaining <= 0) {
     // A bot that had no time to wind up swings as the ball passes.
-    player.swingRemaining = swingTime * (1 - swingContact);
+    player.swingRemaining = swingRemainingAfterContact;
     player.swingStyle = rallyState.bounces === 0 ? SwingStyle.Volley : SwingStyle.Ground;
   }
-  aimSwing(player, ball.x, ball.y);
+  aimSwing(player, ball.x, ball.y, ball.z);
   player.swingHasHit = true;
   shout(player, whiffShout);
 }
 
 /**
- * The swing for a shot along `trajectory`: a gancho swings like a víbora; any other drive or lob
- * before the bounce is a volley.
+ * The swing for a shot along `trajectory`: a gancho swings like a víbora; a lob, a dejada and a
+ * contrapared have their own; any other drive before the bounce is a volley.
  */
 export function swingStyleOf(trajectory: Trajectory, isVolley: boolean): SwingStyle {
-  const overhead = overheadStyles.get(trajectory);
-  if (overhead) {
-    return overhead;
+  const own = ownStyles.get(trajectory);
+  if (own) {
+    return own;
   }
   return isVolley ? SwingStyle.Volley : SwingStyle.Ground;
 }
 
-const overheadStyles = new Map<Trajectory, SwingStyle>([
+/** The trajectories swung in their own way, before the bounce and after it. */
+const ownStyles = new Map<Trajectory, SwingStyle>([
   [smashSpec.trajectory, SwingStyle.Smash],
   [porCuatro.trajectory, SwingStyle.Smash],
   [rulo, SwingStyle.Rulo],
   [bandeja, SwingStyle.Bandeja],
   [vibora.trajectory, SwingStyle.Vibora],
   [gancho.trajectory, SwingStyle.Vibora],
+  [lobSpec, SwingStyle.Lob],
+  [slicedLob, SwingStyle.Lob],
+  [salidaLob, SwingStyle.Lob],
+  [dejada, SwingStyle.Dejada],
+  [contrapared.trajectory, SwingStyle.Contrapared],
 ]);
 
 export function isOverheadStyle(style: SwingStyle): style is OverheadStyle {
   return style in overheadKeys;
 }
 
-/** A smash or a rulo: the player jumps for it. */
-export function isJumpingStyle(style: SwingStyle): boolean {
-  return style === SwingStyle.Smash || style === SwingStyle.Rulo;
+/** How high the player jumps in the swing to get the racket up to the ball, m. */
+export function jumpOf(player: Player): number {
+  return clamp(player.contactZ - racketReachZ, 0, maxJump);
 }
 
 /** A ball this high is hit overhead: a smash, a rulo, a bandeja or a víbora. */
@@ -440,10 +462,11 @@ const overheadKeys: Record<OverheadStyle, { arc: number; isSlice: boolean }> = {
 };
 
 /**
- * Aims the swing at a ball at (x, y): a backhand if it is on the side away from the racket arm,
- * and a lunge toward it when it is too far for a comfortable hit.
+ * Aims the swing at a ball at (x, y, z): a backhand if it is on the side away from the racket arm,
+ * its height for the bend or the jump, and a lunge toward it when it is too far for a comfortable hit.
  */
-export function aimSwing(player: Player, x: number, y: number): void {
+export function aimSwing(player: Player, x: number, y: number, z: number): void {
+  player.contactZ = z;
   const deltaX = x - player.x;
   const deltaY = y - player.y;
   player.isBackhand = isOnBackhandSide(player, x);
@@ -641,7 +664,7 @@ export function checkHits(): void {
       if (player.swingRemaining > 0 && !player.swingHasHit) {
         // The racket waits at the contact point for a low ball to climb, unless it flies into the player.
         if (isClimbing(ball) && distance >= selfDefenseDistance) {
-          player.swingRemaining = Math.max(player.swingRemaining, swingTime * (1 - swingContact));
+          player.swingRemaining = Math.max(player.swingRemaining, swingRemainingAfterContact);
           continue;
         }
         if (isWhiff(player)) {

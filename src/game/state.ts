@@ -15,6 +15,7 @@ import {
   type Player,
   type Score,
   type Team,
+  type UmpireSignal,
 } from './types.js';
 
 export const ball: Ball = {
@@ -118,6 +119,9 @@ export const rallyState = {
   serveRelease: null as { power: number; error: number; elapsed: number } | null,
   /** The service box the serve must land in (x range). */
   serveBox: { minX: 0, maxX: centerX },
+  /** Where each player stands for the coming serve, and how long they have been going there, s. */
+  servePlaces: new Map<Player, { x: number; y: number }>(),
+  walkElapsed: 0,
 };
 
 /** What the screen shows on top of the simulation. */
@@ -127,6 +131,10 @@ export const displayState = {
   pointHeadline: '',
   /** The point is the loser's own error: they hit the last ball into the net, out... */
   pointIsOwnError: false,
+  /** What the umpire shows during the pause after a rally. */
+  umpireSignal: null as UmpireSignal | null,
+  /** Which of the ways to rejoice the winners of the last point use. */
+  cheerVariant: 0,
   banner: '',
   bannerRemaining: 0,
   marks: [] as BounceMark[],

@@ -1,6 +1,6 @@
 import { botBehavior } from '../config/bots.js';
 import { centerX, courtWidth, netY, serviceDistance } from '../config/court.js';
-import { positions, swingTime } from '../config/players.js';
+import { positions, serveWalk, swingRemainingAfterContact } from '../config/players.js';
 import { timing } from '../config/rules.js';
 import { serve } from '../config/shots.js';
 import { SoundName } from '../config/sounds.js';
@@ -11,7 +11,14 @@ import { degreesToRadians, radiansToDegrees } from '../utils/math.js';
 import { randomPick } from '../utils/random.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
 import { resetFormations } from './formation.js';
-import { forwardOf, handSignOf, opponentOf, yFromBaseline, yFromNet } from './geometry.js';
+import {
+  distanceFrom,
+  forwardOf,
+  handSignOf,
+  opponentOf,
+  yFromBaseline,
+  yFromNet,
+} from './geometry.js';
 import { resetAbilitiesForPoint } from './abilities.js';
 import { replaceBrokenGlass } from './glass.js';
 import { resetForPoint, updatePlayer } from './players.js';
@@ -32,8 +39,36 @@ function offsetFromCenter(isHighX: boolean, distance: number): number {
   return centerX + (isHighX ? distance : -distance);
 }
 
-/** Places the players for the next serve and puts the ball in the server's hand. */
+/** Puts the players in their places for the next serve and the ball in the server's hand. */
 export function setupServe(): void {
+  prepareServe();
+  startServe();
+}
+
+/** The players set off to their places for the next serve; it starts once they are there. */
+export function walkToServe(): void {
+  prepareServe();
+  rallyState.walkElapsed = 0;
+  matchState.phase = Phase.Walk;
+}
+
+/** One frame of the walk to the places; `isSkipped` — don't wait for the players. */
+export function updateWalk(deltaTime: number, isSkipped: boolean): void {
+  rallyState.walkElapsed += deltaTime;
+  for (const player of matchState.players) {
+    updatePlayer(player, deltaTime);
+  }
+  placeServeBall(requireServer(), serve.holdZ);
+  const haveArrived = [...rallyState.servePlaces].every(
+    ([player, place]) => distanceFrom(player, place.x, place.y) < serveWalk.arriveDistance,
+  );
+  if (isSkipped || haveArrived || rallyState.walkElapsed >= serveWalk.maxTime) {
+    startServe();
+  }
+}
+
+/** Who serves and receives, and where everyone is to stand. */
+function prepareServe(): void {
   const servingTeam = matchState.servingTeam;
   const receivingTeam = opponentOf(servingTeam);
   const serverTeamPlayers = teamPlayers(servingTeam);
@@ -46,8 +81,12 @@ export function setupServe(): void {
   const isReceiverOnHighX = !isServerOnHighX;
   const isDoubles = serverTeamPlayers.length > 1;
 
-  server.x = offsetFromCenter(isServerOnHighX, positions.serverFromCenter);
-  server.y = yFromBaseline(servingTeam, positions.serverFromBaseline);
+  const places = rallyState.servePlaces;
+  places.clear();
+  places.set(server, {
+    x: offsetFromCenter(isServerOnHighX, positions.serverFromCenter),
+    y: yFromBaseline(servingTeam, positions.serverFromBaseline),
+  });
   server.homeX = isDoubles ? lane(isServerOnHighX) : centerX;
   server.homeY = homeY(servingTeam, isDoubles);
   for (const partner of serverTeamPlayers) {
@@ -56,8 +95,10 @@ export function setupServe(): void {
     }
     partner.homeX = lane(!isServerOnHighX);
     partner.homeY = homeY(servingTeam, isDoubles);
-    partner.x = partner.homeX;
-    partner.y = yFromNet(servingTeam, positions.serverPartnerFromNet);
+    places.set(partner, {
+      x: partner.homeX,
+      y: yFromNet(servingTeam, positions.serverPartnerFromNet),
+    });
   }
 
   const receiver =
@@ -69,11 +110,15 @@ export function setupServe(): void {
     player.homeX = isDoubles ? lane(isHighX) : centerX;
     player.homeY = homeY(receivingTeam, isDoubles);
     if (isReceiver) {
-      player.x = offsetFromCenter(isHighX, positions.receiverFromCenter);
-      player.y = yFromBaseline(receivingTeam, positions.receiverFromBaseline);
+      places.set(player, {
+        x: offsetFromCenter(isHighX, positions.receiverFromCenter),
+        y: yFromBaseline(receivingTeam, positions.receiverFromBaseline),
+      });
     } else {
-      player.x = lane(isHighX);
-      player.y = yFromNet(receivingTeam, positions.receiverPartnerFromNet);
+      places.set(player, {
+        x: lane(isHighX),
+        y: yFromNet(receivingTeam, positions.receiverPartnerFromNet),
+      });
     }
   }
   for (const player of matchState.players) {
@@ -89,17 +134,24 @@ export function setupServe(): void {
   } else {
     rallyState.serveBox = { minX: 0, maxX: centerX };
   }
+  rallyState.lastHitTeam = servingTeam;
+  rallyState.bounces = 0;
+  rallyState.isServe = true;
+  rallyState.isNetTouched = false;
+  ball.isOut = false;
+}
+
+function startServe(): void {
+  const server = requireServer();
+  for (const [player, place] of rallyState.servePlaces) {
+    Object.assign(player, place, { velocityX: 0, velocityY: 0, isMoving: false });
+  }
   matchState.phase = Phase.Serve;
   rallyState.serveElapsed = 0;
   rallyState.serveRelease = null;
   rallyState.botServeDelay = botBehavior.serveDelay + Math.random() * botBehavior.serveDelayRandom;
   rallyState.serveAimAngle = angleTowardBox(server.x, server.y, 0);
   rallyState.serveTurnElapsed = 0;
-  rallyState.lastHitTeam = servingTeam;
-  rallyState.bounces = 0;
-  rallyState.isServe = true;
-  rallyState.isNetTouched = false;
-  ball.isOut = false;
 }
 
 /**
@@ -221,7 +273,9 @@ function doServe(server: Player, power: number, error: number): void {
   ball.z = serve.height;
   launchBall(ball, plan, power, error);
   ball.isOut = false;
-  server.swingRemaining = swingTime;
+  // Shown from the contact on.
+  server.swingRemaining = swingRemainingAfterContact;
+  server.contactZ = serve.height;
   server.swingIsLob = false;
   server.swingStyle = SwingStyle.Serve;
   server.swingHasHit = true;

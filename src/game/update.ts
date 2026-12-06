@@ -1,6 +1,7 @@
 import { updateCrowd } from '../audio/crowd.js';
 import { replay } from '../config/camera.js';
 import { sim } from '../config/physics.js';
+import { ceremony } from '../config/players.js';
 import { bounceMarkFadeRate } from '../config/render.js';
 import { matchPointSlowMotion, rallyTimeout, timing } from '../config/rules.js';
 import { backKeys, menuKeys, pauseKeys } from '../input/controls.js';
@@ -25,7 +26,7 @@ import {
   updateReplay,
 } from './replay.js';
 import { resolvePending } from './scoring.js';
-import { updateServe } from './serve.js';
+import { updateServe, updateWalk } from './serve.js';
 import { updateDecoy } from './shotAbilities.js';
 import { checkHits } from './shots.js';
 import {
@@ -59,8 +60,13 @@ export function update(rawDeltaTime: number): void {
       matchState.gameOverElapsed > timing.gameOverInputDelay &&
       tapped(menuKeys.confirm)
     ) {
-      openMenu();
-      return;
+      // The first press cuts the ceremony short, the next one leaves.
+      if (matchState.gameOverElapsed < ceremony.panelAt) {
+        matchState.gameOverElapsed = ceremony.panelAt;
+      } else {
+        openMenu();
+        return;
+      }
     }
   }
   updateCrowd(crowdMood(), rawDeltaTime);
@@ -79,7 +85,8 @@ export function update(rawDeltaTime: number): void {
   }
   const deltaTime = rawDeltaTime * sim.gameSpeed * timeScale() * slowMotion;
   matchState.time += deltaTime;
-  if (displayState.bannerRemaining > 0) {
+  // The banner waits for the serve it announces.
+  if (displayState.bannerRemaining > 0 && matchState.phase !== Phase.Walk) {
     displayState.bannerRemaining -= deltaTime;
   }
   if (displayState.cheerRemaining > 0) {
@@ -94,7 +101,9 @@ export function update(rawDeltaTime: number): void {
   }
   updateGlass(deltaTime);
 
-  if (matchState.phase === Phase.Serve) {
+  if (matchState.phase === Phase.Walk) {
+    updateWalk(deltaTime, tapped(menuKeys.confirm));
+  } else if (matchState.phase === Phase.Serve) {
     clearRecording();
     updateServe(deltaTime);
   } else if (matchState.phase === Phase.Replay) {

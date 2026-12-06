@@ -1,7 +1,12 @@
 /** Maximum distance from player to ball at which a hit is possible. */
 export const reach = 1.15;
-/** Balls above this height can't be reached. */
-export const hitMaxZ = 2.6;
+/**
+ * A racket held up overhead reaches this high, m, and a jump adds up to `maxJump`. A higher ball
+ * can't be reached: the player has to step back to where it comes down.
+ */
+export const racketReachZ = 1.3;
+export const maxJump = 0.3;
+export const hitMaxZ = racketReachZ + maxJump;
 /** A ball is met at least this high: a lower one still rising is let climb to it, m. */
 export const comfortZ = 0.5;
 /** Ideal distance to the ball: the further from it, the less accurate the hit. */
@@ -9,6 +14,23 @@ export const sweetSpot = 0.55;
 export const swingTime = 0.3;
 /** Fraction of the swing at which the racket meets the ball: a bot starts its swing this far ahead. */
 export const swingContact = 0.5;
+/** How much of the swing is left once the racket has met the ball, s. */
+export const swingRemainingAfterContact = swingTime * (1 - swingContact);
+/** A ball met below this height is played with the knees bent deep, m. */
+export const lowBallZ = 0.6;
+/** How long a player struck by the ball, or having run into the net, shows it, s. */
+export const flinch = { bodyHitTime: 1.2, netTouchTime: 1.2 };
+/**
+ * Going to the places for the next serve: at `speed` m/s at least, faster if needed to be there in
+ * `arriveTime` s; the serve starts after `maxTime` s at the latest.
+ */
+export const serveWalk = { speed: 2.5, arriveTime: 1.3, maxTime: 1.5, arriveDistance: 0.05 };
+/**
+ * After the match: from `trophyAt` s the winners come to the middle of their half, `fromNet` m from
+ * the net and `apart` m from each other, and lift the trophy once within `arriveSlack` m of it; the
+ * results show from `panelAt` s.
+ */
+export const ceremony = { trophyAt: 3, panelAt: 7, fromNet: 3, apart: 1, arriveSlack: 0.3 };
 /** A ball farther than `minDistance` is reached with a lunge: the body leans toward it, up to `maxOffset` m. */
 export const lunge = { minDistance: 0.75, maxOffset: 0.45 };
 /**
@@ -28,7 +50,7 @@ export const bump = {
   contactZ: 1.1,
 };
 /** The ball touching a player's body loses them the point. The hitting team is safe for `hitterGrace` s after the hit. */
-export const bodyHit = { radius: 0.25, height: 1.8, hitterGrace: 0.25 };
+export const bodyHit = { radius: 0.25, height: 1.1, hitterGrace: 0.25 };
 /** Closer than this, a ball flying into a player is played at once, not to be hit by it, m. */
 export const selfDefenseDistance = 0.4;
 /** Time to charge a hit to full power, s. Holding the key builds power; releasing it hits. */
@@ -76,7 +98,13 @@ export const shoutTime = 1;
  * m/s and high-five from `highFiveDistance` m. After the match everyone walks to the net to tap
  * rackets with the opponent across it.
  */
-export const celebration = { cheerTime: 0.7, walkSpeed: 2.5, highFiveDistance: 0.7 };
+export const celebration = {
+  cheerTime: 0.7,
+  walkSpeed: 2.5,
+  highFiveDistance: 0.7,
+  /** How many ways the winners show their joy; one is picked for each point. */
+  cheerVariants: 3,
+};
 
 /** How close a player can get to the wall and the net. */
 export const wallMargin = 0.3;

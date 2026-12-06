@@ -4,19 +4,19 @@ import { bannerDuration } from '../config/render.js';
 import { deucePoints, setsToWinMatch } from '../config/rules.js';
 import { opponentOf } from './geometry.js';
 import { celebratePoint, shout, winnerShout } from './rally.js';
-import { setupServe } from './serve.js';
+import { walkToServe } from './serve.js';
 import { isGameWon, isSetWon, isTiebreak, setsWonBy } from './stakes.js';
 import { displayState, matchState, teamPlayers } from './state.js';
 import { Phase, type Team } from './types.js';
 
-/** Ends the pause after a rally: awards the point or gives a second serve. */
+/** Ends the pause after a rally: awards the point or gives a second serve; the players walk to it. */
 export function resolvePending(): void {
   const pending = matchState.pendingResult;
   matchState.pendingResult = null;
   if (pending?.kind === 'point') {
     awardPoint(pending.winner);
   } else {
-    setupServe();
+    walkToServe();
   }
 }
 
@@ -58,7 +58,7 @@ function awardPoint(winner: Team): void {
     passTiebreakServe();
   }
   matchState.faults = 0;
-  setupServe();
+  walkToServe();
 }
 
 /** In a tiebreak the first server serves one point, then the teams take turns serving two each. */

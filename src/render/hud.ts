@@ -1,4 +1,5 @@
 import { BotStyle, difficulties } from '../config/bots.js';
+import { ceremony } from '../config/players.js';
 import { colors, screenHeight, screenWidth } from '../config/render.js';
 import { deucePoints, pointLabels, setLengths, setsToWinMatch, timing } from '../config/rules.js';
 import { Align, drawText, textWidth } from '../gfx/font.js';
@@ -348,6 +349,13 @@ function drawAbilityStats(panelY: number): void {
 
 export function drawGameOver(): void {
   if (matchState.phase !== Phase.GameOver) {
+    return;
+  }
+  // The ceremony is watched first.
+  if (matchState.gameOverElapsed < ceremony.panelAt) {
+    if (matchState.gameOverElapsed > timing.gameOverInputDelay) {
+      drawText('SPACE - SKIP', middleX, hintY, colors.textSoft, 1, Align.Center);
+    }
     return;
   }
   drawRectangle(0, 0, screenWidth, screenHeight, colors.gameOverOverlay);

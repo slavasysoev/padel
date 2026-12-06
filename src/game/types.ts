@@ -75,7 +75,15 @@ export type PhysicsEvent = {
 };
 
 /** A point where the ball can be returned: position, time to reach it, and number of bounces by then. */
-export type Intercept = { x: number; y: number; z: number; time: number; bounces: number };
+export type Intercept = {
+  x: number;
+  y: number;
+  z: number;
+  time: number;
+  bounces: number;
+  /** The ball has got past and flies into the team's own back glass: a bot plays it off it. */
+  isContraparedBall: boolean;
+};
 
 export const BotState = {
   Home: 'home',
@@ -86,7 +94,8 @@ export type BotState = (typeof BotState)[keyof typeof BotState];
 
 /**
  * How the swing looks: an underhand serve, an overhead bandeja or víbora, a jumping smash or
- * rulo, a short volley before the bounce, or any other hit.
+ * rulo, a short volley before the bounce, a lob lifted from below, a soft dejada, a contrapared
+ * hit facing the own glass, or any other hit.
  */
 export const SwingStyle = {
   Ground: 'ground',
@@ -96,6 +105,9 @@ export const SwingStyle = {
   Vibora: 'vibora',
   Smash: 'smash',
   Rulo: 'rulo',
+  Lob: 'lob',
+  Dejada: 'dejada',
+  Contrapared: 'contrapared',
 } as const;
 export type SwingStyle = (typeof SwingStyle)[keyof typeof SwingStyle];
 
@@ -144,6 +156,11 @@ export type PlayerMotion = {
   /** Where the body leans during the swing toward a far ball, m from the feet; 0 — no lunge. */
   lungeX: number;
   lungeY: number;
+  /** Height of the ball the swing meets, m: low — the knees bend deep, high — the player jumps. */
+  contactZ: number;
+  /** Struck by the ball, s; ran into the net, s. */
+  bodyHitRemaining: number;
+  netTouchRemaining: number;
   /** Bumped by the partner: the body jolts away and the player can't hit, s. */
   bumpRemaining: number;
   /** Flying in a dive, s; then lying on the floor, s; the way the body flew, a unit vector across the court. */
@@ -235,8 +252,12 @@ export const Formation = {
 } as const;
 export type Formation = (typeof Formation)[keyof typeof Formation];
 
-/** Replay — the end of a long rally in slow motion, before the point is awarded. */
+/**
+ * Replay — the end of a long rally in slow motion, before the point is awarded. Walk — the players
+ * go to their places for the next serve.
+ */
 export const Phase = {
+  Walk: 'walk',
   Serve: 'serve',
   Rally: 'rally',
   PointOver: 'pointOver',
@@ -244,6 +265,13 @@ export const Phase = {
   GameOver: 'gameOver',
 } as const;
 export type Phase = (typeof Phase)[keyof typeof Phase];
+
+/** What the umpire shows: the ball is out, or the point is played again. */
+export const UmpireSignal = {
+  Out: 'out',
+  Let: 'let',
+} as const;
+export type UmpireSignal = (typeof UmpireSignal)[keyof typeof UmpireSignal];
 
 /** What happens when the pause after a rally ends. let — the serve touched the net and landed in: serve again without a fault. */
 export type PendingResult =

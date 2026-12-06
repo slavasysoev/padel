@@ -43,6 +43,7 @@ import {
   figureOf,
   type Figure,
 } from './scene.js';
+import { serveBallOf, type ServeBall } from './serveBall.js';
 import { drawAbilityFloor, drawAbilityStars } from './abilityBlasts.js';
 import {
   drawAfterimages,
@@ -132,7 +133,18 @@ function currentBackground(): HTMLCanvasElement {
 /** Something drawn in depth order, `y` deep; the net, the players, the balls and the shields. */
 type DepthLayer = { y: number; isBesideCourt: boolean; draw: () => void };
 
-function depthLayers(figures: readonly Figure[]): DepthLayer[] {
+/** The ball in the server's hand, if it is there. */
+function heldBallOf(figures: readonly Figure[]): ServeBall | null {
+  for (const [index, player] of matchState.players.entries()) {
+    const { footX, footY, freeHand } = figures[index];
+    if (freeHand) {
+      return serveBallOf(player, { footX, footY, freeHand });
+    }
+  }
+  return null;
+}
+
+function depthLayers(figures: readonly Figure[], held: ServeBall | null): DepthLayer[] {
   const layers: DepthLayer[] = [{ y: netY, isBesideCourt: false, draw: drawNet }];
   matchState.players.forEach((player, index) => {
     layers.push({
@@ -144,11 +156,11 @@ function depthLayers(figures: readonly Figure[]): DepthLayer[] {
     });
   });
   layers.push({
-    y: ball.y + ballDepthBias,
-    isBesideCourt: isBesideCourt(ball.x),
+    y: held?.depth?.y ?? ball.y + ballDepthBias,
+    isBesideCourt: isBesideCourt(held?.depth?.x ?? ball.x),
     draw: () => {
       drawTrail();
-      drawBall();
+      drawBall(ball, held);
     },
   });
   const decoy = rallyState.decoy;
@@ -191,8 +203,9 @@ function drawWorld(view: CameraView): void {
   drawingContext.drawImage(currentBackground(), -cameraPan.marginX, -cameraPan.marginY);
   drawStruckSpectator();
   const figures = matchState.players.map(figureOf);
-  drawGroundLayer(figures);
-  const layers = depthLayers(figures);
+  const held = heldBallOf(figures);
+  drawGroundLayer(figures, held);
+  const layers = depthLayers(figures, held);
   // Beside the court the side walls stand in front: what is there is drawn before them.
   drawLayers(layers, true);
   drawMesh(theme);

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties } from '../config/bots.js';
 import { courtWidth, netY, sideOpening } from '../config/court.js';
 import { besideCourtReach, wallMargin } from '../config/players.js';
+import { controlsSolo } from '../input/controls.js';
 import { clampToHalf, makePlayer, updatePlayer } from './players.js';
 import { matchState } from './state.js';
 import { BotState, Phase, type Player } from './types.js';
@@ -65,7 +66,14 @@ describe('a bot running to a ball beside the court', () => {
     const player = playerAt(7, 13);
     matchState.players = [player];
     player.botState = BotState.Chase;
-    player.chaseTarget = { x: courtWidth + 1, y: 13, z: 1, time: 1, bounces: 1 };
+    player.chaseTarget = {
+      x: courtWidth + 1,
+      y: 13,
+      z: 1,
+      time: 1,
+      bounces: 1,
+      isContraparedBall: false,
+    };
     let minY = Infinity;
     for (let frame = 0; frame < 300; frame++) {
       updatePlayer(player, 1 / 60);
@@ -73,5 +81,31 @@ describe('a bot running to a ball beside the court', () => {
     }
     expect(player.x).toBeGreaterThan(courtWidth + wallMargin);
     expect(minY).toBeLessThan(netY + sideOpening.halfWidth);
+  });
+});
+
+describe('a human charging a hit close to the ball', () => {
+  beforeEach(() => {
+    matchState.phase = Phase.Rally;
+  });
+
+  /** How far back the player has stepped on their own toward a ball to be met at height z. */
+  function steppedBack(z: number): number {
+    const player = makePlayer(0, 0, controlsSolo, 1, difficulties[0], false);
+    Object.assign(player, { x: 5, y: 14, isCharging: true });
+    player.chaseTarget = { x: 5, y: 15, z, time: 0.5, bounces: 0, isContraparedBall: false };
+    matchState.players = [player];
+    for (let frame = 0; frame < 30; frame++) {
+      updatePlayer(player, 1 / 60);
+    }
+    return player.y - 14;
+  }
+
+  it('steps to a low ball on their own', () => {
+    expect(steppedBack(0.8)).toBeGreaterThan(0.2);
+  });
+
+  it('stays put for a high one: stepping back under it is up to them', () => {
+    expect(steppedBack(1.4)).toBe(0);
   });
 });

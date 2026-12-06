@@ -106,7 +106,7 @@ describe('judgeBallEvent: floor', () => {
       ballAt(centerX + 2, opponentHalfY),
       situation({ isServe: true }),
     );
-    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT' });
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT', signal: 'out' });
   });
 
   it('a serve inside the box is in play', () => {
@@ -133,7 +133,7 @@ describe('judgeBallEvent: floor', () => {
       ballAt(centerX + 2, opponentHalfY),
       situation({ isServe: true, isNetTouched: true }),
     );
-    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT' });
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT', signal: 'out' });
   });
 });
 
@@ -144,7 +144,7 @@ describe('judgeBallEvent: wall', () => {
       ballAt(2, 0),
       situation({ bounces: 0 }),
     );
-    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT: GLASS' });
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT: GLASS', signal: 'out' });
   });
 
   it('the hitter own glass before the bounce is in play', () => {
@@ -162,7 +162,7 @@ describe('judgeBallEvent: wall', () => {
       ballAt(2, 20),
       situation({ bounces: 0, isServe: true }),
     );
-    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT: GLASS' });
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT: GLASS', signal: 'out' });
   });
 
   it('the opponent glass after the bounce is in play', () => {
@@ -182,7 +182,7 @@ describe('judgeBallEvent: out and net', () => {
       ballAt(2, 0),
       situation({ bounces: 0 }),
     );
-    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT' });
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT', signal: 'out' });
   });
 
   it('out over the back wall after the bounce gives the point to the last hitter: por 4', () => {
@@ -213,7 +213,7 @@ describe('judgeBallEvent: beside the court', () => {
       ballAt(courtWidth, opponentHalfY),
       situation({ bounces: 0 }),
     );
-    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT' });
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT', signal: 'out' });
   });
 
   it('leaving the court after the bounce keeps the ball in play', () => {
@@ -249,6 +249,6 @@ describe('judgeBallEvent: beside the court', () => {
       ballAt(besideX, opponentHalfY),
       situation({ bounces: 1 }),
     );
-    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT' });
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT', signal: 'out' });
   });
 });

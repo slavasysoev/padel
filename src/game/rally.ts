@@ -3,7 +3,7 @@ import { crowdReactToNet, crowdReactToPoint } from '../audio/crowd.js';
 import { playSound } from '../audio/effects.js';
 import { netHeight, netY } from '../config/court.js';
 import { crowd } from '../config/crowd.js';
-import { bodyHit, shoutTime } from '../config/players.js';
+import { bodyHit, celebration, flinch, shoutTime } from '../config/players.js';
 import { matchPointSlowMotion, servesPerPoint, timing } from '../config/rules.js';
 import { SoundName } from '../config/sounds.js';
 import { crowdView } from '../config/venue.js';
@@ -33,6 +33,7 @@ import {
   type PhysicsEvent,
   type Player,
   type Team,
+  UmpireSignal,
 } from './types.js';
 
 /** What a winner of a point or the match shouts, and what a bot shouts calling the ball. */
@@ -60,8 +61,9 @@ export function shout(player: Player, text: string): void {
   player.shoutRemaining = shoutTime;
 }
 
-/** Applause and the winner's/loser's jingle. */
+/** Applause and the winner's/loser's jingle, and how the winners are going to rejoice. */
 export function celebratePoint(winner: Team, rallyHits: number): void {
+  displayState.cheerVariant = Math.floor(Math.random() * celebration.cheerVariants);
   playSound(winner === 0 ? SoundName.Win : SoundName.Lose);
   crowdReactToPoint(rallyHits);
 }
@@ -77,6 +79,7 @@ function beginPointPause(
   displayState.pointReason = reason;
   displayState.pointHeadline = headline;
   matchState.pointPauseRemaining = duration;
+  displayState.umpireSignal = null;
 }
 
 export function endPoint(
@@ -109,20 +112,24 @@ export function endPoint(
   shout(randomPick(teamPlayers(winner)), winnerShout);
 }
 
-function fault(team: Team, reason: string): void {
+function fault(team: Team, reason: string, signal: UmpireSignal | null = null): void {
   if (matchState.phase !== Phase.Rally) {
     return;
   }
+  // The signal is set after the pause starts, which clears it.
   if (!rallyState.isServe) {
     endPoint(opponentOf(team), reason);
+    displayState.umpireSignal = signal;
     return;
   }
   matchState.faults++;
   if (matchState.faults >= servesPerPoint) {
     endPoint(opponentOf(team), 'DOUBLE FAULT', PointKind.DoubleFault);
+    displayState.umpireSignal = signal;
     return;
   }
   beginPointPause({ kind: 'secondServe' }, 'FAULT', 'SECOND SERVE', timing.secondServePause);
+  displayState.umpireSignal = signal;
   playSound(SoundName.Net);
   crowdReactToNet(crowd.faultOoh);
 }
@@ -202,7 +209,7 @@ export function onBallEvent(event: PhysicsEvent): void {
   }
   const judgement = judgeBallEvent(event, ball, rallyState);
   if (judgement.kind === 'fault') {
-    fault(rallyState.lastHitTeam, judgement.reason);
+    fault(rallyState.lastHitTeam, judgement.reason, judgement.signal);
   } else if (judgement.kind === 'pointForLastHitter') {
     const defender = opponentOf(rallyState.lastHitTeam);
     const isShieldable = event.type === PhysicsEventType.Floor && event.courtHalf === defender;
@@ -211,6 +218,7 @@ export function onBallEvent(event: PhysicsEvent): void {
     }
   } else if (judgement.kind === 'let') {
     beginPointPause({ kind: 'let' }, '', 'LET', timing.secondServePause);
+    displayState.umpireSignal = UmpireSignal.Let;
   }
 }
 
@@ -227,6 +235,7 @@ export function touchNet(player: Player, speed: number): void {
   if (matchState.phase !== Phase.Rally) {
     return;
   }
+  player.netTouchRemaining = flinch.netTouchTime;
   endPoint(opponentOf(player.team), 'NET TOUCH', PointKind.Error);
   crowdReactToNet(crowd.faultOoh);
 }
@@ -240,6 +249,7 @@ export function checkBodyHits(): void {
     const isHitterSafe =
       player.team === rallyState.lastHitTeam && timeSinceLastHit() < bodyHit.hitterGrace;
     if (!isHitterSafe && ball.z < bodyHit.height && distanceToBall(player) < bodyHit.radius) {
+      player.bodyHitRemaining = flinch.bodyHitTime;
       endPoint(opponentOf(player.team), 'HIT BY BALL', PointKind.Error);
       return;
     }

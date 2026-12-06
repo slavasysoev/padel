@@ -3,7 +3,13 @@
 import { lineTolerance, netY, serviceDistance } from '../config/court.js';
 import { isBesideCourt } from './geometry.js';
 import { rallyState } from './state.js';
-import { PhysicsEventType, type Ball, type PhysicsEvent, type Team } from './types.js';
+import {
+  PhysicsEventType,
+  UmpireSignal,
+  type Ball,
+  type PhysicsEvent,
+  type Team,
+} from './types.js';
 
 /** What the judge needs to know about the rally. `bounces` already includes a floor event being judged. */
 export type RallySituation = {
@@ -16,13 +22,17 @@ export type RallySituation = {
 export type Judgement =
   | { kind: 'inPlay' }
   /** The last hitter made an error: a second serve or a lost point. */
-  | { kind: 'fault'; reason: string }
+  | { kind: 'fault'; reason: string; signal?: UmpireSignal }
   /** The point goes to the last hitter. */
   | { kind: 'pointForLastHitter'; reason: string }
   /** The serve touched the net and landed in the box: serve again. */
   | { kind: 'let' };
 
 const inPlay: Judgement = { kind: 'inPlay' };
+
+function out(reason = 'OUT'): Judgement {
+  return { kind: 'fault', reason, signal: UmpireSignal.Out };
+}
 
 export function inServiceBox(ball: Ball): boolean {
   return (
@@ -42,13 +52,13 @@ export function judgeBallEvent(
       return { kind: 'pointForLastHitter', reason: secondBounceReason(ball, situation) };
     }
     if (isBesideCourt(ball.x)) {
-      return { kind: 'fault', reason: 'OUT' };
+      return out();
     }
     if (event.courtHalf === situation.lastHitTeam) {
       return { kind: 'fault', reason: situation.isNetTouched ? 'NET' : 'SHORT' };
     }
     if (situation.isServe && !inServiceBox(ball)) {
-      return { kind: 'fault', reason: 'OUT' };
+      return out();
     }
     if (situation.isServe && situation.isNetTouched) {
       return { kind: 'let' };
@@ -61,19 +71,19 @@ export function judgeBallEvent(
       situation.bounces === 0 &&
       (event.courtHalf !== situation.lastHitTeam || situation.isServe)
     ) {
-      return { kind: 'fault', reason: 'OUT: GLASS' };
+      return out('OUT: GLASS');
     }
     return inPlay;
   }
   // Out of the court before the bounce is out; after it the ball is played on beside the court.
   if (event.type === PhysicsEventType.Exit && situation.bounces === 0) {
-    return { kind: 'fault', reason: 'OUT' };
+    return out();
   }
   if (event.type === PhysicsEventType.Out || event.type === PhysicsEventType.Stands) {
     if (situation.bounces >= 1) {
       return { kind: 'pointForLastHitter', reason: outReason(ball) };
     }
-    return { kind: 'fault', reason: 'OUT' };
+    return out();
   }
   return inPlay;
 }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { playerPalettes } from '../config/palettes.js';
+import { racketReachZ } from '../config/players.js';
+import { camera } from '../config/render.js';
+import { serve, smashSpec } from '../config/shots.js';
 import {
   characterBytes,
   FreeArm,
@@ -83,5 +86,41 @@ describe('a turned head', () => {
       bytes.subarray(legRows * spriteGrid.width * 4);
     expect(fromRow(turned)).toEqual(fromRow(straight));
     expect(upperRows(turned, legRows)).not.toEqual(upperRows(straight, legRows));
+  });
+});
+
+describe('the contact of a stroke', () => {
+  const markedStrings = '#ff00ff';
+  /** How high above the feet the top of the racket's strings is drawn, m of the near court. */
+  function racketTopZ(swing: SwingPose): number {
+    const bytes = characterBytes({ ...palette, racketStrings: markedStrings }, playerAppearance, {
+      ...standing,
+      swing,
+      swingTo: swing,
+    });
+    const first = Array.from({ length: bytes.length / 4 }, (_, index) => index).find(
+      (index) => bytes[index * 4] === 255 && bytes[index * 4 + 1] === 0,
+    );
+    expect(first).toBeDefined();
+    const row = Math.floor((first ?? 0) / spriteGrid.width);
+    return (spriteGrid.originY - row) / (camera.focalLength / camera.distance);
+  }
+
+  it('overhead the racket is up where an overhead stroke is played', () => {
+    for (const swing of [
+      SwingPose.OverHit,
+      SwingPose.OverBackhandHit,
+      SwingPose.BandejaHit,
+      SwingPose.ViboraHit,
+    ]) {
+      expect(racketTopZ(swing)).toBeGreaterThan(smashSpec.minZ);
+      expect(racketTopZ(swing)).toBeGreaterThan(racketReachZ - 0.1);
+    }
+  });
+
+  it('in a volley and a serve the racket is up at the ball', () => {
+    for (const swing of [SwingPose.VolleyHit, SwingPose.BackhandVolleyHit, SwingPose.LowHit]) {
+      expect(racketTopZ(swing)).toBeGreaterThan(serve.height);
+    }
   });
 });

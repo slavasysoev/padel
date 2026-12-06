@@ -34,7 +34,7 @@ describe('resolvePending', () => {
   it('a point goes to the winner and the next serve is set up', () => {
     winPoint(1);
     expect(matchState.points).toEqual([0, 1]);
-    expect(matchState.phase).toBe(Phase.Serve);
+    expect(matchState.phase).toBe(Phase.Walk);
     expect(matchState.pendingResult).toBeNull();
   });
 
@@ -44,7 +44,7 @@ describe('resolvePending', () => {
     resolvePending();
     expect(matchState.points).toEqual([0, 0]);
     expect(matchState.faults).toBe(1);
-    expect(matchState.phase).toBe(Phase.Serve);
+    expect(matchState.phase).toBe(Phase.Walk);
   });
 
   it('a point clears the faults', () => {
@@ -165,7 +165,7 @@ describe('the set', () => {
     winSet(0);
     expect(matchState.setScores).toEqual([[target, 0]]);
     expect(matchState.games).toEqual([0, 0]);
-    expect(matchState.phase).toBe(Phase.Serve);
+    expect(matchState.phase).toBe(Phase.Walk);
   });
 
   it('goes on at target with a 1-game lead', () => {
@@ -210,7 +210,7 @@ describe('the match', () => {
   it('at one set all goes to a third set', () => {
     winSet(0);
     winSet(1);
-    expect(matchState.phase).toBe(Phase.Serve);
+    expect(matchState.phase).toBe(Phase.Walk);
     winSet(0);
     expect(matchState.phase).toBe(Phase.GameOver);
     expect(matchState.winner).toBe(0);

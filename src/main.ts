@@ -2,7 +2,8 @@ import { initAudio } from './audio/context.js';
 import { Arena, arenaChoices } from './config/arenas.js';
 import { sim } from './config/physics.js';
 import { startDemo } from './game/match.js';
-import { menuState } from './game/state.js';
+import { canContinue } from './game/menu.js';
+import { matchState, menuState } from './game/state.js';
 import { update } from './game/update.js';
 import { initCanvas } from './gfx/canvas.js';
 import { endFrame, initKeyboard } from './input/keyboard.js';
@@ -23,6 +24,13 @@ if (chosenArena !== null) {
 
 initCanvas('game');
 initKeyboard(initAudio);
+
+// A hidden tab or a minimized window pauses a running match; P resumes it.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !menuState.isOpen && canContinue()) {
+    matchState.isPaused = true;
+  }
+});
 
 let lastFrameTime = 0;
 function frame(now: number): void {

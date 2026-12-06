@@ -24,7 +24,13 @@ export const quarterTurn = 2;
  * punch before the bounce, backhand… — the strokes across the body. Carry — the racket held up
  * while running or ready, raise — held high in joy or to tap rackets, droop — hanging in sorrow,
  * dive — both arms stretched up past the head (forward, as the body falls over), sprawl — the
- * arms thrown out, the body lying.
+ * arms thrown out, the body lying. Each overhead stroke has its own contact and follow-through: the
+ * smash goes down across the body, the bandeja is short and open, the víbora comes from the side,
+ * the rulo goes up closing the wrist; on the backhand side all of them meet the ball across the head. Lob… lifts from low to high, dejada — a soft open touch.
+ * Dazed — the arms hanging loose, hurt — holding the body, recoil — the arms thrown back off the
+ * net, fist… — pumping the fist, lift — both hands under a trophy overhead.
+ * Bounce and ball hand — the server bouncing and holding the ball in the free hand, serve back —
+ * the low backswing with the ball still held out.
  * Without a racket: hold — something held up before the chest, film — a phone before the face,
  * cheer — both hands thrown up forward, so that they show side-on too, clap — hands together
  * before the chest.
@@ -42,6 +48,8 @@ export const SwingPose = {
   Shrug: 'shrug',
   Wipe: 'wipe',
   Bounce: 'bounce',
+  BallHand: 'ballHand',
+  ServeBack: 'serveBack',
   Back: 'back',
   Hit: 'hit',
   Follow: 'follow',
@@ -56,6 +64,23 @@ export const SwingPose = {
   LowHit: 'lowHit',
   OverBack: 'overBack',
   OverHit: 'overHit',
+  OverBackhandHit: 'overBackhandHit',
+  SmashFollow: 'smashFollow',
+  BandejaHit: 'bandejaHit',
+  BandejaFollow: 'bandejaFollow',
+  ViboraBack: 'viboraBack',
+  ViboraHit: 'viboraHit',
+  ViboraFollow: 'viboraFollow',
+  RuloFollow: 'ruloFollow',
+  LobHit: 'lobHit',
+  LobFollow: 'lobFollow',
+  DejadaHit: 'dejadaHit',
+  Dazed: 'dazed',
+  Hurt: 'hurt',
+  Recoil: 'recoil',
+  FistLow: 'fistLow',
+  FistHigh: 'fistHigh',
+  Lift: 'lift',
   Dive: 'dive',
   Sprawl: 'sprawl',
 } as const;
@@ -65,6 +90,8 @@ export const Stance = {
   Stand: 'stand',
   Crouch: 'crouch',
   Lunge: 'lunge',
+  DeepCrouch: 'deepCrouch',
+  DeepLunge: 'deepLunge',
   Sit: 'sit',
 } as const;
 export type Stance = (typeof Stance)[keyof typeof Stance];
@@ -246,6 +273,8 @@ const stances: Record<
   stand: { drop: 0, hipsForward: 0, spread: 0, reach: 0, step: 0 },
   crouch: { drop: 2, hipsForward: 0, spread: 1.5, reach: 0, step: 0 },
   lunge: { drop: 2, hipsForward: 0, spread: 1, reach: 0, step: 3.5 },
+  deepCrouch: { drop: 4.5, hipsForward: 0, spread: 3, reach: 0, step: 0 },
+  deepLunge: { drop: 4.5, hipsForward: 0, spread: 1.5, reach: 0, step: 5 },
   sit: {
     drop: body.hipHeight - seatHeight,
     hipsForward: sittingHipsForward,
@@ -569,10 +598,18 @@ const handPoses: Record<SwingPose, HandPose> = {
     freeHand: { x: -3, y: 35, z: 3 },
   },
   bounce: {
-    hand: { x: 9, y: 7, z: 5 },
+    hand: { x: 7.5, y: 15, z: 1 },
     heldDirection: { x: 0.2, y: 0.4, z: 0.9 },
     face: { x: 0.6, y: 0, z: 0.8 },
     twist: 0,
+    freeHand: { x: -11.5, y: 13, z: 3 },
+  },
+  ballHand: {
+    hand: { x: 7.5, y: 15, z: 1 },
+    heldDirection: { x: 0.2, y: 0.4, z: 0.9 },
+    face: { x: 0.6, y: 0, z: 0.8 },
+    twist: 0,
+    freeHand: { x: -11.5, y: 18, z: 4 },
   },
   back: {
     hand: { x: 10, y: 23, z: -4 },
@@ -624,8 +661,8 @@ const handPoses: Record<SwingPose, HandPose> = {
     freeHand: { x: -4, y: 22, z: 6 },
   },
   volleyHit: {
-    hand: { x: 9, y: 22, z: 6 },
-    heldDirection: { x: 0.7, y: 0.4, z: 0.5 },
+    hand: { x: 9, y: 24, z: 6 },
+    heldDirection: { x: 0.6, y: 0.65, z: 0.5 },
     face: { x: 0, y: 0.1, z: 1 },
     twist: 10,
     freeHand: { x: -6, y: 21, z: 3 },
@@ -638,8 +675,8 @@ const handPoses: Record<SwingPose, HandPose> = {
     freeHand: { x: -4, y: 24, z: 3 },
   },
   backhandVolleyHit: {
-    hand: { x: -6, y: 22, z: 7 },
-    heldDirection: { x: -0.7, y: 0.4, z: 0.5 },
+    hand: { x: -6, y: 24, z: 7 },
+    heldDirection: { x: -0.6, y: 0.65, z: 0.5 },
     face: { x: 0, y: 0.1, z: 1 },
     twist: -45,
     freeHand: { x: -9, y: 20, z: -3 },
@@ -651,9 +688,16 @@ const handPoses: Record<SwingPose, HandPose> = {
     twist: 40,
     freeHand: { x: -2, y: 18, z: 6 },
   },
+  serveBack: {
+    hand: { x: 9, y: 14, z: -4 },
+    heldDirection: { x: 0.3, y: -0.8, z: -0.5 },
+    face: { x: 1, y: 0, z: 0 },
+    twist: 40,
+    freeHand: { x: -11.5, y: 18, z: 4 },
+  },
   lowHit: {
-    hand: { x: 9, y: 13, z: 5 },
-    heldDirection: { x: 0.8, y: -0.1, z: 0.5 },
+    hand: { x: 9, y: 22, z: 5 },
+    heldDirection: { x: 0.8, y: 0.5, z: 0.5 },
     face: { x: 0, y: 0.2, z: 1 },
     twist: 0,
     freeHand: { x: -6, y: 18, z: 2 },
@@ -671,6 +715,125 @@ const handPoses: Record<SwingPose, HandPose> = {
     face: { x: 0, y: 0.2, z: 1 },
     twist: -10,
     freeHand: { x: -7, y: 20, z: 2 },
+  },
+  overBackhandHit: {
+    hand: { x: -2, y: 34, z: 5 },
+    heldDirection: { x: -0.7, y: 0.7, z: 0.3 },
+    face: { x: 0, y: 0.2, z: 1 },
+    twist: -30,
+    freeHand: { x: -9, y: 21, z: -1 },
+  },
+  smashFollow: {
+    hand: { x: -2, y: 15, z: 8 },
+    heldDirection: { x: -0.4, y: -0.8, z: 0.4 },
+    face: { x: -0.3, y: -0.2, z: 1 },
+    twist: -50,
+    freeHand: { x: -8, y: 19, z: -2 },
+  },
+  bandejaHit: {
+    hand: { x: 9, y: 33, z: 6 },
+    heldDirection: { x: 0.5, y: 0.85, z: 0.3 },
+    face: { x: 0, y: 0.6, z: 0.8 },
+    twist: 20,
+    freeHand: { x: -7, y: 27, z: 5 },
+  },
+  bandejaFollow: {
+    hand: { x: 4, y: 25, z: 9 },
+    heldDirection: { x: 0.4, y: 0.4, z: 0.8 },
+    face: { x: 0, y: 0.6, z: 0.8 },
+    twist: -5,
+    freeHand: { x: -8, y: 23, z: 2 },
+  },
+  viboraBack: {
+    hand: { x: 12, y: 28, z: -3 },
+    heldDirection: { x: 0.9, y: 0.4, z: -0.4 },
+    face: { x: 0.4, y: 0, z: 1 },
+    twist: 85,
+    freeHand: { x: -3, y: 30, z: 7 },
+  },
+  viboraHit: {
+    hand: { x: 11, y: 33, z: 4 },
+    heldDirection: { x: 0.65, y: 0.75, z: 0.2 },
+    face: { x: -0.5, y: 0, z: 0.9 },
+    twist: 15,
+    freeHand: { x: -7, y: 22, z: 3 },
+  },
+  viboraFollow: {
+    hand: { x: -6, y: 20, z: 7 },
+    heldDirection: { x: -1, y: -0.2, z: 0.2 },
+    face: { x: -0.6, y: 0, z: 0.8 },
+    twist: -65,
+    freeHand: { x: -9, y: 19, z: -4 },
+  },
+  ruloFollow: {
+    hand: { x: 1, y: 35, z: 6 },
+    heldDirection: { x: -0.8, y: 0.4, z: 0.4 },
+    face: { x: 0, y: -0.6, z: 0.8 },
+    twist: -25,
+    freeHand: { x: -8, y: 20, z: 1 },
+  },
+  lobHit: {
+    hand: { x: 10, y: 16, z: 5 },
+    heldDirection: { x: 0.9, y: -0.2, z: 0.4 },
+    face: { x: 0, y: 0.5, z: 0.9 },
+    twist: 5,
+    freeHand: { x: -6, y: 19, z: 3 },
+  },
+  lobFollow: {
+    hand: { x: 4, y: 33, z: 7 },
+    heldDirection: { x: 0, y: 1, z: 0.3 },
+    face: { x: 0, y: 0.7, z: 0.6 },
+    twist: -20,
+    freeHand: { x: -8, y: 20, z: 0 },
+  },
+  dejadaHit: {
+    hand: { x: 8, y: 18, z: 7 },
+    heldDirection: { x: 0.8, y: 0.1, z: 0.5 },
+    face: { x: 0, y: 0.9, z: 0.5 },
+    twist: 10,
+    freeHand: { x: -7, y: 21, z: 4 },
+  },
+  dazed: {
+    hand: { x: 8, y: 14, z: 2 },
+    heldDirection: { x: 0.4, y: -1, z: 0.1 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -8, y: 14, z: 2 },
+  },
+  hurt: {
+    hand: { x: 2, y: 18, z: 5 },
+    heldDirection: { x: 0.9, y: -0.5, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -2, y: 18, z: 5 },
+  },
+  recoil: {
+    hand: { x: 11, y: 27, z: -1 },
+    heldDirection: { x: 0.6, y: 0.8, z: -0.3 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -11, y: 27, z: -1 },
+  },
+  fistLow: {
+    hand: { x: 7, y: 16, z: 4 },
+    heldDirection: { x: 0.5, y: -0.6, z: 0.6 },
+    face: { x: 0.6, y: 0, z: 0.8 },
+    twist: 15,
+    freeHand: { x: -5, y: 18, z: 4 },
+  },
+  fistHigh: {
+    hand: { x: 7, y: 17, z: 4 },
+    heldDirection: { x: 0.5, y: -0.6, z: 0.6 },
+    face: { x: 0.6, y: 0, z: 0.8 },
+    twist: -15,
+    freeHand: { x: -4, y: 28, z: 7 },
+  },
+  lift: {
+    hand: { x: 4, y: 35, z: 2 },
+    heldDirection: { x: 0.8, y: -0.6, z: -0.4 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -4, y: 35, z: 2 },
   },
   dive: {
     hand: { x: 4, y: 35, z: 1 },
@@ -1068,6 +1231,17 @@ export function characterBytes(
   drawCharacter(sprite, palette, appearance, pose, skeletonOf(pose, appearance.girth, fall), view);
   sprite.outline(colors.outline);
   return sprite.toBytes();
+}
+
+/** The free hand of a player in a pose: pixels from the feet, and how near the camera. */
+export type HandSpot = Projected;
+
+export function freeHandSpot(pose: CharacterPose): HandSpot {
+  const fall = new Fall(pose.tumble ?? upright);
+  const { girth } = playerAppearance;
+  const hand = skeletonOf(pose, girth, fall).arms[0].end;
+  const { x, y, depth } = new View(headingAngle(pose.heading), girth, fall).project(hand);
+  return { x: x * pose.scale, y: y * pose.scale, depth };
 }
 
 function skeletonOf(pose: CharacterPose, girth: number, fall: Fall): Skeleton {

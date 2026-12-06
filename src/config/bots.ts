@@ -35,7 +35,7 @@ export const botBehavior = {
   /** Distance margin that doesn't need to be run: covered by the racket arm. */
   reachSlack: 0.6,
   candidateMinZ: 0.1,
-  candidateMaxZ: 2.3,
+  candidateMaxZ: 1.5,
 
   /** How far the bot shifts after the ball while standing in position. */
   followBall: 0.3,
@@ -50,7 +50,7 @@ export const botBehavior = {
   targetsX: [targetLeftX, targetMiddleX, targetRightX],
   targetRandom: 2,
   opponentNearNet: 3.5,
-  lobMaxZ: 1.6,
+  lobMaxZ: 1.1,
   lobChanceVsNet: 0.35,
   lobChance: 0.08,
   /** Chance to slice a drive. */

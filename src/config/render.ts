@@ -42,12 +42,12 @@ export const playerMotion = {
  * Hops of the body: the smash jump, over the swing; the split step, a hop as the opponent hits;
  * the winners' jumps of joy, one after another; the light bounce on the toes waiting for the
  * opponent's shot, each next player `stagger` of a bounce behind; and the stomp. Height at the
- * top, sprite units at scale 1; the duration of one hop, s. Squash and stretch of the body,
+ * top (the smash jump's follows the ball), sprite units at scale 1; the duration of one hop, s. Squash and stretch of the body,
  * shares of its height: squashed at the takeoff and the landing, within `squashWindow` of the
  * hop from either end; stretched in between.
  */
 export const hops = {
-  smash: { height: 9, squash: 0.18, stretch: 0.15 },
+  smash: { squash: 0.18, stretch: 0.15 },
   splitStep: { duration: 0.2, height: 3, squash: 0.1, stretch: 0.06 },
   cheer: { duration: 0.35, height: 5, squash: 0.12, stretch: 0.08 },
   ready: { duration: 0.45, height: 1, squash: 0.03, stretch: 0, stagger: 0.3 },
@@ -198,6 +198,8 @@ export const colors = {
   /** Stars circling a stunned player's head. */
   stunStar: '#ffe040',
   stunStarGlint: '#ffffff',
+  trophy: '#f2c230',
+  trophyGlint: '#fff4c0',
   /** A shield's curtain of light across the back of its court half, its stripes and its top edge. */
   shieldCurtain: 'rgba(90,210,255,0.14)',
   shieldStripe: 'rgba(150,235,255,0.4)',
@@ -374,6 +376,9 @@ export const diveLook = {
  * `period` s, each next player `stagger` s later.
  */
 export const rituals = { period: 7, wipeTime: 0.9, stagger: 2.3 };
+
+/** A winner pumps the fist `fistPumps` times a second; a stunned player sways `daze` times a second. */
+export const swayRates = { fistPumps: 3, daze: 1.5 };
 
 export const effects = {
   /** Sparks off the racket. */

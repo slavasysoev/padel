@@ -64,23 +64,23 @@ export const drive = {
 /** A drive or lob hit with the slice key held: backspin; a sliced drive is also slower. */
 export const slice = { spin: -0.7, driveSpeedScale: 0.88 };
 export const smashSpec = {
-  minZ: 1.9,
-  trajectory: { angle: -4, speedAtZero: 12, speedAtFull: 34, spin: 0, weight: 1 },
+  minZ: 1.1,
+  trajectory: { angle: 1, speedAtZero: 12, speedAtFull: 34, spin: 0, weight: 1 },
 };
 /** Smash with the slice key: slower, and the ball dies off the glass. */
-export const bandeja = { angle: 0, speedAtZero: 9, speedAtFull: 24, spin: -0.9, weight: 1 };
+export const bandeja = { angle: 5, speedAtZero: 9, speedAtFull: 24, spin: -0.9, weight: 1 };
 /**
  * Smash with up held: topspin far beyond a drive's climbs the back glass; hit hard cross from the
  * side, the ball goes out over the side wall (por 3).
  */
-export const rulo = { angle: -6, speedAtZero: 12, speedAtFull: 34, spin: 2, weight: 1 };
+export const rulo = { angle: 0, speedAtZero: 12, speedAtFull: 34, spin: 2, weight: 1 };
 /**
  * Smash with down held within `netDistance` m of the net: hit steeply down, the ball flying
  * `weight` times as heavy until its bounce, so it kicks up off the floor and out over the back
  * wall (por 4). Farther from the net it is a plain smash.
  */
 export const porCuatro = {
-  trajectory: { angle: -25, speedAtZero: 6, speedAtFull: 34, spin: 0, weight: 0.5 },
+  trajectory: { angle: -15, speedAtZero: 6, speedAtFull: 34, spin: 0, weight: 0.3 },
   netDistance: 3,
 };
 /**
@@ -88,13 +88,13 @@ export const porCuatro = {
  * and the first bounce kicks it `kick` m/s out toward the side it was aimed at (sidespin).
  */
 export const vibora = {
-  trajectory: { angle: -2, speedAtZero: 10, speedAtFull: 28, spin: -1, weight: 1 },
+  trajectory: { angle: 3, speedAtZero: 10, speedAtFull: 28, spin: -1, weight: 1 },
   kick: 2,
 };
 /** A víbora hit at the net off a ball lower than a smash, from `minZ` within `netDistance` m of the net. */
 export const gancho = {
-  trajectory: { angle: 2, speedAtZero: 9, speedAtFull: 24, spin: -0.8, weight: 1 },
-  minZ: 1.5,
+  trajectory: { angle: 5, speedAtZero: 9, speedAtFull: 24, spin: -0.8, weight: 1 },
+  minZ: 0.9,
   netDistance: 4,
 };
 /** Lob with up held: a soft ball just past the net that dies on the bounce. */
@@ -104,7 +104,7 @@ export const chiquita = { angle: 18, speedAtZero: 8, speedAtFull: 18, spin: 0.8,
 /** A drive at a ball come off the own back glass at least `minZ` high: hit down hard with topspin. */
 export const bajada = {
   trajectory: { angle: 4, speedAtZero: 12, speedAtFull: 30, spin: 0.6, weight: 1 },
-  minZ: 1.2,
+  minZ: 0.8,
 };
 /** Lob with down held: off the hitter's own back glass and over the net. */
 export const contrapared = {
@@ -113,6 +113,8 @@ export const contrapared = {
   aimDepth: -25,
 };
 export const lobSpec = { angle: 45, speedAtZero: 6.6, speedAtFull: 18, spin: 0.1, weight: 1 };
+/** A lob with slice held. */
+export const slicedLob = { ...lobSpec, spin: slice.spin };
 /** A lob from beside the court: steep, to clear the side wall on its way back in. */
 export const salidaLob = { angle: 65, speedAtZero: 8, speedAtFull: 20, spin: 0.1, weight: 1 };
 

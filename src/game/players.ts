@@ -3,6 +3,8 @@ import { centerX, courtLength, courtWidth, netY, sideOpening } from '../config/c
 import {
   besideCourtReach,
   celebration,
+  ceremony,
+  serveWalk,
   dive,
   human,
   netMargin,
@@ -36,10 +38,18 @@ import {
   aimSwing,
   chargingRallyPlan,
   isAimingShot,
+  isOverheadHeight,
   swingStyleOf,
   updateRallyAim,
 } from './shots.js';
-import { ball, celebrationOf, matchState, teamPlayers, type Celebration } from './state.js';
+import {
+  ball,
+  celebrationOf,
+  matchState,
+  rallyState,
+  teamPlayers,
+  type Celebration,
+} from './state.js';
 import { BotState, Phase, SwingStyle, type Intercept, type Player, type Team } from './types.js';
 
 export function makePlayer(
@@ -68,6 +78,9 @@ export function makePlayer(
     isBackhand: false,
     lungeX: 0,
     lungeY: 0,
+    contactZ: 0,
+    bodyHitRemaining: 0,
+    netTouchRemaining: 0,
     power: 0.5,
     isCharging: false,
     chargeIsLob: false,
@@ -120,6 +133,8 @@ export function resetForPoint(player: Player): void {
   player.bumpRemaining = 0;
   player.diveRemaining = 0;
   player.lieRemaining = 0;
+  player.bodyHitRemaining = 0;
+  player.netTouchRemaining = 0;
   player.isDiver = !player.controls && Math.random() < player.diveChance;
   Object.assign(player, noAbilityEffects());
 }
@@ -128,6 +143,8 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   player.swingRemaining = Math.max(0, player.swingRemaining - deltaTime);
   player.bumpRemaining = Math.max(0, player.bumpRemaining - deltaTime);
   player.lieRemaining = Math.max(0, player.lieRemaining - deltaTime);
+  player.bodyHitRemaining = Math.max(0, player.bodyHitRemaining - deltaTime);
+  player.netTouchRemaining = Math.max(0, player.netTouchRemaining - deltaTime);
   const canMove = matchState.phase !== Phase.Serve && !isRooted(player);
   const afterPoint = celebrationOf();
   const isDashing = player.dashRemaining > 0;
@@ -138,6 +155,9 @@ export function updatePlayer(player: Player, deltaTime: number): void {
     player.dashRemaining = Math.max(0, player.dashRemaining - deltaTime);
   } else if (isDiving) {
     player.diveRemaining = Math.max(0, player.diveRemaining - deltaTime);
+  } else if (matchState.phase === Phase.Walk) {
+    // Not inertia: the place has to be reached in time.
+    Object.assign(player, walkToPlace(player, deltaTime));
   } else if (afterPoint || canMove) {
     const target = intendedMove(player, afterPoint, deltaTime);
     Object.assign(player, steer(player, target, topSpeedOf(player), deltaTime));
@@ -172,6 +192,24 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   if (speedIntoNet >= netTouch.minSpeed && !isByWall) {
     touchNet(player, speedIntoNet);
   }
+}
+
+/** Toward the place for the serve, through the doorway if need be, fast enough to be there in time. */
+function walkToPlace(player: Player, deltaTime: number): Move {
+  const place = rallyState.servePlaces.get(player) ?? player;
+  const way = waypointTo(player, place);
+  const distance = distanceFrom(player, way.x, way.y);
+  if (distance < serveWalk.arriveDistance) {
+    return standStill;
+  }
+  const left = distance + Math.hypot(place.x - way.x, place.y - way.y);
+  const timeLeft = Math.max(deltaTime, serveWalk.arriveTime - rallyState.walkElapsed);
+  // Not past the waypoint in one step.
+  const speed = Math.min(Math.max(serveWalk.speed, left / timeLeft), distance / deltaTime);
+  return {
+    velocityX: ((way.x - player.x) / distance) * speed,
+    velocityY: ((way.y - player.y) / distance) * speed,
+  };
 }
 
 /** The velocity the player runs toward: after a point, by the keys or by the bot's plan. */
@@ -209,11 +247,18 @@ function strideRateOf(player: Player): number {
 /**
  * After a point the winners cheer in place, then walk to their partner to high-five; the losers
  * stand still. After the match, once the winners have cheered, everyone walks to the net to meet
- * the opponent across it.
+ * the opponent across it; then the winners go to lift the trophy.
  */
 function celebrationMove(player: Player, winner: Team, elapsed: number, deltaTime: number): Move {
   if (elapsed < celebration.cheerTime) {
     return standStill;
+  }
+  if (matchState.phase === Phase.GameOver && elapsed >= ceremony.trophyAt) {
+    if (player.team !== winner) {
+      return standStill;
+    }
+    const spot = trophySpotOf(player);
+    return moveTo(player, spot.x, spot.y, deltaTime, celebration.walkSpeed);
   }
   if (matchState.phase === Phase.GameOver) {
     const opponent = netOpponentOf(player);
@@ -242,6 +287,12 @@ function celebrationMove(player: Player, winner: Team, elapsed: number, deltaTim
     deltaTime,
     celebration.walkSpeed,
   );
+}
+
+/** Where a winner stands to lift the trophy: the pair side by side in the middle of their half. */
+function trophySpotOf(player: Player): Spot {
+  const side = partnerOf(player) ? player.indexInTeam - 1 / 2 : 0;
+  return { x: centerX + side * ceremony.apart, y: yFromNet(player.team, ceremony.fromNet) };
 }
 
 export function partnerOf(player: Player): Player | undefined {
@@ -273,7 +324,7 @@ function humanInput(player: Player, controls: Controls, deltaTime: number): Move
     // Corrected at the hit, when the real contact point is known.
     const plan = chargingRallyPlan(player, controls);
     player.swingStyle = swingStyleOf(plan.trajectory, false);
-    aimSwing(player, plan.from.x, plan.from.y);
+    aimSwing(player, plan.from.x, plan.from.y, plan.from.z);
     player.swingHasHit = false;
   }
   // From pressing hit until the contact the arrows only aim the shot: the player steps to a near
@@ -281,7 +332,9 @@ function humanInput(player: Player, controls: Controls, deltaTime: number): Move
   if (isAimingShot(player)) {
     updateRallyAim(player, controls, deltaTime);
     const target = player.chaseTarget;
-    if (target && distanceFrom(player, target.x, target.y) <= human.assistRadius) {
+    // To a high ball there is no help: stepping back under it is up to the human.
+    const isAssisted = target !== null && !isOverheadHeight(target.z);
+    if (isAssisted && distanceFrom(player, target.x, target.y) <= human.assistRadius) {
       return moveToChaseSpot(player, target, deltaTime);
     }
     return standStill;

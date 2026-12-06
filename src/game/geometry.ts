@@ -56,7 +56,9 @@ export function isOnBackhandSide(player: Player, x: number): boolean {
   return (player.x - x) * handSignOf(player) > 0;
 }
 
-/** Speed on the floor, m/s. */
+const mmPerMeter = 1000;
+
+/** Speed on the floor, m/s, to the mm/s: a steady run must not waver by rounding errors. */
 export function speedOf(player: Player): number {
-  return Math.hypot(player.velocityX, player.velocityY);
+  return Math.round(Math.hypot(player.velocityX, player.velocityY) * mmPerMeter) / mmPerMeter;
 }
