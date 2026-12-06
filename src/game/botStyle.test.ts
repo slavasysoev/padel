@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BotStyle, botTraits, difficulties, opponentStyles } from '../config/bots.js';
+import { BotStyle, botBehavior, botTraits, difficulties, opponentStyles } from '../config/bots.js';
+import { isFlyingIntoOwnGlass } from './bots.js';
+import { yFromBaseline } from './geometry.js';
 import { makePlayer } from './players.js';
 import { buildPlayers } from './roster.js';
 import { botOverheadStyle } from './shots.js';
@@ -53,5 +55,19 @@ describe('bot styles', () => {
       BotStyle.Balanced,
       BotStyle.Balanced,
     ]);
+  });
+});
+
+describe('isFlyingIntoOwnGlass', () => {
+  const baseline = yFromBaseline(0, 0);
+
+  it('is a ball flying back into the own glass close to it', () => {
+    expect(isFlyingIntoOwnGlass({ y: baseline, velocityY: 1 }, 0)).toBe(true);
+  });
+
+  it('is not a ball flying away from the glass or far from it', () => {
+    expect(isFlyingIntoOwnGlass({ y: baseline, velocityY: -1 }, 0)).toBe(false);
+    const far = baseline + 2 * botBehavior.contraparedWallDistance;
+    expect(isFlyingIntoOwnGlass({ y: far, velocityY: 1 }, 0)).toBe(false);
   });
 });

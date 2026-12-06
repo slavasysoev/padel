@@ -203,7 +203,9 @@ function walkToPlace(player: Player, deltaTime: number): Move {
     return standStill;
   }
   const left = distance + Math.hypot(place.x - way.x, place.y - way.y);
-  const timeLeft = Math.max(deltaTime, serveWalk.arriveTime - rallyState.walkElapsed);
+  // From the frame's start, as `left` is: so the speed holds however long the frames are.
+  const walkedFor = rallyState.walkElapsed - deltaTime;
+  const timeLeft = Math.max(deltaTime, serveWalk.arriveTime - walkedFor);
   // Not past the waypoint in one step.
   const speed = Math.min(Math.max(serveWalk.speed, left / timeLeft), distance / deltaTime);
   return {

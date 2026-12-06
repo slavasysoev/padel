@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { courtWidth } from '../config/court.js';
 import { serveWalk } from '../config/players.js';
+import { speedOf } from './geometry.js';
 import { buildPlayers } from './roster.js';
 import { updateWalk, walkToServe } from './serve.js';
 import { matchState, rallyState } from './state.js';
@@ -53,6 +54,20 @@ describe('the walk to the serve', () => {
       expect(matchState.players.map((player) => player.isBraking)).not.toContain(true);
       expect(matchState.players.map((player) => player.sprintElapsed > 0)).toEqual(isFast);
       updateWalk(frame, false);
+    }
+  });
+
+  it('keeps the speed when the frames are uneven', () => {
+    walkToServe();
+    for (const [player, place] of rallyState.servePlaces) {
+      player.x = place.x + (place.x < courtWidth / 2 ? 4 : -4);
+      player.y = place.y;
+    }
+    updateWalk(frame, false);
+    const speeds = matchState.players.map(speedOf);
+    for (let step = 0; rallyState.walkElapsed < serveWalk.arriveTime - 0.1; step++) {
+      updateWalk(frame * (step % 2 === 0 ? 0.7 : 1.3), false);
+      expect(matchState.players.map(speedOf)).toEqual(speeds);
     }
   });
 
