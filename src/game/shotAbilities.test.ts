@@ -42,6 +42,13 @@ describe('takeShotAbility', () => {
 });
 
 describe('returnErrorScale', () => {
+  it('whoever returns a curve shot goes wild', () => {
+    const player = makePlayer(1, 0, null, 0, difficulties[0], false);
+    rallyState.lastShotAbility = Ability.CurveShot;
+    expect(returnErrorScale(player)).toBe(curveShot.returnErrorScale);
+    rallyState.lastShotAbility = null;
+  });
+
   it('whoever returns a rage hit goes wilder as the rage grows', () => {
     const player = makePlayer(1, 0, null, 0, difficulties[0], false);
     rallyState.lastShotAbility = Ability.Berserk;

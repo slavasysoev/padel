@@ -3,6 +3,8 @@ export const pointsToWinGame = 4;
 export const minPointLead = 2;
 export const pointLabels = ['0', '15', '30', '40', 'AD'];
 export const deucePoints = pointsToWinGame - 1;
+/** At target-all in games the set is decided by a tiebreak: points to win it, with the same lead. */
+export const tiebreakPointsToWin = 7;
 
 const shortSetGames = 3;
 const longSetGames = 6;

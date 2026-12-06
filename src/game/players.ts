@@ -1,4 +1,4 @@
-import { botBehavior, type Difficulty } from '../config/bots.js';
+import { botBehavior, BotStyle, type Difficulty } from '../config/bots.js';
 import { centerX, courtLength, courtWidth, netY, sideOpening } from '../config/court.js';
 import {
   besideCourtReach,
@@ -29,6 +29,7 @@ import {
   teams,
   yFromNet,
 } from './geometry.js';
+import { waitingYOf } from './formation.js';
 import { arrivalSpeed, standStill, steer, type Move, type TopSpeed } from './movement.js';
 import { touchNet } from './rally.js';
 import {
@@ -48,6 +49,7 @@ export function makePlayer(
   humanNumber: number,
   difficulty: Difficulty,
   hasPartner: boolean,
+  botStyle: BotStyle = BotStyle.Balanced,
 ): Player {
   const y = yFromNet(team, positions.startFromNet);
   return {
@@ -90,6 +92,7 @@ export function makePlayer(
     isDiver: false,
     botState: BotState.Home,
     chaseTarget: null,
+    botStyle,
     ...randomAbility(hasPartner),
     armedShot: null,
     ...noAbilityEffects(),
@@ -302,7 +305,12 @@ function botMove(player: Player, deltaTime: number): Move {
   }
   // A ball beside the court doesn't draw the bot out of it.
   const homeX = player.homeX + (ball.x - centerX) * botBehavior.followBall;
-  return moveTo(player, clamp(homeX, wallMargin, courtWidth - wallMargin), player.homeY, deltaTime);
+  return moveTo(
+    player,
+    clamp(homeX, wallMargin, courtWidth - wallMargin),
+    waitingYOf(player),
+    deltaTime,
+  );
 }
 
 /**

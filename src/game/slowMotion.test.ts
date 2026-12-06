@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { matchPointSlowMotion, deucePoints, setLengths } from '../config/rules.js';
+import { matchPointSlowMotion, setLengths, tiebreakPointsToWin } from '../config/rules.js';
 import { endPoint } from './rally.js';
 import { buildPlayers } from './roster.js';
 import { displayState, matchState, menuState } from './state.js';
@@ -14,7 +14,7 @@ beforeEach(() => {
   matchState.phase = Phase.Rally;
   matchState.setScores = [[target, 0]];
   matchState.games = [target, target];
-  matchState.points = [deucePoints, 0];
+  matchState.points = [tiebreakPointsToWin - 1, 0];
   displayState.slowMotionRemaining = 0;
 });
 

@@ -4,7 +4,7 @@ import { screenHeight, screenWidth } from '../config/render.js';
 import { crowdView } from '../config/venue.js';
 import { contextOf, createCanvas, drawingContext, drawInto } from '../gfx/canvas.js';
 import { clamp } from '../utils/math.js';
-import { randomPick } from '../utils/random.js';
+import type { Arena } from '../config/arenas.js';
 import { ball, displayState, matchState, menuState, rallyState } from '../game/state.js';
 import { isBesideCourt, teams } from '../game/geometry.js';
 import { Phase } from '../game/types.js';
@@ -60,23 +60,12 @@ import { clubTheme } from './themes/club.js';
 import { stationTheme } from './themes/station.js';
 import type { Theme } from './themes/theme.js';
 
-/**
- * Each match is played at one of these venues, picked at random; `?theme=<name>` in the page's
- * URL plays every match at that one.
- */
-const themes: Readonly<Record<string, Theme>> = {
+/** The venue of each arena. */
+const themes: Readonly<Record<Arena, Theme>> = {
   club: clubTheme,
   station: stationTheme,
   city: cityTheme,
 };
-const chosenThemeName = new URLSearchParams(location.search).get('theme');
-if (chosenThemeName !== null && !(chosenThemeName in themes)) {
-  throw new Error(`unknown theme ${chosenThemeName}: ${Object.keys(themes).join(', ')}`);
-}
-let theme = clubTheme;
-/** The start time of the match the theme was picked for. */
-let themeMatchStartTime = NaN;
-
 /** What the background was last drawn as, to redraw it only when the crowd changes. */
 let drawnBackground: { theme: Theme; key: string; canvas: HTMLCanvasElement } | null = null;
 /**
@@ -110,14 +99,6 @@ function currentCrowdMode(): CrowdMode {
   return CrowdMode.Calm;
 }
 
-/** A new match picks its venue. */
-function updateTheme(): void {
-  if (matchState.startTime !== themeMatchStartTime) {
-    themeMatchStartTime = matchState.startTime;
-    theme = chosenThemeName === null ? randomPick(Object.values(themes)) : themes[chosenThemeName];
-  }
-}
-
 function currentBackground(): HTMLCanvasElement {
   const mode = currentCrowdMode();
   if (mode !== crowdChange.to) {
@@ -133,6 +114,7 @@ function currentBackground(): HTMLCanvasElement {
   const frameIndex = ((tick % crowdFrames) + crowdFrames) % crowdFrames;
   const { from } = crowdChange;
   const look = updateCrowdLook();
+  const theme = themes[matchState.arena];
   const key = [from, mode, step, frameIndex, look.hit, look.y, look.stage, look.ballY].join('|');
   if (drawnBackground?.theme !== theme || drawnBackground.key !== key) {
     const canvas = redrawBackground(
@@ -202,6 +184,7 @@ function drawLayers(layers: DepthLayer[], areBesideCourt: boolean): void {
 }
 
 function drawWorld(view: CameraView): void {
+  const theme = themes[matchState.arena];
   drawingContext.setTransform(1, 0, 0, 1, 0, 0);
   drawingContext.clearRect(0, 0, screenWidth, screenHeight);
   drawingContext.setTransform(1, 0, 0, 1, -view.x, -view.y);
@@ -244,13 +227,12 @@ function drawWorld(view: CameraView): void {
 export function render(): void {
   const step = clamp(matchState.time - lastTime, 0, maxStep);
   lastTime = matchState.time;
-  updateTheme();
   const view = updateCamera(step);
   updateEffects(step);
   updateBallSquash(displayState.impacts, matchState.time);
   updateSway(step);
   updateStruckSpectator(step);
-  updateLight(theme.lightCycle);
+  updateLight(themes[matchState.arena].lightCycle);
   drawInto(sceneContext, () => {
     drawWorld(view);
   });

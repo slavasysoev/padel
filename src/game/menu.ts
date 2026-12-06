@@ -1,3 +1,4 @@
+import { arenaChoices } from '../config/arenas.js';
 import { difficulties } from '../config/bots.js';
 import { setLengths } from '../config/rules.js';
 import { SoundName } from '../config/sounds.js';
@@ -12,7 +13,8 @@ export type MenuItem =
   | { kind: 'continue'; label: string }
   | { kind: 'mode'; label: string; mode: GameMode }
   | { kind: 'setLength' }
-  | { kind: 'difficulty' };
+  | { kind: 'difficulty' }
+  | { kind: 'arena' };
 
 export const menuItems: MenuItem[] = [
   { kind: 'mode', label: '1 VS 1', mode: GameMode.Singles },
@@ -20,6 +22,7 @@ export const menuItems: MenuItem[] = [
   { kind: 'mode', label: '2 VS 2: TWO PLAYERS', mode: GameMode.DoublesTwoHumans },
   { kind: 'setLength' },
   { kind: 'difficulty' },
+  { kind: 'arena' },
 ];
 
 const continueItem: MenuItem = { kind: 'continue', label: 'CONTINUE' };
@@ -88,6 +91,10 @@ export function updateMenu(): void {
         difficulties.length,
         step,
       );
+    }
+  } else if (item.kind === 'arena') {
+    if (changesValue) {
+      menuState.arenaIndex = cycleWithSound(menuState.arenaIndex, arenaChoices.length, step);
     }
   } else if (item.kind === 'continue') {
     if (tapped(menuKeys.confirm)) {

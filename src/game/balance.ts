@@ -1,11 +1,12 @@
 // Headless bot matches for the ability balance check (scripts/balance.mjs): no screen, no keys.
+import { Arena, arenaChoices } from '../config/arenas.js';
 import { difficulties, partnerDifficultyIndex } from '../config/bots.js';
 import { teams } from './geometry.js';
 import { startMatch } from './match.js';
 import { makePlayer } from './players.js';
 import { setupServe } from './serve.js';
 import { setsWonBy } from './stakes.js';
-import { matchState } from './state.js';
+import { matchState, menuState } from './state.js';
 import { update } from './update.js';
 import { type Ability, GameMode, type Team } from './types.js';
 
@@ -18,6 +19,8 @@ const frameTime = 1 / framesPerSecond;
  * (two a team) for doubles; a player dealt null never uses theirs.
  */
 export function playBotSet(abilities: (Ability | null)[]): Team {
+  // The abilities are priced for the Earth's gravity.
+  menuState.arenaIndex = arenaChoices.indexOf(Arena.Club);
   startMatch(GameMode.DoublesWithBot, true);
   if (abilities.length === teams.length) {
     matchState.players = teams.map((team) =>

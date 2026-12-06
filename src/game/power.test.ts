@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { arenaGravity } from '../config/arenas.js';
 import { powerShot } from '../config/abilities.js';
 import { netY } from '../config/court.js';
 import { drive, lobSpec, smashSpec } from '../config/shots.js';
@@ -25,6 +26,7 @@ const from: Ball = {
   weight: 1,
   kick: 0,
   isOut: false,
+  gravityScale: 1,
 };
 
 const drivePlan: ShotPlan = { from, team: 0, aimX: 5, aimY: 3, trajectory: drive.normal };
@@ -151,5 +153,28 @@ describe('powerShotPlan', () => {
     expect(powered.trajectory.speedAtFull).toBeCloseTo(
       intoGlass.trajectory.speedAtFull * powerShot.speedScale,
     );
+  });
+});
+
+describe('weaker gravity', () => {
+  const floating: ShotPlan = {
+    ...drivePlan,
+    from: { ...from, gravityScale: arenaGravity.station },
+  };
+
+  it('lands a shot where the Earth gravity does', () => {
+    for (const plan of [drivePlan, lobPlan]) {
+      const onEarth = landingDepth(plan, 0.5);
+      const floatingPlan = { ...plan, from: { ...plan.from, gravityScale: arenaGravity.station } };
+      expect(landingDepth(floatingPlan, 0.5)).toBeCloseTo(onEarth ?? NaN, 0);
+    }
+  });
+
+  it('launches the ball slower, so that it hangs in the air longer', () => {
+    const onEarth = { ...from };
+    const onStation = { ...from, gravityScale: arenaGravity.station };
+    launchBall(onEarth, drivePlan, 0.5, 0);
+    launchBall(onStation, floating, 0.5, 0);
+    expect(onStation.velocityY).toBeCloseTo(onEarth.velocityY * Math.sqrt(arenaGravity.station));
   });
 });

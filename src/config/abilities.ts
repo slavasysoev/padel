@@ -9,49 +9,49 @@ export const abilityCost = {
   singles: {
     powerShot: 75,
     stomp: 95,
-    curveShot: 15,
-    heavyShot: 45,
-    fireBall: 65,
+    curveShot: 5,
+    heavyShot: 55,
+    fireBall: 75,
     decoy: 20,
-    freeze: 65,
+    freeze: 75,
     manaDrain: 20,
-    timeSlow: 20,
+    timeSlow: 10,
     dash: 20,
     shield: 75,
     longArms: 20,
     anthem: 35,
-    berserk: 20,
+    berserk: 10,
   },
   doubles: {
-    powerShot: 90,
+    powerShot: 100,
     stomp: 95,
     curveShot: 15,
-    heavyShot: 25,
+    heavyShot: 55,
     fireBall: 75,
-    decoy: 15,
-    freeze: 55,
+    decoy: 8,
+    freeze: 45,
     manaDrain: 30,
-    timeSlow: 20,
+    timeSlow: 10,
     dash: 10,
-    shield: 65,
-    longArms: 15,
-    anthem: 35,
-    berserk: 30,
+    shield: 55,
+    longArms: 8,
+    anthem: 20,
+    berserk: 40,
   },
 };
 /** Time before an ability can be used again, s, in singles and in doubles. */
 export const abilityCooldown = {
   singles: {
     powerShot: 30,
-    stomp: 25,
-    curveShot: 15,
+    stomp: 35,
+    curveShot: 10,
     heavyShot: 15,
     fireBall: 20,
     decoy: 15,
     freeze: 25,
     manaDrain: 12,
     timeSlow: 20,
-    dash: 6,
+    dash: 8,
     shield: 30,
     longArms: 15,
     anthem: 30,
@@ -67,7 +67,7 @@ export const abilityCooldown = {
     freeze: 25,
     manaDrain: 12,
     timeSlow: 20,
-    dash: 4,
+    dash: 3,
     shield: 30,
     longArms: 15,
     anthem: 30,
@@ -96,7 +96,7 @@ export const powerShot = {
   minDepth: 7,
   errorScale: 0,
   returnErrorScale: 2.5,
-  doublesReturnErrorScale: 1.8,
+  doublesReturnErrorScale: 1.5,
   hitStop: 0.12,
 };
 
@@ -106,13 +106,14 @@ export const powerShot = {
  * and each of their swings meanwhile misses the ball with `whiffChance`. The landing also shatters
  * the opponents' shield and ends their time slow.
  */
-export const stomp = { windUp: 0.3, stunTime: 0.5, shakeTime: 2, whiffChance: 0.35 };
+export const stomp = { windUp: 0.3, stunTime: 0.4, shakeTime: 1.5, whiffChance: 0.25 };
 
 /**
  * The curve shot (armed for the next hit): it flies as planned, and its first bounce kicks it out
  * toward the side at `kickSpeed` m/s. The bots don't see it coming: they predict the ball as if it bounced straight.
+ * Whoever returns it has their spread multiplied by `returnErrorScale`.
  */
-export const curveShot = { kickSpeed: 4 };
+export const curveShot = { kickSpeed: 2, returnErrorScale: 1.6 };
 
 /**
  * The heavy shot (armed for the next hit): a drop shot `depth` m past the net along `trajectory`,
@@ -136,7 +137,7 @@ export const fireBall = { returnErrorScale: 3 };
 export const decoy = { minApart: 2.5, foolChance: 0.5, foolTime: 0.4 };
 
 /** The freeze: the opponents move `speedScale` as fast for `time` s; their long arms and dash end. */
-export const freeze = { speedScale: 0.5, time: 3 };
+export const freeze = { speedScale: 0.5, time: 2.5 };
 
 /**
  * The mana drain: takes up to `amount` mana from each opponent and gives it to the player; from
@@ -148,7 +149,7 @@ export const manaDrain = { amount: 20, defenseScale: 1.5 };
  * The time slow: for `time` s the whole game runs at `scale` of its speed, but the player who
  * slowed it moves as fast as ever.
  */
-export const timeSlow = { scale: 0.4, time: 3 };
+export const timeSlow = { scale: 0.4, time: 4 };
 
 /**
  * The dash: the player shoots up to `distance` m toward the ball in `time` s. A bot dashes when
@@ -161,7 +162,7 @@ export const dash = { distance: 3, time: 0.15, botMinDistance: 2 };
  * bounce there a second time is lobbed back from `liftZ` m high, `depth` m past the net. Saving
  * a shot ability's ball does not use it up.
  */
-export const shield = { time: 8, liftZ: 0.4, depth: 7 };
+export const shield = { time: 7, liftZ: 0.4, depth: 7 };
 
 /** The long arms: the player's reach is `reachScale` times longer for `time` s. */
 export const longArms = { reachScale: 1.6, time: 5 };
@@ -170,7 +171,7 @@ export const longArms = { reachScale: 1.6, time: 5 };
  * The anthem: the stands roar as for a rally of `crowdHits` hits; the partner gets `mana` and their
  * ability is off cooldown at once. Not dealt in singles.
  */
-export const anthem = { mana: 40, crowdHits: 10, cheerTime: 1.5 };
+export const anthem = { mana: 55, crowdHits: 10, cheerTime: 1.5 };
 
 /**
  * The berserk rage: for `time` s every hit is a power shot that grows as the rage does: from its
@@ -182,8 +183,8 @@ export const berserk = {
   time: 8,
   speedScale: { start: 1.2, end: 1.8 },
   errorScale: { start: 1, end: 0 },
-  returnErrorScale: { start: 1, end: 3 },
-  doublesReturnErrorScale: { start: 1, end: 2 },
+  returnErrorScale: { start: 1.5, end: 4 },
+  doublesReturnErrorScale: { start: 1, end: 1.4 },
 };
 
 /** A bot uses its ready ability when it makes sense, with this chance a second. */

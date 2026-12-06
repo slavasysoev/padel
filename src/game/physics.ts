@@ -36,14 +36,29 @@ const events: PhysicsEvent[] = [];
  * The returned list is reused: it is valid only until the next call.
  */
 export function stepBall(ball: Ball, deltaTime: number): readonly PhysicsEvent[] {
-  events.length = 0;
+  // Resetting the length of an empty array costs most of a step: do it only after a collision.
+  if (events.length > 0) {
+    events.length = 0;
+  }
   const previousX = ball.x;
   const previousY = ball.y;
+  // Weaker gravity slows the whole flight down, what the spin does included.
+  const flightPace = Math.sqrt(ball.gravityScale);
   // Magnus effect: topspin pulls the ball down, backspin holds it up.
-  const magnus = spinEffect.magnus * ball.spin * Math.hypot(ball.velocityX, ball.velocityY);
-  ball.velocityZ -= (gravity * ball.weight + magnus) * deltaTime;
-  ball.spin *= 1 - spinEffect.decay * deltaTime;
-  const drag = airDrag * Math.hypot(ball.velocityX, ball.velocityY, ball.velocityZ) * deltaTime;
+  // Math.sqrt here and below: Math.hypot is much slower, and the predictions step the ball a lot.
+  const magnus =
+    spinEffect.magnus *
+    flightPace *
+    ball.spin *
+    Math.sqrt(ball.velocityX * ball.velocityX + ball.velocityY * ball.velocityY);
+  ball.velocityZ -= (gravity * ball.gravityScale * ball.weight + magnus) * deltaTime;
+  ball.spin *= 1 - spinEffect.decay * flightPace * deltaTime;
+  const speed = Math.sqrt(
+    ball.velocityX * ball.velocityX +
+      ball.velocityY * ball.velocityY +
+      ball.velocityZ * ball.velocityZ,
+  );
+  const drag = airDrag * speed * deltaTime;
   ball.velocityX -= ball.velocityX * drag;
   ball.velocityY -= ball.velocityY * drag;
   ball.velocityZ -= ball.velocityZ * drag;
@@ -233,7 +248,8 @@ export type Velocity = { velocityX: number; velocityY: number; velocityZ: number
 
 /**
  * Velocity of a ball launched toward the point (aimX, aimY) on the floor plan,
- * at `angle` degrees above the horizontal, with total `speed`.
+ * at `angle` degrees above the horizontal, with total `speed` under the Earth's gravity: slower
+ * where the gravity is weaker, to fly the same arc.
  */
 export function launchVelocity(
   ball: Ball,
@@ -246,11 +262,12 @@ export function launchVelocity(
   const deltaY = aimY - ball.y;
   const distance = Math.hypot(deltaX, deltaY) || 1;
   const radians = degreesToRadians(angle);
-  const horizontalSpeed = speed * Math.cos(radians);
+  const scaledSpeed = speed * Math.sqrt(ball.gravityScale);
+  const horizontalSpeed = scaledSpeed * Math.cos(radians);
   return {
     velocityX: (deltaX / distance) * horizontalSpeed,
     velocityY: (deltaY / distance) * horizontalSpeed,
-    velocityZ: speed * Math.sin(radians),
+    velocityZ: scaledSpeed * Math.sin(radians),
   };
 }
 

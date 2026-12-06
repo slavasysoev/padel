@@ -51,13 +51,25 @@ export const pointMessageLayout = {
 };
 export const gameOverLayout = {
   width: 260,
-  y: 110,
-  height: 100,
+  y: 54,
+  height: 253,
   titleOffset: 14,
   titleScale: 3,
   gamesOffset: 50,
   gamesScale: 2,
-  hintOffset: 78,
+  hintOffset: 234,
+  statsOffset: 72,
+  statsStep: 11,
+  statsHalfWidth: 100,
+  /** The abilities' table, its rows `statsStep` apart; the best and the worst under it. */
+  abilitiesOffset: 144,
+  highlightsOffset: 204,
+  /** Columns, from the middle: the player and the ability start there, the counts end there. */
+  playerX: -108,
+  abilityX: -62,
+  usedX: 48,
+  wonX: 78,
+  lostX: 108,
 };
 export const pauseLayout = { width: 120, height: 34, y: 150, textOffset: 10, scale: 2 };
 export const replayLayout = {
@@ -77,15 +89,16 @@ export const menuLayout = {
   titleScale: 5,
   subtitleY: 84,
   panelWidth: 240,
-  panelY: 102,
-  panelHeight: 82,
-  itemsY: 110,
-  itemStep: 14,
+  panelY: 98,
+  /** The panel's height beyond its rows: above the first and below the last. */
+  panelPadding: 14,
+  itemsY: 106,
+  itemStep: 13,
   /** Gap before the settings block. */
   settingsGap: 4,
   cursorGap: 10,
-  helpY: 200,
-  helpStep: 11,
+  helpY: 214,
+  helpStep: 10,
   helpPanelWidth: 260,
   helpPadding: 5,
 };

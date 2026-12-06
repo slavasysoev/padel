@@ -1,9 +1,11 @@
 import { defaultDifficultyIndex } from '../config/bots.js';
+import { Arena } from '../config/arenas.js';
 import { centerX, netY } from '../config/court.js';
 import { timing } from '../config/rules.js';
 import { distanceFrom } from './geometry.js';
 import {
   type Ability,
+  Formation,
   GameMode,
   type Ball,
   type BounceMark,
@@ -26,6 +28,7 @@ export const ball: Ball = {
   weight: 1,
   kick: 0,
   isOut: false,
+  gravityScale: 1,
 };
 
 /** Menu cursor and the settings chosen there. */
@@ -34,6 +37,8 @@ export const menuState = {
   selectedIndex: 0,
   setLengthIndex: 0,
   difficultyIndex: defaultDifficultyIndex,
+  /** Which of `arenaChoices`: 0 — a random arena for each match. */
+  arenaIndex: 0,
 };
 
 /** The match: who plays, the score, and the phase it is in. */
@@ -41,6 +46,7 @@ export const matchState = {
   mode: GameMode.DoublesWithBot as GameMode,
   isDemo: true,
   isPaused: false,
+  arena: Arena.Club as Arena,
   phase: Phase.Serve as Phase,
   /** Game time, s (does not advance while paused). */
   time: 0,
@@ -55,6 +61,8 @@ export const matchState = {
   points: [0, 0] as Score,
   /** Games of the current set; after the match, of its last set. */
   games: [0, 0] as Score,
+  /** The team that served first in the tiebreak being played: it passes the serve every two points. */
+  tiebreakFirstServer: 0 as Team,
   /** Games of each finished set. */
   setScores: [] as Score[],
   winner: 0 as Team,
@@ -79,10 +87,14 @@ export const rallyState = {
   hits: 0,
   /** The team that will return the ball (its bot should run to the ball). */
   teamIsReturning: [false, false] as [boolean, boolean],
+  /** How each team's pair of bots stands, decided at the last hit. */
+  formations: [Formation.Hold, Formation.Hold] as [Formation, Formation],
   /** A bot has already decided whether to call the ball since the last hit. */
   isBallCalled: false,
   /** The shot ability the last hit was played with: a power shot, a curve...; a berserk's hit. */
   lastShotAbility: null as Ability | null,
+  /** Whose abilities have acted in this rally. */
+  abilityUsers: new Set<Player>(),
   /** How far the rage had grown at the last hit, if it was a berserk's: 0 to 1. */
   lastRage: 0,
   /** The fake ball flying with a decoy shot, until it touches anything. */

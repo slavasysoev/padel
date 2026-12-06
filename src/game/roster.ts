@@ -1,11 +1,12 @@
 // Who plays in each game mode: human or bot, and how skilled.
-import { difficulties, partnerDifficultyIndex } from '../config/bots.js';
+import { BotStyle, difficulties, opponentStyles, partnerDifficultyIndex } from '../config/bots.js';
 import {
   controlsPlayerOne,
   controlsPlayerTwo,
   controlsSolo,
   type Controls,
 } from '../input/controls.js';
+import { randomPick } from '../utils/random.js';
 import { teams } from './geometry.js';
 import { makePlayer } from './players.js';
 import { menuState } from './state.js';
@@ -54,6 +55,7 @@ const rosters: Record<GameMode, Roster> = {
 
 export function buildPlayers(mode: GameMode, isDemo: boolean): Player[] {
   const roster = isDemo ? demoRoster : rosters[mode];
+  const opponentStyle = randomPick(opponentStyles);
   return teams.flatMap((team) =>
     roster[team].map((seat, indexInTeam) => {
       const difficultyIndex =
@@ -65,6 +67,7 @@ export function buildPlayers(mode: GameMode, isDemo: boolean): Player[] {
         seat.humanNumber,
         difficulties[difficultyIndex],
         roster[team].length > 1,
+        seat.skill === SeatSkill.Opponent ? opponentStyle : BotStyle.Balanced,
       );
     }),
   );

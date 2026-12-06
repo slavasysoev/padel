@@ -14,6 +14,9 @@ export type Stroke = { plan: ShotPlan; power: number; error: number };
 /** The shot ability the player's hit is played with: the armed one, used up; the rage's; or none. */
 export function takeShotAbility(player: Player): Ability | null {
   const shotAbility = player.armedShot ?? (player.berserkRemaining > 0 ? Ability.Berserk : null);
+  if (player.armedShot !== null) {
+    rallyState.abilityUsers.add(player);
+  }
   player.armedShot = null;
   return shotAbility;
 }
@@ -28,11 +31,17 @@ function grownBy(setting: { start: number; end: number }, rage: number): number 
   return setting.start + (setting.end - setting.start) * rage;
 }
 
-/** The player returning a power shot or a fire ball goes wild: their spread is multiplied by this. */
+/**
+ * The player returning a power, curve or fire shot, or a rage's hit, goes wild: their spread is
+ * multiplied by this.
+ */
 export function returnErrorScale(player: Player): number {
   const isDoubles = teamPlayers(player.team).length > 1;
   if (rallyState.lastShotAbility === Ability.PowerShot) {
     return isDoubles ? powerShot.doublesReturnErrorScale : powerShot.returnErrorScale;
+  }
+  if (rallyState.lastShotAbility === Ability.CurveShot) {
+    return curveShot.returnErrorScale;
   }
   if (rallyState.lastShotAbility === Ability.FireBall) {
     return fireBall.returnErrorScale;

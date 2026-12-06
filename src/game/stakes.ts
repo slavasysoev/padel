@@ -5,6 +5,7 @@ import {
   pointsToWinGame,
   setLengths,
   setsToWinMatch,
+  tiebreakPointsToWin,
 } from '../config/rules.js';
 import { opponentOf, teams } from './geometry.js';
 import { matchState, menuState } from './state.js';
@@ -16,13 +17,26 @@ export const Stake = {
 } as const;
 export type Stake = (typeof Stake)[keyof typeof Stake];
 
-export function isGameWon(points: Score, team: Team): boolean {
-  return points[team] >= pointsToWinGame && points[team] - points[opponentOf(team)] >= minPointLead;
+/** Games a set is played to, as chosen in the menu. */
+function targetGames(): number {
+  return setLengths[menuState.setLengthIndex];
 }
 
-/** At target-all one more game decides the set. */
+/** At target-all in games the next game is a tiebreak. */
+export function isTiebreak(games: Score): boolean {
+  const target = targetGames();
+  return games[0] === target && games[1] === target;
+}
+
+/** Whether the points win the game being played now: a tiebreak goes to more points. */
+export function isGameWon(points: Score, team: Team): boolean {
+  const pointsToWin = isTiebreak(matchState.games) ? tiebreakPointsToWin : pointsToWinGame;
+  return points[team] >= pointsToWin && points[team] - points[opponentOf(team)] >= minPointLead;
+}
+
+/** The tiebreak's winner has one game more than the target, so that wins the set too. */
 export function isSetWon(games: Score, team: Team): boolean {
-  const target = setLengths[menuState.setLengthIndex];
+  const target = targetGames();
   const lead = games[team] - games[opponentOf(team)];
   return (games[team] >= target && lead >= minGameLead) || games[team] >= target + 1;
 }

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { deucePoints, pointsToWinGame, setLengths } from '../config/rules.js';
+import { deucePoints, pointsToWinGame, setLengths, tiebreakPointsToWin } from '../config/rules.js';
 import { buildPlayers } from './roster.js';
 import { resolvePending } from './scoring.js';
-import { pointStake, Stake } from './stakes.js';
-import { matchState, menuState } from './state.js';
+import { isTiebreak, pointStake, Stake } from './stakes.js';
+import { displayState, matchState, menuState } from './state.js';
 import { GameMode, Phase, type Team } from './types.js';
 
 function winPoint(team: Team): void {
@@ -100,6 +100,60 @@ describe('games', () => {
 
 const target = setLengths[0];
 
+describe('the tiebreak', () => {
+  beforeEach(() => {
+    matchState.games = [target, target];
+    matchState.servingTeam = 0;
+    matchState.tiebreakFirstServer = 0;
+  });
+
+  function winPoints(team: Team, count: number): void {
+    for (let point = 0; point < count; point++) {
+      winPoint(team);
+    }
+  }
+
+  it('is won at 7 points with a 2-point lead, and the winner takes the set', () => {
+    winPoints(0, tiebreakPointsToWin);
+    expect(matchState.setScores).toEqual([[target + 1, target]]);
+    expect(matchState.points).toEqual([0, 0]);
+  });
+
+  it('has no deuce: it goes on at 6:6 until one team leads by two', () => {
+    for (let point = 0; point < tiebreakPointsToWin - 1; point++) {
+      winPoint(0);
+      winPoint(1);
+    }
+    expect(matchState.points).toEqual([tiebreakPointsToWin - 1, tiebreakPointsToWin - 1]);
+    winPoint(0);
+    expect(matchState.setScores).toEqual([]);
+    winPoint(0);
+    expect(matchState.setScores).toEqual([[target + 1, target]]);
+  });
+
+  it('the serve goes one point, then two to each team', () => {
+    const servers: number[] = [];
+    for (let point = 0; point < 5; point++) {
+      servers.push(matchState.servingTeam);
+      winPoint(point % 2 === 0 ? 0 : 1);
+    }
+    expect(servers).toEqual([0, 1, 1, 0, 0]);
+  });
+
+  it('the team that received first serves first in the next set', () => {
+    winPoints(0, tiebreakPointsToWin);
+    expect(matchState.servingTeam).toBe(1);
+  });
+
+  it('starts when a game makes target-all, announced by the banner', () => {
+    matchState.games = [target - 1, target];
+    matchState.points = [0, 0];
+    winGame(0);
+    expect(displayState.banner).toBe('TIEBREAK');
+    expect(matchState.tiebreakFirstServer).toBe(matchState.servingTeam);
+  });
+});
+
 function winSet(team: Team): void {
   for (let game = 0; game < target; game++) {
     winGame(team);
@@ -123,10 +177,12 @@ describe('the set', () => {
     expect(matchState.setScores).toEqual([[target - 1, target + 1]]);
   });
 
-  it('ends at target + 1 even with a 1-game lead (tiebreak-free)', () => {
-    matchState.games = [target, target];
+  it('at target-all the set goes to a tiebreak, not to one more game', () => {
+    matchState.games = [target - 1, target];
     winGame(0);
-    expect(matchState.setScores).toEqual([[target + 1, target]]);
+    expect(matchState.games).toEqual([target, target]);
+    expect(matchState.setScores).toEqual([]);
+    expect(isTiebreak(matchState.games)).toBe(true);
   });
 
   it('uses the set length chosen in the menu', () => {
@@ -188,20 +244,22 @@ describe('pointStake', () => {
     expect(pointStake()).toBeNull();
   });
 
-  it('is a set point for either team in the deciding game', () => {
+  it('is a set point for either team in the tiebreak', () => {
     matchState.games = [target, target];
-    matchState.points = [0, deucePoints];
+    matchState.points = [0, tiebreakPointsToWin - 1];
     expect(pointStake()).toEqual({ team: 1, stake: Stake.Set });
-    matchState.points = [deucePoints, 0];
+    matchState.points = [tiebreakPointsToWin - 1, 0];
     expect(pointStake()).toEqual({ team: 0, stake: Stake.Set });
+    matchState.points = [deucePoints, 0];
+    expect(pointStake()).toBeNull();
   });
 
   it('is a match point only for a team a set up', () => {
     matchState.setScores = [[target, 0]];
     matchState.games = [target, target];
-    matchState.points = [deucePoints, 0];
+    matchState.points = [tiebreakPointsToWin - 1, 0];
     expect(pointStake()).toEqual({ team: 0, stake: Stake.Match });
-    matchState.points = [0, deucePoints];
+    matchState.points = [0, tiebreakPointsToWin - 1];
     expect(pointStake()).toEqual({ team: 1, stake: Stake.Set });
   });
 });

@@ -16,6 +16,7 @@ function ballAt(x: number, y: number): Ball {
     weight: 1,
     kick: 0,
     isOut: false,
+    gravityScale: 1,
   };
 }
 

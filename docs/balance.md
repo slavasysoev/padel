@@ -11,6 +11,10 @@ npm run balance
 
 Builds `dist/` first, takes about 5 minutes. Exits with 1 when unbalanced, so it can gate a change.
 
+Only some abilities, much faster — while tuning them: `npm run balance -- shield freeze`. A change
+moves the others too, so finish with a full run. The progress line shows the named abilities' rates
+so far: stop a run that is clearly off with Ctrl+C. Early rates are noisy, mind the `±`.
+
 Sizes (environment variables; 0 skips a part):
 
 | Variable          | Default | What                                                      |
@@ -20,11 +24,13 @@ Sizes (environment variables; 0 skips a part):
 | `BASELINE_ROUNDS` | 50      | rounds of each ability against a bot without one, singles |
 
 A quick look at one part, e.g. in PowerShell: `$env:DOUBLES_MATCHES='0'; $env:BASELINE_ROUNDS='0'; npm run balance`.
-About 400 matches an ability give ±2.5% of noise; a head-to-head cell (32 matches) ±9%.
+With abilities named, the default is 400 doubles matches for each of them, at most 1400.
+About 400 matches an ability give ±5% of noise; a head-to-head cell (32 matches) ±18%.
 
 ## Read
 
-- **SINGLES / DOUBLES** — each ability's win rate; `STRONG` / `WEAK` past 50% ± 5%.
+- **SINGLES / DOUBLES** — each ability's win rate; `STRONG` / `WEAK` past 50% ± 5%. The `±` after
+  the rate is its noise (95%): a flag within it of the limit may be luck.
 - **SINGLES head to head** — the row's ability against the column's.
 - **Rock-paper-scissors** — names an ability that beats none or loses to none.
 - **SINGLES AGAINST NO ABILITY** — a hint, not checked: below 50% the ability hurts its own player

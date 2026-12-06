@@ -6,6 +6,7 @@ import { matchPointSlowMotion, rallyTimeout, timing } from '../config/rules.js';
 import { backKeys, menuKeys, pauseKeys } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
 import { timeScale, updateAbilities } from './abilities.js';
+import { PointKind } from './stats.js';
 import { planBots } from './bots.js';
 import { separatePartners } from './bump.js';
 import { updateGlass } from './glass.js';
@@ -110,7 +111,7 @@ export function update(rawDeltaTime: number): void {
 
 function updatePlay(deltaTime: number): void {
   if (matchState.phase === Phase.Rally && timeSinceLastHit() > rallyTimeout) {
-    endPoint(rallyState.lastHitTeam, '');
+    endPoint(rallyState.lastHitTeam, '', PointKind.TimedOut);
   }
 
   updateAbilities(deltaTime);
@@ -131,10 +132,12 @@ function updatePlay(deltaTime: number): void {
     }
   }
 
-  // The replay shows the rally and a moment after the point, not the whole pause.
+  // The replay shows the rally and a moment after the point, not the whole pause. A demo (also the
+  // balance matches) is never replayed.
   if (
-    matchState.phase === Phase.Rally ||
-    timing.pointPause - matchState.pointPauseRemaining < replay.tail
+    !matchState.isDemo &&
+    (matchState.phase === Phase.Rally ||
+      timing.pointPause - matchState.pointPauseRemaining < replay.tail)
   ) {
     recordFrame(deltaTime);
   }

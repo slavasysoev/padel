@@ -1,5 +1,5 @@
 import { powerShot } from '../config/abilities.js';
-import { botBehavior, botError } from '../config/bots.js';
+import { botBehavior, botError, botTraits, type BotTraits } from '../config/bots.js';
 import { centerX, netY } from '../config/court.js';
 import { backWallRestitution, prediction } from '../config/physics.js';
 import {
@@ -40,7 +40,7 @@ import { SoundName } from '../config/sounds.js';
 import { playSound } from '../audio/effects.js';
 import { aimAxes, type Controls } from '../input/controls.js';
 import { held } from '../input/keyboard.js';
-import { normalNoise } from '../utils/random.js';
+import { normalNoise, pickByChance } from '../utils/random.js';
 import { isRooted, isWhiff, reachOf } from './abilities.js';
 import { clipPartner } from './bump.js';
 import { isDiveDue, startDive } from './dive.js';
@@ -394,25 +394,32 @@ export function isOverheadHeight(z: number): boolean {
   return z > smashSpec.minZ;
 }
 
-/** A bot's overhead stroke, picked at random. */
-export function botOverheadStyle(): OverheadStyle {
-  const roll = Math.random();
+/** A bot's chance of something, with its style's liking for it. */
+function chanceOf(player: Player, chance: number, trait: keyof BotTraits): number {
+  return chance * botTraits[player.botStyle][trait];
+}
+
+/** A bot's overhead stroke, picked at random by the weights of its style. */
+export function botOverheadStyle(player: Player): OverheadStyle {
   const chances = botBehavior.overheadChances;
-  if (roll < chances.bandeja) {
-    return SwingStyle.Bandeja;
-  }
-  if (roll < chances.bandeja + chances.vibora) {
-    return SwingStyle.Vibora;
-  }
-  if (roll < chances.bandeja + chances.vibora + chances.rulo) {
-    return SwingStyle.Rulo;
-  }
-  return SwingStyle.Smash;
+  const smashChance = 1 - chances.bandeja - chances.vibora - chances.rulo;
+  const weights: [OverheadStyle, number][] = [
+    [SwingStyle.Bandeja, chanceOf(player, chances.bandeja, 'bandeja')],
+    [SwingStyle.Vibora, chanceOf(player, chances.vibora, 'vibora')],
+    [SwingStyle.Rulo, chanceOf(player, chances.rulo, 'rulo')],
+    [SwingStyle.Smash, chanceOf(player, smashChance, 'smash')],
+  ];
+  const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
+  return pickByChance(
+    weights.map(([stroke, weight]) => [stroke, weight / total] as const),
+    SwingStyle.Smash,
+  );
 }
 
 /** A bot at the net plays a ball this high and close as a gancho now and then. */
-export function botGanchoStyle(z: number, y: number): SwingStyle | null {
-  if (isGanchoContact(z, distanceToNet(y)) && Math.random() < botBehavior.ganchoChance) {
+export function botGanchoStyle(player: Player, z: number, y: number): SwingStyle | null {
+  const chance = chanceOf(player, botBehavior.ganchoChance, 'gancho');
+  if (isGanchoContact(z, distanceToNet(y)) && Math.random() < chance) {
     return SwingStyle.Vibora;
   }
   return null;
@@ -526,7 +533,7 @@ function botHit(player: Player): void {
   );
   let isLob = false;
   let arc = 0;
-  let isSlice = Math.random() < botBehavior.sliceChance;
+  let isSlice = Math.random() < chanceOf(player, botBehavior.sliceChance, 'slice');
   let depth = botBehavior.depthMin + Math.random() * botBehavior.depthRandom;
   if (isOffOwnGlass) {
     isLob = true;
@@ -537,22 +544,33 @@ function botHit(player: Player): void {
     isLob = true;
     depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
   } else if (plannedOverhead !== null || isOverheadHeight(ball.z)) {
-    ({ arc, isSlice } = overheadKeys[plannedOverhead ?? botOverheadStyle()]);
+    ({ arc, isSlice } = overheadKeys[plannedOverhead ?? botOverheadStyle(player)]);
     // A smash at the net now and then goes for a por 4.
-    if (arc === 0 && !isSlice && Math.random() < botBehavior.porCuatroChance) {
+    if (
+      arc === 0 &&
+      !isSlice &&
+      Math.random() < chanceOf(player, botBehavior.porCuatroChance, 'porCuatro')
+    ) {
       arc = -1;
     }
   } else if (
     ball.z < botBehavior.lobMaxZ &&
-    Math.random() < (isOpponentAtNet ? botBehavior.lobChanceVsNet : botBehavior.lobChance)
+    Math.random() <
+      chanceOf(player, isOpponentAtNet ? botBehavior.lobChanceVsNet : botBehavior.lobChance, 'lob')
   ) {
     isLob = true;
     depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
-  } else if (areOpponentsDeep && Math.random() < botBehavior.dejadaChance) {
+  } else if (
+    areOpponentsDeep &&
+    Math.random() < chanceOf(player, botBehavior.dejadaChance, 'dejada')
+  ) {
     isLob = true;
     arc = 1;
     depth = botBehavior.dejadaDepth;
-  } else if (isOpponentAtNet && Math.random() < botBehavior.chiquitaChance) {
+  } else if (
+    isOpponentAtNet &&
+    Math.random() < chanceOf(player, botBehavior.chiquitaChance, 'chiquita')
+  ) {
     arc = -1;
     isSlice = true;
     depth = botBehavior.chiquitaDepth;

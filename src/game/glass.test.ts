@@ -17,6 +17,7 @@ function ballAtFarWall(): Ball {
     weight: 1,
     kick: 0,
     isOut: false,
+    gravityScale: 1,
   };
 }
 

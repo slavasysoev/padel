@@ -186,6 +186,7 @@ export function updateAbilities(deltaTime: number): void {
 /** The abilities of the rally are gone before the next serve. */
 export function resetAbilitiesForPoint(): void {
   rallyState.lastShotAbility = null;
+  rallyState.abilityUsers.clear();
   rallyState.decoy = null;
   rallyState.shieldRemaining = [0, 0];
   rallyState.timeSlowRemaining = 0;
@@ -258,6 +259,10 @@ function useAbility(player: Player): void {
     ability: player.ability,
   });
   abilityActions[player.ability](player);
+  // An armed shot acts only when it is hit (see takeShotAbility).
+  if (player.armedShot === null) {
+    rallyState.abilityUsers.add(player);
+  }
 }
 
 /** A shot ability waits for the player's next hit. */

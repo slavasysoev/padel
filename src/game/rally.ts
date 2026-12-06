@@ -9,11 +9,13 @@ import { SoundName } from '../config/sounds.js';
 import { crowdView } from '../config/venue.js';
 import { randomPick } from '../utils/random.js';
 import { saveByShield } from './abilities.js';
+import { updateFormations } from './formation.js';
 import { opponentOf } from './geometry.js';
 import { alongWall, isBackWall, paneAt, strikeGlass } from './glass.js';
 import { judgeBallEvent } from './judge.js';
 import { popDecoy } from './shotAbilities.js';
 import { pointStake, Stake } from './stakes.js';
+import { PointKind, pointKindOf, recordPoint } from './stats.js';
 import {
   ball,
   displayState,
@@ -49,6 +51,7 @@ export function registerHit(team: Team, isServe: boolean): void {
   rallyState.hits = isServe ? 0 : rallyState.hits + 1;
   rallyState.isBallCalled = false;
   rallyState.lastShotAbility = null;
+  updateFormations();
   popDecoy();
 }
 
@@ -76,10 +79,15 @@ function beginPointPause(
   matchState.pointPauseRemaining = duration;
 }
 
-export function endPoint(winner: Team, reason: string): void {
+export function endPoint(
+  winner: Team,
+  reason: string,
+  kind: PointKind = pointKindOf(winner),
+): void {
   if (matchState.phase !== Phase.Rally) {
     return;
   }
+  recordPoint(winner, kind);
   beginPointPause(
     { kind: 'point', winner },
     reason,
@@ -111,7 +119,7 @@ function fault(team: Team, reason: string): void {
   }
   matchState.faults++;
   if (matchState.faults >= servesPerPoint) {
-    endPoint(opponentOf(team), 'DOUBLE FAULT');
+    endPoint(opponentOf(team), 'DOUBLE FAULT', PointKind.DoubleFault);
     return;
   }
   beginPointPause({ kind: 'secondServe' }, 'FAULT', 'SECOND SERVE', timing.secondServePause);
@@ -219,7 +227,7 @@ export function touchNet(player: Player, speed: number): void {
   if (matchState.phase !== Phase.Rally) {
     return;
   }
-  endPoint(opponentOf(player.team), 'NET TOUCH');
+  endPoint(opponentOf(player.team), 'NET TOUCH', PointKind.Error);
   crowdReactToNet(crowd.faultOoh);
 }
 
@@ -232,7 +240,7 @@ export function checkBodyHits(): void {
     const isHitterSafe =
       player.team === rallyState.lastHitTeam && timeSinceLastHit() < bodyHit.hitterGrace;
     if (!isHitterSafe && ball.z < bodyHit.height && distanceToBall(player) < bodyHit.radius) {
-      endPoint(opponentOf(player.team), 'HIT BY BALL');
+      endPoint(opponentOf(player.team), 'HIT BY BALL', PointKind.Error);
       return;
     }
   }

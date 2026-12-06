@@ -1,3 +1,4 @@
+import { arenaChoices } from '../config/arenas.js';
 import { difficulties } from '../config/bots.js';
 import { colors, screenHeight, screenWidth } from '../config/render.js';
 import { setLengths } from '../config/rules.js';
@@ -36,7 +37,10 @@ function menuLabel(item: MenuItem): string {
   if (item.kind === 'setLength') {
     return `SET: TO ${setLengths[menuState.setLengthIndex]} GAMES`;
   }
-  return `DIFFICULTY: ${difficulties[menuState.difficultyIndex].name}`;
+  if (item.kind === 'difficulty') {
+    return `DIFFICULTY: ${difficulties[menuState.difficultyIndex].name}`;
+  }
+  return `ARENA: ${(arenaChoices[menuState.arenaIndex] ?? 'random').toUpperCase()}`;
 }
 
 export function drawMenu(): void {
@@ -44,17 +48,19 @@ export function drawMenu(): void {
   drawText('PADEL', middleX, menuLayout.titleY, colors.accent, menuLayout.titleScale, Align.Center);
   drawText('PIXEL TOURNAMENT', middleX, menuLayout.subtitleY, colors.textSoft, 1, Align.Center);
 
+  const items = activeMenuItems();
   drawPanel(
     middleX - menuLayout.panelWidth / 2,
     menuLayout.panelY,
     menuLayout.panelWidth,
-    menuLayout.panelHeight,
+    menuLayout.panelPadding + items.length * menuLayout.itemStep + menuLayout.settingsGap,
     colors.panelBackground,
     colors.accent,
   );
   let settingsStarted = false;
-  activeMenuItems().forEach((item, index) => {
-    const isSetting = item.kind === 'setLength' || item.kind === 'difficulty';
+  items.forEach((item, index) => {
+    const isSetting =
+      item.kind === 'setLength' || item.kind === 'difficulty' || item.kind === 'arena';
     if (isSetting) {
       settingsStarted = true;
     }

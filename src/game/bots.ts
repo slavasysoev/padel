@@ -175,9 +175,9 @@ function windUpSwing(player: Player, target: Intercept): void {
   player.swingRemaining = swingTime;
   player.swingHasHit = false;
   if (isOverheadHeight(target.z)) {
-    player.swingStyle = botOverheadStyle();
+    player.swingStyle = botOverheadStyle(player);
   } else if (target.bounces === 0) {
-    player.swingStyle = botGanchoStyle(target.z, target.y) ?? SwingStyle.Volley;
+    player.swingStyle = botGanchoStyle(player, target.z, target.y) ?? SwingStyle.Volley;
   } else {
     player.swingStyle = SwingStyle.Ground;
   }

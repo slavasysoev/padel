@@ -80,6 +80,101 @@ export const botBehavior = {
   callChance: 0.4,
 };
 
+/** How a bot plays: the partner and the demo's bots are balanced, each opponent pair has a style. */
+export const BotStyle = {
+  Balanced: 'balanced',
+  Wall: 'wall',
+  Smasher: 'smasher',
+  Trickster: 'trickster',
+} as const;
+export type BotStyle = (typeof BotStyle)[keyof typeof BotStyle];
+
+/**
+ * What a style makes of the bot's chances in `botBehavior` (times them) and of the weights of
+ * its overhead strokes (a smash has the rest).
+ */
+export type BotTraits = {
+  lob: number;
+  slice: number;
+  dejada: number;
+  chiquita: number;
+  porCuatro: number;
+  gancho: number;
+  bandeja: number;
+  vibora: number;
+  rulo: number;
+  smash: number;
+};
+
+const balancedTraits: BotTraits = {
+  lob: 1,
+  slice: 1,
+  dejada: 1,
+  chiquita: 1,
+  porCuatro: 1,
+  gancho: 1,
+  bandeja: 1,
+  vibora: 1,
+  rulo: 1,
+  smash: 1,
+};
+
+/**
+ * The wall lobs and slices and plays the bandeja; the smasher puts the ball away overhead; the
+ * trickster drops, dips and curls it. Each wins about as often as a balanced pair (checked by
+ * bot sets against one): going to the net more or less than the others decides a match.
+ */
+export const botTraits: Record<BotStyle, BotTraits> = {
+  balanced: balancedTraits,
+  wall: {
+    ...balancedTraits,
+    lob: 1.25,
+    slice: 1.3,
+    dejada: 0.6,
+    chiquita: 0.8,
+    porCuatro: 0.6,
+    gancho: 0.7,
+    bandeja: 1.5,
+    vibora: 0.7,
+    rulo: 0.7,
+    smash: 0.8,
+  },
+  smasher: {
+    ...balancedTraits,
+    porCuatro: 1.2,
+    gancho: 1.2,
+    rulo: 1.25,
+    smash: 1.15,
+  },
+  trickster: {
+    ...balancedTraits,
+    dejada: 1.3,
+    chiquita: 1.2,
+    gancho: 1.1,
+    vibora: 1.2,
+    smash: 0.9,
+  },
+};
+
+/** The styles the opponents are dealt from. */
+export const opponentStyles: readonly BotStyle[] = [
+  BotStyle.Wall,
+  BotStyle.Smasher,
+  BotStyle.Trickster,
+];
+
+/**
+ * Where a pair of bots waits (doubles). The pair presses, to `pushDistance` m from the net,
+ * when the opponents are all farther than `deepZone`; it defends, at `dropDistance`, when one
+ * is nearer than `netZone`; otherwise it keeps its home.
+ */
+export const formation = {
+  netZone: 4.5,
+  deepZone: 5.2,
+  pushDistance: 3.2,
+  dropDistance: 7.2,
+};
+
 /** Bot error multipliers by position; the situation adds more (see `situationError`). */
 export const botError = {
   base: 0.8,

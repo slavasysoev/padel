@@ -5,7 +5,7 @@ import { deucePoints, setsToWinMatch } from '../config/rules.js';
 import { opponentOf } from './geometry.js';
 import { celebratePoint, shout, winnerShout } from './rally.js';
 import { setupServe } from './serve.js';
-import { isGameWon, isSetWon, setsWonBy } from './stakes.js';
+import { isGameWon, isSetWon, isTiebreak, setsWonBy } from './stakes.js';
 import { displayState, matchState, teamPlayers } from './state.js';
 import { Phase, type Team } from './types.js';
 
@@ -23,8 +23,9 @@ export function resolvePending(): void {
 function awardPoint(winner: Team): void {
   const points = matchState.points;
   const loser = opponentOf(winner);
+  const wasTiebreak = isTiebreak(matchState.games);
   points[winner]++;
-  if (points[winner] === points[loser]) {
+  if (!wasTiebreak && points[winner] === points[loser]) {
     // Advantage lost: back to deuce, so the score never runs past "AD".
     points[winner] = deucePoints;
     points[loser] = deucePoints;
@@ -34,7 +35,8 @@ function awardPoint(winner: Team): void {
     matchState.games[winner]++;
     const servingTeam = matchState.servingTeam;
     matchState.serverIndexByTeam[servingTeam]++;
-    matchState.servingTeam = opponentOf(servingTeam);
+    // The one who received first in a tiebreak serves first in the next set.
+    matchState.servingTeam = opponentOf(wasTiebreak ? matchState.tiebreakFirstServer : servingTeam);
     if (isSetWon(matchState.games, winner)) {
       matchState.setScores.push([...matchState.games]);
       if (setsWonBy(winner) >= setsToWinMatch) {
@@ -47,10 +49,27 @@ function awardPoint(winner: Team): void {
     } else {
       displayState.banner = winner === 0 ? 'YOUR GAME!' : 'OPPONENT GAME';
       displayState.bannerRemaining = bannerDuration.gameWon;
+      if (isTiebreak(matchState.games)) {
+        matchState.tiebreakFirstServer = matchState.servingTeam;
+        displayState.banner = 'TIEBREAK';
+      }
     }
+  } else if (wasTiebreak) {
+    passTiebreakServe();
   }
   matchState.faults = 0;
   setupServe();
+}
+
+/** In a tiebreak the first server serves one point, then the teams take turns serving two each. */
+function passTiebreakServe(): void {
+  const played = matchState.points[0] + matchState.points[1];
+  const first = matchState.tiebreakFirstServer;
+  const team = Math.floor((played + 1) / 2) % 2 === 0 ? first : opponentOf(first);
+  if (team !== matchState.servingTeam) {
+    matchState.serverIndexByTeam[matchState.servingTeam]++;
+    matchState.servingTeam = team;
+  }
 }
 
 function finishMatch(winner: Team): void {

@@ -10,6 +10,7 @@ import { held, tapped } from '../input/keyboard.js';
 import { degreesToRadians, radiansToDegrees } from '../utils/math.js';
 import { randomPick } from '../utils/random.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
+import { resetFormations } from './formation.js';
 import { forwardOf, handSignOf, opponentOf, yFromBaseline, yFromNet } from './geometry.js';
 import { resetAbilitiesForPoint } from './abilities.js';
 import { replaceBrokenGlass } from './glass.js';
@@ -80,6 +81,7 @@ export function setupServe(): void {
   }
   replaceBrokenGlass();
   resetAbilitiesForPoint();
+  resetFormations();
 
   rallyState.server = server;
   if (isReceiverOnHighX) {

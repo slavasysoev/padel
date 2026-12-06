@@ -1,6 +1,8 @@
 import { initAudio } from './audio/context.js';
+import { Arena, arenaChoices } from './config/arenas.js';
 import { sim } from './config/physics.js';
 import { startDemo } from './game/match.js';
+import { menuState } from './game/state.js';
 import { update } from './game/update.js';
 import { initCanvas } from './gfx/canvas.js';
 import { endFrame, initKeyboard } from './input/keyboard.js';
@@ -8,6 +10,16 @@ import { render } from './render/render.js';
 import { loadCrowdSheet } from './render/spectators.js';
 
 const millisecondsPerSecond = 1000;
+
+// `?theme=<arena>` in the page's URL plays every match in that arena.
+const chosenArena = new URLSearchParams(location.search).get('theme');
+if (chosenArena !== null) {
+  const chosenIndex = arenaChoices.findIndex((arena) => arena === chosenArena);
+  if (chosenIndex < 0) {
+    throw new Error(`unknown theme ${chosenArena}: ${Object.values(Arena).join(', ')}`);
+  }
+  menuState.arenaIndex = chosenIndex;
+}
 
 initCanvas('game');
 initKeyboard(initAudio);

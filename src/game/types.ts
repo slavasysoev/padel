@@ -1,3 +1,4 @@
+import type { BotStyle } from '../config/bots.js';
 import type { Controls } from '../input/controls.js';
 
 /** 0 — the player's team (bottom), 1 — the bots (top). */
@@ -30,6 +31,11 @@ export type Ball = {
   kick: number;
   /** Out of play: gone over the back wall, through broken glass, into the stands or a wall from outside. */
   isOut: boolean;
+  /**
+   * The arena's gravity times the Earth's. A shot is launched slower, in proportion to its
+   * square root, so that it flies the same arc, only slower: it floats.
+   */
+  gravityScale: number;
 };
 
 /**
@@ -214,9 +220,20 @@ export type Player = PlayerMotion &
     botState: BotState;
     chaseTarget: Intercept | null;
 
+    /** How the bot plays; a human's is unused. */
+    botStyle: BotStyle;
+
     /** The shot ability the next hit is played with. */
     armedShot: Ability | null;
   };
+
+/** How a pair of bots stands: keeps its home, presses at the net, or drops back to defend. */
+export const Formation = {
+  Hold: 'hold',
+  Push: 'push',
+  Drop: 'drop',
+} as const;
+export type Formation = (typeof Formation)[keyof typeof Formation];
 
 /** Replay — the end of a long rally in slow motion, before the point is awarded. */
 export const Phase = {
