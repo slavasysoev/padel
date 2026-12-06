@@ -138,10 +138,7 @@ export function planBots(): void {
     // The one on whose half the ball will arrive runs.
     const reference = intercepts.find((intercept) => intercept.bounces >= 1) ?? intercepts[0];
     const chaser =
-      players.length === 1
-        ? players[0]
-        : (players.find((player) => player.homeX > centerX === reference.x > centerX) ??
-          players[0]);
+      players.find((player) => player.homeX > centerX === reference.x > centerX) ?? players[0];
     if (chaser.controls) {
       continue;
     }

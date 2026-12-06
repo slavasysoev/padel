@@ -149,9 +149,10 @@ function intendedMove(player: Player, afterPoint: Celebration | null, deltaTime:
   if (afterPoint) {
     return celebrationMove(player, afterPoint.winner, afterPoint.elapsed, deltaTime);
   }
-  return player.controls
-    ? humanInput(player, player.controls, deltaTime)
-    : botMove(player, deltaTime);
+  if (player.controls) {
+    return humanInput(player, player.controls, deltaTime);
+  }
+  return botMove(player, deltaTime);
 }
 
 /** A bot runs equally fast both ways; a human faster along the court (see `human.speedY`). */
@@ -250,9 +251,10 @@ function humanInput(player: Player, controls: Controls, deltaTime: number): Move
   if (isAimingShot(player)) {
     updateRallyAim(player, controls, deltaTime);
     const target = player.chaseTarget;
-    return target && distanceFrom(player, target.x, target.y) <= human.assistRadius
-      ? moveToChaseSpot(player, target, deltaTime)
-      : standStill;
+    if (target && distanceFrom(player, target.x, target.y) <= human.assistRadius) {
+      return moveToChaseSpot(player, target, deltaTime);
+    }
+    return standStill;
   }
   const aim = aimAxes(controls);
   const length = Math.hypot(aim.x, aim.y) || 1;
@@ -310,11 +312,7 @@ function moveTo(
   }
   // Slow down in time to stop as the spot is reached, so that following a spot that creeps
   // along doesn't stop and go; and don't overshoot it in one step.
-  const speed = Math.min(
-    maxSpeed,
-    arrivalSpeed(gap, runSpeedOf(player)),
-    distance / deltaTime,
-  );
+  const speed = Math.min(maxSpeed, arrivalSpeed(gap, runSpeedOf(player)), distance / deltaTime);
   return { velocityX: (deltaX / distance) * speed, velocityY: (deltaY / distance) * speed };
 }
 

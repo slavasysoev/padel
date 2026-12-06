@@ -8,7 +8,7 @@
     "watch": "tsc -p tsconfig.build.json -w",
     "serve": "node scripts/serve.mjs",
     "start": "tsc -p tsconfig.build.json && node scripts/serve.mjs",
-    "lint": "eslint .",
+    "lint": "prettier --check . && eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

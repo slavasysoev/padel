@@ -148,7 +148,6 @@ describe('launchVelocity', () => {
 });
 
 describe('predictBounce', () => {
-
   it('does not modify the given ball', () => {
     const ball = makeBall({ velocityY: -10, velocityZ: 3 });
     const copy = { ...ball };

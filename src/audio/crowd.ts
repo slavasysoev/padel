@@ -75,7 +75,11 @@ export function updateCrowd(mood: number, deltaTime: number): void {
   }
   const level = mood + cheer;
   const gain = crowd.volume * level;
-  const frequency = linearInterpolation(crowd.voices.frequencyMin, crowd.voices.frequencyMax, Math.min(1, level));
+  const frequency = linearInterpolation(
+    crowd.voices.frequencyMin,
+    crowd.voices.frequencyMax,
+    Math.min(1, level),
+  );
   const time = graph.audioContext.currentTime;
   if (Math.abs(gain - lastGain) > crowd.gainEpsilon) {
     graph.level.gain.setTargetAtTime(gain, time, crowd.smooth);

@@ -1,27 +1,10 @@
 // Records the end of each rally and plays it back in slow motion after a long one.
 import { replay } from '../config/camera.js';
-import { abilityEffectsOf, type AbilityEffects } from './abilities.js';
+import { abilityEffectsOf } from './abilities.js';
 import { ball, matchState, rallyState } from './state.js';
-import { Phase, type Player } from './types.js';
+import { type AbilityEffects, Phase, type PlayerMotion } from './types.js';
 
-type PlayerFrame = AbilityEffects &
-  Pick<
-    Player,
-    | 'x'
-    | 'y'
-    | 'stridesRun'
-    | 'isMoving'
-    | 'velocityX'
-    | 'velocityY'
-    | 'isBraking'
-    | 'sprintElapsed'
-    | 'swingRemaining'
-    | 'swingStyle'
-    | 'isBackhand'
-    | 'lungeX'
-    | 'lungeY'
-    | 'bumpRemaining'
-  >;
+type PlayerFrame = PlayerMotion & AbilityEffects;
 
 type ReplayFrame = {
   deltaTime: number;

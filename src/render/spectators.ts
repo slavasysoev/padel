@@ -18,7 +18,6 @@ import {
   Stride,
   SwingPose,
   type Appearance,
-  type CharacterPose,
 } from '../gfx/characterSprites.js';
 import { limitedDepthScale, projectToScreen } from '../gfx/projection.js';
 import {
@@ -46,7 +45,7 @@ const standSalt = 98;
  * A spectator on a step of the stands: the seat, and the spot in front of it where they stand,
  * m; `facing` the court: 1 — to the screen's right, −1 — to the left. `index` fixes their poses.
  */
-export type Spectator = {
+export type SpectatorPlace = {
   seatX: number;
   standX: number;
   y: number;
@@ -54,16 +53,15 @@ export type Spectator = {
   row: number;
   facing: number;
   index: number;
+};
+
+/** A spectator at their place, as they look. */
+export type Spectator = SpectatorPlace & {
   /** Times a player's height. */
   height: number;
   palette: CharacterPalette;
   appearance: Appearance;
 };
-
-export type SpectatorPlace = Pick<
-  Spectator,
-  'seatX' | 'standX' | 'y' | 'z' | 'row' | 'facing' | 'index'
->;
 
 /** How the spectator at the place looks: drawn from `random`, the same every time it repeats. */
 export function makeSpectator(place: SpectatorPlace, random: () => number): Spectator {
@@ -269,14 +267,20 @@ export function drawSpectator(
   const x = action.isStanding ? spectator.standX : spectator.seatX;
   const [screenX, screenY] = projectToScreen(x, spectator.y, spectator.z);
   // A child's feet hang above the step, a tall one's rest a little lower.
-  const floorY = action.isStanding
-    ? screenY
-    : screenY - seatHeight * depth * (1 - spectator.height);
+  let floorY = screenY;
+  if (!action.isStanding) {
+    floorY -= seatHeight * depth * (1 - spectator.height);
+  }
   drawAtFeet(spriteNameOf(spectator, action), screenX, floorY - action.lift);
 }
 
 /** A pose kept still, without stepping or swinging; `facing`: 1 — to the screen's right, −1 — to the left. */
-type StillPose = Pick<CharacterPose, 'scale' | 'stance' | 'swing' | 'lean' | 'mood'> & {
+type StillPose = {
+  scale: number;
+  stance: Stance;
+  swing: SwingPose;
+  lean: number;
+  mood: Mood;
   facing: number;
 };
 

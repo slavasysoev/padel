@@ -105,41 +105,10 @@ export const Ability = {
 } as const;
 export type Ability = (typeof Ability)[keyof typeof Ability];
 
-export type Player = {
-  team: Team;
-  /** Index within the pair: 0 or 1. */
-  indexInTeam: number;
+/** What a replay records of a player: where they are, how they run and swing. */
+export type PlayerMotion = {
   x: number;
   y: number;
-  homeX: number;
-  homeY: number;
-  /** Human controls; null — bot. */
-  controls: Controls | null;
-  /** Human player number (1, 2) for the marker; 0 — bot. */
-  humanNumber: number;
-  /** The pair's player playing on the high-x side (x > center). */
-  playsHighX: boolean;
-
-  /** Time left until the swing animation ends, s. */
-  swingRemaining: number;
-  swingIsLob: boolean;
-  swingStyle: SwingStyle;
-  /** The swing meets the ball on the side away from the racket arm, across the body. */
-  isBackhand: boolean;
-  /** Where the body leans during the swing toward a far ball, m from the feet; 0 — no lunge. */
-  lungeX: number;
-  lungeY: number;
-  /** Power of the current/last hit, 0..1. */
-  power: number;
-  /** Hit is charging (key held). */
-  isCharging: boolean;
-  chargeIsLob: boolean;
-  chargeElapsed: number;
-  /** A human's rally aim: the side (−1, 0, 1) last held since pressing hit, and for how long, s. */
-  aimSide: number;
-  aimHeldTime: number;
-  /** The current swing has already hit the ball. */
-  swingHasHit: boolean;
   /** Stride cycles run so far: grows with the speed, so the steps quicken as the player speeds up. */
   stridesRun: number;
   isMoving: boolean;
@@ -150,25 +119,29 @@ export type Player = {
   isBraking: boolean;
   /** How long the player has been running at `sprint.minSpeed` or faster without slowing below it, s. */
   sprintElapsed: number;
-  /** What the player shouts, shown above the head while `shoutRemaining` > 0, s. */
-  shout: string;
-  shoutRemaining: number;
-  /** Distance to the ball on the previous step — the bot hits when the ball starts moving away. */
-  previousDistance: number;
+  /** Time left until the swing animation ends, s. */
+  swingRemaining: number;
+  swingStyle: SwingStyle;
+  /** The swing meets the ball on the side away from the racket arm, across the body. */
+  isBackhand: boolean;
+  /** Where the body leans during the swing toward a far ball, m from the feet; 0 — no lunge. */
+  lungeX: number;
+  lungeY: number;
+  /** Bumped by the partner: the body jolts away and the player can't hit, s. */
+  bumpRemaining: number;
+};
 
-  speed: number;
-  aimError: number;
-  reactionDelay: number;
-  botState: BotState;
-  chaseTarget: Intercept | null;
-
+/** The player's ability for the match and what is left to spend on it. */
+export type AbilityState = {
   ability: Ability;
   /** Spent on the ability, refills slowly. */
   mana: number;
   /** Time until the ability can be used again, s. */
   abilityCooldownRemaining: number;
-  /** The shot ability the next hit is played with. */
-  armedShot: Ability | null;
+};
+
+/** What the abilities do to a player, each lasting that many seconds; none outlasts the point. */
+export type AbilityEffects = {
   /** Time until the stomp lands, s; the player hops in place meanwhile. */
   stompRemaining: number;
   /** Stunned by an opponent's stomp: can neither move nor hit, s. */
@@ -181,9 +154,50 @@ export type Player = {
   dashRemaining: number;
   longArmsRemaining: number;
   berserkRemaining: number;
-  /** Bumped by the partner: the body jolts away and the player can't hit, s. */
-  bumpRemaining: number;
 };
+
+export type Player = PlayerMotion &
+  AbilityState &
+  AbilityEffects & {
+    team: Team;
+    /** Index within the pair: 0 or 1. */
+    indexInTeam: number;
+    homeX: number;
+    homeY: number;
+    /** Human controls; null — bot. */
+    controls: Controls | null;
+    /** Human player number (1, 2) for the marker; 0 — bot. */
+    humanNumber: number;
+    /** The pair's player playing on the high-x side (x > center). */
+    playsHighX: boolean;
+
+    swingIsLob: boolean;
+    /** Power of the current/last hit, 0..1. */
+    power: number;
+    /** Hit is charging (key held). */
+    isCharging: boolean;
+    chargeIsLob: boolean;
+    chargeElapsed: number;
+    /** A human's rally aim: the side (−1, 0, 1) last held since pressing hit, and for how long, s. */
+    aimSide: number;
+    aimHeldTime: number;
+    /** The current swing has already hit the ball. */
+    swingHasHit: boolean;
+    /** What the player shouts, shown above the head while `shoutRemaining` > 0, s. */
+    shout: string;
+    shoutRemaining: number;
+    /** Distance to the ball on the previous step — the bot hits when the ball starts moving away. */
+    previousDistance: number;
+
+    speed: number;
+    aimError: number;
+    reactionDelay: number;
+    botState: BotState;
+    chaseTarget: Intercept | null;
+
+    /** The shot ability the next hit is played with. */
+    armedShot: Ability | null;
+  };
 
 /** Replay — the end of a long rally in slow motion, before the point is awarded. */
 export const Phase = {

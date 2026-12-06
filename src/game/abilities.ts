@@ -29,7 +29,15 @@ import { partnerOf, shortOfNet } from './players.js';
 import { botPower, launchBall } from './power.js';
 import { registerHit, shout } from './rally.js';
 import { ball, displayState, matchState, rallyState, teamPlayers } from './state.js';
-import { Ability, ImpactKind, Phase, type Player, type Team } from './types.js';
+import {
+  Ability,
+  type AbilityEffects,
+  type AbilityState,
+  ImpactKind,
+  Phase,
+  type Player,
+  type Team,
+} from './types.js';
 
 const abilities = Object.values(Ability);
 /** What the player shouts using the ability. */
@@ -51,9 +59,7 @@ const abilityShouts: Record<Ability, string> = {
 };
 
 /** A random ability and the starting mana, for a new match; the anthem only for one with a partner. */
-export function randomAbility(
-  hasPartner: boolean,
-): Pick<Player, 'ability' | 'mana' | 'abilityCooldownRemaining'> {
+export function randomAbility(hasPartner: boolean): AbilityState {
   return {
     ability: randomPick(
       hasPartner ? abilities : abilities.filter((ability) => ability !== Ability.Anthem),
@@ -62,18 +68,6 @@ export function randomAbility(
     abilityCooldownRemaining: 0,
   };
 }
-
-/** What the abilities do to a player, each lasting that many seconds; none outlasts the point. */
-const abilityEffectKeys = [
-  'stompRemaining',
-  'stunRemaining',
-  'shakenRemaining',
-  'slowRemaining',
-  'dashRemaining',
-  'longArmsRemaining',
-  'berserkRemaining',
-] as const;
-export type AbilityEffects = Pick<Player, (typeof abilityEffectKeys)[number]>;
 
 export function noAbilityEffects(): AbilityEffects {
   return {
@@ -88,11 +82,15 @@ export function noAbilityEffects(): AbilityEffects {
 }
 
 export function abilityEffectsOf(player: Player): AbilityEffects {
-  const effects = noAbilityEffects();
-  for (const key of abilityEffectKeys) {
-    effects[key] = player[key];
-  }
-  return effects;
+  return {
+    stompRemaining: player.stompRemaining,
+    stunRemaining: player.stunRemaining,
+    shakenRemaining: player.shakenRemaining,
+    slowRemaining: player.slowRemaining,
+    dashRemaining: player.dashRemaining,
+    longArmsRemaining: player.longArmsRemaining,
+    berserkRemaining: player.berserkRemaining,
+  };
 }
 
 /** The prices of the player's game: singles or doubles. */
@@ -330,9 +328,10 @@ function freezeOpponents(player: Player): void {
 
 function drainMana(player: Player): void {
   for (const opponent of teamPlayers(opponentOf(player.team))) {
-    const amount = defenseAbilities.includes(opponent.ability)
-      ? manaDrain.amount * manaDrain.defenseScale
-      : manaDrain.amount;
+    let amount = manaDrain.amount;
+    if (defenseAbilities.includes(opponent.ability)) {
+      amount *= manaDrain.defenseScale;
+    }
     const taken = Math.min(opponent.mana, amount);
     opponent.mana -= taken;
     player.mana = Math.min(manaSpec.max, player.mana + taken);

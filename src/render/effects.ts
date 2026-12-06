@@ -505,9 +505,10 @@ export function drawFlash(): void {
  */
 function blazeColors(): readonly string[] | null {
   const shotAbility = rallyState.lastShotAbility;
-  return shotAbility && shotAbility !== Ability.Decoy
-    ? (shotAbilityColors[shotAbility] ?? null)
-    : null;
+  if (!shotAbility || shotAbility === Ability.Decoy) {
+    return null;
+  }
+  return shotAbilityColors[shotAbility] ?? null;
 }
 
 function trailDuration(): number {

@@ -132,9 +132,8 @@ export const playerAppearance: Appearance = {
   flagStripes: [],
 };
 
-export type CharacterPose = {
-  /** Depth scale: 1 near the camera, smaller farther away. */
-  scale: number;
+/** Where the body faces, how it steps and leans. */
+export type Motion = {
   /**
    * Which way the body faces, `headingSteps` to a turn clockwise seen from above: 0 — away from
    * the camera, a quarter turn — to the screen's right, half a turn — toward the camera.
@@ -148,16 +147,19 @@ export type CharacterPose = {
    * either way — sideways in a shuffle, more — backward.
    */
   stepHeading: number;
-  /** The racket goes from `swing` toward `swingTo`, `swingBlend` 0..1 of the way. */
-  swing: SwingPose;
-  swingTo: SwingPose;
-  swingBlend: number;
-  stance: Stance;
   /** The upper body leans forward (1), back (−1) or stays upright (0). */
   lean: number;
-  freeArm: FreeArm;
-  mood: Mood;
 };
+/** The racket goes toward `swingTo`, `swingBlend` 0..1 of the way. */
+export type Preparation = { swingTo: SwingPose; swingBlend: number };
+/** The racket goes from `swing` toward `swingTo`. */
+export type SwingAndStance = Preparation & { swing: SwingPose; stance: Stance };
+export type BodyPose = SwingAndStance & { freeArm: FreeArm; mood: Mood };
+export type CharacterPose = Motion &
+  BodyPose & {
+    /** Depth scale: 1 near the camera, smaller farther away. */
+    scale: number;
+  };
 
 type Vector = { x: number; y: number; z: number };
 type Spot = { x: number; y: number };
@@ -955,14 +957,14 @@ function skeletonOf(pose: CharacterPose, girth: number): Skeleton {
     mix(normalized(from.heldDirection), normalized(to.heldDirection), fraction),
   );
   const resting = restingFreeHand(pose, shoulders[0], racketHand, heldDirection);
-  const freeHand =
-    from.freeHand || to.freeHand
-      ? mix(
-          from.freeHand ? lowered(from.freeHand) : resting,
-          to.freeHand ? lowered(to.freeHand) : resting,
-          fraction,
-        )
-      : resting;
+  let freeHand = resting;
+  if (from.freeHand || to.freeHand) {
+    freeHand = mix(
+      from.freeHand ? lowered(from.freeHand) : resting,
+      to.freeHand ? lowered(to.freeHand) : resting,
+      fraction,
+    );
+  }
   const freeElbowPole = isPumping(pose) ? pumpingElbowPole : sided(elbowPole, -1);
   const arms = [
     bentLimb(shoulders[0], freeHand, body.upperArm, body.forearm, freeElbowPole),
@@ -1324,9 +1326,10 @@ function drawHead(
       const isLit = u < headShading.hairLightU && v < headShading.hairLightV;
       return isLit ? palette.hairLight : palette.hair;
     }
-    return u > headShading.cheekShadeU || surface.z < -hair.backZ
-      ? palette.skinShade
-      : palette.skin;
+    if (u > headShading.cheekShadeU || surface.z < -hair.backZ) {
+      return palette.skinShade;
+    }
+    return palette.skin;
   });
   drawFace(sprite, view, palette, mood, center);
   if (hat) {

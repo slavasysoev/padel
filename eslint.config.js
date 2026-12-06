@@ -57,8 +57,25 @@ const typeCheckedRules = {
   ],
 };
 
+// A ternary is a one-liner: anything longer reads better as if/else.
+const local = {
+  rules: {
+    'single-line-ternary': {
+      meta: { messages: { multiline: 'Keep a ternary on one line or use if/else' } },
+      create: (context) => ({
+        ConditionalExpression(node) {
+          if (node.loc.start.line !== node.loc.end.line) {
+            context.report({ node, messageId: 'multiline' });
+          }
+        },
+      }),
+    },
+  },
+};
+
 // Project-wide rules, applied to all TypeScript files.
 const baseRules = {
+  'local/single-line-ternary': 'error',
   'no-nested-ternary': 'error',
   'one-var': ['error', 'never'],
   'no-console': 'error',
@@ -86,6 +103,10 @@ const baseRules = {
       selector: 'SwitchStatement',
       message: 'Use an if/else chain or an object lookup instead of `switch`',
     },
+    {
+      selector: 'TSTypeReference[typeName.name="Pick"]',
+      message: 'Declare the smaller type and compose the larger one from it instead of `Pick`',
+    },
   ],
   'id-denylist': ['error', 'rect', 'rects', 'pos', 'cnt', 'coord', 'coords', 'vec', 'mat'],
 };
@@ -97,6 +118,7 @@ export default tseslint.config(
   js.configs.recommended,
   {
     files: ['src/**/*.ts'],
+    plugins: { local },
     extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
     languageOptions: {
       globals: globals.browser,
@@ -114,6 +136,7 @@ export default tseslint.config(
   {
     files: ['**/*.ts'],
     ignores: ['src/**/*.ts'],
+    plugins: { local },
     extends: [tseslint.configs.recommended],
     rules: baseRules,
   },

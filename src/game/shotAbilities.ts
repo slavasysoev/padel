@@ -21,9 +21,8 @@ export function takeShotAbility(player: Player): Ability | null {
 /** The player returning a power shot or a fire ball goes wild: their spread is multiplied by this. */
 export function returnErrorScale(player: Player): number {
   if (rallyState.lastShotAbility === Ability.PowerShot) {
-    return teamPlayers(player.team).length > 1
-      ? powerShot.doublesReturnErrorScale
-      : powerShot.returnErrorScale;
+    const isDoubles = teamPlayers(player.team).length > 1;
+    return isDoubles ? powerShot.doublesReturnErrorScale : powerShot.returnErrorScale;
   }
   if (rallyState.lastShotAbility === Ability.FireBall) {
     return fireBall.returnErrorScale;
@@ -83,11 +82,10 @@ function towardMiddleOf(plan: ShotPlan): number {
 
 /** The fake ball flies as far on the other side of the middle, true. */
 function launchDecoy(plan: ShotPlan, power: number): void {
-  const mirroredX = 2 * centerX - plan.aimX;
-  const aimX =
-    Math.abs(mirroredX - plan.aimX) < decoy.minApart
-      ? plan.aimX + towardMiddleOf(plan) * decoy.minApart
-      : mirroredX;
+  let aimX = 2 * centerX - plan.aimX;
+  if (Math.abs(aimX - plan.aimX) < decoy.minApart) {
+    aimX = plan.aimX + towardMiddleOf(plan) * decoy.minApart;
+  }
   const fake = { ...ball };
   launchBall(fake, { ...plan, aimX }, power, 0);
   rallyState.decoy = fake;

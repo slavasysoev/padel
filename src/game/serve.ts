@@ -82,9 +82,11 @@ export function setupServe(): void {
   resetAbilitiesForPoint();
 
   rallyState.server = server;
-  rallyState.serveBox = isReceiverOnHighX
-    ? { minX: centerX, maxX: courtWidth }
-    : { minX: 0, maxX: centerX };
+  if (isReceiverOnHighX) {
+    rallyState.serveBox = { minX: centerX, maxX: courtWidth };
+  } else {
+    rallyState.serveBox = { minX: 0, maxX: centerX };
+  }
   matchState.phase = Phase.Serve;
   rallyState.serveElapsed = 0;
   rallyState.serveRelease = null;

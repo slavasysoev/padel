@@ -29,7 +29,10 @@ import {
   strideCycle,
   Stride,
   SwingPose,
-  type CharacterPose,
+  type BodyPose,
+  type Motion,
+  type Preparation,
+  type SwingAndStance,
 } from '../gfx/characterSprites.js';
 import { contextOf, createCanvas, drawingContext, renderOffscreen } from '../gfx/canvas.js';
 import { Align, drawText, glyphHeight, textWidth } from '../gfx/font.js';
@@ -63,7 +66,13 @@ import {
 } from '../game/geometry.js';
 import { partnerOf } from '../game/players.js';
 import { servePlan } from '../game/serve.js';
-import { canHit, isAimingShot, isOverheadHeight, isOverheadStyle, rallyAimX } from '../game/shots.js';
+import {
+  canHit,
+  isAimingShot,
+  isOverheadHeight,
+  isOverheadStyle,
+  rallyAimX,
+} from '../game/shots.js';
 import {
   ball,
   type Celebration,
@@ -262,15 +271,8 @@ export function drawForeground(theme: Theme): void {
   drawLayer(foregroundLayer);
 }
 
-type BodyPose = Pick<
-  CharacterPose,
-  'swing' | 'swingTo' | 'swingBlend' | 'stance' | 'freeArm' | 'mood'
->;
-type SwingAndStance = Pick<CharacterPose, 'swing' | 'swingTo' | 'swingBlend' | 'stance'>;
-type Motion = Pick<CharacterPose, 'heading' | 'strideFrame' | 'stride' | 'stepHeading' | 'lean'>;
 /** A racket pose of a stroke, reached `at` that share of the swing. */
 type StrokeKey = { at: number; swing: SwingPose };
-type Preparation = Pick<SwingAndStance, 'swingTo' | 'swingBlend'>;
 /** Worked out once a frame per player, read by the pose, the heading and the hop. */
 type Gait = { strideFrame: number | null; preparation: Preparation | null };
 
@@ -382,13 +384,15 @@ function strokeKeysOf(style: SwingStyle, isBackhand: boolean): StrokeKey[] {
     return strokeKeys(SwingPose.OverBack, SwingPose.OverHit, SwingPose.Follow);
   }
   if (style === SwingStyle.Volley) {
-    return isBackhand
-      ? strokeKeys(SwingPose.BackhandVolleyBack, SwingPose.BackhandVolleyHit, null)
-      : strokeKeys(SwingPose.VolleyBack, SwingPose.VolleyHit, null);
+    if (isBackhand) {
+      return strokeKeys(SwingPose.BackhandVolleyBack, SwingPose.BackhandVolleyHit, null);
+    }
+    return strokeKeys(SwingPose.VolleyBack, SwingPose.VolleyHit, null);
   }
-  return isBackhand
-    ? strokeKeys(SwingPose.BackhandBack, SwingPose.BackhandHit, SwingPose.BackhandFollow)
-    : strokeKeys(SwingPose.Back, SwingPose.Hit, SwingPose.Follow);
+  if (isBackhand) {
+    return strokeKeys(SwingPose.BackhandBack, SwingPose.BackhandHit, SwingPose.BackhandFollow);
+  }
+  return strokeKeys(SwingPose.Back, SwingPose.Hit, SwingPose.Follow);
 }
 
 /** The racket between the stroke's poses around the swing's progress. */
@@ -562,9 +566,10 @@ function wantedHeadingOf(player: Player, afterPoint: Celebration | null, gait: G
   const runHeading = headingAlong(player.velocityX, player.velocityY);
   const isFast = speedOf(player) >= sprint.minSpeed;
   const isForward = isForwardStep(wrapHeading(runHeading - playHeading));
-  return (isFast && isForward) || player.sprintElapsed >= sprint.turnDelay
-    ? runHeading
-    : playHeading;
+  if ((isFast && isForward) || player.sprintElapsed >= sprint.turnDelay) {
+    return runHeading;
+  }
+  return playHeading;
 }
 
 /**
@@ -657,9 +662,10 @@ function hopOf(player: Player, afterPoint: Celebration | null, gait: Gait): Hop 
     return { progress: 1 - player.stompRemaining / stomp.windUp, shape: hops.stomp };
   }
   if (player.swingRemaining > 0) {
-    return player.swingStyle === SwingStyle.Smash
-      ? { progress: swingProgressOf(player), shape: hops.smash }
-      : null;
+    if (player.swingStyle !== SwingStyle.Smash) {
+      return null;
+    }
+    return { progress: swingProgressOf(player), shape: hops.smash };
   }
   if (matchState.phase !== Phase.Rally) {
     return null;
