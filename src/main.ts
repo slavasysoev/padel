@@ -1,4 +1,5 @@
 import { initAudio } from './audio/context.js';
+import { loadMusic } from './audio/music.js';
 import { Arena, arenaChoices } from './config/arenas.js';
 import { sim } from './config/physics.js';
 import { startDemo } from './game/match.js';
@@ -49,6 +50,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 openStands();
+void loadMusic();
 startDemo();
 lastFrameTime = performance.now();
 requestAnimationFrame(frame);

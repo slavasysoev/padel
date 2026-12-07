@@ -25,7 +25,7 @@ const help = [
   'SLICE+DOWN - CHIQUITA, HIGH - VIBORA',
   'HOLD HIT - POWER, GREEN - IN',
   'E / SLASH - SUPER ABILITY (BLUE BAR)',
-  'P - PAUSE, ESC - MENU',
+  'P - PAUSE, M - MUSIC, ESC - MENU',
 ];
 /** Help line highlighted in a different color. */
 const helpHighlightIndex = 4;

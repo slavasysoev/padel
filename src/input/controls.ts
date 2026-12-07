@@ -66,6 +66,7 @@ export const menuKeys = {
 };
 export const pauseKeys = ['KeyP'];
 export const backKeys = ['Escape'];
+export const musicKeys = ['KeyM'];
 
 /** Direction along the axes: x right, y "forward" (toward the net). Values −1, 0, 1. */
 export function aimAxes(controls: Controls): { x: number; y: number } {

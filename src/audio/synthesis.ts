@@ -36,7 +36,7 @@ export function pinkNoise(audioContext: AudioContext, seconds: number): AudioBuf
   return buffer;
 }
 
-export function whiteNoise(audioContext: AudioContext, seconds: number): AudioBuffer {
+export function whiteNoise(audioContext: BaseAudioContext, seconds: number): AudioBuffer {
   const buffer = audioContext.createBuffer(
     1,
     Math.floor(audioContext.sampleRate * seconds),

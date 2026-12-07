@@ -1,10 +1,11 @@
 import { updateCrowd } from '../audio/crowd.js';
+import { toggleMusic, updateMusic } from '../audio/music.js';
 import { replay } from '../config/camera.js';
 import { sim } from '../config/physics.js';
 import { ceremony } from '../config/players.js';
 import { bounceMarkFadeRate } from '../config/render.js';
 import { matchPointSlowMotion, rallyTimeout, timing } from '../config/rules.js';
-import { backKeys, menuKeys, pauseKeys } from '../input/controls.js';
+import { backKeys, menuKeys, musicKeys, pauseKeys } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
 import { timeScale, updateAbilities } from './abilities.js';
 import { PointKind } from './stats.js';
@@ -42,6 +43,9 @@ import { Phase } from './types.js';
 
 export function update(rawDeltaTime: number): void {
   displayState.impacts.length = 0;
+  if (tapped(musicKeys)) {
+    toggleMusic();
+  }
   if (menuState.isOpen) {
     updateMenu();
   } else {
@@ -71,6 +75,7 @@ export function update(rawDeltaTime: number): void {
     }
   }
   updateCrowd(crowdMood(), rawDeltaTime);
+  updateMusic(menuState.isOpen);
   if (matchState.isPaused) {
     return;
   }
