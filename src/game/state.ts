@@ -98,7 +98,13 @@ export const rallyState = {
   /** How each team's pair of bots stands, decided at the last hit. */
   formations: [Formation.Hold, Formation.Hold] as [Formation, Formation],
   /** A bot has already decided whether to call the ball since the last hit. */
-  isBallCalled: false,
+  isCallDecided: false,
+  /** The last hit was played against an opponent's ability (see trust.ts). */
+  isHardReturn: false,
+  /** Whose ball it is since the last hit; null — nobody's: it can't be returned. */
+  receiver: null as Player | null,
+  /** Whose ball it is by a human's call, whichever side it flies to; null — nobody called it. */
+  calledReceiver: null as Player | null,
   /** The shot ability the last hit was played with: a power shot, a curve...; a berserk's hit. */
   lastShotAbility: null as Ability | null,
   /** Whose abilities have acted in this rally. */
@@ -181,6 +187,11 @@ export function requireServer(): Player {
 
 export function teamPlayers(team: Team): Player[] {
   return matchState.players.filter((player) => player.team === team);
+}
+
+export function isLeftToPartner(player: Player): boolean {
+  const called = rallyState.calledReceiver;
+  return called !== null && called !== player && called.team === player.team;
 }
 
 export function distanceToBall(player: Player): number {

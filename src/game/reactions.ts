@@ -1,6 +1,7 @@
 // What each player does about the point just ended.
 import { celebration } from '../config/players.js';
 import { displayState, rallyState, teamPlayers } from './state.js';
+import { distrustOf } from './trust.js';
 import type { Player, Team } from './types.js';
 
 export const Reaction = {
@@ -34,7 +35,8 @@ const pointLosses = [Reaction.Shrug, Reaction.HandsOnHips, Reaction.Despair];
 
 /**
  * A point that wins a game is felt harder. After their own error the one who hit last blames
- * themselves, and the partner may come to console them. The partners react differently.
+ * themselves, and the partner mostly comes to console them, but stands hands on hips if they
+ * distrust them. The partners react differently.
  */
 export function reactionOf(player: Player, winner: Team): Reaction {
   const variant = displayState.reactionVariant + player.indexInTeam;
@@ -53,7 +55,10 @@ export function reactionOf(player: Player, winner: Team): Reaction {
     if (player === hitter) {
       return pick(ownErrors);
     }
-    if (displayState.reactionVariant % 2 === 0) {
+    if (distrustOf(hitter) > 0) {
+      return Reaction.HandsOnHips;
+    }
+    if (displayState.reactionVariant % celebration.consoleSkipPeriod !== 0) {
       return Reaction.Console;
     }
   }

@@ -11,6 +11,8 @@ export type Controls = {
   slice: string[];
   /** Uses the player's super ability. */
   ability: string[];
+  /** Takes the ball flying to the bot partner, or leaves them one's own. */
+  call: string[];
   /** Both hit keys at once: starts and releases a serve. */
   hitOrLob: string[];
   /** Name of the hit key for hints. */
@@ -26,6 +28,7 @@ export const controlsPlayerOne: Controls = {
   lob: ['ShiftLeft'],
   slice: ['KeyQ'],
   ability: ['KeyE'],
+  call: ['KeyF'],
   hitOrLob: ['Space', 'ShiftLeft'],
   hitLabel: 'SPACE',
 };
@@ -39,6 +42,7 @@ export const controlsPlayerTwo: Controls = {
   lob: ['ShiftRight'],
   slice: ['ControlRight'],
   ability: ['Slash'],
+  call: ['Period'],
   hitOrLob: ['Enter', 'NumpadEnter', 'ShiftRight'],
   hitLabel: 'ENTER',
 };
@@ -53,6 +57,7 @@ export const controlsSolo: Controls = {
   lob: [...controlsPlayerOne.lob, ...controlsPlayerTwo.lob],
   slice: [...controlsPlayerOne.slice, ...controlsPlayerTwo.slice],
   ability: [...controlsPlayerOne.ability, ...controlsPlayerTwo.ability],
+  call: [...controlsPlayerOne.call, ...controlsPlayerTwo.call],
   hitOrLob: [...controlsPlayerOne.hitOrLob, ...controlsPlayerTwo.hitOrLob],
   hitLabel: controlsPlayerOne.hitLabel,
 };

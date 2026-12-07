@@ -9,6 +9,7 @@ import {
   swingContact,
   swingTime,
 } from '../config/players.js';
+import { tapped } from '../input/keyboard.js';
 import { reachOf } from './abilities.js';
 import {
   courtHalfOf,
@@ -21,7 +22,7 @@ import {
 import { judgeBallEvent, type RallySituation } from './judge.js';
 import { runSpeedOf } from './players.js';
 import { stepBall } from './physics.js';
-import { callShout, shout } from './rally.js';
+import { callShout, leaveShout, shout } from './rally.js';
 import { ballSeenBy } from './shotAbilities.js';
 import {
   aimSwing,
@@ -31,6 +32,7 @@ import {
   isOverheadStyle,
 } from './shots.js';
 import { matchState, rallyState, teamPlayers, timeSinceLastHit } from './state.js';
+import { zoneShiftOf } from './trust.js';
 import {
   BotState,
   Phase,
@@ -164,10 +166,9 @@ export function planBots(): void {
       }
     }
 
-    // The one on whose half the ball will arrive runs.
     const reference = intercepts.find((intercept) => intercept.bounces >= 1) ?? intercepts[0];
-    const chaser =
-      players.find((player) => player.homeX > centerX === reference.x > centerX) ?? players[0];
+    const chaser = applyHumanCall(players, receiverOf(players, reference.x));
+    rallyState.receiver = chaser;
     if (chaser.controls) {
       continue;
     }
@@ -177,19 +178,52 @@ export function planBots(): void {
     }
     chaser.botState = BotState.Chase;
     chaser.chaseTarget = chooseIntercept(chaser, intercepts);
-    callBall(chaser, players.length);
+    callBall(chaser, players.length, reference.x);
     planSwing(chaser, chaser.chaseTarget);
     windUpSwing(chaser, chaser.chaseTarget);
   }
 }
 
-/** In doubles a bot setting off to the ball sometimes calls it, once per incoming ball. */
-function callBall(player: Player, teamSize: number): void {
-  if (rallyState.isBallCalled || teamSize < 2) {
+/**
+ * Who takes a ball arriving at x: the player a human's call gave it to, otherwise the one on whose
+ * side of the border it arrives. A serve is returned by the one it is served to.
+ */
+function receiverOf(players: Player[], x: number): Player {
+  const border = rallyState.isServe ? centerX : centerX + zoneShiftOf(players[0].team);
+  if (rallyState.calledReceiver?.team === players[0].team) {
+    return rallyState.calledReceiver;
+  }
+  return players.find((player) => player.homeX > centerX === x > border) ?? players[0];
+}
+
+/**
+ * A human pressing call swaps who takes the ball with the bot partner: they shout, and the choice
+ * is kept in `rallyState.calledReceiver` until the next hit. Returns who takes it now.
+ */
+function applyHumanCall(players: Player[], receiver: Player): Player {
+  const caller = players.find((player) => player.controls && tapped(player.controls.call));
+  const bot = players.find((player) => !player.controls);
+  if (!caller || !bot || rallyState.isServe) {
+    return receiver;
+  }
+  const isTaking = receiver === bot;
+  const called = isTaking ? caller : bot;
+  shout(caller, isTaking ? callShout : leaveShout);
+  rallyState.calledReceiver = called;
+  return called;
+}
+
+/**
+ * In doubles a bot setting off to the ball sometimes calls it, once per incoming ball; always, if
+ * the ball arrives at x on the partner's side.
+ */
+function callBall(player: Player, teamSize: number, x: number): void {
+  if (rallyState.isCallDecided || teamSize < 2) {
     return;
   }
-  rallyState.isBallCalled = true;
-  if (Math.random() < botBehavior.callChance) {
+  rallyState.isCallDecided = true;
+  const isOnPartnersSide = player.homeX > centerX !== x > centerX;
+  if (isOnPartnersSide || Math.random() < botBehavior.callChance) {
     shout(player, callShout);
   }
 }

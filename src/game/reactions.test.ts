@@ -25,12 +25,18 @@ beforeEach(() => {
 });
 
 describe('reactionOf', () => {
-  it('the one at fault blames themselves, the partner sometimes consoles', () => {
+  it('the one at fault blames themselves, the partner mostly consoles', () => {
     displayState.pointIsOwnError = true;
     expect(lossesOf(0)).toEqual(
       new Set([Reaction.Despair, Reaction.Facepalm, Reaction.RacketSlam]),
     );
     expect(lossesOf(1)).toContain(Reaction.Console);
+  });
+
+  it('a partner distrusting them stands hands on hips instead', () => {
+    displayState.pointIsOwnError = true;
+    teamPlayers(0)[0].trust = 0;
+    expect(lossesOf(1)).toEqual(new Set([Reaction.HandsOnHips]));
   });
 
   it('nobody consoles after a point won off them', () => {

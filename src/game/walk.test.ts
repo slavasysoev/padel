@@ -93,6 +93,15 @@ describe('the walk to the serve', () => {
     }
   });
 
+  it('has no high five for a pair that distrusts one of its own', () => {
+    teamPlayers(0)[0].trust = 0;
+    walkToServe(true);
+    expect([...(rallyState.highFive?.spots.keys() ?? [])]).toEqual(
+      expect.arrayContaining(teamPlayers(1)),
+    );
+    expect(rallyState.highFive?.spots.size).toBe(2);
+  });
+
   it('can be skipped', () => {
     walkToServe();
     updateWalk(frame, true);

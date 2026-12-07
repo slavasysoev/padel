@@ -1,3 +1,5 @@
+import { centerX } from './court.js';
+
 export type Difficulty = {
   name: string;
   /** Running speed, m/s. */
@@ -76,7 +78,7 @@ export const botBehavior = {
   chiquitaDepth: 3,
   depthMin: 5,
   depthRandom: 3.2,
-  /** Chance that a bot running to the ball in doubles calls it to its partner. */
+  /** Chance that a bot running to the ball in doubles calls it; on the partner's side it always does. */
   callChance: 0.4,
 };
 
@@ -174,6 +176,48 @@ export const formation = {
   pushDistance: 3.2,
   dropDistance: 7.2,
 };
+
+/**
+ * How far a player is relied on, 0 to 1, from 1 at the start of the match.
+ *
+ * Each point changes it: `error` for giving the point away, `missed` for not returning a ball that
+ * was theirs, `winner` for winning it, and `recovery` for everyone. A return that gets through earns
+ * `return`, or `hardReturn` against an opponent's ability; a point lost against one costs
+ * `abilityScale` of the penalty.
+ *
+ * A player trusted over `tolerance` less than the partner is distrusted, from 0 up to 1. The
+ * opponents aim at them, even where up to `focusWeight` m less open. A bot partner takes up to
+ * `maxZoneShift` m of their side, or from a `zoneStages` level of distrust on, that stage's `shift` m.
+ */
+export const trust = {
+  error: -0.2,
+  missed: -0.1,
+  winner: 0.15,
+  recovery: 0.02,
+  return: 0.01,
+  hardReturn: 0.08,
+  abilityScale: 0.5,
+  tolerance: 0.3,
+  maxZoneShift: 2,
+  /** From the most distrusted. */
+  zoneStages: [
+    { distrust: 0.85, shift: centerX },
+    { distrust: 0.6, shift: 4 },
+  ],
+  focusWeight: 3,
+};
+
+/**
+ * How much wider a bot's shots spread when a game, a set or the match is at stake: by that share,
+ * and up to twice it for a bot that has lost all trust.
+ */
+export const nerves = { gamePoint: 0.15, setPoint: 0.3, matchPoint: 1 };
+
+/**
+ * The side a human aims at: each shot moves the habit by `learnRate` of the way to its side. The
+ * opponents wait for the shot up to `maxLean` m toward it.
+ */
+export const habit = { learnRate: 0.15, maxLean: 1 };
 
 /** Bot error multipliers by position; the situation adds more (see `situationError`). */
 export const botError = {

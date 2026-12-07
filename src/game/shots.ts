@@ -1,5 +1,5 @@
 import { powerShot } from '../config/abilities.js';
-import { botBehavior, botError, botTraits, type BotTraits } from '../config/bots.js';
+import { botBehavior, botError, botTraits, habit, trust, type BotTraits } from '../config/bots.js';
 import { centerX, netY } from '../config/court.js';
 import { backWallRestitution, prediction } from '../config/physics.js';
 import {
@@ -46,6 +46,7 @@ import { held } from '../input/keyboard.js';
 import { clamp } from '../utils/math.js';
 import { normalNoise, pickByChance } from '../utils/random.js';
 import { isRooted, isWhiff, reachOf } from './abilities.js';
+import { isFlyingIntoOwnGlass } from './bots.js';
 import { clipPartner } from './bump.js';
 import { isDiveDue, startDive } from './dive.js';
 import {
@@ -68,7 +69,15 @@ import {
   strokeWithShotAbility,
   takeShotAbility,
 } from './shotAbilities.js';
-import { ball, displayState, distanceToBall, matchState, rallyState } from './state.js';
+import {
+  ball,
+  displayState,
+  distanceToBall,
+  isLeftToPartner,
+  matchState,
+  rallyState,
+} from './state.js';
+import { distrustedOf, distrustOf, nervesScale } from './trust.js';
 import {
   Ability,
   BotState,
@@ -500,12 +509,13 @@ function humanHit(player: Player): void {
     return;
   }
   const situation = situationErrorScale();
-  const aimShare =
-    Math.abs(rallyAimX(player.aimSide, player.aimHeldTime) - centerX) / humanAim.maxOffset;
+  const aimOffsetShare =
+    (rallyAimX(player.aimSide, player.aimHeldTime) - centerX) / humanAim.maxOffset;
+  player.aimHabit += (aimOffsetShare - player.aimHabit) * habit.learnRate;
   const error =
     (human.aimError + Math.abs(distanceToBall(player) - sweetSpot) * human.offCenterError) *
     situation *
-    (1 + human.angleRisk * aimShare);
+    (1 + human.angleRisk * Math.abs(aimOffsetShare));
   const power = Math.max(0, player.power + normalNoise() * human.powerError * situation);
   const plan = humanPlan(player, player.controls, ball, player.swingIsLob);
   strike(player, player.swingIsLob, plan, error, power);
@@ -550,6 +560,31 @@ export function chargingRallyPlan(player: Player, controls: Controls): ShotPlan 
   return humanPlan(player, controls, expectedContact(player), player.chargeIsLob);
 }
 
+/** Where along x a bot aims: away from the opponents but toward a distrusted one, somewhat at random. */
+export function botTargetX(opponents: Player[]): number {
+  const distrusted = distrustedOf(opponents);
+  const offBy = (targetX: number): number => (distrusted ? Math.abs(distrusted.x - targetX) : 0);
+  const distrustedX = [...botBehavior.targetsX].sort(
+    (first, second) => offBy(first) - offBy(second),
+  )[0];
+  const focus = distrusted ? distrustOf(distrusted) * trust.focusWeight : 0;
+  let bestX = centerX;
+  let bestScore = -Infinity;
+  for (const targetX of botBehavior.targetsX) {
+    let gap = Infinity;
+    for (const opponent of opponents) {
+      gap = Math.min(gap, Math.abs(opponent.x - targetX));
+    }
+    const bonus = targetX === distrustedX ? focus : 0;
+    const score = gap + bonus + Math.random() * botBehavior.targetRandom;
+    if (score > bestScore) {
+      bestScore = score;
+      bestX = targetX;
+    }
+  }
+  return bestX;
+}
+
 function botHit(player: Player): void {
   const opponents = matchState.players.filter((other) => other.team !== player.team);
 
@@ -558,9 +593,7 @@ function botHit(player: Player): void {
     (opponent) => distanceToNet(opponent.y) < botBehavior.opponentNearNet,
   );
   // The ball got past the bot and flies into its glass: play it off the glass.
-  const isOffOwnGlass =
-    ball.velocityY * forwardOf(player.team) < 0 &&
-    Math.abs(ball.y - yFromBaseline(player.team, 0)) < botBehavior.contraparedWallDistance;
+  const isOffOwnGlass = isFlyingIntoOwnGlass(ball, player.team);
   // An overhead swing begun at the wind-up keeps its choice of stroke.
   const plannedOverhead =
     player.swingRemaining > 0 && isOverheadStyle(player.swingStyle) ? player.swingStyle : null;
@@ -614,37 +647,26 @@ function botHit(player: Player): void {
   }
   const trajectory = shotTrajectory(isLob, arc, isSlice, contactAt(ball));
 
-  // Direction — away from opponents, with some randomness.
-  let bestX = centerX;
-  let bestScore = -Infinity;
-  for (const targetX of botBehavior.targetsX) {
-    let gap = Infinity;
-    for (const opponent of opponents) {
-      gap = Math.min(gap, Math.abs(opponent.x - targetX));
-    }
-    const score = gap + Math.random() * botBehavior.targetRandom;
-    if (score > bestScore) {
-      bestScore = score;
-      bestX = targetX;
-    }
-  }
-
   const error =
     player.aimError *
     (botError.base + Math.abs(distanceToBall(player) - sweetSpot) * botError.offCenter) *
-    situationErrorScale();
-  const plan = rallyPlan(ball, player, trajectory, bestX, depth);
+    situationErrorScale() *
+    nervesScale(player);
+  const plan = rallyPlan(ball, player, trajectory, botTargetX(opponents), depth);
   strike(player, isLob, plan, error, botPower(plan, depth, player.aimError));
 }
 
 /**
- * The bot lets a low rising ball climb to a comfortable height, and only volleys at the net
- * or if it planned to.
+ * The bot leaves a ball its partner called, lets a low rising one climb to a comfortable height,
+ * and only volleys at the net or if it planned to.
  */
 function botWantsBall(player: Player): boolean {
   // A ball flying into the bot is played whatever the plan.
   if (distanceToBall(player) < selfDefenseDistance && ball.z < bodyHit.height) {
     return true;
+  }
+  if (isLeftToPartner(player)) {
+    return false;
   }
   if (isClimbing(ball)) {
     return false;

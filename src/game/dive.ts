@@ -5,7 +5,7 @@ import { SoundName } from '../config/sounds.js';
 import { playSound } from '../audio/effects.js';
 import { isRooted, reachOf } from './abilities.js';
 import { shortOfNet } from './players.js';
-import { ball, displayState, rallyState } from './state.js';
+import { ball, displayState, isLeftToPartner, rallyState } from './state.js';
 import { ImpactKind, type Ball, type Player } from './types.js';
 
 /** Where the ball's flight comes nearest to a point, how near, and in how many seconds. */
@@ -54,7 +54,7 @@ function isWilling(player: Player): boolean {
   if (player.controls) {
     return player.swingRemaining > 0 && !player.swingHasHit;
   }
-  return player.isDiver && rallyState.teamIsReturning[player.team];
+  return player.isDiver && rallyState.teamIsReturning[player.team] && !isLeftToPartner(player);
 }
 
 /** The player flies toward the ball's closest pass, stopping a comfortable distance from it. */

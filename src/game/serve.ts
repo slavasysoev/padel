@@ -32,6 +32,7 @@ import { resetForPoint, updatePlayer } from './players.js';
 import { botPower, launchBall, type ShotPlan } from './power.js';
 import { registerHit } from './rally.js';
 import { ball, displayState, matchState, rallyState, requireServer, teamPlayers } from './state.js';
+import { distrustedOf, nervesScale } from './trust.js';
 import { ImpactKind, Phase, SwingStyle, type Player, type Team } from './types.js';
 
 function homeY(team: Team, isDoubles: boolean): number {
@@ -86,14 +87,17 @@ function isWalkOver(places: typeof rallyState.servePlaces): boolean {
   return haveArrived || rallyState.walkElapsed >= serveWalk.maxTime;
 }
 
-/** Each pair meets side by side across the court, midway between them; null — no pairs. */
+/**
+ * Each pair meets side by side across the court, midway between them, unless one distrusts the
+ * other; null — nobody meets.
+ */
 function planHighFive(): typeof rallyState.highFive {
   const spots = new Map<Player, { x: number; y: number }>();
   const halfApart = highFive.distance / 2;
   const margin = wallMargin + halfApart;
   for (const team of teams) {
     const pair = teamPlayers(team).sort((first, second) => first.x - second.x);
-    if (pair.length < 2) {
+    if (pair.length < 2 || distrustedOf(pair)) {
       continue;
     }
     const [low, high] = pair;
@@ -334,7 +338,8 @@ export function servePlan(): ShotPlan {
 function botServe(server: Player): void {
   rallyState.serveAimAngle = angleTowardBox(ball.x, ball.y, randomPick(serve.botAims));
   const depth = serve.botDepthMin + Math.random() * serve.botDepthRandom;
-  const error = serve.botErrorBase + server.aimError * serve.botErrorPerSkill;
+  const error =
+    (serve.botErrorBase + server.aimError * serve.botErrorPerSkill) * nervesScale(server);
   releaseServe(botPower(servePlan(), depth, server.aimError), error);
 }
 

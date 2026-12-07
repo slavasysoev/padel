@@ -24,7 +24,7 @@ const help = [
   'HIGH AT THE NET: DOWN - POR 4',
   'SLICE+DOWN - CHIQUITA, HIGH - VIBORA',
   'HOLD HIT - POWER, GREEN - IN',
-  'E / SLASH - SUPER ABILITY (BLUE BAR)',
+  'E / SLASH - SUPER, F / DOT - MIA/TUYA',
   'P - PAUSE, M - MUSIC, ESC - MENU',
 ];
 /** Help line highlighted in a different color. */

@@ -238,6 +238,10 @@ export type Player = PlayerMotion &
     /** A bot's chance to dive in a point, and whether it has it in mind in this one. */
     diveChance: number;
     isDiver: boolean;
+    /** How far the player is relied on, 0 to 1 (see trust.ts). */
+    trust: number;
+    /** The side a human tends to aim at: −1 — low x, 1 — high x, 0 — neither. */
+    aimHabit: number;
     botState: BotState;
     chaseTarget: Intercept | null;
     /** The stroke a bot means to play as it takes the racket back; null — not decided. */

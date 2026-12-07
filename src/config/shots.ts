@@ -159,7 +159,7 @@ export const shotNoise = { speedMultiplier: 0.04, liftMultiplier: 0.3 };
  */
 export const humanAim = {
   minOffset: 1.5,
-  maxOffset: 4,
+  maxOffset: 6,
   fullOffsetTime: 0.3,
   /** Depth of the aim point: it sets only the direction, power and trajectory set the length. */
   depth: 6,

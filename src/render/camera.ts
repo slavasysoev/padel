@@ -4,7 +4,7 @@ import { cameraPan, cameraShake, replay } from '../config/camera.js';
 import { screenHeight, screenWidth } from '../config/render.js';
 import { frame } from '../gfx/frame.js';
 import { projectToScreen } from '../gfx/projection.js';
-import { ball, matchState, rallyState } from '../game/state.js';
+import { ball, matchState, menuState, rallyState } from '../game/state.js';
 import { Ability, Phase } from '../game/types.js';
 import { clamp } from '../utils/math.js';
 
@@ -60,9 +60,14 @@ export function updateCamera(step: number): CameraView {
   shake.remaining -= step;
   let x = Math.round(pan.x);
   let y = Math.round(pan.y);
+  // The menu and the pause hold the picture still. A pause also keeps the shake time for later;
+  // behind the menu the demo goes on, and the shake runs out unseen.
+  const isStill = menuState.isOpen || matchState.isPaused;
   if (shake.remaining > 0) {
-    x += shakeOffset();
-    y += shakeOffset();
+    if (!isStill) {
+      x += shakeOffset();
+      y += shakeOffset();
+    }
   } else {
     shake.amplitude = 0;
   }

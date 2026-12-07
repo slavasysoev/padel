@@ -25,6 +25,7 @@ import {
   teamPlayers,
   timeSinceLastHit,
 } from './state.js';
+import { creditReturn, isAgainstAbility, recordTrust } from './trust.js';
 import {
   ImpactKind,
   Phase,
@@ -36,13 +37,19 @@ import {
   UmpireSignal,
 } from './types.js';
 
-/** What a winner of a point or the match shouts, and what a bot shouts calling the ball. */
+/** What a winner of a point or the match shouts; calling the ball, and leaving it to the partner. */
 export const winnerShout = 'VAMOS!';
 export const callShout = 'MIA!';
+export const leaveShout = 'TUYA!';
 const glassBrokenReason = 'GLASS BROKEN!';
 
 /** Resets the rally counters for a new hit by `team`; a serve starts a fresh rally. */
 export function registerHit(team: Team, isServe: boolean, hitter: Player | null): void {
+  // Read off the incoming ball, before this hit takes its place.
+  if (!isServe) {
+    creditReturn();
+  }
+  rallyState.isHardReturn = !isServe && hitter !== null && isAgainstAbility(hitter);
   rallyState.lastHitTeam = team;
   rallyState.lastHitter = hitter;
   rallyState.bounces = 0;
@@ -51,7 +58,9 @@ export function registerHit(team: Team, isServe: boolean, hitter: Player | null)
   rallyState.isOffBackGlass = false;
   rallyState.lastHitTime = matchState.time;
   rallyState.hits = isServe ? 0 : rallyState.hits + 1;
-  rallyState.isBallCalled = false;
+  rallyState.isCallDecided = false;
+  rallyState.receiver = null;
+  rallyState.calledReceiver = null;
   rallyState.lastShotAbility = null;
   updateFormations();
   popDecoy();
@@ -83,15 +92,18 @@ function beginPointPause(
   displayState.umpireSignal = null;
 }
 
+/** `culprit` — who lost the point, if it was no shot that did. */
 export function endPoint(
   winner: Team,
   reason: string,
   kind: PointKind = pointKindOf(winner),
+  culprit: Player | null = null,
 ): void {
   if (matchState.phase !== Phase.Rally) {
     return;
   }
   recordPoint(winner, kind);
+  recordTrust(kind, culprit);
   beginPointPause(
     { kind: 'point', winner },
     reason,
@@ -242,7 +254,7 @@ export function touchNet(player: Player, speed: number): void {
     return;
   }
   player.netTouchRemaining = flinch.netTouchTime;
-  endPoint(opponentOf(player.team), 'NET TOUCH', PointKind.Error);
+  endPoint(opponentOf(player.team), 'NET TOUCH', PointKind.Error, player);
   crowdReactToNet(crowd.faultOoh);
 }
 
@@ -256,7 +268,7 @@ export function checkBodyHits(): void {
       player.team === rallyState.lastHitTeam && timeSinceLastHit() < bodyHit.hitterGrace;
     if (!isHitterSafe && ball.z < bodyHit.height && distanceToBall(player) < bodyHit.radius) {
       player.bodyHitRemaining = flinch.bodyHitTime;
-      endPoint(opponentOf(player.team), 'HIT BY BALL', PointKind.Error);
+      endPoint(opponentOf(player.team), 'HIT BY BALL', PointKind.Error, player);
       return;
     }
   }

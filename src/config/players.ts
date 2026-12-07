@@ -135,17 +135,19 @@ export const celebration = {
   /** Divides evenly by the length of every list of reactions, so that each is as likely. */
   reactionVariants: 60,
   longRallyHits: 8,
+  /** After an own error the partner comes to console, except once in this many. */
+  consoleSkipPeriod: 4,
   consoleSpeed: 4,
   consoleDistance: 0.6,
   kneeSlide: { time: 0.6, speed: 3.5, distance: 1.2 },
 };
 
 /**
- * On the way to the next serve, after `chance` of the points, partners meet `distance` m apart,
+ * On the way to the next serve, after `chance` of the points, trusting partners meet `distance` m apart,
  * reaching out from `reachDistance` m, and high-five, holding it `holdTime` s, `contactZ` m up.
  */
 export const highFive = {
-  chance: 0.5,
+  chance: 0.65,
   distance: 0.6,
   reachDistance: 1.6,
   holdTime: 0.4,

@@ -1,4 +1,4 @@
-import { botBehavior, BotStyle, type Difficulty } from '../config/bots.js';
+import { botBehavior, BotStyle, habit, type Difficulty } from '../config/bots.js';
 import { centerX, courtLength, courtWidth, netY, sideOpening } from '../config/court.js';
 import {
   besideCourtReach,
@@ -53,6 +53,7 @@ import {
   teamPlayers,
   type Celebration,
 } from './state.js';
+import { zoneShiftOf } from './trust.js';
 import { BotState, Phase, SwingStyle, type Intercept, type Player, type Team } from './types.js';
 
 export function makePlayer(
@@ -106,6 +107,8 @@ export function makePlayer(
     reactionDelay: difficulty.reactionDelay,
     diveChance: difficulty.diveChance,
     isDiver: false,
+    trust: 1,
+    aimHabit: 0,
     botState: BotState.Home,
     chaseTarget: null,
     plannedStyle: null,
@@ -388,14 +391,25 @@ function botMove(player: Player, deltaTime: number): Move {
   if (player.botState === BotState.Wait) {
     return standStill;
   }
-  // A ball beside the court doesn't draw the bot out of it.
-  const homeX = player.homeX + (ball.x - centerX) * botBehavior.followBall;
+  // Half the shift of the border keeps the bot in the middle of its side.
+  const homeX =
+    player.homeX +
+    (ball.x - centerX) * botBehavior.followBall +
+    zoneShiftOf(player.team) / 2 +
+    leanOf(player);
   return moveTo(
     player,
+    // A ball beside the court doesn't draw the bot out of it.
     clamp(homeX, wallMargin, courtWidth - wallMargin),
     waitingYOf(player),
     deltaTime,
   );
+}
+
+/** How far a bot waiting for a human's shot leans along x to the side they tend to aim at, m. */
+function leanOf(player: Player): number {
+  const hitter = rallyState.receiver;
+  return hitter && hitter.team !== player.team ? hitter.aimHabit * habit.maxLean : 0;
 }
 
 /**
