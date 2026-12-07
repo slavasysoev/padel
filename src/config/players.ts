@@ -19,7 +19,7 @@ export const swingRemainingAfterContact = swingTime * (1 - swingContact);
 /** Running to the ball, a player takes the racket back over this long before the swing, s. */
 export const preparationTime = 0.25;
 /** A ball met below this height is played with the knees bent deep, m. */
-export const lowBallZ = 0.6;
+export const lowBallZ = 0.75;
 /** How long a player struck by the ball, or having run into the net, shows it, s. */
 export const flinch = { bodyHitTime: 1.2, netTouchTime: 1.2 };
 /**

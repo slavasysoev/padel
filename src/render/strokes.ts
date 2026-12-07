@@ -20,7 +20,7 @@ function oneSided(...stroke: Stroke): Strokes {
 
 const lobStrokes: Strokes = {
   forehand: [SwingPose.LowBack, SwingPose.LobHit, SwingPose.LobFollow],
-  backhand: [SwingPose.BackhandBack, SwingPose.BackhandHit, SwingPose.LobFollow],
+  backhand: [SwingPose.BackhandBack, SwingPose.BackhandHit, SwingPose.LobBackhandFollow],
 };
 
 /**

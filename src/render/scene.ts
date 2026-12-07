@@ -317,8 +317,8 @@ export function drawForeground(theme: Theme): void {
 
 /** Worked out once a frame per player, read by the pose, the heading and the hop. */
 type Gait = { strideFrame: number | null; preparation: GlassPreparation | null };
-/** The racket being taken back, and whether for a shot off the own glass. */
-type GlassPreparation = Preparation & { isContraparedBall: boolean };
+/** The racket being taken back, whether for a shot off the own glass, and whether at a low ball. */
+type GlassPreparation = Preparation & { isContraparedBall: boolean; isLowBall: boolean };
 /** The whole body, and the lean if the pose sets it rather than the steps. */
 type FigurePose = BodyPose & { lean?: number };
 
@@ -433,7 +433,8 @@ function held(swing: SwingPose, stance: Stance): SwingAndStance {
  * Racket and legs. The serve by the padel rules: knees bent and the racket low behind while
  * charging and while the dropped ball falls; on its bounce a step in and an underhand swing. A
  * stroke runs through its racket poses. Before it, as the ball comes, the racket is taken back;
- * after it, the racket comes back up, ready. Standing still in play the knees are bent.
+ * after it, the racket comes back up, ready. Standing still in play the knees are bent, and deeper
+ * taking the racket back for a low ball.
  */
 function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStance {
   if (matchState.phase === Phase.Intro) {
@@ -486,7 +487,12 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
   }
   const stance = isStepping ? Stance.Stand : Stance.Crouch;
   if (gait.preparation) {
-    return { swing: SwingPose.Carry, ...gait.preparation, stance };
+    const lowStance = isStepping ? Stance.Crouch : Stance.DeepCrouch;
+    return {
+      swing: SwingPose.Carry,
+      ...gait.preparation,
+      stance: gait.preparation.isLowBall ? lowStance : stance,
+    };
   }
   const recovery = (matchState.time - look.swingEndTime) / playerMotion.recoveryTime;
   if (recovery >= 0 && recovery < 1) {
@@ -552,7 +558,7 @@ function serveWaitPoseOf(): SwingAndStance {
 const swingBlendSteps = 6;
 /** The smash is in the air between these shares of the swing. */
 const smashAirborne = { from: 0.3, to: 0.7 };
-/** A ground stroke at a far ball steps into the lunge from this share of the swing. */
+/** A stroke at a far ball steps into the lunge from this share of the swing. */
 const lungeFrom = 0.3;
 
 function blendStep(fraction: number): number {
@@ -588,7 +594,7 @@ function strokeStanceOf(player: Player, progress: number): Stance {
     const isInAir = progress >= smashAirborne.from && progress < smashAirborne.to;
     return jumpOf(player) > 0 && !isInAir ? Stance.Crouch : Stance.Stand;
   }
-  const hasLunge = style !== SwingStyle.Volley && (player.lungeX !== 0 || player.lungeY !== 0);
+  const hasLunge = player.lungeX !== 0 || player.lungeY !== 0;
   const isLunging = hasLunge && progress >= lungeFrom;
   if (player.contactZ < lowBallZ) {
     return isLunging ? Stance.DeepLunge : Stance.DeepCrouch;
@@ -625,6 +631,7 @@ function preparationOf(player: Player): GlassPreparation | null {
     swingTo: strokeKeysOf(style, isBackhand, target.z)[0].swing,
     swingBlend: blendStep(Math.min(1, fraction)),
     isContraparedBall: isContraparedHit,
+    isLowBall: target.z < lowBallZ,
   };
 }
 

@@ -9,17 +9,19 @@ const posesOf = (style: SwingStyle, isBackhand: boolean, contactZ: number): Swin
   strokeKeysOf(style, isBackhand, contactZ).map((key) => key.swing);
 
 describe('the poses of a stroke', () => {
-  it('overhead and in a dejada are their own on each side', () => {
+  it('overhead, in a dejada and in a lob are their own on each side', () => {
     const styles = [
       SwingStyle.Smash,
       SwingStyle.Bandeja,
       SwingStyle.Vibora,
       SwingStyle.Rulo,
       SwingStyle.Dejada,
+      SwingStyle.Lob,
     ];
     for (const style of styles) {
-      const forehand = posesOf(style, false, high);
-      const backhand = posesOf(style, true, high);
+      const contactZ = style === SwingStyle.Lob ? low : high;
+      const forehand = posesOf(style, false, contactZ);
+      const backhand = posesOf(style, true, contactZ);
       backhand.forEach((pose, index) => {
         expect(pose).not.toBe(forehand[index]);
       });

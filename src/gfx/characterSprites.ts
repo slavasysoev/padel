@@ -94,6 +94,7 @@ export const SwingPose = {
   RuloFollow: 'ruloFollow',
   LobHit: 'lobHit',
   LobFollow: 'lobFollow',
+  LobBackhandFollow: 'lobBackhandFollow',
   DejadaHit: 'dejadaHit',
   Dazed: 'dazed',
   Hurt: 'hurt',
@@ -932,6 +933,13 @@ const handPoses: Record<SwingPose, HandPose> = {
     face: { x: 0, y: 0.7, z: 0.6 },
     twist: -20,
     freeHand: { x: -8, y: 20, z: 0 },
+  },
+  lobBackhandFollow: {
+    hand: { x: 7, y: 32, z: 7 },
+    heldDirection: { x: 0.4, y: 1, z: 0.3 },
+    face: { x: 0, y: 0.7, z: 0.6 },
+    twist: 20,
+    freeHand: { x: -9, y: 20, z: -4 },
   },
   dejadaHit: {
     hand: { x: 8, y: 18, z: 7 },
