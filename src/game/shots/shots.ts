@@ -1,19 +1,10 @@
 import { powerShot } from '../../config/abilities.js';
-import {
-  botBehavior,
-  botError,
-  botTraits,
-  habit,
-  trust,
-  type BotTraits,
-} from '../../config/bots.js';
+import { habit } from '../../config/bots.js';
 import { centerX, netY } from '../../config/court.js';
 import { backWallRestitution, gravity, prediction } from '../../config/physics.js';
 import {
-  bodyHit,
   bump,
   comfortZ,
-  selfDefenseDistance,
   hitMaxZ,
   human,
   maxJump,
@@ -52,11 +43,9 @@ import { playSound } from '../../audio/effects.js';
 import { aimAxes, type Controls } from '../../input/controls.js';
 import { held } from '../../input/keyboard.js';
 import { clamp } from '../../utils/math.js';
-import { normalNoise, pickByChance } from '../../utils/random.js';
-import { isRooted, isWhiff, reachOf } from '../abilities/abilities.js';
-import { isFlyingIntoOwnGlass } from '../players/bots.js';
+import { normalNoise } from '../../utils/random.js';
+import { isRooted, reachOf } from '../abilities/abilities.js';
 import { clipPartner } from '../players/bump.js';
-import { isDiveDue, startDive } from '../players/dive.js';
 import {
   courtHalfOf,
   distanceFrom,
@@ -69,7 +58,7 @@ import {
 } from '../geometry.js';
 import { stepBall } from '../ball/physics.js';
 import { spendStamina, staminaErrorScale } from '../players/stamina.js';
-import { botPower, launchBall, type ShotPlan } from '../ball/power.js';
+import { launchBall, type ShotPlan } from '../ball/power.js';
 import { registerHit, shout } from '../rules/rally.js';
 import {
   startShotAbilityFlight,
@@ -78,19 +67,9 @@ import {
   strokeWithShotAbility,
   takeShotAbility,
 } from '../abilities/shotAbilities.js';
-import {
-  ball,
-  displayState,
-  distanceToBall,
-  isTraining,
-  isLeftToPartner,
-  matchState,
-  rallyState,
-} from '../state.js';
-import { distrustedOf, distrustOf, nervesScale } from '../players/trust.js';
+import { ball, displayState, distanceToBall, matchState, rallyState } from '../state.js';
 import {
   Ability,
-  BotState,
   ImpactKind,
   Phase,
   SwingStyle,
@@ -104,7 +83,7 @@ import type { Position3D } from '../../utils/geometry.js';
 const whiffShout = 'OOPS!';
 
 /** Whether the ball may be played by the player at all, were it within their reach. */
-function isBallPlayable(player: Player): boolean {
+export function isBallPlayable(player: Player): boolean {
   if (matchState.phase !== Phase.Rally) {
     return false;
   }
@@ -212,12 +191,12 @@ function overheadTrajectory(arc: number, isSlice: boolean, netDistance: number):
   return smashSpec.trajectory;
 }
 
-function isGanchoContact(z: number, netDistance: number): boolean {
+export function isGanchoContact(z: number, netDistance: number): boolean {
   return z >= gancho.minZ && netDistance < gancho.netDistance;
 }
 
 /** The contact with the ball `at` that spot, in this rally. */
-function contactAt(at: Position3D): Contact {
+export function contactAt(at: Position3D): Contact {
   return {
     z: at.z,
     netDistance: distanceToNet(at.y),
@@ -320,7 +299,7 @@ function humanPlan(player: Player, controls: Controls, from: Ball, isLob: boolea
  * so where the ball lands follows from the physics. A shot ability changes the hit (see
  * shotAbilities.ts); a racket clipping the partner spreads it wider (see bump.ts).
  */
-function strike(
+export function strike(
   player: Player,
   isLob: boolean,
   plan: ShotPlan,
@@ -396,7 +375,7 @@ function isSmash(style: SwingStyle): boolean {
 }
 
 /** The swing on the shaking court passes the ball by; the player may swing again after it. */
-function whiff(player: Player): void {
+export function whiff(player: Player): void {
   if (player.swingRemaining <= 0) {
     // A bot that had no time to wind up swings as the ball passes.
     player.swingRemaining = swingRemainingAfterContact;
@@ -464,46 +443,7 @@ export function isOverheadHeight(z: number): boolean {
   return z > smashSpec.minZ;
 }
 
-/** A bot's chance of something, with its style's liking for it. */
-function chanceOf(player: Player, chance: number, trait: keyof BotTraits): number {
-  return chance * botTraits[player.botStyle][trait];
-}
-
-/**
- * A bot's overhead stroke at a ball met at `y`, picked at random by the weights of its style; a
- * smash close enough to the net now and then goes for a por 4.
- */
-export function botOverheadStyle(player: Player, y: number): OverheadStyle {
-  const chances = botBehavior.overheadChances;
-  const smashChance = 1 - chances.bandeja - chances.vibora - chances.rulo;
-  const weights: [OverheadStyle, number][] = [
-    [SwingStyle.Bandeja, chanceOf(player, chances.bandeja, 'bandeja')],
-    [SwingStyle.Vibora, chanceOf(player, chances.vibora, 'vibora')],
-    [SwingStyle.Rulo, chanceOf(player, chances.rulo, 'rulo')],
-    [SwingStyle.Smash, chanceOf(player, smashChance, 'smash')],
-  ];
-  const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
-  const stroke = pickByChance(
-    weights.map(([style, weight]) => [style, weight / total] as const),
-    SwingStyle.Smash,
-  );
-  const isPorCuatro =
-    stroke === SwingStyle.Smash &&
-    distanceToNet(y) < porCuatro.netDistance &&
-    Math.random() < chanceOf(player, botBehavior.porCuatroChance, 'porCuatro');
-  return isPorCuatro ? SwingStyle.PorCuatro : stroke;
-}
-
-/** A bot at the net plays a ball this high and close as a gancho now and then. */
-export function botGanchoStyle(player: Player, z: number, y: number): SwingStyle | null {
-  const chance = chanceOf(player, botBehavior.ganchoChance, 'gancho');
-  if (isGanchoContact(z, distanceToNet(y)) && Math.random() < chance) {
-    return SwingStyle.Gancho;
-  }
-  return null;
-}
-
-type OverheadStyle =
+export type OverheadStyle =
   | typeof SwingStyle.Smash
   | typeof SwingStyle.Rulo
   | typeof SwingStyle.Bandeja
@@ -512,7 +452,7 @@ type OverheadStyle =
   | typeof SwingStyle.Gancho;
 
 /** The arrow and slice a bot "holds" for each overhead style. */
-const overheadKeys: Record<OverheadStyle, { arc: number; isSlice: boolean }> = {
+export const overheadKeys: Record<OverheadStyle, { arc: number; isSlice: boolean }> = {
   [SwingStyle.Smash]: { arc: 0, isSlice: false },
   [SwingStyle.Rulo]: { arc: 1, isSlice: false },
   [SwingStyle.Bandeja]: { arc: 0, isSlice: true },
@@ -541,7 +481,7 @@ export function aimSwing(player: Player, x: number, y: number, z: number): void 
   player.lungeY = (deltaY / distance) * offset;
 }
 
-function humanHit(player: Player): void {
+export function humanHit(player: Player): void {
   if (!player.controls) {
     return;
   }
@@ -560,7 +500,7 @@ function humanHit(player: Player): void {
 }
 
 /** How much harder the ball is to place now: a fast incoming ball, a volley, a long rally. */
-function situationErrorScale(): number {
+export function situationErrorScale(): number {
   const incomingSpeed = Math.hypot(ball.velocityX, ball.velocityY);
   return (
     (situationError.speedBase + incomingSpeed / situationError.speedDivisor) *
@@ -573,7 +513,7 @@ function situationErrorScale(): number {
  * A ball below `comfortZ` and still rising to it: the racket lets it climb before meeting it. One
  * that won't get that high (a sliced serve's) is met on the way up.
  */
-function isClimbing(flying: Ball): boolean {
+export function isClimbing(flying: Ball): boolean {
   const apex = flying.z + flying.velocityZ ** 2 / (2 * gravity * flying.gravityScale);
   return flying.z < comfortZ && flying.velocityZ > 0 && apex >= comfortZ;
 }
@@ -600,168 +540,4 @@ function expectedContact(player: Player): Ball {
 /** The rally hit the player is charging, from where they will likely meet the ball. */
 export function chargingRallyPlan(player: Player, controls: Controls): ShotPlan {
   return humanPlan(player, controls, expectedContact(player), player.chargeIsLob);
-}
-
-/** Where along x a bot aims: away from the opponents but toward a distrusted one, somewhat at random. */
-export function botTargetX(opponents: Player[]): number {
-  const distrusted = distrustedOf(opponents);
-  const offBy = (targetX: number): number => (distrusted ? Math.abs(distrusted.x - targetX) : 0);
-  const distrustedX = [...botBehavior.targetsX].sort(
-    (first, second) => offBy(first) - offBy(second),
-  )[0];
-  const focus = distrusted ? distrustOf(distrusted) * trust.focusWeight : 0;
-  let bestX = centerX;
-  let bestScore = -Infinity;
-  for (const targetX of botBehavior.targetsX) {
-    let gap = Infinity;
-    for (const opponent of opponents) {
-      gap = Math.min(gap, Math.abs(opponent.x - targetX));
-    }
-    const bonus = targetX === distrustedX ? focus : 0;
-    const score = gap + bonus + Math.random() * botBehavior.targetRandom;
-    if (score > bestScore) {
-      bestScore = score;
-      bestX = targetX;
-    }
-  }
-  return bestX;
-}
-
-function botHit(player: Player): void {
-  const opponents = matchState.players.filter((other) => other.team !== player.team);
-
-  // Lob more often if the opponent is at the net.
-  const isOpponentAtNet = opponents.some(
-    (opponent) => distanceToNet(opponent.y) < botBehavior.opponentNearNet,
-  );
-  // The ball got past the bot and flies into its glass: play it off the glass.
-  const isOffOwnGlass = isFlyingIntoOwnGlass(ball, player.team);
-  // An overhead swing begun at the wind-up keeps its choice of stroke.
-  const plannedOverhead =
-    player.swingRemaining > 0 && isOverheadStyle(player.swingStyle) ? player.swingStyle : null;
-  // Shortened if all opponents are back.
-  const areOpponentsDeep = opponents.every(
-    (opponent) => distanceToNet(opponent.y) > botBehavior.opponentAllDeep,
-  );
-  let isLob = false;
-  let arc = 0;
-  let isSlice = Math.random() < chanceOf(player, botBehavior.sliceChance, 'slice');
-  let depth = botBehavior.depthMin + Math.random() * botBehavior.depthRandom;
-  if (isOffOwnGlass) {
-    isLob = true;
-    arc = -1;
-    depth = botBehavior.contraparedDepth;
-  } else if (isBesideCourt(ball.x)) {
-    // Beside the court only a lob clears the wall.
-    isLob = true;
-    depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
-  } else if (plannedOverhead !== null || isOverheadHeight(ball.z)) {
-    ({ arc, isSlice } = overheadKeys[plannedOverhead ?? botOverheadStyle(player, ball.y)]);
-  } else if (
-    ball.z < botBehavior.lobMaxZ &&
-    Math.random() <
-      chanceOf(player, isOpponentAtNet ? botBehavior.lobChanceVsNet : botBehavior.lobChance, 'lob')
-  ) {
-    isLob = true;
-    depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
-  } else if (
-    areOpponentsDeep &&
-    Math.random() < chanceOf(player, botBehavior.dejadaChance, 'dejada')
-  ) {
-    isLob = true;
-    arc = 1;
-    depth = botBehavior.dejadaDepth;
-  } else if (
-    isOpponentAtNet &&
-    Math.random() < chanceOf(player, botBehavior.chiquitaChance, 'chiquita')
-  ) {
-    arc = -1;
-    isSlice = true;
-    depth = botBehavior.chiquitaDepth;
-  }
-  const trajectory = shotTrajectory(isLob, arc, isSlice, contactAt(ball));
-
-  const error =
-    player.aimError *
-    (botError.base + Math.abs(distanceToBall(player) - sweetSpot) * botError.offCenter) *
-    situationErrorScale() *
-    staminaErrorScale(player) *
-    nervesScale(player);
-  const plan = rallyPlan(ball, player, trajectory, botTargetX(opponents), depth);
-  strike(player, isLob, plan, error, botPower(plan, depth, player.aimError));
-}
-
-/**
- * The bot leaves a ball its partner called, lets a low rising one climb to a comfortable height,
- * and only volleys at the net or if it planned to.
- */
-function botWantsBall(player: Player): boolean {
-  // A ball flying into the bot is played whatever the plan.
-  if (distanceToBall(player) < selfDefenseDistance && ball.z < bodyHit.height) {
-    return true;
-  }
-  if (isLeftToPartner(player)) {
-    return false;
-  }
-  if (isClimbing(ball)) {
-    return false;
-  }
-  if (rallyState.bounces >= 1) {
-    return true;
-  }
-  if (distanceToNet(player.y) < botBehavior.volleyZone) {
-    return true;
-  }
-  return (
-    player.botState === BotState.Chase &&
-    player.chaseTarget !== null &&
-    player.chaseTarget.bounces === 0
-  );
-}
-
-/** Checks whether anyone hit the ball on this substep. */
-export function checkHits(): void {
-  for (const player of matchState.players) {
-    // The bot of the training only feeds the ball.
-    if (isTraining() && !player.controls) {
-      continue;
-    }
-    const distance = distanceToBall(player);
-    const previousDistance = player.previousDistance;
-    player.previousDistance = distance;
-    if (isBallPlayable(player) && distance >= reachOf(player) && isDiveDue(player)) {
-      startDive(player);
-    }
-    if (!canHit(player)) {
-      continue;
-    }
-    if (player.controls) {
-      if (player.swingRemaining > 0 && !player.swingHasHit) {
-        // The racket waits at the contact point for a low ball to climb, unless it flies into the player.
-        if (isClimbing(ball) && distance >= selfDefenseDistance) {
-          player.swingRemaining = Math.max(player.swingRemaining, swingRemainingAfterContact);
-          continue;
-        }
-        if (isWhiff(player)) {
-          whiff(player);
-          continue;
-        }
-        humanHit(player);
-        return;
-      }
-    } else if (
-      rallyState.returningTeam === player.team &&
-      // A swing that has missed the ball is not taken again.
-      !(player.swingRemaining > 0 && player.swingHasHit) &&
-      (distance < botBehavior.hitDistance || distance > previousDistance) &&
-      botWantsBall(player)
-    ) {
-      if (isWhiff(player)) {
-        whiff(player);
-        continue;
-      }
-      botHit(player);
-      return;
-    }
-  }
 }

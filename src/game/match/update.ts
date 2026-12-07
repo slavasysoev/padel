@@ -8,7 +8,7 @@ import { backKeys, lessonKeys, menuKeys, musicKeys, pauseKeys } from '../../inpu
 import { tapped } from '../../input/keyboard.js';
 import { timeScale, updateAbilities } from '../abilities/abilities.js';
 import { PointKind } from '../rules/stats.js';
-import { planBots } from '../players/bots.js';
+import { planReturn } from '../players/bots.js';
 import { separatePartners } from '../players/bump.js';
 import { updateGlass } from '../ball/glass.js';
 import { crowdMood } from './crowdMood.js';
@@ -29,7 +29,7 @@ import {
 import { resolvePending } from '../rules/scoring.js';
 import { updateServe, updateWalk } from '../shots/serve.js';
 import { updateDecoy } from '../abilities/shotAbilities.js';
-import { checkHits } from '../shots/shots.js';
+import { checkHits } from '../shots/hits.js';
 import {
   ball,
   displayState,
@@ -147,7 +147,7 @@ function updatePlay(deltaTime: number): void {
   }
 
   updateAbilities(deltaTime);
-  planBots();
+  planReturn();
   for (const player of matchState.players) {
     updatePlayer(player, deltaTime);
   }

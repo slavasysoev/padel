@@ -1,3 +1,4 @@
+import { botBehavior } from '../config/bots.js';
 import { courtLength, courtWidth, netY, sideOpening } from '../config/court.js';
 import { type Player, Team } from './types.js';
 
@@ -44,6 +45,14 @@ export function yFromNet(team: Team, distance: number): number {
 /** y at distance from the team's back line. */
 export function yFromBaseline(team: Team, distance: number): number {
   return team === Team.First ? courtLength - distance : distance;
+}
+
+/** Whether the ball is flying back into the team's own glass, close enough to be played off it. */
+export function isFlyingIntoOwnGlass(ball: { y: number; velocityY: number }, team: Team): boolean {
+  return (
+    ball.velocityY * forwardOf(team) < 0 &&
+    Math.abs(ball.y - yFromBaseline(team, 0)) < botBehavior.contraparedWallDistance
+  );
 }
 
 /** Hitting-arm (right) side on screen: bottom players stand with their backs to us, top players face us. */

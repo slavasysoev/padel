@@ -15,22 +15,16 @@ import {
   courtHalfOf,
   distanceFrom,
   distanceToNet,
-  forwardOf,
+  isFlyingIntoOwnGlass,
   teams,
-  yFromBaseline,
 } from '../geometry.js';
 import { judgeBallEvent, type RallySituation } from '../rules/judge.js';
+import { botGanchoStyle, botOverheadStyle } from './botShots.js';
 import { runSpeedOf } from './players.js';
 import { stepBall } from '../ball/physics.js';
 import { callShout, leaveShout, shout } from '../rules/rally.js';
 import { ballSeenBy } from '../abilities/shotAbilities.js';
-import {
-  aimSwing,
-  botGanchoStyle,
-  botOverheadStyle,
-  isOverheadHeight,
-  isOverheadStyle,
-} from '../shots/shots.js';
+import { aimSwing, isOverheadHeight, isOverheadStyle } from '../shots/shots.js';
 import { isTraining, matchState, rallyState, teamPlayers, timeSinceLastHit } from '../state.js';
 import { zoneShiftOf } from './trust.js';
 import {
@@ -89,14 +83,6 @@ function predictIntercepts(team: Team): Intercept[] {
   return results;
 }
 
-/** Whether the ball is flying back into the team's own glass, close enough to be played off it. */
-export function isFlyingIntoOwnGlass(ball: { y: number; velocityY: number }, team: Team): boolean {
-  return (
-    ball.velocityY * forwardOf(team) < 0 &&
-    Math.abs(ball.y - yFromBaseline(team, 0)) < botBehavior.contraparedWallDistance
-  );
-}
-
 /** How much farther the player has to run than they can by the intercept; ≤ 0 — in time. */
 function slackOf(player: Player, intercept: Intercept): number {
   // Long arms reach farther.
@@ -141,8 +127,11 @@ function chooseIntercept(player: Player, intercepts: Intercept[]): Intercept {
   return best;
 }
 
-/** Decides which bot runs to the ball and where. */
-export function planBots(): void {
+/**
+ * Decides who takes the incoming ball, a human's call included, and where each team can meet it;
+ * sends the bot that takes it there.
+ */
+export function planReturn(): void {
   rallyState.returningTeam = null;
   for (const team of teams) {
     const players = teamPlayers(team);

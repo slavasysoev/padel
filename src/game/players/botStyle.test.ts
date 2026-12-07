@@ -6,11 +6,11 @@ import {
   difficulties,
   opponentStyles,
 } from '../../config/bots.js';
-import { isFlyingIntoOwnGlass, plannedStyleOf } from './bots.js';
-import { yFromBaseline } from '../geometry.js';
+import { plannedStyleOf } from './bots.js';
+import { yFromBaseline, isFlyingIntoOwnGlass } from '../geometry.js';
 import { makePlayer } from './players.js';
 import { buildPlayers } from '../match/roster.js';
-import { botOverheadStyle } from '../shots/shots.js';
+import { botOverheadStyle } from './botShots.js';
 import { GameMode, SwingStyle, Team } from '../types.js';
 
 afterEach(() => {

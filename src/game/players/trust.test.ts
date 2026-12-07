@@ -3,12 +3,13 @@ import { habit, nerves, trust } from '../../config/bots.js';
 import { centerX, courtWidth } from '../../config/court.js';
 import { bodyHit } from '../../config/players.js';
 import { tapped } from '../../input/keyboard.js';
-import { planBots } from './bots.js';
+import { planReturn } from './bots.js';
 import { yFromNet } from '../geometry.js';
 import { updatePlayer } from './players.js';
 import { callShout, endPoint, leaveShout, registerHit, touchNet } from '../rules/rally.js';
 import { buildPlayers } from '../match/roster.js';
-import { botTargetX, checkHits } from '../shots/shots.js';
+import { botTargetX } from './botShots.js';
+import { checkHits } from '../shots/hits.js';
 import { ball, matchState, rallyState, teamPlayers } from '../state.js';
 import { PointKind } from '../rules/stats.js';
 import { distrustOf, nervesScale, zoneShiftOf } from './trust.js';
@@ -133,11 +134,11 @@ describe('trust against an ability', () => {
 describe('a distrusted player', () => {
   it('loses a ball on their side to the bot partner, who calls it', () => {
     sendBall();
-    planBots();
+    planReturn();
     expect(rallyState.receiver).toBe(human);
     human.trust = 0;
     matchState.time += 1;
-    planBots();
+    planReturn();
     expect(rallyState.receiver).toBe(partner);
     expect(partner.shout).toBe(callShout);
   });
@@ -147,7 +148,7 @@ describe('a distrusted player', () => {
     registerHit(Team.Second, true, rivals[0]);
     rallyState.serveBox = { minX: centerX, maxX: courtWidth };
     sendBall();
-    planBots();
+    planReturn();
     expect(rallyState.receiver).toBe(human);
   });
 
@@ -182,7 +183,7 @@ describe('a distrusted player', () => {
 describe('the call of a human', () => {
   function call(): void {
     vi.mocked(tapped).mockReturnValue(true);
-    planBots();
+    planReturn();
     vi.mocked(tapped).mockReturnValue(false);
   }
 
@@ -191,7 +192,7 @@ describe('the call of a human', () => {
     call();
     expect(rallyState.receiver).toBe(partner);
     expect(human.shout).toBe(leaveShout);
-    planBots();
+    planReturn();
     expect(rallyState.receiver).toBe(partner);
     call();
     expect(rallyState.receiver).toBe(human);
