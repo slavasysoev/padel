@@ -1,5 +1,6 @@
 import { setGameSoundMuted } from '../audio/context.js';
 import { arenaChoices, arenaGravity, Arena } from '../config/arenas.js';
+import { kitColors, opponentAdjectives, opponentNouns } from '../config/opponents.js';
 import { bannerDuration } from '../config/render.js';
 import { randomPick } from '../utils/random.js';
 import { teams } from './geometry.js';
@@ -21,6 +22,7 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   setGameSoundMuted(isDemo);
 
   matchState.players = buildPlayers(mode, isDemo);
+  matchState.opponents = pickOpponents(mode);
   matchState.points = [0, 0];
   matchState.games = [0, 0];
   matchState.setScores = [];
@@ -40,6 +42,16 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   if (isDemo) {
     startIntro();
   }
+}
+
+/** In singles the name is of one animal. */
+function pickOpponents(mode: GameMode): typeof matchState.opponents {
+  const plural = mode === GameMode.Singles ? '' : 'S';
+  return {
+    name: `${randomPick(opponentAdjectives)} ${randomPick(opponentNouns)}${plural}`,
+    shirt: randomPick(kitColors),
+    shorts: randomPick(kitColors),
+  };
 }
 
 function serveBanner(): string {

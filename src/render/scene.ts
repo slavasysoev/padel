@@ -1,10 +1,10 @@
 import { castTime, manaSpec, stomp } from '../config/abilities.js';
+import { playerPalette } from './teamLook.js';
 import { castPoses, stompWindUp } from './castPoses.js';
 import { strokeKeysOf } from './strokes.js';
 import { bumpShout } from '../game/bump.js';
 import { cameraPan } from '../config/camera.js';
 import { backWallHeight, courtLength, courtWidth, netHeight, netY } from '../config/court.js';
-import { playerPalettes } from '../config/palettes.js';
 import {
   bump,
   missTime,
@@ -1025,7 +1025,7 @@ export function figureOf(player: Player): Figure {
     ...bodyPoseOf(player, afterPoint, look, gait),
     tumble,
   };
-  const sprite = characterSprite(playerPalettes[player.team][player.indexInTeam], {
+  const sprite = characterSprite(playerPalette(player), {
     ...pose,
     headYaw: headYawOf(player, heading, tumble),
     armScale: player.longArmsRemaining > 0 ? longArmScale : 1,

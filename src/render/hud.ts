@@ -1,4 +1,4 @@
-import { BotStyle, difficulties } from '../config/bots.js';
+import { difficulties } from '../config/bots.js';
 import { ceremony } from '../config/players.js';
 import { colors, screenWidth } from '../config/render.js';
 import { deucePoints, pointLabels, setLengths, setsToWinMatch, timing } from '../config/rules.js';
@@ -7,9 +7,10 @@ import { frame } from '../gfx/frame.js';
 import { drawPanel, drawRectangle, fillCircle, fillScreen } from '../gfx/primitives.js';
 import { isTiebreak, pointStake, setsWonBy, Stake } from '../game/stakes.js';
 import { abilityHighlights, matchStats } from '../game/stats.js';
-import { displayState, matchState, menuState, requireServer, teamPlayers } from '../game/state.js';
+import { displayState, matchState, menuState, requireServer } from '../game/state.js';
 import { Ability, GameMode, Phase, type Player, type Team } from '../game/types.js';
 import { blinkFrame } from '../utils/math.js';
+import { teamColor, teamDarkColor } from './teamLook.js';
 import { curtainBarHeight, elapsedSinceChange, popOffset, slideOffset } from './transitions.js';
 import {
   bannerLayout,
@@ -37,7 +38,7 @@ function drawServeBall(x: number, y: number): void {
 
 function teamName(team: Team): string {
   if (team === 1) {
-    return 'BOTS';
+    return matchState.opponents.name;
   }
   return matchState.mode === GameMode.DoublesTwoHumans ? 'PLAYERS' : 'YOU';
 }
@@ -64,7 +65,7 @@ function drawTeamPill(team: Team, caption: string): void {
   const isLeft = team === 0;
   const x = isLeft ? layout.sideMargin : screenWidth - layout.sideMargin - width;
   const y = layout.y;
-  drawPanel(x, y, width, layout.height, colors.teamDark[team], colors.team[team]);
+  drawPanel(x, y, width, layout.height, teamDarkColor(team), teamColor(team));
   drawText(name, x + layout.pillPadding, y + layout.nameY, colors.white);
   drawSetPips(team, x + layout.pillPadding, y + layout.setPipsY);
   drawText(
@@ -102,16 +103,9 @@ function drawTeamPill(team: Team, caption: string): void {
   );
 }
 
-/** The bots' caption: their difficulty, and their style if they have one. */
-function opponentCaption(): string {
-  const difficulty = difficulties[menuState.difficultyIndex].name;
-  const style = teamPlayers(1)[0].botStyle;
-  return style !== BotStyle.Balanced ? `${difficulty} ${style.toUpperCase()}` : difficulty;
-}
-
 export function drawHud(): void {
   drawTeamPill(0, `TO ${setLengths[menuState.setLengthIndex]}`);
-  drawTeamPill(1, opponentCaption());
+  drawTeamPill(1, difficulties[menuState.difficultyIndex].name);
 
   const layout = hudLayout;
   const [leftPoints, rightPoints] = matchState.points;
@@ -161,8 +155,8 @@ function drawPointStake(): void {
     y,
     width,
     layout.captionHeight,
-    colors.teamDark[atStake.team],
-    isLit ? colors.white : colors.team[atStake.team],
+    teamDarkColor(atStake.team),
+    isLit ? colors.white : teamColor(atStake.team),
   );
   drawText(text, x + layout.captionPadding, y + layout.captionPadding, colors.white);
 }
@@ -215,9 +209,9 @@ export function drawBanner(): void {
 function headlineColor(): string {
   const pending = matchState.pendingResult;
   if (pending?.kind === 'point') {
-    return colors.team[pending.winner];
+    return teamColor(pending.winner);
   }
-  return pending ? colors.white : colors.team[0];
+  return pending ? colors.white : colors.playerTeam;
 }
 
 export function drawPointMessage(): void {
@@ -267,8 +261,8 @@ function drawMatchStats(top: number): void {
     const y = top + index * layout.statsStep;
     const [own, other] = row.values();
     drawText(row.caption, middleX, y, colors.textSoft, 1, Align.Center);
-    drawText(String(own), middleX - layout.statsHalfWidth, y, colors.team[0], 1, Align.Left);
-    drawText(String(other), middleX + layout.statsHalfWidth, y, colors.team[1], 1, Align.Right);
+    drawText(String(own), middleX - layout.statsHalfWidth, y, colors.playerTeam, 1, Align.Left);
+    drawText(String(other), middleX + layout.statsHalfWidth, y, teamColor(1), 1, Align.Right);
   });
   drawText(
     `LONGEST RALLY: ${matchStats.longestRally}`,
@@ -324,7 +318,7 @@ function drawAbilityStats(panelY: number): void {
   matchState.players.forEach((player, index) => {
     const y = headerY + (index + 1) * layout.statsStep;
     const { won, lost } = matchStats.abilityTallies.get(player) ?? { won: 0, lost: 0 };
-    drawText(playerName(player), middleX + layout.playerX, y, colors.team[player.team]);
+    drawText(playerName(player), middleX + layout.playerX, y, teamColor(player.team));
     drawText(abilityNames[player.ability], middleX + layout.abilityX, y, colors.white);
     drawAbilityColumns([won + lost, won, lost], y, colors.white);
   });
@@ -368,7 +362,7 @@ export function drawGameOver(): void {
     isVictory ? 'VICTORY!' : 'DEFEAT',
     middleX,
     y + layout.titleOffset,
-    isVictory ? colors.accent : colors.team[1],
+    isVictory ? colors.accent : teamColor(1),
     layout.titleScale,
     Align.Center,
   );

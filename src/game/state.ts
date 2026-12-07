@@ -1,6 +1,7 @@
 import { defaultDifficultyIndex } from '../config/bots.js';
 import { Arena } from '../config/arenas.js';
 import { centerX, netY } from '../config/court.js';
+import { kitColors } from '../config/opponents.js';
 import { timing } from '../config/rules.js';
 import { distanceFrom } from './geometry.js';
 import {
@@ -54,6 +55,8 @@ export const matchState = {
   /** Game time the match started at, s. */
   startTime: 0,
   players: [] as Player[],
+  /** The bots' team: its name and kit, new for each match. */
+  opponents: { name: '', shirt: kitColors[0], shorts: kitColors[0] },
 
   servingTeam: 0 as Team,
   serverIndexByTeam: [0, 0] as [number, number],

@@ -179,8 +179,9 @@ export const colors = {
   textSoft: '#9fb6d6',
   textDim: '#7f8fa8',
   warning: '#ff9a6a',
-  team: ['#6aa8ff', '#ff7a6a'],
-  teamDark: ['#24509c', '#9c2a24'],
+  /** The players' team; the bots' color is their shirt's. */
+  playerTeam: '#6aa8ff',
+  playerTeamDark: '#24509c',
   /** Markers above human players: player 1 and player 2. */
   humanMarker: ['#f2c230', '#7cf0a0'],
   /**
