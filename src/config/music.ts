@@ -2,8 +2,13 @@
 // as `pitch:length`, the length in sixteenths and `-` for a rest; chords go two a bar.
 
 /** In the order they take turns. */
-export const MusicName = { Chamber: 'chamber', Night: 'night' } as const;
+export const MusicName = { Rv96: 'rv96', LaNotte: 'laNotte' } as const;
 export type MusicName = (typeof MusicName)[keyof typeof MusicName];
+
+/** Written by `npm run music`: run it after changing a theme or how it sounds. */
+export function musicFile(name: MusicName): string {
+  return `assets/music/${name}.aac`;
+}
 
 export type Voice = 'pluck' | 'main' | 'top' | 'soft';
 
@@ -22,7 +27,7 @@ export type Theme = {
 
 export const themes: Record<MusicName, Theme> = {
   /** The chamber concerto in D minor, RV 96: the opening riff and the flute's answer. */
-  chamber: {
+  rv96: {
     introChords: 'Dm Dm Dm Dm Bb Bb A A',
     themeChords: 'Dm A Dm A Bb F C Dm Dm A Dm Dm Gm Dm Gm A',
     breakChords: 'Bb Bb F F Gm Gm A A',
@@ -41,7 +46,7 @@ export const themes: Record<MusicName, Theme> = {
     descant: [],
   },
   /** La notte, RV 439: the finale, an octave down. The descant is not Vivaldi's. */
-  night: {
+  laNotte: {
     introChords: 'Dm Dm Dm Dm Bb Bb A A',
     themeChords: 'D D Gm Gm C C F F Bb Bb Eb Eb A A Dm Dm',
     breakChords: 'Gm Gm Eb Eb Gm Gm A A',

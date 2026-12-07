@@ -1,7 +1,6 @@
-// The menu music: renders the themes after the page loads and plays them in turn.
-import { MusicName, musicPlayback, themes } from '../config/music.js';
+// The menu music: loads the themes, written to files by `npm run music`, and plays them in turn.
+import { MusicName, musicFile, musicMix, musicPlayback } from '../config/music.js';
 import { getAudioContext } from './context.js';
-import { renderTheme } from './renderTheme.js';
 
 type Playing = { source: AudioBufferSourceNode; gain: GainNode; volume: number };
 
@@ -11,11 +10,13 @@ let playing: Playing | null = null;
 let nextIndex = 0;
 let isMusicOff = false;
 
-/** Renders the themes side by side. Needs no user gesture, unlike playing. */
+/** Needs no user gesture, unlike playing: an offline context decodes. */
 export async function loadMusic(): Promise<void> {
+  const decoder = new OfflineAudioContext(1, 1, musicMix.sampleRate);
   await Promise.all(
     names.map(async (name) => {
-      buffers[name] = await renderTheme(themes[name]);
+      const response = await fetch(musicFile(name));
+      buffers[name] = await decoder.decodeAudioData(await response.arrayBuffer());
     }),
   );
 }
@@ -25,7 +26,7 @@ export function toggleMusic(): void {
 }
 
 /**
- * Called every frame; silent until the user presses a key and the theme is rendered. A theme that
+ * Called every frame; silent until the user presses a key and the theme is loaded. A theme that
  * ends, or is cut off by a match, gives way to the next one.
  */
 export function updateMusic(isInMenu: boolean): void {

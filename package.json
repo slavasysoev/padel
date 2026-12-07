@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "music": "tsc -p tsconfig.build.json && node scripts/music.mjs",
     "balance": "tsc -p tsconfig.build.json && node scripts/balance.mjs",
     "perf": "tsc -p tsconfig.build.json && node scripts/perf.mjs"
   },

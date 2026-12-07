@@ -11,6 +11,7 @@ const TYPES = {
   '.map': 'application/json',
   '.css': 'text/css',
   '.png': 'image/png',
+  '.aac': 'audio/aac',
 };
 
 createServer(async (req, res) => {
