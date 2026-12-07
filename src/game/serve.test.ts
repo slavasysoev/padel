@@ -1,6 +1,58 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Arena, arenaChoices } from '../config/arenas.js';
+import { serviceDistance } from '../config/court.js';
+import { prediction } from '../config/physics.js';
 import { serve } from '../config/shots.js';
-import { droppedBallZ, serveTurnSpeed } from './serve.js';
+import { startMatch } from './match.js';
+import { stepBall } from './physics.js';
+import { inCourtPowerRange, launchBall } from './power.js';
+import { droppedBallZ, servePlan, serveTurnSpeed, setupServe } from './serve.js';
+import { matchState, menuState, rallyState } from './state.js';
+import { GameMode, PhysicsEventType, ServeKind } from './types.js';
+
+/** The highest the ball gets between its first and second bounce, served without spread. */
+function bounceHeight(kind: ServeKind): number {
+  rallyState.serveKind = kind;
+  const plan = servePlan();
+  const range = inCourtPowerRange(plan, serviceDistance);
+  const probe = { ...plan.from };
+  launchBall(probe, plan, ((range?.min ?? 0) + (range?.max ?? 0)) / 2, 0);
+  let bounces = 0;
+  let height = 0;
+  for (let step = 0; step < prediction.interceptSteps && bounces < 2; step++) {
+    bounces += stepBall(probe, prediction.stepTime).filter(
+      (event) => event.type === PhysicsEventType.Floor,
+    ).length;
+    height = bounces === 1 ? Math.max(height, probe.z) : height;
+  }
+  return height;
+}
+
+describe('the kinds of serve', () => {
+  beforeEach(() => {
+    menuState.arenaIndex = arenaChoices.indexOf(Arena.Club);
+  });
+
+  it('each have a power that lands them in the box, from either side', () => {
+    startMatch(GameMode.Singles, true);
+    for (const points of [0, 1]) {
+      matchState.points = [points, 0];
+      setupServe();
+      for (const kind of Object.values(ServeKind)) {
+        rallyState.serveKind = kind;
+        expect(inCourtPowerRange(servePlan(), serviceDistance), kind).not.toBeNull();
+      }
+    }
+  });
+
+  it('bounce lower sliced and higher kicked than flat', () => {
+    startMatch(GameMode.Singles, true);
+    setupServe();
+    const flat = bounceHeight(ServeKind.Flat);
+    expect(bounceHeight(ServeKind.Slice)).toBeLessThan(flat);
+    expect(bounceHeight(ServeKind.Kick)).toBeGreaterThan(flat);
+  });
+});
 
 describe('droppedBallZ', () => {
   it('starts at the hip, touches the floor after the drop and rises to the contact height', () => {

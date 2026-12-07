@@ -179,6 +179,30 @@ export const dive = {
  */
 export const netTouch = { minSpeed: 3 };
 
+/**
+ * Running into a wall at `minSpeed` m/s or faster the player braces against it for `time` s: it
+ * costs nothing, the wall only stops them.
+ */
+export const wallTouch = { minSpeed: 2.5, time: 0.35 };
+
+/**
+ * Strength, 1 to 0, spent in a rally by every meter run, an overhead stroke and a dive; some of it
+ * comes back after each point, most after a set. Below `tiredBelow` the player runs slower and hits
+ * wider, down to `minSpeedScale` and up to `maxErrorScale` with none left; below `shownBelow` it
+ * shows.
+ */
+export const stamina = {
+  perMeter: 0.003,
+  overhead: 0.02,
+  dive: 0.05,
+  pointRecovery: 0.036,
+  setRecovery: 0.8,
+  tiredBelow: 0.5,
+  minSpeedScale: 0.85,
+  maxErrorScale: 1.35,
+  shownBelow: 0.35,
+};
+
 /** Player positions. Y distances are measured from the net or the back line. */
 export const positions = {
   startFromNet: 6,

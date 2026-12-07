@@ -1,14 +1,16 @@
 // The score: points, games, sets, who serves, and when the match is over.
 import { crowd } from '../config/crowd.js';
-import { highFive } from '../config/players.js';
+import { highFive, stamina } from '../config/players.js';
 import { bannerDuration } from '../config/render.js';
 import { deucePoints, setsToWinMatch } from '../config/rules.js';
 import { crowdView } from '../config/venue.js';
 import { opponentOf } from './geometry.js';
 import { celebratePoint, shout, winnerShout } from './rally.js';
 import { walkToServe } from './serve.js';
+import { recoverStamina } from './stamina.js';
 import { isGameWon, isSetWon, isTiebreak, setsWonBy } from './stakes.js';
 import { displayState, matchState, teamPlayers } from './state.js';
+import { resolveAttempt } from './training.js';
 import { Phase, type Team } from './types.js';
 
 /** Ends the pause after a rally: awards the point or gives a second serve; the players walk to it. */
@@ -17,6 +19,8 @@ export function resolvePending(): void {
   matchState.pendingResult = null;
   if (pending?.kind === 'point') {
     awardPoint(pending.winner);
+  } else if (pending?.kind === 'attempt') {
+    resolveAttempt();
   } else {
     walkToServe();
   }
@@ -26,6 +30,7 @@ function awardPoint(winner: Team): void {
   const points = matchState.points;
   const loser = opponentOf(winner);
   const wasTiebreak = isTiebreak(matchState.games);
+  recoverStamina(stamina.pointRecovery);
   points[winner]++;
   if (!wasTiebreak && points[winner] === points[loser]) {
     // Advantage lost: back to deuce, so the score never runs past "AD".
@@ -46,6 +51,7 @@ function awardPoint(winner: Team): void {
         return;
       }
       matchState.games = [0, 0];
+      recoverStamina(stamina.setRecovery);
       displayState.banner = winner === 0 ? 'YOUR SET!' : 'OPPONENT SET';
       displayState.bannerRemaining = bannerDuration.setWon;
     } else {

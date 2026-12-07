@@ -68,6 +68,8 @@ export function recordFrame(deltaTime: number): void {
       contactZ: player.contactZ,
       bodyHitRemaining: player.bodyHitRemaining,
       netTouchRemaining: player.netTouchRemaining,
+      wallTouchRemaining: player.wallTouchRemaining,
+      wallTouched: player.wallTouched,
       bumpRemaining: player.bumpRemaining,
       diveRemaining: player.diveRemaining,
       lieRemaining: player.lieRemaining,

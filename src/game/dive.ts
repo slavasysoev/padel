@@ -1,10 +1,11 @@
 // The dive: a ball that will pass just out of the racket's reach is met in a flying dive; the
 // player then lies on the floor for a while, unable to move or hit.
-import { dive, sweetSpot } from '../config/players.js';
+import { dive, stamina, sweetSpot } from '../config/players.js';
 import { SoundName } from '../config/sounds.js';
 import { playSound } from '../audio/effects.js';
 import { isRooted, reachOf } from './abilities.js';
 import { shortOfNet } from './players.js';
+import { spendStamina } from './stamina.js';
 import { ball, displayState, isLeftToPartner, rallyState } from './state.js';
 import { ImpactKind, type Ball, type Player } from './types.js';
 
@@ -72,6 +73,7 @@ export function startDive(player: Player): void {
     return;
   }
   const speed = length / dive.time;
+  spendStamina(player, stamina.dive);
   player.diveRemaining = dive.time;
   player.velocityX = (deltaX / distance) * speed;
   player.velocityY = (deltaY / distance) * speed;

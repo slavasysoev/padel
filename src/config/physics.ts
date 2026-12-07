@@ -61,7 +61,12 @@ export const backWallRestitution = 0.7;
  * breaks a whole pane. A broken pane lets the ball through with `throughSpeed` of its speed. A
  * pane struck trembles for `trembleTime` s × speed / crackSpeed, at most `trembleTime` s.
  */
-export const glass = { crackSpeed: 13, breakSpeed: 18, throughSpeed: 0.6, trembleTime: 0.6 };
+export const glass = {
+  crackSpeed: 13,
+  breakSpeed: 18,
+  throughSpeed: 0.6,
+  trembleTime: 0.6
+};
 
 export const netHit = {
   /** How far the ball is pushed away from the net after touching it. */
@@ -73,7 +78,7 @@ export const netHit = {
 
 const framesPerSecond = 60;
 
-export const sim = {
+export const timing = {
   /** Overall game slowdown relative to real time. */
   gameSpeed: 0.85,
   maxFrameDeltaTime: 0.05,

@@ -82,6 +82,7 @@
     <script type="module">
       import {
         characterSprite,
+        playerAppearance,
         spriteGrid,
         strideCycle,
         SwingPose,
@@ -158,6 +159,13 @@
         rulo: [S.Carry, S.OverBack, S.OverHit, S.RuloFollow, S.Carry],
         lob: [S.Carry, S.LowBack, S.LobHit, S.LobFollow, S.Carry],
         dejada: [S.Carry, S.VolleyBack, S.DejadaHit, S.Carry],
+        slice: [S.Carry, S.SliceBack, S.SliceHit, S.SliceFollow, S.Carry],
+        chiquita: [S.Carry, S.ChiquitaBack, S.ChiquitaHit, S.ChiquitaFollow, S.Carry],
+        bajada: [S.Carry, S.BajadaBack, S.BajadaHit, S.BajadaFollow, S.Carry],
+        porCuatro: [S.Carry, S.OverBack, S.OverHit, S.PorCuatroFollow, S.Carry],
+        gancho: [S.Carry, S.GanchoBack, S.GanchoHit, S.GanchoFollow, S.Carry],
+        serveSlice: [S.Rest, S.ServeSliceBack, S.ServeSliceHit, S.ServeSliceFollow, S.Rest],
+        serveKick: [S.Rest, S.ServeKickBack, S.ServeKickHit, S.ServeKickFollow, S.Rest],
       };
       const still =
         (swing, extra = {}) =>
@@ -178,6 +186,11 @@
             ['Руло', stroke(strokes.rulo, () => Stance.Stand)],
             ['Свеча / контрапаред', stroke(strokes.lob)],
             ['Дехада', stroke(strokes.dejada)],
+            ['Срез', stroke(strokes.slice)],
+            ['Чикита', stroke(strokes.chiquita)],
+            ['Бахада', stroke(strokes.bajada)],
+            ['Por 4', stroke(strokes.porCuatro, () => Stance.Stand)],
+            ['Ганчо', stroke(strokes.gancho, () => Stance.Stand)],
             ['Низкий мяч: присед', stroke(strokes.forehand, () => Stance.DeepCrouch)],
             ['Низкий мяч: выпад', stroke(strokes.forehand, () => Stance.DeepLunge)],
           ],
@@ -188,6 +201,13 @@
             ['Оглушён', still(S.Dazed, { stance: Stance.Crouch, mood: Mood.Sad })],
             ['Мяч в тело', still(S.Hurt, { stance: Stance.Crouch, lean: 1, mood: Mood.Shout })],
             ['Касание сетки', still(S.Recoil, { lean: -1, mood: Mood.Sad })],
+            ['Стекло спереди', still(S.WallFront, { stance: Stance.Lunge, lean: 1 })],
+            ['Стекло справа', still(S.WallRight)],
+            ['Стекло сзади', still(S.WallBack, { lean: -1 })],
+            ['Стекло слева', still(S.WallLeft)],
+            ['Устал: ракетка низко', still(S.TiredCarry, { mood: Mood.Tired })],
+            ['Нервы: стучит по кроссовку', still(S.ShoeTap, { mood: Mood.Tense })],
+            ['Нервы: крутит ракетку', still(S.SpinOpen, { mood: Mood.Tense })],
             [
               'Кулак',
               (t) => ({
@@ -280,6 +300,8 @@
             ['Воллей форхенд', stroke(strokes.volley)],
             ['Воллей бэкхенд', stroke(strokes.backhandVolley)],
             ['Подача (снизу)', stroke(strokes.low, () => Stance.Stand)],
+            ['Резаная подача', stroke(strokes.serveSlice, () => Stance.Stand)],
+            ['Кручёная подача', stroke(strokes.serveKick, () => Stance.Stand)],
             ['Бандеха / смэш (над головой)', stroke(strokes.overhead, () => Stance.Stand)],
             [
               'Смэш в прыжке',
@@ -422,7 +444,7 @@
           const { hop = 0, ...pose } = poseAt(time);
           const full = { ...base, heading: globalHeading, ...pose };
           if (!isFixed) full.heading = globalHeading;
-          const sprite = characterSprite(playerPalettes[team][0], full);
+          const sprite = characterSprite(playerPalettes[team][0], playerAppearance, full);
           const context = canvas.getContext('2d');
           context.clearRect(0, 0, canvas.width, canvas.height);
           context.fillStyle = '#00000040';

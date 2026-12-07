@@ -20,6 +20,7 @@ export const menuItems: MenuItem[] = [
   { kind: 'mode', label: '1 VS 1', mode: GameMode.Singles },
   { kind: 'mode', label: '2 VS 2: YOU + BOT', mode: GameMode.DoublesWithBot },
   { kind: 'mode', label: '2 VS 2: TWO PLAYERS', mode: GameMode.DoublesTwoHumans },
+  { kind: 'mode', label: 'TRAINING', mode: GameMode.Training },
   { kind: 'setLength' },
   { kind: 'difficulty' },
   { kind: 'arena' },

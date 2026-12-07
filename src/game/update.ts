@@ -1,11 +1,11 @@
 import { updateCrowd } from '../audio/crowd.js';
 import { toggleMusic, updateMusic } from '../audio/music.js';
 import { replay } from '../config/camera.js';
-import { sim } from '../config/physics.js';
+import { timing } from '../config/physics.js';
 import { ceremony } from '../config/players.js';
 import { bounceMarkFadeRate } from '../config/render.js';
 import { matchPointSlowMotion, rallyTimeout, timing } from '../config/rules.js';
-import { backKeys, menuKeys, musicKeys, pauseKeys } from '../input/controls.js';
+import { backKeys, lessonKeys, menuKeys, musicKeys, pauseKeys } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
 import { timeScale, updateAbilities } from './abilities.js';
 import { PointKind } from './stats.js';
@@ -34,11 +34,13 @@ import { checkHits } from './shots.js';
 import {
   ball,
   displayState,
+  isTraining,
   matchState,
   menuState,
   rallyState,
   timeSinceLastHit,
 } from './state.js';
+import { changeLesson } from './training.js';
 import { Phase } from './types.js';
 
 export function update(rawDeltaTime: number): void {
@@ -59,6 +61,13 @@ export function update(rawDeltaTime: number): void {
     }
     if (tapped(pauseKeys)) {
       matchState.isPaused = !matchState.isPaused;
+    }
+    if (isTraining() && !matchState.isPaused) {
+      if (tapped(lessonKeys.next)) {
+        changeLesson(1);
+      } else if (tapped(lessonKeys.previous)) {
+        changeLesson(-1);
+      }
     }
     if (
       matchState.phase === Phase.GameOver &&
@@ -89,7 +98,7 @@ export function update(rawDeltaTime: number): void {
     displayState.slowMotionRemaining -= rawDeltaTime;
     slowMotion = matchPointSlowMotion.scale;
   }
-  const deltaTime = rawDeltaTime * sim.gameSpeed * timeScale() * slowMotion;
+  const deltaTime = rawDeltaTime * timing.gameSpeed * timeScale() * slowMotion;
   matchState.time += deltaTime;
   // The banner waits for the serve it announces.
   const isBannerWaiting = matchState.phase === Phase.Intro || matchState.phase === Phase.Walk;
@@ -145,11 +154,11 @@ function updatePlay(deltaTime: number): void {
   }
   separatePartners();
 
-  for (let substep = 0; substep < sim.substeps; substep++) {
-    for (const event of stepBall(ball, deltaTime / sim.substeps)) {
+  for (let substep = 0; substep < timing.substeps; substep++) {
+    for (const event of stepBall(ball, deltaTime / timing.substeps)) {
       onBallEvent(event);
     }
-    updateDecoy(deltaTime / sim.substeps);
+    updateDecoy(deltaTime / timing.substeps);
     if (matchState.phase === Phase.Rally) {
       checkHits();
       checkBodyHits();
@@ -160,6 +169,7 @@ function updatePlay(deltaTime: number): void {
   // balance matches) is never replayed.
   if (
     !matchState.isDemo &&
+    !isTraining() &&
     (matchState.phase === Phase.Rally ||
       timing.pointPause - matchState.pointPauseRemaining < replay.tail)
   ) {

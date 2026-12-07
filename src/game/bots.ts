@@ -31,7 +31,7 @@ import {
   isOverheadHeight,
   isOverheadStyle,
 } from './shots.js';
-import { matchState, rallyState, teamPlayers, timeSinceLastHit } from './state.js';
+import { isTraining, matchState, rallyState, teamPlayers, timeSinceLastHit } from './state.js';
 import { zoneShiftOf } from './trust.js';
 import {
   BotState,
@@ -169,7 +169,8 @@ export function planBots(): void {
     const reference = intercepts.find((intercept) => intercept.bounces >= 1) ?? intercepts[0];
     const chaser = applyHumanCall(players, receiverOf(players, reference.x));
     rallyState.receiver = chaser;
-    if (chaser.controls) {
+    // The bot of the training only feeds the ball.
+    if (chaser.controls || isTraining()) {
       continue;
     }
     if (timeSinceLastHit() < chaser.reactionDelay) {
@@ -245,7 +246,7 @@ export function plannedStyleOf(player: Player, target: Intercept): SwingStyle {
     return SwingStyle.Contrapared;
   }
   if (isOverheadHeight(target.z)) {
-    return botOverheadStyle(player);
+    return botOverheadStyle(player, target.y);
   }
   if (target.bounces === 0) {
     return botGanchoStyle(player, target.z, target.y) ?? SwingStyle.Volley;
@@ -258,11 +259,10 @@ function isStyleFor(style: SwingStyle, target: Intercept): boolean {
     return style === SwingStyle.Contrapared;
   }
   if (isOverheadHeight(target.z)) {
-    return isOverheadStyle(style);
+    return isOverheadStyle(style) && style !== SwingStyle.Gancho;
   }
   if (target.bounces === 0) {
-    // A víbora below the head is a gancho.
-    return style === SwingStyle.Volley || style === SwingStyle.Vibora;
+    return style === SwingStyle.Volley || style === SwingStyle.Gancho;
   }
   return style === SwingStyle.Ground;
 }

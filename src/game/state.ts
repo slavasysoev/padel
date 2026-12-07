@@ -12,9 +12,11 @@ import {
   type BounceMark,
   type Impact,
   Phase,
+  ServeKind,
   type PendingResult,
   type Player,
   type Score,
+  SwingStyle,
   type Team,
   type UmpireSignal,
 } from './types.js';
@@ -105,6 +107,8 @@ export const rallyState = {
   receiver: null as Player | null,
   /** Whose ball it is by a human's call, whichever side it flies to; null — nobody called it. */
   calledReceiver: null as Player | null,
+  /** The stroke of the last hit as played: the swing may still show the one it began as. */
+  lastShotStyle: SwingStyle.Ground as SwingStyle,
   /** The shot ability the last hit was played with: a power shot, a curve...; a berserk's hit. */
   lastShotAbility: null as Ability | null,
   /** Whose abilities have acted in this rally. */
@@ -123,6 +127,8 @@ export const rallyState = {
 
   server: null as Player | null,
   serveElapsed: 0,
+  /** Picked by the server's keys, or by a bot, until the ball is released. */
+  serveKind: ServeKind.Flat as ServeKind,
   botServeDelay: 1,
   /** Serve aim, degrees from straight ahead; positive turns toward higher x. */
   serveAimAngle: 0,
@@ -144,6 +150,9 @@ export const rallyState = {
     clapElapsed: number | null;
   } | null,
 };
+
+/** Which training lesson is on, and how many of its strokes have passed. */
+export const trainingState = { lessonIndex: 0, successes: 0 };
 
 /** What the screen shows on top of the simulation. */
 export const displayState = {
@@ -183,6 +192,10 @@ export function requireServer(): Player {
     throw new Error('no server in the serve phase');
   }
   return server;
+}
+
+export function isTraining(): boolean {
+  return matchState.mode === GameMode.Training;
 }
 
 export function teamPlayers(team: Team): Player[] {

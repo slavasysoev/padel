@@ -28,14 +28,18 @@ export const stepWays = 8;
  * dive — both arms stretched up past the head (forward, as the body falls over), sprawl — the
  * arms thrown out, the body lying. Each overhead stroke has its own contact and follow-through: the
  * smash goes down across the body, the bandeja is short and open, the víbora comes from the side,
- * the rulo goes up closing the wrist; on the backhand side all of them meet the ball across the head. Lob… lifts from low to high, dejada — a soft open touch.
+ * the rulo goes up closing the wrist, the por 4 goes steeply down, the gancho hooks round with a
+ * bent arm. The slice cuts from high to low with the face open, the chiquita is a short soft push
+ * from below, the bajada comes down from the shoulder; on the backhand side all of them meet the ball across the head. Lob… lifts from low to high, dejada — a soft open touch.
  * High five — the free palm reaching up forward; chest… — the fist beating the chest; point — the
  * free arm stretched ahead; slam — the racket brought down to the floor; knees… — hands on the
  * knees, catching breath; slump — hands resting, sitting; pat… — patting a partner's shoulder.
  * Dazed — the arms hanging loose, hurt — holding the body, recoil — the arms thrown back off the
- * net, fist… — pumping the fist, lift — both hands under a trophy overhead.
+ * net, wall… — braced against a wall to that side of the body, fist… — pumping the fist, lift — both hands under a trophy overhead.
  * Bounce and ball hand — the server bouncing and holding the ball in the free hand, serve back —
- * the low backswing with the ball still held out.
+ * the low backswing with the ball still held out; the sliced serve is taken back higher and cuts
+ * down, the kicked one is taken back lower and brushes up. Tired carry — the racket held low;
+ * shoe tap… and spin… — fidgeting with it before a tense point.
  * On the backhand side the overhead strokes and the dejada have their own backswings, contacts and
  * follow-throughs. Inspect — looking at the racket after a miss.
  * Umpire far and near — the umpire's arm out toward the team at that end, up for the far one.
@@ -120,6 +124,47 @@ export const SwingPose = {
   Slump: 'slump',
   Pat: 'pat',
   PatDown: 'patDown',
+  SliceBack: 'sliceBack',
+  SliceHit: 'sliceHit',
+  SliceFollow: 'sliceFollow',
+  SliceBackhandBack: 'sliceBackhandBack',
+  SliceBackhandHit: 'sliceBackhandHit',
+  SliceBackhandFollow: 'sliceBackhandFollow',
+  ChiquitaBack: 'chiquitaBack',
+  ChiquitaHit: 'chiquitaHit',
+  ChiquitaFollow: 'chiquitaFollow',
+  ChiquitaBackhandBack: 'chiquitaBackhandBack',
+  ChiquitaBackhandHit: 'chiquitaBackhandHit',
+  ChiquitaBackhandFollow: 'chiquitaBackhandFollow',
+  BajadaBack: 'bajadaBack',
+  BajadaHit: 'bajadaHit',
+  BajadaFollow: 'bajadaFollow',
+  BajadaBackhandBack: 'bajadaBackhandBack',
+  BajadaBackhandHit: 'bajadaBackhandHit',
+  BajadaBackhandFollow: 'bajadaBackhandFollow',
+  PorCuatroFollow: 'porCuatroFollow',
+  PorCuatroBackhandFollow: 'porCuatroBackhandFollow',
+  GanchoBack: 'ganchoBack',
+  GanchoHit: 'ganchoHit',
+  GanchoFollow: 'ganchoFollow',
+  GanchoBackhandBack: 'ganchoBackhandBack',
+  GanchoBackhandHit: 'ganchoBackhandHit',
+  GanchoBackhandFollow: 'ganchoBackhandFollow',
+  WallFront: 'wallFront',
+  WallRight: 'wallRight',
+  WallBack: 'wallBack',
+  WallLeft: 'wallLeft',
+  ServeSliceBack: 'serveSliceBack',
+  ServeSliceHit: 'serveSliceHit',
+  ServeSliceFollow: 'serveSliceFollow',
+  ServeKickBack: 'serveKickBack',
+  ServeKickHit: 'serveKickHit',
+  ServeKickFollow: 'serveKickFollow',
+  TiredCarry: 'tiredCarry',
+  ShoeTap: 'shoeTap',
+  ShoeTapUp: 'shoeTapUp',
+  SpinOpen: 'spinOpen',
+  SpinClosed: 'spinClosed',
 } as const;
 export type SwingPose = (typeof SwingPose)[keyof typeof SwingPose];
 
@@ -150,12 +195,17 @@ export const FreeArm = {
 } as const;
 export type FreeArm = (typeof FreeArm)[keyof typeof FreeArm];
 
-/** The face: a smile, a frown with the head hung, or the mouth open in a shout. */
+/**
+ * The face: a smile, a frown with the head hung, the mouth open in a shout or panting with the
+ * eyes half shut, or the lips pressed tight.
+ */
 export const Mood = {
   Neutral: 'neutral',
   Happy: 'happy',
   Sad: 'sad',
   Shout: 'shout',
+  Tired: 'tired',
+  Tense: 'tense',
 } as const;
 export type Mood = (typeof Mood)[keyof typeof Mood];
 
@@ -193,6 +243,8 @@ export type Appearance = {
   hat: { style: HatStyle; color: string } | null;
   /** Trousers of the shorts' colors down to the shoes; otherwise bare legs in socks. */
   hasTrousers: boolean;
+  hasBeard: boolean;
+  hasGlasses: boolean;
   held: Held;
   /** The flag's stripes from the top. */
   flagStripes: readonly string[];
@@ -203,6 +255,8 @@ export const playerAppearance: Appearance = {
   hairStyle: HairStyle.Short,
   hat: null,
   hasTrousers: false,
+  hasBeard: false,
+  hasGlasses: false,
   held: Held.Racket,
   flagStripes: [],
 };
@@ -413,6 +467,8 @@ const hairTails: Record<HairStyle, { from: Vector; to: Vector; thickness: number
   bald: null,
 };
 const headband = { bottomY: 0.4, topY: 0.6 };
+/** The beard covers the front of the head below `topY`, in head radii. */
+const beard = { topY: -0.38, frontZ: 0.2 };
 /**
  * The crown covers the head above `crownY`, in head radii. The brim is a flat disc `brimY` head
  * radii above the head's center and `brimRadius` wide, `brimForward` in front of the center; only
@@ -444,8 +500,11 @@ const face = {
 /** How much a feature must face the camera to show; the nose sticks out only side-on. */
 const featureFacing = { eye: 0.2, mouth: 0.15, ear: -0.4, noseSideU: 0.85 };
 const eye: Shape = { x: -0.5, y: -1, width: 1, height: 2 };
-/** Eyes narrowed in a smile: their top part. */
+/** Eyes narrowed in a smile or half shut when tired: their top part. */
 const narrowEyeHeight = 1;
+/** A dark lens over each eye, around its spot, and the bridge between them. */
+const lens: Shape = { x: -1.25, y: -1, width: 2.5, height: 2 };
+const bridgeHeight = 0.8;
 /** The ear on the left of the head; mirrored on the right, so that both stick out. */
 const ear: Shape = { x: -0.6, y: -1, width: 1, height: 2 };
 const nose = { width: 1, height: 1.5, inset: 0.2 };
@@ -463,6 +522,8 @@ const frontMouths: Record<Mood, readonly Shape[]> = {
     { x: 1, y: -0.2, width: 1, height: 1 },
   ],
   shout: [{ x: -1, y: -1.2, width: 2, height: 2 }],
+  tired: [{ x: -0.5, y: -0.8, width: 1, height: 1.5 }],
+  tense: [{ x: -1.5, y: -0.4, width: 3, height: 0.8 }],
 };
 /** Side-on, facing right, the mouth shows its corner: up in a smile, down in a frown. */
 const profileMouth: Shape = { x: -0.75, y: -0.3, width: 1.5, height: 0.6 };
@@ -471,6 +532,8 @@ const profileMouths: Record<Mood, readonly Shape[]> = {
   happy: [profileMouth, { x: 0.25, y: -1.2, width: 1, height: 1 }],
   sad: [profileMouth, { x: 0.25, y: 0.3, width: 1, height: 1 }],
   shout: [{ x: -0.75, y: -1.2, width: 1.5, height: 1.5 }],
+  tired: [{ x: -0.5, y: -0.8, width: 1, height: 1.5 }],
+  tense: [{ x: -1.25, y: -0.4, width: 2, height: 0.8 }],
 };
 /** The mouth is drawn side-on once its spot is this far to the side of the head. */
 const profileMouthU = 0.55;
@@ -1091,6 +1154,289 @@ const handPoses: Record<SwingPose, HandPose> = {
     twist: 0,
     freeHand: { x: -4, y: 24, z: 10 },
   },
+  sliceBack: {
+    hand: { x: 9, y: 28, z: -3 },
+    heldDirection: { x: 0.4, y: 1, z: -0.4 },
+    face: { x: 1, y: 0, z: 0.3 },
+    twist: 55,
+    freeHand: { x: -3, y: 24, z: 7 },
+  },
+  sliceHit: {
+    hand: { x: 10, y: 20, z: 5 },
+    heldDirection: { x: 1, y: 0.2, z: 0.4 },
+    face: { x: 0, y: 0.8, z: 0.6 },
+    twist: 10,
+    freeHand: { x: -7, y: 21, z: 1 },
+  },
+  sliceFollow: {
+    hand: { x: 3, y: 13, z: 10 },
+    heldDirection: { x: 0.5, y: -0.2, z: 0.85 },
+    face: { x: 0, y: 1, z: 0.3 },
+    twist: -15,
+    freeHand: { x: -9, y: 21, z: -3 },
+  },
+  sliceBackhandBack: {
+    hand: { x: -7, y: 29, z: 0 },
+    heldDirection: { x: -0.5, y: 1, z: -0.5 },
+    face: { x: -1, y: 0, z: 0.3 },
+    twist: -70,
+    freeHand: { x: -6, y: 27, z: 3 },
+  },
+  sliceBackhandHit: {
+    hand: { x: -5, y: 21, z: 8 },
+    heldDirection: { x: -1, y: 0.2, z: 0.4 },
+    face: { x: 0, y: 0.8, z: 0.6 },
+    twist: -55,
+    freeHand: { x: -9, y: 21, z: -4 },
+  },
+  sliceBackhandFollow: {
+    hand: { x: 6, y: 14, z: 10 },
+    heldDirection: { x: 0.3, y: -0.1, z: 0.95 },
+    face: { x: 0, y: 1, z: 0.3 },
+    twist: -10,
+    freeHand: { x: -10, y: 22, z: -4 },
+  },
+  chiquitaBack: {
+    hand: { x: 9, y: 15, z: 0 },
+    heldDirection: { x: 0.8, y: -0.5, z: -0.2 },
+    face: { x: 0.4, y: 0.2, z: 0.9 },
+    twist: 30,
+    freeHand: { x: -4, y: 19, z: 6 },
+  },
+  chiquitaHit: {
+    hand: { x: 9, y: 15, z: 7 },
+    heldDirection: { x: 0.9, y: -0.3, z: 0.4 },
+    face: { x: 0, y: 0.5, z: 0.85 },
+    twist: 5,
+    freeHand: { x: -7, y: 19, z: 2 },
+  },
+  chiquitaFollow: {
+    hand: { x: 6, y: 20, z: 9 },
+    heldDirection: { x: 0.5, y: 0.2, z: 0.85 },
+    face: { x: 0, y: 0.5, z: 0.85 },
+    twist: -5,
+    freeHand: { x: -7, y: 19, z: 1 },
+  },
+  chiquitaBackhandBack: {
+    hand: { x: -4, y: 15, z: 3 },
+    heldDirection: { x: -0.9, y: -0.5, z: -0.1 },
+    face: { x: -0.4, y: 0.2, z: 0.9 },
+    twist: -45,
+    freeHand: { x: -8, y: 19, z: 2 },
+  },
+  chiquitaBackhandHit: {
+    hand: { x: -4, y: 15, z: 8 },
+    heldDirection: { x: -0.9, y: -0.3, z: 0.4 },
+    face: { x: 0, y: 0.5, z: 0.85 },
+    twist: -35,
+    freeHand: { x: -9, y: 20, z: -2 },
+  },
+  chiquitaBackhandFollow: {
+    hand: { x: 0, y: 20, z: 10 },
+    heldDirection: { x: -0.4, y: 0.2, z: 0.9 },
+    face: { x: 0, y: 0.5, z: 0.85 },
+    twist: -15,
+    freeHand: { x: -9, y: 20, z: -3 },
+  },
+  bajadaBack: {
+    hand: { x: 10, y: 30, z: -2 },
+    heldDirection: { x: 0.6, y: 0.8, z: -0.4 },
+    face: { x: 0.7, y: 0, z: 0.7 },
+    twist: 65,
+    freeHand: { x: -4, y: 28, z: 7 },
+  },
+  bajadaHit: {
+    hand: { x: 10, y: 22, z: 6 },
+    heldDirection: { x: 0.9, y: 0.35, z: 0.3 },
+    face: { x: 0, y: -0.4, z: 0.9 },
+    twist: 5,
+    freeHand: { x: -8, y: 20, z: 0 },
+  },
+  bajadaFollow: {
+    hand: { x: -4, y: 15, z: 8 },
+    heldDirection: { x: -0.7, y: -0.6, z: 0.3 },
+    face: { x: -0.2, y: -0.5, z: 0.85 },
+    twist: -55,
+    freeHand: { x: -8, y: 22, z: -4 },
+  },
+  bajadaBackhandBack: {
+    hand: { x: -8, y: 30, z: 0 },
+    heldDirection: { x: -0.7, y: 0.8, z: -0.3 },
+    face: { x: -0.8, y: 0, z: 0.5 },
+    twist: -80,
+    freeHand: { x: -7, y: 28, z: 4 },
+  },
+  bajadaBackhandHit: {
+    hand: { x: -5, y: 23, z: 9 },
+    heldDirection: { x: -0.9, y: 0.35, z: 0.3 },
+    face: { x: 0, y: -0.4, z: 0.9 },
+    twist: -50,
+    freeHand: { x: -10, y: 20, z: -4 },
+  },
+  bajadaBackhandFollow: {
+    hand: { x: 9, y: 15, z: 6 },
+    heldDirection: { x: 0.7, y: -0.6, z: 0.3 },
+    face: { x: 0.2, y: -0.5, z: 0.85 },
+    twist: 35,
+    freeHand: { x: -10, y: 22, z: -4 },
+  },
+  porCuatroFollow: {
+    hand: { x: 5, y: 11, z: 10 },
+    heldDirection: { x: 0, y: -0.9, z: 0.45 },
+    face: { x: 0, y: -0.8, z: 0.6 },
+    twist: -20,
+    freeHand: { x: -9, y: 20, z: -3 },
+  },
+  porCuatroBackhandFollow: {
+    hand: { x: 2, y: 11, z: 10 },
+    heldDirection: { x: 0.2, y: -0.9, z: 0.45 },
+    face: { x: 0, y: -0.8, z: 0.6 },
+    twist: -10,
+    freeHand: { x: -10, y: 20, z: -3 },
+  },
+  ganchoBack: {
+    hand: { x: 11, y: 28, z: -1 },
+    heldDirection: { x: 0.7, y: 0.7, z: -0.2 },
+    face: { x: 0.6, y: 0, z: 0.8 },
+    twist: 60,
+    freeHand: { x: -5, y: 29, z: 6 },
+  },
+  ganchoHit: {
+    hand: { x: 9, y: 32, z: 5 },
+    heldDirection: { x: -0.6, y: 0.8, z: 0.2 },
+    face: { x: 0, y: 0.1, z: 1 },
+    twist: 15,
+    freeHand: { x: -8, y: 21, z: 2 },
+  },
+  ganchoFollow: {
+    hand: { x: -1, y: 25, z: 8 },
+    heldDirection: { x: -1, y: -0.1, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: -30,
+    freeHand: { x: -9, y: 20, z: 0 },
+  },
+  ganchoBackhandBack: {
+    hand: { x: -9, y: 28, z: 1 },
+    heldDirection: { x: -0.9, y: 0.4, z: -0.2 },
+    face: { x: -0.6, y: 0, z: 0.8 },
+    twist: -75,
+    freeHand: { x: -6, y: 27, z: 5 },
+  },
+  ganchoBackhandHit: {
+    hand: { x: -4, y: 32, z: 6 },
+    heldDirection: { x: 0.6, y: 0.8, z: 0.2 },
+    face: { x: 0, y: 0.1, z: 1 },
+    twist: -30,
+    freeHand: { x: -10, y: 21, z: -1 },
+  },
+  ganchoBackhandFollow: {
+    hand: { x: 5, y: 25, z: 8 },
+    heldDirection: { x: 1, y: -0.1, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 15,
+    freeHand: { x: -10, y: 20, z: -2 },
+  },
+  wallFront: {
+    hand: { x: 5, y: 24, z: 11 },
+    heldDirection: { x: 0.3, y: 1, z: 0 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -5, y: 24, z: 11 },
+  },
+  wallRight: {
+    hand: { x: 12, y: 24, z: 2 },
+    heldDirection: { x: 0, y: 1, z: 0 },
+    face: { x: 1, y: 0, z: 0 },
+    twist: 0,
+  },
+  wallBack: {
+    hand: { x: 10, y: 21, z: -6 },
+    heldDirection: { x: 0.5, y: 0.8, z: -0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -10, y: 21, z: -6 },
+  },
+  wallLeft: {
+    hand: { x: 6, y: 17.5, z: 4.5 },
+    heldDirection: { x: 0.25, y: 0.9, z: 0.35 },
+    face: { x: 0.7, y: 0, z: 0.7 },
+    twist: 10,
+    freeHand: { x: -12, y: 24, z: 2 },
+  },
+  serveSliceBack: {
+    hand: { x: 10, y: 23, z: -4 },
+    heldDirection: { x: 0.5, y: 0.9, z: -0.3 },
+    face: { x: 0.7, y: 0.4, z: 0.5 },
+    twist: 45,
+    freeHand: { x: -11.5, y: 18, z: 4 },
+  },
+  serveSliceHit: {
+    hand: { x: 9, y: 21, z: 5 },
+    heldDirection: { x: 0.9, y: 0.2, z: 0.4 },
+    face: { x: 0, y: 0.8, z: 0.6 },
+    twist: 5,
+    freeHand: { x: -7, y: 19, z: 2 },
+  },
+  serveSliceFollow: {
+    hand: { x: 1, y: 16, z: 10 },
+    heldDirection: { x: 0.4, y: -0.1, z: 0.9 },
+    face: { x: 0, y: 1, z: 0.3 },
+    twist: -20,
+    freeHand: { x: -8, y: 20, z: -2 },
+  },
+  serveKickBack: {
+    hand: { x: 8, y: 10, z: -3 },
+    heldDirection: { x: 0.2, y: -1, z: -0.2 },
+    face: { x: 1, y: 0, z: 0 },
+    twist: 40,
+    freeHand: { x: -11.5, y: 18, z: 4 },
+  },
+  serveKickHit: {
+    hand: { x: 9, y: 22, z: 5 },
+    heldDirection: { x: 0.9, y: 0.1, z: 0.4 },
+    face: { x: 0, y: -0.3, z: 0.95 },
+    twist: 0,
+    freeHand: { x: -7, y: 18, z: 2 },
+  },
+  tiredCarry: {
+    hand: { x: 6.5, y: 14.5, z: 4 },
+    heldDirection: { x: 0.3, y: 0.2, z: 0.9 },
+    face: { x: 0.5, y: 0.5, z: 0.6 },
+    twist: 8,
+  },
+  shoeTap: {
+    hand: { x: 6, y: 12, z: 4 },
+    heldDirection: { x: -0.1, y: -1, z: 0.1 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 5,
+  },
+  shoeTapUp: {
+    hand: { x: 7, y: 15, z: 5 },
+    heldDirection: { x: 0.3, y: -0.9, z: 0.3 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 5,
+  },
+  spinOpen: {
+    hand: { x: 5, y: 19, z: 7 },
+    heldDirection: { x: 0, y: 1, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -1, y: 20, z: 7 },
+  },
+  spinClosed: {
+    hand: { x: 5, y: 19, z: 7 },
+    heldDirection: { x: 0, y: 1, z: 0.2 },
+    face: { x: 1, y: 0, z: 0 },
+    twist: 0,
+    freeHand: { x: -1, y: 20, z: 7 },
+  },
+  serveKickFollow: {
+    hand: { x: 2, y: 33, z: 6 },
+    heldDirection: { x: -0.5, y: 0.8, z: 0.2 },
+    face: { x: 0, y: -0.6, z: 0.8 },
+    twist: -35,
+    freeHand: { x: -9, y: 20, z: -2 },
+  },
 };
 
 const cache = new WeakMap<CharacterPalette, Map<string, HTMLCanvasElement>>();
@@ -1100,7 +1446,12 @@ const cache = new WeakMap<CharacterPalette, Map<string, HTMLCanvasElement>>();
  */
 const cachedSpritesPerPalette = 400;
 
-export function characterSprite(palette: CharacterPalette, pose: CharacterPose): HTMLCanvasElement {
+/** Cached by the palette and the pose: a palette must belong to one appearance. */
+export function characterSprite(
+  palette: CharacterPalette,
+  appearance: Appearance,
+  pose: CharacterPose,
+): HTMLCanvasElement {
   let sprites = cache.get(palette);
   if (!sprites) {
     sprites = new Map();
@@ -1130,7 +1481,7 @@ export function characterSprite(palette: CharacterPalette, pose: CharacterPose):
     // Moved to the end: the first one is the least recently drawn.
     sprites.delete(key);
   } else {
-    sprite = buildCharacter(palette, playerAppearance, pose);
+    sprite = buildCharacter(palette, appearance, pose);
   }
   sprites.set(key, sprite);
   const oldest = sprites.keys().next();
@@ -1509,9 +1860,8 @@ export function characterBytes(
 /** The free hand of a player in a pose: pixels from the feet, and how near the camera. */
 export type HandSpot = Projected;
 
-export function freeHandSpot(pose: CharacterPose): HandSpot {
+export function freeHandSpot({ girth }: Appearance, pose: CharacterPose): HandSpot {
   const fall = new Fall(pose.tumble ?? upright);
-  const { girth } = playerAppearance;
   const hand = skeletonOf(pose, girth, fall).arms[0].end;
   const { x, y, depth } = new View(headingAngle(pose.heading), girth, fall).project(hand);
   return { x: x * pose.scale, y: y * pose.scale, depth };
@@ -2019,12 +2369,15 @@ function drawHead(
       const isLit = u < headShading.hairLightU && v < headShading.hairLightV;
       return isLit ? palette.hairLight : palette.hair;
     }
+    if (appearance.hasBeard && surface.y < beard.topY && surface.z > beard.frontZ) {
+      return palette.hair;
+    }
     if (u > headShading.cheekShadeU || surface.z < -hair.backZ) {
       return palette.skinShade;
     }
     return palette.skin;
   });
-  drawFace(sprite, headView, palette, mood, center);
+  drawFace(sprite, headView, palette, appearance, mood, center);
   if (hat) {
     drawBrim(sprite, headView, hat, headCenter, true);
   }
@@ -2167,6 +2520,7 @@ function drawFace(
   sprite: SpriteCanvas,
   view: View,
   palette: CharacterPalette,
+  { hasGlasses }: Appearance,
   mood: Mood,
   center: Spot,
 ): void {
@@ -2185,9 +2539,17 @@ function drawFace(
   for (const feature of face.eyes) {
     const { spot, facing } = spotOf(feature);
     if (facing > featureFacing.eye) {
-      const shape = mood === Mood.Happy ? { ...eye, height: narrowEyeHeight } : eye;
+      const isNarrow = mood === Mood.Happy || mood === Mood.Tired;
+      const shape = isNarrow ? { ...eye, height: narrowEyeHeight } : eye;
       sprite.box(placed(shape, spot), colors.eyes);
     }
+  }
+  if (hasGlasses) {
+    const seen = face.eyes.map(spotOf).filter(({ facing }) => facing > featureFacing.eye);
+    drawGlasses(
+      sprite,
+      seen.map(({ spot }) => spot),
+    );
   }
   const mouth = spotOf(face.mouth);
   if (mouth.facing > featureFacing.mouth) {
@@ -2211,6 +2573,18 @@ function drawFace(
       },
       palette.skin,
     );
+  }
+}
+
+/** Sunglasses over the eyes seen, left to right. */
+function drawGlasses(sprite: SpriteCanvas, eyes: readonly Spot[]): void {
+  for (const spot of eyes) {
+    sprite.box(placed(lens, spot), colors.glasses);
+  }
+  if (eyes.length === 2) {
+    const [left, right] = [...eyes].sort((first, second) => first.x - second.x);
+    const width = right.x - left.x;
+    sprite.box({ x: left.x, y: left.y + lens.y, width, height: bridgeHeight }, colors.glasses);
   }
 }
 

@@ -13,9 +13,11 @@ import {
   netTouch,
   positions,
   sprint,
+  stamina,
   strideRate,
   swingTime,
   wallMargin,
+  wallTouch,
 } from '../config/players.js';
 import { aimAxes, type Controls } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
@@ -34,9 +36,11 @@ import {
   yFromNet,
 } from './geometry.js';
 import { waitingYOf } from './formation.js';
+import { spendStamina } from './stamina.js';
 import { Reaction, reactionOf } from './reactions.js';
 import { arrivalSpeed, standStill, steer, type Move, type TopSpeed } from './movement.js';
-import { touchNet } from './rally.js';
+import { isBackWall } from './glass.js';
+import { touchNet, touchWall } from './rally.js';
 import {
   aimSwing,
   chargingRallyPlan,
@@ -54,7 +58,15 @@ import {
   type Celebration,
 } from './state.js';
 import { zoneShiftOf } from './trust.js';
-import { BotState, Phase, SwingStyle, type Intercept, type Player, type Team } from './types.js';
+import {
+  BotState,
+  CourtWall,
+  Phase,
+  SwingStyle,
+  type Intercept,
+  type Player,
+  type Team,
+} from './types.js';
 
 export function makePlayer(
   team: Team,
@@ -77,6 +89,8 @@ export function makePlayer(
     humanNumber,
     playsHighX: indexInTeam === 1,
     swingRemaining: 0,
+    wallTouchRemaining: 0,
+    wallTouched: CourtWall.Near,
     swingIsLob: false,
     swingStyle: SwingStyle.Ground,
     isBackhand: false,
@@ -107,6 +121,7 @@ export function makePlayer(
     reactionDelay: difficulty.reactionDelay,
     diveChance: difficulty.diveChance,
     isDiver: false,
+    stamina: 1,
     trust: 1,
     aimHabit: 0,
     botState: BotState.Home,
@@ -145,6 +160,7 @@ export function resetForPoint(player: Player): void {
   player.lieRemaining = 0;
   player.bodyHitRemaining = 0;
   player.netTouchRemaining = 0;
+  player.wallTouchRemaining = 0;
   player.isDiver = !player.controls && Math.random() < player.diveChance;
   Object.assign(player, noAbilityEffects());
 }
@@ -161,6 +177,7 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   player.lieRemaining = Math.max(0, player.lieRemaining - deltaTime);
   player.bodyHitRemaining = Math.max(0, player.bodyHitRemaining - deltaTime);
   player.netTouchRemaining = Math.max(0, player.netTouchRemaining - deltaTime);
+  player.wallTouchRemaining = Math.max(0, player.wallTouchRemaining - deltaTime);
   const canMove = matchState.phase !== Phase.Serve && !isRooted(player);
   const afterPoint = celebrationOf();
   const isDashing = player.dashRemaining > 0;
@@ -199,6 +216,9 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   if (isDiving && player.diveRemaining <= 0) {
     Object.assign(player, standStill);
     player.lieRemaining = dive.lieTime;
+  }
+  if (matchState.phase === Phase.Rally) {
+    spendStamina(player, distanceFrom(player, previous.x, previous.y) * stamina.perMeter);
   }
   const speed = speedOf(player);
   player.isBraking = speed < previousSpeed;
@@ -506,15 +526,23 @@ export function clampToHalf(player: Player, previous: Spot): number {
     Math.sign(player.x - wallX) !== Math.sign(previous.x - wallX)
   ) {
     if (!isInDoorway(player)) {
-      player.x = wallX + Math.sign(previous.x - wallX) * wallMargin;
+      const awayFromWall = Math.sign(previous.x - wallX);
+      player.x = wallX + awayFromWall * wallMargin;
+      const wall = wallX === 0 ? CourtWall.Left : CourtWall.Right;
+      stopAtWall(player, wall, -player.velocityX * awayFromWall);
     }
   }
   player.x = clamp(player.x, -besideCourtReach, courtWidth + besideCourtReach);
   const isPastNet = shortOfNet(player.team, player.y) !== player.y;
+  const reachedY = player.y;
   if (player.team === 0) {
     player.y = clamp(player.y, netY + netMargin, courtLength - wallMargin);
   } else {
     player.y = clamp(player.y, wallMargin, netY - netMargin);
+  }
+  if (!isPastNet && player.y !== reachedY) {
+    const wall = player.team === 0 ? CourtWall.Near : CourtWall.Far;
+    stopAtWall(player, wall, -player.velocityY * forwardOf(player.team));
   }
   const speedIntoNet = player.velocityY * forwardOf(player.team);
   if (!isPastNet || speedIntoNet <= 0) {
@@ -522,6 +550,21 @@ export function clampToHalf(player: Player, previous: Spot): number {
   }
   player.velocityY = 0;
   return speedIntoNet;
+}
+
+/** The wall stops the player running into it at `speed` m/s: the velocity into it is gone. */
+function stopAtWall(player: Player, wall: CourtWall, speed: number): void {
+  if (speed <= 0) {
+    return;
+  }
+  if (isBackWall(wall)) {
+    player.velocityY = 0;
+  } else {
+    player.velocityX = 0;
+  }
+  if (speed >= wallTouch.minSpeed) {
+    touchWall(player, wall, speed);
+  }
 }
 
 /** `y` moved back to the team's side of where the net stops a player. */

@@ -84,6 +84,17 @@ export const replayLayout = {
   blinkFps: 2,
 };
 
+export const trainingLayout = {
+  height: 48,
+  padding: 8,
+  titleY: 5,
+  hintY: 16,
+  pipsY: 26,
+  pipSize: 6,
+  pipGap: 3,
+  keysY: 37,
+};
+
 export const menuLayout = {
   titleY: 40,
   titleScale: 5,
@@ -93,7 +104,7 @@ export const menuLayout = {
   /** The panel's height beyond its rows: above the first and below the last. */
   panelPadding: 14,
   itemsY: 106,
-  itemStep: 13,
+  itemStep: 11,
   /** Gap before the settings block. */
   settingsGap: 4,
   cursorGap: 10,

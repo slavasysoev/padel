@@ -41,8 +41,12 @@ const demoRoster: Roster = [
   [botSeat(SeatSkill.Partner), botSeat(SeatSkill.Partner)],
 ];
 
+const singlesRoster: Roster = [[humanSeat(controlsSolo, 1)], [botSeat(SeatSkill.Opponent)]];
+
 const rosters: Record<GameMode, Roster> = {
-  [GameMode.Singles]: [[humanSeat(controlsSolo, 1)], [botSeat(SeatSkill.Opponent)]],
+  [GameMode.Singles]: singlesRoster,
+  // The opponent only feeds the ball (see training.ts).
+  [GameMode.Training]: singlesRoster,
   [GameMode.DoublesWithBot]: [
     [humanSeat(controlsSolo, 1), botSeat(SeatSkill.Partner)],
     [botSeat(SeatSkill.Opponent), botSeat(SeatSkill.Opponent)],

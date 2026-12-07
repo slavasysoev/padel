@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { courtWidth } from '../config/court.js';
-import { sim } from '../config/physics.js';
+import { timing } from '../config/physics.js';
 import { intro } from '../config/players.js';
 import { startMatch } from './match.js';
 import { displayState, matchState } from './state.js';
@@ -37,7 +37,7 @@ describe('the intro before a demo match', () => {
 
   it('leads to the serve', () => {
     // Then the walk to the places, with the high five on the way.
-    runFor((intro.endAt + 4) / sim.gameSpeed);
+    runFor((intro.endAt + 4) / timing.gameSpeed);
     expect(matchState.phase).not.toBe(Phase.Intro);
     expect(matchState.phase).not.toBe(Phase.Walk);
   });

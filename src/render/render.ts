@@ -13,7 +13,14 @@ import {
 import { frame, onFrameResize } from '../gfx/frame.js';
 import { clamp, modulo } from '../utils/math.js';
 import type { Arena } from '../config/arenas.js';
-import { ball, displayState, matchState, menuState, rallyState } from '../game/state.js';
+import {
+  ball,
+  displayState,
+  isTraining,
+  matchState,
+  menuState,
+  rallyState,
+} from '../game/state.js';
 import { isBesideCourt, teams } from '../game/geometry.js';
 import { Phase } from '../game/types.js';
 import { redrawBackground } from './background.js';
@@ -71,6 +78,7 @@ import {
   updateStruckSpectator,
 } from './struckSpectator.js';
 import { drawMesh, updateSway } from './sway.js';
+import { drawTrainingHud } from './trainingHud.js';
 import { cityTheme } from './themes/city.js';
 import { clubTheme } from './themes/club.js';
 import { stationTheme } from './themes/station.js';
@@ -325,7 +333,11 @@ export function render(): void {
     drawMenu();
     return;
   }
-  drawHud();
+  if (isTraining()) {
+    drawTrainingHud();
+  } else {
+    drawHud();
+  }
   drawServeHint();
   drawBanner();
   drawPointMessage();

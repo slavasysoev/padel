@@ -1,4 +1,4 @@
-import { botBehavior } from '../config/bots.js';
+import { botBehavior, botTraits } from '../config/bots.js';
 import { centerX, courtWidth, netY, serviceDistance } from '../config/court.js';
 import {
   highFive,
@@ -14,7 +14,7 @@ import { playSound } from '../audio/effects.js';
 import type { Controls } from '../input/controls.js';
 import { held, tapped } from '../input/keyboard.js';
 import { clamp, degreesToRadians, radiansToDegrees } from '../utils/math.js';
-import { randomPick } from '../utils/random.js';
+import { pickByChance, randomPick } from '../utils/random.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
 import { resetFormations } from './formation.js';
 import {
@@ -33,7 +33,13 @@ import { botPower, launchBall, type ShotPlan } from './power.js';
 import { registerHit } from './rally.js';
 import { ball, displayState, matchState, rallyState, requireServer, teamPlayers } from './state.js';
 import { distrustedOf, nervesScale } from './trust.js';
-import { ImpactKind, Phase, SwingStyle, type Player, type Team } from './types.js';
+import { ImpactKind, Phase, ServeKind, SwingStyle, type Player, type Team } from './types.js';
+
+const serveStyles: Record<ServeKind, SwingStyle> = {
+  [ServeKind.Flat]: SwingStyle.Serve,
+  [ServeKind.Slice]: SwingStyle.ServeSlice,
+  [ServeKind.Kick]: SwingStyle.ServeKick,
+};
 
 function homeY(team: Team, isDoubles: boolean): number {
   return yFromNet(team, isDoubles ? positions.homeFromNetDoubles : positions.homeFromNetSingles);
@@ -227,6 +233,7 @@ function startServe(): void {
   }
   matchState.phase = Phase.Serve;
   rallyState.serveElapsed = 0;
+  rallyState.serveKind = ServeKind.Flat;
   rallyState.serveRelease = null;
   rallyState.botServeDelay = botBehavior.serveDelay + Math.random() * botBehavior.serveDelayRandom;
   rallyState.serveAimAngle = angleTowardBox(server.x, server.y, 0);
@@ -269,6 +276,7 @@ function updateHumanServe(server: Player, controls: Controls, deltaTime: number)
     -serve.aimMaxAngle,
     Math.min(serve.aimMaxAngle, rallyState.serveAimAngle + step),
   );
+  rallyState.serveKind = humanServeKind(controls);
   if (!server.isCharging) {
     if (rallyState.serveElapsed > timing.serveInputDelay && tapped(controls.hitOrLob)) {
       beginCharge(server, false);
@@ -278,6 +286,14 @@ function updateHumanServe(server: Player, controls: Controls, deltaTime: number)
     server.isCharging = false;
     releaseServe(chargeFraction(server), serve.humanError);
   }
+}
+
+/** Slice held — a sliced serve; up — a kicked one. */
+export function humanServeKind(controls: Controls): ServeKind {
+  if (held(controls.slice)) {
+    return ServeKind.Slice;
+  }
+  return held(controls.up) ? ServeKind.Kick : ServeKind.Flat;
 }
 
 /** Serve aim turn speed, deg/s, once left/right has been held `heldTime` s: a tap nudges, a hold sweeps. */
@@ -331,11 +347,24 @@ export function servePlan(): ShotPlan {
     team: server.team,
     aimX: ball.x + Math.sin(angle) * serve.aimLineLength,
     aimY: ball.y + forwardOf(server.team) * Math.cos(angle) * serve.aimLineLength,
-    trajectory: serve.trajectory,
+    trajectory: serve.kinds[rallyState.serveKind].trajectory,
   };
 }
 
+function botServeKind(server: Player): ServeKind {
+  const chances = botBehavior.serveChances[matchState.faults === 0 ? 'first' : 'second'];
+  const traits = botTraits[server.botStyle];
+  return pickByChance(
+    [
+      [ServeKind.Slice, chances.slice * traits.serveSlice],
+      [ServeKind.Kick, chances.kick * traits.serveKick],
+    ],
+    ServeKind.Flat,
+  );
+}
+
 function botServe(server: Player): void {
+  rallyState.serveKind = botServeKind(server);
   rallyState.serveAimAngle = angleTowardBox(ball.x, ball.y, randomPick(serve.botAims));
   const depth = serve.botDepthMin + Math.random() * serve.botDepthRandom;
   const error =
@@ -343,9 +372,10 @@ function botServe(server: Player): void {
   releaseServe(botPower(servePlan(), depth, server.aimError), error);
 }
 
-/** The server lets the ball drop; the aim is fixed from now on. */
+/** The server lets the ball drop; the aim and the kind are fixed from now on. */
 function releaseServe(power: number, error: number): void {
-  rallyState.serveRelease = { power, error, elapsed: 0 };
+  const { errorScale } = serve.kinds[rallyState.serveKind];
+  rallyState.serveRelease = { power, error: error * errorScale, elapsed: 0 };
 }
 
 function doServe(server: Player, power: number, error: number): void {
@@ -357,7 +387,8 @@ function doServe(server: Player, power: number, error: number): void {
   server.swingRemaining = swingRemainingAfterContact;
   server.contactZ = serve.height;
   server.swingIsLob = false;
-  server.swingStyle = SwingStyle.Serve;
+  server.swingStyle = serveStyles[rallyState.serveKind];
+  rallyState.lastShotStyle = server.swingStyle;
   server.swingHasHit = true;
   matchState.phase = Phase.Rally;
   registerHit(server.team, true, server);

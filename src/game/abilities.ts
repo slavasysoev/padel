@@ -26,6 +26,7 @@ import { SoundName } from '../config/sounds.js';
 import { tapped } from '../input/keyboard.js';
 import { randomPick } from '../utils/random.js';
 import { distanceFrom, forwardOf, opponentOf, teams } from './geometry.js';
+import { staminaSpeedScale } from './stamina.js';
 import { partnerOf, shortOfNet } from './players.js';
 import { botPower, launchBall } from './power.js';
 import { registerHit, shout } from './rally.js';
@@ -139,9 +140,12 @@ export function timeScale(): number {
   return rallyState.timeSlowRemaining > 0 && matchState.phase === Phase.Rally ? timeSlow.scale : 1;
 }
 
-/** How many times faster than usual the player runs: slower frozen, faster in their own time slow. */
+/**
+ * How many times faster than usual the player runs: slower tired or frozen, faster in their own
+ * time slow.
+ */
 export function speedScaleOf(player: Player): number {
-  const scale = player.slowRemaining > 0 ? freeze.speedScale : 1;
+  const scale = staminaSpeedScale(player) * (player.slowRemaining > 0 ? freeze.speedScale : 1);
   return rallyState.timeSlowCaster === player ? scale / timeScale() : scale;
 }
 

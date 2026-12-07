@@ -3,7 +3,7 @@ import { crowdReactToNet, crowdReactToPoint } from '../audio/crowd.js';
 import { playSound } from '../audio/effects.js';
 import { netHeight, netY } from '../config/court.js';
 import { crowd } from '../config/crowd.js';
-import { bodyHit, celebration, flinch, shoutTime } from '../config/players.js';
+import { bodyHit, celebration, flinch, shoutTime, wallTouch } from '../config/players.js';
 import { matchPointSlowMotion, servesPerPoint, timing } from '../config/rules.js';
 import { SoundName } from '../config/sounds.js';
 import { crowdView } from '../config/venue.js';
@@ -11,7 +11,7 @@ import { randomPick } from '../utils/random.js';
 import { saveByShield } from './abilities.js';
 import { updateFormations } from './formation.js';
 import { opponentOf } from './geometry.js';
-import { alongWall, isBackWall, paneAt, strikeGlass } from './glass.js';
+import { alongWall, isBackWall, paneAt, shakePane, strikeGlass } from './glass.js';
 import { judgeBallEvent } from './judge.js';
 import { popDecoy } from './shotAbilities.js';
 import { isGamePoint, pointStake, Stake } from './stakes.js';
@@ -20,13 +20,16 @@ import {
   ball,
   displayState,
   distanceToBall,
+  isTraining,
   matchState,
   rallyState,
   teamPlayers,
   timeSinceLastHit,
 } from './state.js';
+import { finishAttempt, judgeAttempt } from './training.js';
 import { creditReturn, isAgainstAbility, recordTrust } from './trust.js';
 import {
+  type CourtWall,
   ImpactKind,
   Phase,
   PhysicsEventType,
@@ -102,6 +105,14 @@ export function endPoint(
   if (matchState.phase !== Phase.Rally) {
     return;
   }
+  if (isTraining()) {
+    if (winner === 0) {
+      judgeAttempt();
+    } else {
+      finishAttempt(reason);
+    }
+    return;
+  }
   recordPoint(winner, kind);
   recordTrust(kind, culprit);
   beginPointPause(
@@ -132,6 +143,10 @@ export function endPoint(
 
 function fault(team: Team, reason: string, signal: UmpireSignal | null = null): void {
   if (matchState.phase !== Phase.Rally) {
+    return;
+  }
+  if (isTraining()) {
+    finishAttempt(reason);
     return;
   }
   // The signal is set after the pause starts, which clears it.
@@ -234,6 +249,13 @@ export function onBallEvent(event: PhysicsEvent): void {
     if (!(isShieldable && saveByShield(defender))) {
       endPoint(rallyState.lastHitTeam, judgement.reason);
     }
+  } else if (isTraining()) {
+    // The player's ball is judged where it first lands.
+    if (judgement.kind === 'let') {
+      finishAttempt('LET');
+    } else if (event.type === PhysicsEventType.Floor && rallyState.lastHitTeam === 0) {
+      judgeAttempt();
+    }
   } else if (judgement.kind === 'let') {
     beginPointPause({ kind: 'let' }, '', 'LET', timing.secondServePause);
     displayState.umpireSignal = UmpireSignal.Let;
@@ -258,12 +280,29 @@ export function touchNet(player: Player, speed: number): void {
   crowdReactToNet(crowd.faultOoh);
 }
 
+/** A player ran into a wall in a rally: they brace against it, the glass shakes. */
+export function touchWall(player: Player, wall: CourtWall, speed: number): void {
+  const pane = paneAt(wall, alongWall(wall, player));
+  if (matchState.phase !== Phase.Rally || pane?.isBroken) {
+    return;
+  }
+  player.wallTouchRemaining = wallTouch.time;
+  player.wallTouched = wall;
+  if (pane) {
+    shakePane(pane, speed);
+  }
+  playSound(pane ? SoundName.Wall : SoundName.Mesh);
+}
+
 /** The ball touched a player's body: their team loses the point. */
 export function checkBodyHits(): void {
   if (matchState.phase !== Phase.Rally || ball.isOut) {
     return;
   }
   for (const player of matchState.players) {
+    if (isTraining() && !player.controls) {
+      continue;
+    }
     const isHitterSafe =
       player.team === rallyState.lastHitTeam && timeSinceLastHit() < bodyHit.hitterGrace;
     if (!isHitterSafe && ball.z < bodyHit.height && distanceToBall(player) < bodyHit.radius) {

@@ -115,6 +115,8 @@ export const colors = {
     '#1f3a74',
     '#7a8a3a',
   ],
+  glasses: '#1c2434',
+  staminaBar: '#6ad060',
   crowdSkin: ['#f0c090', '#c88a58', '#8a5a38', '#f4d0a8'],
   crowdHair: ['#2a1a10', '#5a3a20', '#c8a060', '#1a1a1a', '#a0a0a0', '#8a3a1a'],
   /** Shorts or trousers: jeans, dark, khaki, white, brown. */
@@ -378,6 +380,15 @@ export const diveLook = {
  * `period` s, each next player `stagger` s later.
  */
 export const rituals = { period: 7, wipeTime: 0.9, stagger: 2.3 };
+
+/**
+ * Waiting for the serve of a tense point, a player fidgets with the racket for `time` s every
+ * `period` s, the less trusted the more often, down to `shakyShare` of it; tapping the shoe or
+ * spinning the racket in turn, `rate` times a second.
+ */
+export const fidget = { period: 3, time: 1.2, shakyShare: 0.5, rate: 3 };
+/** A tired player waiting for the serve breathes this many times a second. */
+export const breathingRate = 1.2;
 
 /** A frozen player shivers this many times a second. */
 export const shiverFps = 20;

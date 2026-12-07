@@ -22,7 +22,24 @@ export type Trajectory = {
 
 export const serve = {
   height: 0.8,
-  trajectory: { angle: 17, speedAtZero: 9.3, speedAtFull: 19.8, spin: 0, weight: 1 },
+  /**
+   * Flat; sliced, heavier until its bounce so it stays low, its backspin sliding down the glass;
+   * or kicked, higher and slower with topspin, lighter so it jumps up. `errorScale` — how many times wider each spreads than the flat one.
+   */
+  kinds: {
+    flat: {
+      trajectory: { angle: 17, speedAtZero: 9.3, speedAtFull: 19.8, spin: 0, weight: 1 },
+      errorScale: 1,
+    },
+    slice: {
+      trajectory: { angle: 17, speedAtZero: 9.8, speedAtFull: 21, spin: -0.8, weight: 1.25 },
+      errorScale: 1.25,
+    },
+    kick: {
+      trajectory: { angle: 24, speedAtZero: 8, speedAtFull: 18, spin: 1, weight: 0.9 },
+      errorScale: 0.75,
+    },
+  },
   /**
    * Aim angle from straight ahead, degrees: turns while left/right is held, up to ±aimMaxAngle.
    * The turn starts at aimTurnSpeedStart deg/s and speeds up to aimTurnSpeed over aimTurnRampTime s.
@@ -63,6 +80,19 @@ export const drive = {
 };
 /** A drive or lob hit with the slice key held: backspin; a sliced drive is also slower. */
 export const slice = { spin: -0.7, driveSpeedScale: 0.88 };
+function sliced(trajectory: Trajectory): Trajectory {
+  return {
+    ...trajectory,
+    speedAtZero: trajectory.speedAtZero * slice.driveSpeedScale,
+    speedAtFull: trajectory.speedAtFull * slice.driveSpeedScale,
+    spin: slice.spin,
+  };
+}
+export const slicedDrive = {
+  flat: sliced(drive.flat),
+  normal: sliced(drive.normal),
+  high: sliced(drive.high),
+};
 export const smashSpec = {
   minZ: 1.1,
   trajectory: { angle: 1, speedAtZero: 12, speedAtFull: 34, spin: 0, weight: 1 },

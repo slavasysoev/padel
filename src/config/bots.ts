@@ -29,6 +29,8 @@ const targetRightX = 8.2;
 export const botBehavior = {
   serveDelay: 0.9,
   serveDelayRandom: 0.5,
+  /** Chances of a sliced and of a kicked serve, on the first one and on the second, played safer. */
+  serveChances: { first: { slice: 0.4, kick: 0.2 }, second: { slice: 0.15, kick: 0.6 } },
 
   /** Zone near the net where the bot volleys. */
   volleyZone: 4.5,
@@ -106,6 +108,8 @@ export type BotTraits = {
   vibora: number;
   rulo: number;
   smash: number;
+  serveSlice: number;
+  serveKick: number;
 };
 
 const balancedTraits: BotTraits = {
@@ -119,6 +123,8 @@ const balancedTraits: BotTraits = {
   vibora: 1,
   rulo: 1,
   smash: 1,
+  serveSlice: 1,
+  serveKick: 1,
 };
 
 /**
@@ -140,6 +146,7 @@ export const botTraits: Record<BotStyle, BotTraits> = {
     vibora: 0.7,
     rulo: 0.7,
     smash: 0.8,
+    serveSlice: 1.3,
   },
   smasher: {
     ...balancedTraits,
@@ -147,6 +154,7 @@ export const botTraits: Record<BotStyle, BotTraits> = {
     gancho: 1.2,
     rulo: 1.25,
     smash: 1.15,
+    serveKick: 1.25,
   },
   trickster: {
     ...balancedTraits,
@@ -155,6 +163,7 @@ export const botTraits: Record<BotStyle, BotTraits> = {
     gancho: 1.1,
     vibora: 1.2,
     smash: 0.9,
+    serveSlice: 1.2,
   },
 };
 

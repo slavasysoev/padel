@@ -116,6 +116,8 @@ describe('the contact of a stroke', () => {
       SwingPose.ViboraHit,
       SwingPose.BandejaBackhandHit,
       SwingPose.ViboraBackhandHit,
+      SwingPose.GanchoHit,
+      SwingPose.GanchoBackhandHit,
     ]) {
       expect(racketTopZ(swing)).toBeGreaterThan(smashSpec.minZ);
       expect(racketTopZ(swing)).toBeGreaterThan(racketReachZ - 0.1);

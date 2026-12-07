@@ -95,14 +95,16 @@ export function zoneShiftOf(team: Team): number {
   return Math.sign(distrusted.homeX - centerX) * shift;
 }
 
-/** How much wider a bot's shot spreads for what is at stake in the point. */
-export function nervesScale(player: Player): number {
-  let pressure = 0;
+/** How tense the point is for what is at stake in it: 0 — not at all. */
+export function pointPressure(): number {
   const atStake = pointStake()?.stake;
   if (atStake) {
-    pressure = atStake === Stake.Match ? nerves.matchPoint : nerves.setPoint;
-  } else if (teams.some(isGamePoint)) {
-    pressure = nerves.gamePoint;
+    return atStake === Stake.Match ? nerves.matchPoint : nerves.setPoint;
   }
-  return 1 + pressure * (2 - player.trust);
+  return teams.some(isGamePoint) ? nerves.gamePoint : 0;
+}
+
+/** How much wider a bot's shot spreads for what is at stake in the point. */
+export function nervesScale(player: Player): number {
+  return 1 + pointPressure() * (2 - player.trust);
 }

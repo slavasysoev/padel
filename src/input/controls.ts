@@ -17,6 +17,8 @@ export type Controls = {
   hitOrLob: string[];
   /** Name of the hit key for hints. */
   hitLabel: string;
+  /** The keys that pick the kind of serve, for hints. */
+  serveKindsLabel: string;
 };
 
 export const controlsPlayerOne: Controls = {
@@ -31,6 +33,7 @@ export const controlsPlayerOne: Controls = {
   call: ['KeyF'],
   hitOrLob: ['Space', 'ShiftLeft'],
   hitLabel: 'SPACE',
+  serveKindsLabel: 'Q - SLICE, W - KICK',
 };
 
 export const controlsPlayerTwo: Controls = {
@@ -45,6 +48,7 @@ export const controlsPlayerTwo: Controls = {
   call: ['Period'],
   hitOrLob: ['Enter', 'NumpadEnter', 'ShiftRight'],
   hitLabel: 'ENTER',
+  serveKindsLabel: 'RCTRL - SLICE, UP - KICK',
 };
 
 /** A single player can use both control schemes. */
@@ -60,6 +64,7 @@ export const controlsSolo: Controls = {
   call: [...controlsPlayerOne.call, ...controlsPlayerTwo.call],
   hitOrLob: [...controlsPlayerOne.hitOrLob, ...controlsPlayerTwo.hitOrLob],
   hitLabel: controlsPlayerOne.hitLabel,
+  serveKindsLabel: controlsPlayerOne.serveKindsLabel,
 };
 
 export const menuKeys = {
@@ -70,6 +75,7 @@ export const menuKeys = {
   confirm: ['Enter', 'Space', 'NumpadEnter'],
 };
 export const pauseKeys = ['KeyP'];
+export const lessonKeys = { next: ['KeyN'], previous: ['KeyB'] };
 export const backKeys = ['Escape'];
 export const musicKeys = ['KeyM'];
 

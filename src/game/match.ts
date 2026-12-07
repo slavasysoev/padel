@@ -9,6 +9,7 @@ import { buildPlayers } from './roster.js';
 import { startIntro } from './intro.js';
 import { setupServe } from './serve.js';
 import { resetStats } from './stats.js';
+import { startTraining } from './training.js';
 import { ball, displayState, matchState, menuState } from './state.js';
 import { GameMode } from './types.js';
 
@@ -38,6 +39,10 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   displayState.banner = isDemo ? '' : serveBanner();
   displayState.bannerRemaining = bannerDuration.matchStart;
   setupServe();
+  if (mode === GameMode.Training) {
+    displayState.bannerRemaining = 0;
+    startTraining();
+  }
   // Only the demo has the intro: whoever chose to play is not kept waiting.
   if (isDemo) {
     startIntro();
@@ -46,7 +51,7 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
 
 /** In singles the name is of one animal. */
 function pickOpponents(mode: GameMode): typeof matchState.opponents {
-  const plural = mode === GameMode.Singles ? '' : 'S';
+  const plural = mode === GameMode.Singles || mode === GameMode.Training ? '' : 'S';
   return {
     name: `${randomPick(opponentAdjectives)} ${randomPick(opponentNouns)}${plural}`,
     shirt: randomPick(kitColors),

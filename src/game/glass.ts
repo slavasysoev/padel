@@ -92,8 +92,7 @@ export function strikeGlass(wallHit: WallHit, ball: Ball): GlassPane | null {
   if (!pane || pane.isBroken) {
     return null;
   }
-  const tremble = glass.trembleTime * Math.min(1, impactSpeed / glass.crackSpeed);
-  pane.trembleRemaining = Math.max(pane.trembleRemaining, tremble);
+  shakePane(pane, impactSpeed);
   if (impactSpeed <= glass.crackSpeed) {
     return null;
   }
@@ -105,6 +104,12 @@ export function strikeGlass(wallHit: WallHit, ball: Ball): GlassPane | null {
     flyThrough(ball, wall, impactSpeed);
   }
   return pane;
+}
+
+/** The pane trembles after being struck at `speed` m/s straight into it. */
+export function shakePane(pane: GlassPane, speed: number): void {
+  const tremble = glass.trembleTime * Math.min(1, speed / glass.crackSpeed);
+  pane.trembleRemaining = Math.max(pane.trembleRemaining, tremble);
 }
 
 /** Undoes the bounce: the ball goes on out through the broken pane, slowed by it. */

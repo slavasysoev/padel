@@ -17,9 +17,20 @@ describe('the poses of a stroke', () => {
       SwingStyle.Rulo,
       SwingStyle.Dejada,
       SwingStyle.Lob,
+      SwingStyle.Slice,
+      SwingStyle.Chiquita,
+      SwingStyle.Bajada,
+      SwingStyle.PorCuatro,
+      SwingStyle.Gancho,
     ];
     for (const style of styles) {
-      const contactZ = style === SwingStyle.Lob ? low : high;
+      const lowStyles: SwingStyle[] = [
+        SwingStyle.Lob,
+        SwingStyle.Slice,
+        SwingStyle.Chiquita,
+        SwingStyle.Bajada,
+      ];
+      const contactZ = lowStyles.includes(style) ? low : high;
       const forehand = posesOf(style, false, contactZ);
       const backhand = posesOf(style, true, contactZ);
       backhand.forEach((pose, index) => {

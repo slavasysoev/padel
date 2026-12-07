@@ -20,7 +20,7 @@ function overheadShares(style: BotStyle): Map<string, number> {
   const rolls = 1000;
   for (let roll = 0; roll < rolls; roll++) {
     vi.spyOn(Math, 'random').mockReturnValue((roll + 0.5) / rolls);
-    const stroke = botOverheadStyle(botWith(style));
+    const stroke = botOverheadStyle(botWith(style), yFromBaseline(1, 0));
     counts.set(stroke, (counts.get(stroke) ?? 0) + 1 / rolls);
   }
   return counts;

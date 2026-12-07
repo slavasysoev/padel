@@ -7,7 +7,7 @@ import { frame } from '../gfx/frame.js';
 import { drawPanel, drawRectangle, fillCircle, fillScreen } from '../gfx/primitives.js';
 import { isTiebreak, pointStake, setsWonBy, Stake } from '../game/stakes.js';
 import { abilityHighlights, matchStats } from '../game/stats.js';
-import { displayState, matchState, menuState, requireServer } from '../game/state.js';
+import { displayState, matchState, menuState, rallyState, requireServer } from '../game/state.js';
 import { Ability, GameMode, Phase, type Player, type Team } from '../game/types.js';
 import { blinkFrame } from '../utils/math.js';
 import { teamColor, teamDarkColor } from './teamLook.js';
@@ -177,11 +177,20 @@ export function drawServeHint(): void {
       1,
       Align.Center,
     );
+    drawText(
+      `${rallyState.serveKind.toUpperCase()} SERVE (${server.controls.serveKindsLabel})`,
+      middleX,
+      hintY - lineHeight,
+      colors.textSoft,
+      1,
+      Align.Center,
+    );
   } else {
     drawText('OPPONENT SERVES', middleX, hintY, colors.textSoft, 1, Align.Center);
   }
   if (matchState.faults === 1) {
-    drawText('SECOND SERVE', middleX, hintY - lineHeight, colors.warning, 1, Align.Center);
+    const y = hintY - (server.controls ? 2 : 1) * lineHeight;
+    drawText('SECOND SERVE', middleX, y, colors.warning, 1, Align.Center);
   }
 }
 

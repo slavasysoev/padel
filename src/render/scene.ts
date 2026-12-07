@@ -1,5 +1,5 @@
 import { castTime, manaSpec, stomp } from '../config/abilities.js';
-import { playerPalette } from './teamLook.js';
+import { playerLookOf } from './teamLook.js';
 import { castPoses, stompWindUp } from './castPoses.js';
 import { strokeKeysOf } from './strokes.js';
 import { bumpShout } from '../game/bump.js';
@@ -24,6 +24,9 @@ import {
   bigBallDepthScale,
   bodyTints,
   bounceMarkAlpha,
+  breathingRate,
+  fidget,
+  rituals,
   colors,
   diveLook,
   effects,
@@ -106,6 +109,7 @@ import {
   canHit,
   isAimingShot,
   isContraparedBall,
+  isServeStyle,
   jumpOf,
   chargingSwingStyle,
   isOverheadStyle,
@@ -116,16 +120,21 @@ import {
   type Celebration,
   celebrationOf,
   displayState,
+  isTraining,
   matchState,
   rallyState,
   teamPlayers,
   timeSinceLastHit,
 } from '../game/state.js';
+import { isTired } from '../game/stamina.js';
+import { pointPressure } from '../game/trust.js';
 import {
   Ability,
   BotState,
+  type CourtWall,
   GameMode,
   Phase,
+  type ServeKind,
   SwingStyle,
   type Ball,
   type Intercept,
@@ -154,7 +163,9 @@ const chargeBarFrameHeight = 4;
  * The mana bar right above the head, as wide as the charge bar: the space it takes, the rest is
  * drawn that much higher; how fast the ability's icon blinks when ready.
  */
-const abilityBarSpace = 5;
+const abilityBarSpace = 6;
+/** The frame around the mana bar and the strength bar under it. */
+const abilityFrameHeight = 5;
 const abilityBlinkFps = 4;
 /** The ability's icon left of the mana bar, a pixel a character, from the top row down. */
 const abilityIcons: Record<Ability, readonly string[]> = {
@@ -353,12 +364,61 @@ function bodyPoseOf(
     return celebrationPoseOf(player, afterPoint, gait);
   }
   return (
-    actingPoseOf(player) ?? {
+    actingPoseOf(player, look) ?? {
       ...swingPoseOf(player, look, gait),
       freeArm: isApologizing(player) ? FreeArm.Up : FreeArm.Hang,
-      mood: player.shoutRemaining > 0 ? Mood.Shout : Mood.Neutral,
+      mood: playingMoodOf(player),
     }
   );
+}
+
+/** The face between and during the points: tiredness shows over the nerves. */
+function playingMoodOf(player: Player): Mood {
+  if (player.shoutRemaining > 0) {
+    return Mood.Shout;
+  }
+  if (isTired(player)) {
+    return Mood.Tired;
+  }
+  return matchState.phase === Phase.Serve && pointPressure() > 0 ? Mood.Tense : Mood.Neutral;
+}
+
+/** Whether the player waiting for the serve of a tense point is fidgeting now. */
+function isFidgeting(player: Player): boolean {
+  if (pointPressure() === 0) {
+    return false;
+  }
+  const period = fidget.period * linearInterpolation(fidget.shakyShare, 1, player.trust);
+  const phase = (matchState.time + matchState.players.indexOf(player) * rituals.stagger) % period;
+  return phase < fidget.time;
+}
+
+/**
+ * Standing as the server gets ready: bent over catching breath when tired, fidgeting when tense,
+ * or wiping the brow now and then. Null — none of it.
+ */
+function waitingPoseOf(player: Player): SwingAndStance | null {
+  const index = matchState.players.indexOf(player);
+  const swingOf = (rate: number): number =>
+    blendStep((1 + Math.sin(fullTurn * rate * matchState.time)) / 2);
+  if (isTired(player)) {
+    return {
+      swing: SwingPose.Knees,
+      swingTo: SwingPose.KneesDeep,
+      swingBlend: swingOf(breathingRate),
+      stance: Stance.Crouch,
+    };
+  }
+  if (isFidgeting(player)) {
+    const isTapping = index % 2 === 0;
+    return {
+      swing: isTapping ? SwingPose.ShoeTap : SwingPose.SpinOpen,
+      swingTo: isTapping ? SwingPose.ShoeTapUp : SwingPose.SpinClosed,
+      swingBlend: swingOf(fidget.rate),
+      stance: Stance.Stand,
+    };
+  }
+  return isWipingBrow(matchState.time, index) ? held(SwingPose.Wipe, Stance.Stand) : null;
 }
 
 function isApologizing(player: Player): boolean {
@@ -367,9 +427,10 @@ function isApologizing(player: Player): boolean {
 
 /**
  * What takes the arms off the racket work between strokes: using an ability, staggering from a
- * bump, or carried on by a swing that missed and then looking at the racket. Null — none of it.
+ * bump, bracing against a wall, or carried on by a swing that missed and then looking at the
+ * racket. Null — none of it.
  */
-function actingPoseOf(player: Player): FigurePose | null {
+function actingPoseOf(player: Player, look: PlayerLook): FigurePose | null {
   const isBusy =
     player.swingRemaining > 0 ||
     player.diveRemaining > 0 ||
@@ -389,6 +450,9 @@ function actingPoseOf(player: Player): FigurePose | null {
     const stagger = held(SwingPose.Recoil, Stance.Lunge);
     return { ...stagger, freeArm, mood: Mood.Sad, lean: -1 };
   }
+  if (player.wallTouchRemaining > 0) {
+    return { ...wallPoseOf(player, look.heading), freeArm, mood };
+  }
   if (player.missRemaining > 0) {
     if (player.missRemaining > missTime / 2) {
       const keys = strokeKeysOf(player.swingStyle, player.isBackhand, player.contactZ);
@@ -398,6 +462,28 @@ function actingPoseOf(player: Player): FigurePose | null {
     return { ...held(SwingPose.Inspect, Stance.Stand), freeArm, mood: Mood.Sad };
   }
   return null;
+}
+
+/** Braced against a wall: by the quarter turns from the way the body faces to the wall. */
+const wallPoses = [
+  { swing: SwingPose.WallFront, stance: Stance.Lunge, lean: 1 },
+  { swing: SwingPose.WallRight, stance: Stance.Stand, lean: 0 },
+  { swing: SwingPose.WallBack, stance: Stance.Stand, lean: -1 },
+  { swing: SwingPose.WallLeft, stance: Stance.Stand, lean: 0 },
+];
+/** The way to each wall across the floor. */
+const wallWays: Record<CourtWall, { x: number; y: number }> = {
+  far: { x: 0, y: -1 },
+  near: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+};
+
+function wallPoseOf(player: Player, heading: number): SwingAndStance & { lean: number } {
+  const way = wallWays[player.wallTouched];
+  const turn = wrapHeading(headingAlong(way.x, way.y) - heading);
+  const { swing, stance, lean } = wallPoses[Math.round(turn / quarterTurn) % wallPoses.length];
+  return { ...held(swing, stance), lean };
 }
 
 /**
@@ -448,11 +534,12 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
       return held(SwingPose.BallHand, Stance.Stand);
     }
     const release = rallyState.serveRelease;
+    const poses = servePoses[rallyState.serveKind];
     if (release && release.elapsed >= serve.dropTime) {
-      return held(SwingPose.LowHit, Stance.Lunge);
+      return held(poses.hit, Stance.Lunge);
     }
     if (release || player.isCharging) {
-      return held(SwingPose.ServeBack, Stance.Crouch);
+      return held(poses.back, Stance.Crouch);
     }
     return serveWaitPoseOf();
   }
@@ -475,12 +562,9 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
   }
   const isPlaying = matchState.phase === Phase.Rally || matchState.phase === Phase.Serve;
   const isStepping = gait.strideFrame !== null;
-  if (
-    !isStepping &&
-    matchState.phase === Phase.Serve &&
-    isWipingBrow(matchState.time, matchState.players.indexOf(player))
-  ) {
-    return held(SwingPose.Wipe, Stance.Stand);
+  const waiting = !isStepping && matchState.phase === Phase.Serve ? waitingPoseOf(player) : null;
+  if (waiting) {
+    return waiting;
   }
   if (!isPlaying && !isStepping) {
     return held(SwingPose.Rest, Stance.Stand);
@@ -500,8 +584,15 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
     const swing = keys[keys.length - 1].swing;
     return { swing, swingTo: SwingPose.Carry, swingBlend: blendStep(recovery), stance };
   }
-  return held(SwingPose.Carry, stance);
+  return held(isTired(player) ? SwingPose.TiredCarry : SwingPose.Carry, stance);
 }
+
+/** The racket taken back with the ball still in hand, and meeting it, by the kind of serve. */
+const servePoses: Record<ServeKind, { back: SwingPose; hit: SwingPose }> = {
+  flat: { back: SwingPose.ServeBack, hit: SwingPose.LowHit },
+  slice: { back: SwingPose.ServeSliceBack, hit: SwingPose.ServeSliceHit },
+  kick: { back: SwingPose.ServeKickBack, hit: SwingPose.ServeKickHit },
+};
 
 /** In the intro before the match the player is at the net shaking hands. */
 function isShakingHands(): boolean {
@@ -587,7 +678,7 @@ function strokePoseOf(player: Player): SwingAndStance {
  */
 function strokeStanceOf(player: Player, progress: number): Stance {
   const style = player.swingStyle;
-  if (style === SwingStyle.Serve) {
+  if (isServeStyle(style)) {
     return Stance.Lunge;
   }
   if (isOverheadStyle(style)) {
@@ -918,7 +1009,8 @@ function hopOf(player: Player, afterPoint: Celebration | null, gait: Gait): Hop 
   if (player.team !== rallyState.lastHitTeam && sinceOpponentHit < splitStep.duration) {
     return { progress: sinceOpponentHit / splitStep.duration, shape: splitStep };
   }
-  if (gait.strideFrame !== null || player.isCharging || courtHalfOf(ball.y) === player.team) {
+  const isStill = gait.strideFrame === null && !player.isCharging && !isTired(player);
+  if (!isStill || courtHalfOf(ball.y) === player.team) {
     return null;
   }
   const behind = matchState.players.indexOf(player) * ready.stagger;
@@ -954,7 +1046,7 @@ function bodyStretchOf(hop: Hop | null): number {
 function bodyPositionOf(player: Player): { x: number; y: number } {
   const jolt = bumpJoltOf(player);
   const style = player.swingStyle;
-  if (player.swingRemaining <= 0 || style === SwingStyle.Serve || isOverheadStyle(style)) {
+  if (player.swingRemaining <= 0 || isServeStyle(style) || isOverheadStyle(style)) {
     return jolt === noJolt ? player : { x: player.x + jolt.x, y: player.y + jolt.y };
   }
   const lean = Math.sin(swingProgressOf(player) * Math.PI);
@@ -1032,7 +1124,8 @@ export function figureOf(player: Player): Figure {
     ...bodyPoseOf(player, afterPoint, look, gait),
     tumble,
   };
-  const sprite = characterSprite(playerPalette(player), {
+  const { palette, appearance } = playerLookOf(player);
+  const sprite = characterSprite(palette, appearance, {
     ...pose,
     headYaw: headYawOf(player, heading, tumble),
     armScale: player.longArmsRemaining > 0 ? longArmScale : 1,
@@ -1049,7 +1142,7 @@ export function figureOf(player: Player): Figure {
     lift: Math.round((liftOf(hop) + diveFlightOf(player)) * scale),
     stretchY,
     height: Math.round(linearInterpolation(standingHeight, lyingHeight, tumble?.share ?? 0)),
-    freeHand: isHoldingBall(player) ? freeHandSpot(pose) : null,
+    freeHand: isHoldingBall(player) ? freeHandSpot(appearance, pose) : null,
   };
 }
 
@@ -1272,7 +1365,10 @@ export function drawPlayer(player: Player, figure: Figure): void {
     }
     return;
   }
-  drawAbilityBar(player, footX, top);
+  // The training has neither abilities nor fatigue.
+  if (!isTraining()) {
+    drawAbilityBar(player, footX, top);
+  }
   if (player.stunRemaining > 0) {
     drawStunStars(footX, top);
   }
@@ -1302,17 +1398,19 @@ function bodyTintOf(player: Player): { color: string; alpha: number } | null {
   return null;
 }
 
-/** The mana bar with a tick at what the ability costs, and the ability's icon left of it. */
+/** The mana bar with a tick at what the ability costs, the stamina under it, the ability's icon left. */
 function drawAbilityBar(player: Player, footX: number, top: number): void {
   const x = Math.round(footX - chargeBarWidth / 2);
   const y = top - abilityBarSpace + 1;
-  drawRectangle(x - 1, y - 1, chargeBarWidth + 2, chargeBarFrameHeight, colors.outline);
+  drawRectangle(x - 1, y - 1, chargeBarWidth + 2, abilityFrameHeight, colors.outline);
   const manaWidth = Math.round((chargeBarWidth * player.mana) / manaSpec.max);
   drawRectangle(x, y, manaWidth, 2, colors.manaBar);
+  const staminaColor = isTired(player) ? colors.warning : colors.staminaBar;
+  drawRectangle(x, y + 2, Math.round(chargeBarWidth * player.stamina), 1, staminaColor);
   const costX = x + Math.round((chargeBarWidth * abilityCostOf(player)) / manaSpec.max);
   drawRectangle(costX, y, 1, 2, colors.manaCost);
   // Outlined, bottom-aligned with the bar's frame, a pixel apart.
-  const iconBottom = y - 1 + chargeBarFrameHeight;
+  const iconBottom = y - 1 + abilityFrameHeight;
   drawAbilityIcon(player, x - 2 - 1 - abilityIconSize, iconBottom - 1 - abilityIconSize);
 }
 

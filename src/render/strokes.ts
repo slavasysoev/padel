@@ -37,6 +37,12 @@ const strokes: Record<SwingStyle, Strokes> = {
     backhand: [SwingPose.BackhandVolleyBack, SwingPose.BackhandVolleyHit, null],
   },
   serve: oneSided(SwingPose.LowBack, SwingPose.LowHit, SwingPose.Follow),
+  serveSlice: oneSided(
+    SwingPose.ServeSliceBack,
+    SwingPose.ServeSliceHit,
+    SwingPose.ServeSliceFollow,
+  ),
+  serveKick: oneSided(SwingPose.ServeKickBack, SwingPose.ServeKickHit, SwingPose.ServeKickFollow),
   smash: {
     forehand: [SwingPose.OverBack, SwingPose.OverHit, SwingPose.SmashFollow],
     backhand: [
@@ -71,6 +77,46 @@ const strokes: Record<SwingStyle, Strokes> = {
     backhand: [SwingPose.BackhandVolleyBack, SwingPose.BackhandDejadaHit, null],
   },
   contrapared: lobStrokes,
+  slice: {
+    forehand: [SwingPose.SliceBack, SwingPose.SliceHit, SwingPose.SliceFollow],
+    backhand: [
+      SwingPose.SliceBackhandBack,
+      SwingPose.SliceBackhandHit,
+      SwingPose.SliceBackhandFollow,
+    ],
+  },
+  chiquita: {
+    forehand: [SwingPose.ChiquitaBack, SwingPose.ChiquitaHit, SwingPose.ChiquitaFollow],
+    backhand: [
+      SwingPose.ChiquitaBackhandBack,
+      SwingPose.ChiquitaBackhandHit,
+      SwingPose.ChiquitaBackhandFollow,
+    ],
+  },
+  bajada: {
+    forehand: [SwingPose.BajadaBack, SwingPose.BajadaHit, SwingPose.BajadaFollow],
+    backhand: [
+      SwingPose.BajadaBackhandBack,
+      SwingPose.BajadaBackhandHit,
+      SwingPose.BajadaBackhandFollow,
+    ],
+  },
+  gancho: {
+    forehand: [SwingPose.GanchoBack, SwingPose.GanchoHit, SwingPose.GanchoFollow],
+    backhand: [
+      SwingPose.GanchoBackhandBack,
+      SwingPose.GanchoBackhandHit,
+      SwingPose.GanchoBackhandFollow,
+    ],
+  },
+  porCuatro: {
+    forehand: [SwingPose.OverBack, SwingPose.OverHit, SwingPose.PorCuatroFollow],
+    backhand: [
+      SwingPose.OverBackhandBack,
+      SwingPose.OverBackhandHit,
+      SwingPose.PorCuatroBackhandFollow,
+    ],
+  },
 };
 
 /**

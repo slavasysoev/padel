@@ -10,6 +10,7 @@ export const GameMode = {
   Singles: 0,
   DoublesWithBot: 1,
   DoublesTwoHumans: 2,
+  Training: 3,
 } as const;
 export type GameMode = (typeof GameMode)[keyof typeof GameMode];
 
@@ -93,14 +94,17 @@ export const BotState = {
 export type BotState = (typeof BotState)[keyof typeof BotState];
 
 /**
- * How the swing looks: an underhand serve, an overhead bandeja or víbora, a jumping smash or
- * rulo, a short volley before the bounce, a lob lifted from below, a soft dejada, a contrapared
- * hit facing the own glass, or any other hit.
+ * How the swing looks: an underhand serve, flat, sliced or kicked; an overhead bandeja, víbora or hooked gancho; a
+ * jumping smash, por 4 or rulo; a short volley before the bounce; a lob lifted from below; a soft
+ * dejada or chiquita; a sliced drive; a bajada down off the glass; a contrapared hit facing the
+ * own glass; or any other hit.
  */
 export const SwingStyle = {
   Ground: 'ground',
   Volley: 'volley',
   Serve: 'serve',
+  ServeSlice: 'serveSlice',
+  ServeKick: 'serveKick',
   Bandeja: 'bandeja',
   Vibora: 'vibora',
   Smash: 'smash',
@@ -108,6 +112,11 @@ export const SwingStyle = {
   Lob: 'lob',
   Dejada: 'dejada',
   Contrapared: 'contrapared',
+  Slice: 'slice',
+  Chiquita: 'chiquita',
+  Bajada: 'bajada',
+  PorCuatro: 'porCuatro',
+  Gancho: 'gancho',
 } as const;
 export type SwingStyle = (typeof SwingStyle)[keyof typeof SwingStyle];
 
@@ -133,6 +142,14 @@ export const Ability = {
   Berserk: 'berserk',
 } as const;
 export type Ability = (typeof Ability)[keyof typeof Ability];
+
+/** The kinds of serve (see `serve.kinds`). */
+export const ServeKind = {
+  Flat: 'flat',
+  Slice: 'slice',
+  Kick: 'kick',
+} as const;
+export type ServeKind = (typeof ServeKind)[keyof typeof ServeKind];
 
 /** What a replay records of a player: where they are, how they run and swing. */
 export type PlayerMotion = {
@@ -161,6 +178,9 @@ export type PlayerMotion = {
   /** Struck by the ball, s; ran into the net, s. */
   bodyHitRemaining: number;
   netTouchRemaining: number;
+  /** Braced against the wall run into, s; which one. */
+  wallTouchRemaining: number;
+  wallTouched: CourtWall;
   /** Bumped by the partner: the body jolts away and the player can't hit, s. */
   bumpRemaining: number;
   /** Flying in a dive, s; then lying on the floor, s; the way the body flew, a unit vector across the court. */
@@ -238,6 +258,8 @@ export type Player = PlayerMotion &
     /** A bot's chance to dive in a point, and whether it has it in mind in this one. */
     diveChance: number;
     isDiver: boolean;
+    /** Strength left, 0 to 1 (see stamina.ts). */
+    stamina: number;
     /** How far the player is relied on, 0 to 1 (see trust.ts). */
     trust: number;
     /** The side a human tends to aim at: −1 — low x, 1 — high x, 0 — neither. */
@@ -285,9 +307,12 @@ export const UmpireSignal = {
 } as const;
 export type UmpireSignal = (typeof UmpireSignal)[keyof typeof UmpireSignal];
 
-/** What happens when the pause after a rally ends. let — the serve touched the net and landed in: serve again without a fault. */
+/**
+ * What happens when the pause after a rally ends. let — the serve touched the net and landed in:
+ * serve again without a fault. attempt — in training, the next try (see training.ts).
+ */
 export type PendingResult =
-  { kind: 'point'; winner: Team } | { kind: 'secondServe' } | { kind: 'let' };
+  { kind: 'point'; winner: Team } | { kind: 'secondServe' } | { kind: 'let' } | { kind: 'attempt' };
 
 /**
  * What the ball struck: a racket (with a shot ability, an ability shot), the floor, a wall or the

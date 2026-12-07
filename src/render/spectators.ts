@@ -117,6 +117,8 @@ export function makeSpectator(place: SpectatorPlace, random: () => number): Spec
       ),
       hat: hatStyle && { style: hatStyle, color: randomPick(colors.crowdHats, random) },
       hasTrousers: random() < spectatorLooks.trousers,
+      hasBeard: false,
+      hasGlasses: false,
       held,
       flagStripes: held === Held.Flag ? randomPick(colors.crowdFlags, random) : [],
     },

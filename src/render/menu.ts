@@ -24,6 +24,7 @@ const help = [
   'HIGH AT THE NET: DOWN - POR 4',
   'SLICE+DOWN - CHIQUITA, HIGH - VIBORA',
   'HOLD HIT - POWER, GREEN - IN',
+  'SERVE: SLICE - CUT, UP - KICK',
   'E / SLASH - SUPER, F / DOT - MIA/TUYA',
   'P - PAUSE, M - MUSIC, ESC - MENU',
 ];

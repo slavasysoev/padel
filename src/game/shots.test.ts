@@ -18,6 +18,7 @@ import {
   porCuatro,
   rulo,
   salidaLob,
+  slicedDrive,
   slicedLob,
   smashSpec,
   vibora,
@@ -133,7 +134,11 @@ describe('swingStyleOf', () => {
     expect(swingStyleOf(rulo, false)).toBe(SwingStyle.Rulo);
     expect(swingStyleOf(bandeja, false)).toBe(SwingStyle.Bandeja);
     expect(swingStyleOf(vibora.trajectory, false)).toBe(SwingStyle.Vibora);
-    expect(swingStyleOf(gancho.trajectory, true)).toBe(SwingStyle.Vibora);
+    expect(swingStyleOf(gancho.trajectory, true)).toBe(SwingStyle.Gancho);
+    expect(swingStyleOf(porCuatro.trajectory, false)).toBe(SwingStyle.PorCuatro);
+    expect(swingStyleOf(bajada.trajectory, false)).toBe(SwingStyle.Bajada);
+    expect(swingStyleOf(slicedDrive.normal, false)).toBe(SwingStyle.Slice);
+    expect(swingStyleOf(chiquita, false)).toBe(SwingStyle.Chiquita);
     expect(swingStyleOf(dejada, true)).toBe(SwingStyle.Dejada);
     expect(swingStyleOf(drive.normal, false)).toBe(SwingStyle.Ground);
     expect(swingStyleOf(lobSpec, false)).toBe(SwingStyle.Lob);
@@ -143,6 +148,8 @@ describe('swingStyleOf', () => {
 
   it('volleys a ball before the bounce, except overhead', () => {
     expect(swingStyleOf(drive.normal, true)).toBe(SwingStyle.Volley);
+    expect(swingStyleOf(slicedDrive.flat, true)).toBe(SwingStyle.Volley);
+    expect(swingStyleOf(chiquita, true)).toBe(SwingStyle.Volley);
     expect(swingStyleOf(lobSpec, true)).toBe(SwingStyle.Lob);
     expect(swingStyleOf(smashSpec.trajectory, true)).toBe(SwingStyle.Smash);
     expect(swingStyleOf(bandeja, true)).toBe(SwingStyle.Bandeja);
