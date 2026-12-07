@@ -249,8 +249,8 @@ export const ballShadowHighZ = 2;
 /** The near (bigger) ball sprite is used from this depth scale on. */
 export const bigBallDepthScale = 0.8;
 export const bounceMarkAlpha = 0.5;
-/** Bounce mark fade speed, 1/s. */
-export const bounceMarkFadeRate = 0.7;
+/** How long a bounce mark takes to fade away, s. */
+export const bounceMarkLifetime = 1.4;
 
 /**
  * A changed number hops `popHeight` pixels over `popTime` s; a banner slides in over `slideTime` s;
@@ -402,6 +402,40 @@ export const swayRates = { daze: 1.5 };
 
 /** A player lying down after a lost game falls back over this long, s. */
 export const lieDownTime = 0.35;
+
+/**
+ * What streams off the ball in flight after a hit with the ability (keyed by it): each stream
+ * spawns `rate` particles a second, times one plus the rage of a berserk hit; one with a `sway`
+ * is thrown to the sides up to that fast (m/s), `swayRate` times a second, as a ribbon.
+ */
+const ballTrails: Partial<Record<string, readonly BallTrail[]>> = {
+  powerShot: [
+    {
+      burst: { ...flowBurst, speed: 0.5, lifetime: 0.3, colors: powerColors, isSparkle: true },
+      rate: 40,
+    },
+  ],
+  curveShot: [
+    {
+      burst: { ...flowBurst, lifetime: 0.35, colors: abilityColors.curve, isSparkle: true },
+      rate: 50,
+      sway: 3,
+    },
+  ],
+  heavyShot: [
+    { burst: { ...flowBurst, gravity: 6, lifetime: 0.5, colors: abilityColors.heavy }, rate: 40 },
+  ],
+  fireBall: [
+    { burst: { ...flowBurst, rise: 0.6, gravity: -1, colors: fireColors }, rate: 80 },
+    {
+      burst: { ...flowBurst, speed: 0.4, gravity: 8, lifetime: 0.6, colors: fireColors },
+      rate: 30,
+    },
+  ],
+  berserk: [
+    { burst: { ...flowBurst, rise: 0.5, gravity: -1, colors: abilityColors.rage }, rate: 50 },
+  ],
+};
 
 export const effects = {
   /** Sparks off the racket. */
@@ -660,39 +694,7 @@ export const effects = {
     colors: abilityColors.decoy,
     isSparkle: false,
   },
-  /**
-   * What streams off the ball in flight after a hit with the ability (keyed by it): each stream
-   * spawns `rate` particles a second, times one plus the rage of a berserk hit; one with a `sway`
-   * is thrown to the sides up to that fast (m/s), `swayRate` times a second, as a ribbon.
-   */
-  ballTrails: {
-    powerShot: [
-      {
-        burst: { ...flowBurst, speed: 0.5, lifetime: 0.3, colors: powerColors, isSparkle: true },
-        rate: 40,
-      },
-    ],
-    curveShot: [
-      {
-        burst: { ...flowBurst, lifetime: 0.35, colors: abilityColors.curve, isSparkle: true },
-        rate: 50,
-        sway: 3,
-      },
-    ],
-    heavyShot: [
-      { burst: { ...flowBurst, gravity: 6, lifetime: 0.5, colors: abilityColors.heavy }, rate: 40 },
-    ],
-    fireBall: [
-      { burst: { ...flowBurst, rise: 0.6, gravity: -1, colors: fireColors }, rate: 80 },
-      {
-        burst: { ...flowBurst, speed: 0.4, gravity: 8, lifetime: 0.6, colors: fireColors },
-        rate: 30,
-      },
-    ],
-    berserk: [
-      { burst: { ...flowBurst, rise: 0.5, gravity: -1, colors: abilityColors.rage }, rate: 50 },
-    ],
-  } as Partial<Record<string, readonly BallTrail[]>>,
+  ballTrails,
   swayRate: 30,
   /** The fake ball of a decoy shimmers as it flies. */
   decoyTrail: { burst: { ...flowBurst, colors: abilityColors.decoy, isSparkle: true }, rate: 40 },

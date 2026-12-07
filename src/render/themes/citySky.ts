@@ -24,7 +24,7 @@ import { drawRectangle, fillCircle, fillEllipse } from '../../gfx/primitives.js'
 import { mixColors } from '../../utils/color.js';
 import { isBeaconOn, linearInterpolation, modulo } from '../../utils/math.js';
 import { randomPick, seededRandom } from '../../utils/random.js';
-import { bakeEllipseGlow, cyclePosition } from '../lighting.js';
+import { bakeEllipseGlow, cyclePosition } from '../court/lighting.js';
 import { drawCityCars } from './cityCars.js';
 import {
   buildDistrict,

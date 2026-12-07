@@ -146,7 +146,7 @@ export const lobSpec = { angle: 45, speedAtZero: 6.6, speedAtFull: 18, spin: 0.1
 /** A lob with slice held. */
 export const slicedLob = { ...lobSpec, spin: slice.spin };
 /** A lob from beside the court: steep, to clear the side wall on its way back in. */
-export const salidaLob = { angle: 65, speedAtZero: 8, speedAtFull: 20, spin: 0.1, weight: 1 };
+export const outsideLob = { angle: 65, speedAtZero: 8, speedAtFull: 20, spin: 0.1, weight: 1 };
 
 /** What the hitter shouts playing a named shot. */
 export const shotCalls = new Map<Trajectory, string>([

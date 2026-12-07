@@ -36,7 +36,7 @@ import { floorDepthAt, projectToScreen } from '../../gfx/projection.js';
 import { channelsOf } from '../../utils/color.js';
 import { blinkFrame, clamp, fullTurn } from '../../utils/math.js';
 import { randomPick, seededRandom } from '../../utils/random.js';
-import { bakeGlow, bayerThreshold, ditheredPick } from '../lighting.js';
+import { bakeGlow, bayerThreshold, ditheredPick } from '../court/lighting.js';
 import { drawSkyBands, forEachRepeat, forEachStarTile } from './skyBands.js';
 
 const starsSeed = 31;

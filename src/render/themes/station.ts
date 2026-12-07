@@ -16,8 +16,8 @@ import {
 import { floorQuad, frontPanel, projectToScreen } from '../../gfx/projection.js';
 import { isBeaconOn } from '../../utils/math.js';
 import { hashPick, integerHashRandom, randomPick, seededRandom } from '../../utils/random.js';
-import { cornerShift, pavingEdges } from '../background.js';
-import { drawLampBank } from '../lighting.js';
+import { cornerShift, pavingEdges } from '../court/background.js';
+import { drawLampBank } from '../court/lighting.js';
 import { drawModuleLamps, drawModules } from './stationModules.js';
 import { stationSkyImage } from './stationSky.js';
 import type { Theme } from './theme.js';

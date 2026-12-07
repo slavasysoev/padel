@@ -34,8 +34,8 @@ import { floorQuad, frontPanel, projectToScreen, sidePanel } from '../../gfx/pro
 import type { Point } from '../../utils/geometry.js';
 import { blinkFrame, fullTurn, linearInterpolation, modulo } from '../../utils/math.js';
 import { integerHashRandom } from '../../utils/random.js';
-import { nearFloorEdge } from '../background.js';
-import { bakeEllipseGlow, light } from '../lighting.js';
+import { nearFloorEdge } from '../court/background.js';
+import { bakeEllipseGlow, light } from '../court/lighting.js';
 import { drawLawnTrees, drawTreeShadows } from './clubTrees.js';
 
 /** Independent draws for the same bush or flower. */

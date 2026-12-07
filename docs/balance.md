@@ -1,6 +1,6 @@
 # Ability balance
 
-Bots of one skill play one-set matches with dealt abilities, headless (`src/game/balance.ts`);
+Bots of one skill play one-set matches with dealt abilities, headless (`src/game/match/balance.ts`);
 `scripts/balance.mjs` spreads them over the cores and prints the win rates.
 
 ## Run
@@ -52,6 +52,6 @@ All numbers are in `src/config/abilities.ts`.
 - **Counters** (rock, paper, scissors): attack (shot abilities, berserk) keeps its player focused
   against control (stomp, freeze); control breaks defense (stomp shatters the shield and ends the time
   slow, freeze ends long arms and dash, mana drain takes more from a defense ability); a shield saving a
-  shot ability's ball stays up. See `src/game/abilities.ts`.
+  shot ability's ball stays up. See `src/game/abilities/abilities.ts`.
 
 The balance is measured with bots: it does not show how an ability plays in human hands.

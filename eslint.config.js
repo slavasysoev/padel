@@ -86,6 +86,10 @@ const baseRules = {
       message: 'Use an `as const` object instead of an enum',
     },
     {
+      selector: 'TSAsExpression[expression.object.name=/^(?!Math$)[A-Z]/]',
+      message: 'Declare the type explicitly instead of `as` on a constant member',
+    },
+    {
       selector: 'PropertyDefinition[static=true]',
       message: 'Use a module-level const instead of a static field',
     },

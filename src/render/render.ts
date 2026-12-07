@@ -23,10 +23,10 @@ import {
 } from '../game/state.js';
 import { isBesideCourt, teams } from '../game/geometry.js';
 import { Phase } from '../game/types.js';
-import { redrawBackground } from './background.js';
-import { crowdFrames, standShareOf } from './crowdFrames.js';
-import { arrivalFrame, updateCrowdArrival } from './crowdArrival.js';
-import { updateCrowdLook } from './crowdLook.js';
+import { redrawBackground } from './court/background.js';
+import { crowdFrames, standShareOf } from './crowd/crowdFrames.js';
+import { arrivalFrame, updateCrowdArrival } from './crowd/crowdArrival.js';
+import { updateCrowdLook } from './crowd/crowdLook.js';
 import { replayCrop, updateCamera, type CameraView } from './camera.js';
 import {
   drawFlash,
@@ -35,9 +35,9 @@ import {
   drawStarbursts,
   drawTrail,
   updateEffects,
-} from './effects.js';
-import { updateBallSquash } from './ballLook.js';
-import { drawGlass, drawNearGlassCracks } from './glass.js';
+} from './effects/effects.js';
+import { updateBallSquash } from './court/ballLook.js';
+import { drawGlass, drawNearGlassCracks } from './court/glass.js';
 import {
   drawBanner,
   drawCurtain,
@@ -47,20 +47,15 @@ import {
   drawPointMessage,
   drawReplayOverlay,
   drawServeHint,
-} from './hud.js';
-import { drawLighting, updateLight } from './lighting.js';
-import { drawMenu } from './menu.js';
-import {
-  drawBall,
-  drawForeground,
-  drawGroundLayer,
-  drawNet,
-  drawPlayer,
-  figureOf,
-  type Figure,
-} from './scene.js';
-import { isBallAway, serveBallOf, type ServeBall } from './serveBall.js';
-import { drawAbilityFloor, drawAbilityStars } from './abilityBlasts.js';
+} from './ui/hud.js';
+import { drawLighting, updateLight } from './court/lighting.js';
+import { drawMenu } from './ui/menu.js';
+import { drawBall } from './court/ballScene.js';
+import { drawForeground, drawNet } from './court/net.js';
+import { drawGroundLayer, drawPlayer } from './court/scene.js';
+import { figureOf, type Figure } from './players/figure.js';
+import { isBallAway, serveBallOf, type ServeBall } from './players/serveBall.js';
+import { drawAbilityFloor, drawAbilityStars } from './effects/abilityBlasts.js';
 import {
   drawAfterimages,
   drawReachRings,
@@ -68,17 +63,17 @@ import {
   drawTimeSlowTint,
   recordAfterimages,
   shieldY,
-} from './abilityEffects.js';
-import { CrowdMode } from './spectators.js';
-import { renewCrowd, umpireShownOf } from './stands.js';
+} from './effects/abilityEffects.js';
+import { CrowdMode } from './crowd/spectators.js';
+import { renewCrowd, umpireShownOf } from './crowd/stands.js';
 import {
   clearStruckSpectator,
   drawStruckShout,
   drawStruckSpectator,
   updateStruckSpectator,
-} from './struckSpectator.js';
-import { drawMesh, updateSway } from './sway.js';
-import { drawTrainingHud } from './trainingHud.js';
+} from './crowd/struckSpectator.js';
+import { drawMesh, updateSway } from './court/sway.js';
+import { drawTrainingHud } from './ui/trainingHud.js';
 import { cityTheme } from './themes/city.js';
 import { clubTheme } from './themes/club.js';
 import { stationTheme } from './themes/station.js';
@@ -99,9 +94,9 @@ onFrameResize(() => {
  * The stands' latest change of mood: from which, to which, and when it began, s of match time;
  * at first they have long been calm.
  */
-const crowdChange = {
-  from: CrowdMode.Calm as CrowdMode,
-  to: CrowdMode.Calm as CrowdMode,
+const crowdChange: { from: CrowdMode; to: CrowdMode; startTime: number } = {
+  from: CrowdMode.Calm,
+  to: CrowdMode.Calm,
   startTime: -Infinity,
 };
 

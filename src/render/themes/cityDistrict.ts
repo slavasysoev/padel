@@ -10,6 +10,7 @@ import {
   type HousePart,
 } from '../../config/city.js';
 import { centerX as courtCenterX } from '../../config/court.js';
+import { WallSide } from '../../game/types.js';
 import { frame } from '../../gfx/frame.js';
 import {
   drawFoliage,
@@ -125,14 +126,14 @@ export function buildDistrict(margin: number): readonly CityLight[] {
   avenues.forEach(addLamps);
   // Far rows first, and in a row from the sides to the middle: the near ones hide the far ones.
   for (let rowIndex = 0; rowIndex < rowCount; rowIndex++) {
-    addRow(rowIndex, -1, lastAvenue, margin);
-    addRow(rowIndex, 1, lastAvenue, margin);
+    addRow(rowIndex, WallSide.Left, lastAvenue, margin);
+    addRow(rowIndex, WallSide.Right, lastAvenue, margin);
   }
   return lights;
 }
 
 /** Adds a row of the district on one side of the court. */
-function addRow(rowIndex: number, side: 1 | -1, lastAvenue: number, margin: number): void {
+function addRow(rowIndex: number, side: WallSide, lastAvenue: number, margin: number): void {
   const far = row.far + rowIndex * row.step;
   for (let index = lastAvenue; index >= 0; index--) {
     const middle = avenue.first + index * avenueStep;
@@ -153,7 +154,7 @@ function addRow(rowIndex: number, side: 1 | -1, lastAvenue: number, margin: numb
 function addLot(
   hash: number,
   far: number,
-  side: 1 | -1,
+  side: WallSide,
   inner: number,
   isUnderRoof: boolean,
   margin: number,
@@ -188,7 +189,7 @@ function addHouse(
   parts: readonly HousePart[],
   x: number,
   far: number,
-  side: 1 | -1,
+  side: WallSide,
   height: number,
 ): void {
   const solids = parts.map((part) => solidOf(part, x, far + row.depth / 2, side, height));
@@ -257,7 +258,7 @@ function outlineOf(shape: HousePart['shape']): Point[] {
 }
 
 /** The part of a house `height` m tall on the lot with its middle at (x, y). */
-function solidOf(part: HousePart, x: number, y: number, side: 1 | -1, height: number): Solid {
+function solidOf(part: HousePart, x: number, y: number, side: WallSide, height: number): Solid {
   const lotWidth = lot.width - lot.gap;
   const middleX = x + side * part.x * lotWidth;
   const middleY = y + part.y * row.depth;
@@ -430,7 +431,7 @@ function addPark(hash: number, left: number, far: number, right: number, near: n
 }
 
 /** Trees on both sidewalks of the avenue along the row, the side away from the court first. */
-function addAvenueTrees(far: number, x: number, side: 1 | -1): void {
+function addAvenueTrees(far: number, x: number, side: WallSide): void {
   const { tree } = cityDistrict;
   const offset = avenue.width / 2 - tree.inset;
   for (const treeX of [x + side * offset, x - side * offset]) {

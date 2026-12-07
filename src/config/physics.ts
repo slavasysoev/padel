@@ -65,7 +65,7 @@ export const glass = {
   crackSpeed: 13,
   breakSpeed: 18,
   throughSpeed: 0.6,
-  trembleTime: 0.6
+  trembleTime: 0.6,
 };
 
 export const netHit = {
@@ -78,7 +78,7 @@ export const netHit = {
 
 const framesPerSecond = 60;
 
-export const timing = {
+export const physicsClock = {
   /** Overall game slowdown relative to real time. */
   gameSpeed: 0.85,
   maxFrameDeltaTime: 0.05,

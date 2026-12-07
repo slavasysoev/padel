@@ -1,16 +1,16 @@
 import { initAudio } from './audio/context.js';
 import { loadMusic } from './audio/music.js';
 import { Arena, arenaChoices } from './config/arenas.js';
-import { timing } from './config/physics.js';
-import { startDemo } from './game/match.js';
-import { canContinue } from './game/menu.js';
+import { physicsClock } from './config/physics.js';
+import { startDemo } from './game/match/match.js';
+import { canContinue } from './game/match/menu.js';
 import { displayState, matchState, menuState } from './game/state.js';
-import { update } from './game/update.js';
+import { update } from './game/match/update.js';
 import { initCanvas } from './gfx/canvas.js';
 import { endFrame, initKeyboard } from './input/keyboard.js';
-import { isCrowdSeated } from './render/crowdArrival.js';
+import { isCrowdSeated } from './render/crowd/crowdArrival.js';
 import { render } from './render/render.js';
-import { openStands } from './render/stands.js';
+import { openStands } from './render/crowd/stands.js';
 
 const millisecondsPerSecond = 1000;
 
@@ -38,7 +38,7 @@ function frame(now: number): void {
   // The first rAF frame timestamp can be earlier than performance.now() on load — deltaTime must not be < 0.
   const deltaTime = Math.max(
     0,
-    Math.min(timing.maxFrameDeltaTime, (now - lastFrameTime) / millisecondsPerSecond),
+    Math.min(physicsClock.maxFrameDeltaTime, (now - lastFrameTime) / millisecondsPerSecond),
   );
   lastFrameTime = now;
   update(deltaTime);

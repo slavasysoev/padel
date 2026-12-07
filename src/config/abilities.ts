@@ -116,7 +116,7 @@ export const stomp = { windUp: 0.3, stunTime: 0.4, shakeTime: 1.5, whiffChance: 
 export const curveShot = { kickSpeed: 2, returnErrorScale: 1.6 };
 
 /**
- * The heavy shot (armed for the next hit): a drop shot `depth` m past the net along `trajectory`,
+ * The heavy shot (armed for the next hit): a dejada `depth` m past the net along `trajectory`,
  * its aim moved `towardMiddle` of the way to the middle; the ball flies its `weight` times heavier
  * until its first bounce, when it dies: its rebound is that many times lower.
  */

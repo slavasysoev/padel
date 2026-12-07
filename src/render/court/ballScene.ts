@@ -1,0 +1,112 @@
+import {
+  colors,
+  type ShadowCaster,
+  ballShadowHighZ,
+  bigBallDepthScale,
+} from '../../config/render.js';
+import { type Ball, Phase } from '../../game/types.js';
+import type { ServeBall } from '../players/serveBall.js';
+import { projectToScreen, depthScale } from '../../gfx/projection.js';
+import { shadowOnFloor } from './shadows.js';
+import { drawingContext } from '../../gfx/canvas.js';
+import {
+  fillEllipse,
+  drawRectangle,
+  drawSprite,
+  drawLine,
+  drawCross,
+} from '../../gfx/primitives.js';
+import { matchState, ball, rallyState } from '../../game/state.js';
+import { canHit, isAimingShot, rallyAimX } from '../../game/shots/shots.js';
+import { ballRows } from './ballLook.js';
+import { servePlan } from '../../game/shots/serve.js';
+import { serve, humanAim } from '../../config/shots.js';
+import { netY } from '../../config/court.js';
+import { forwardOf } from '../../game/geometry.js';
+
+const ballShadowRadius = 2;
+/** Half the width of the cross under the ball, pixels. */
+const ballMarkArm = 2;
+/** Serve aim line dashes, pixels. */
+const aimDash = { drawn: 3, skipped: 2 };
+
+const ballPalette = { o: colors.outline, y: colors.ball, s: colors.ballShade, w: colors.ballGlint };
+
+/** The ball's shadow falls as far from the spot under it as the ball is high. */
+export function drawBallShadow(
+  caster: ShadowCaster,
+  drawn: Ball,
+  heldBall: ServeBall | null = null,
+): void {
+  let under = projectToScreen(drawn.x, drawn.y, 0);
+  let ballY = projectToScreen(drawn.x, drawn.y, drawn.z)[1];
+  if (heldBall) {
+    under = [heldBall.x, heldBall.floorY];
+    ballY = heldBall.y;
+  }
+  const height = under[1] - ballY;
+  const [x, y] = shadowOnFloor(under, height, caster);
+  drawingContext.globalAlpha = caster.alpha;
+  fillEllipse(x, y, drawn.z > ballShadowHighZ ? 1 : ballShadowRadius, 1, colors.shadowSolid);
+  drawingContext.globalAlpha = 1;
+}
+
+/** The spot on the floor right under the ball, green when a human player can hit it. */
+export function drawBallMark(): void {
+  if (matchState.phase !== Phase.Rally || ball.isOut) {
+    return;
+  }
+  const isInReach = matchState.players.some((player) => player.controls && canHit(player));
+  const [x, y] = projectToScreen(ball.x, ball.y, 0);
+  const color = isInReach ? colors.ballMarkInReach : colors.ballMark;
+  drawRectangle(x - ballMarkArm, y, ballMarkArm * 2 + 1, 1, color);
+  drawRectangle(x, y - 1, 1, ballMarkArm + 1, color);
+}
+
+/** The ball, or the decoy flying with it. */
+export function drawBall(drawn: Ball = ball, heldBall: ServeBall | null = null): void {
+  const [x, y] = heldBall ? [heldBall.x, heldBall.y] : projectToScreen(drawn.x, drawn.y, drawn.z);
+  const isNear = depthScale(drawn.y) > bigBallDepthScale;
+  const rows = ballRows(drawn, isNear, matchState.time, drawn === ball);
+  drawSprite(
+    rows,
+    ballPalette,
+    Math.round(x) - Math.floor(rows[0].length / 2),
+    Math.round(y) - rows.length,
+  );
+}
+
+/** Dashed line on the floor from a human server's ball in the aimed direction. */
+export function drawServeAim(): void {
+  if (matchState.phase !== Phase.Serve || !rallyState.server?.controls) {
+    return;
+  }
+  const plan = servePlan();
+  const deltaX = plan.aimX - plan.from.x;
+  const deltaY = plan.aimY - plan.from.y;
+  const scale = serve.aimLineLength / Math.hypot(deltaX, deltaY);
+  drawLine(
+    projectToScreen(plan.from.x, plan.from.y, 0),
+    projectToScreen(plan.from.x + deltaX * scale, plan.from.y + deltaY * scale, 0),
+    colors.aim,
+    1,
+    aimDash,
+  );
+}
+
+/** A cross on the opponents' floor where each human aiming a rally shot is aiming. */
+export function drawRallyAims(): void {
+  if (matchState.phase !== Phase.Rally) {
+    return;
+  }
+  for (const player of matchState.players) {
+    if (player.controls && isAimingShot(player)) {
+      const [x, y] = projectToScreen(
+        rallyAimX(player.aimSide, player.aimHeldTime),
+        netY + forwardOf(player.team) * humanAim.depth,
+        0,
+      );
+      drawCross(Math.round(x), Math.round(y), colors.aim);
+    }
+  }
+}

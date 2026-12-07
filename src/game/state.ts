@@ -14,12 +14,14 @@ import {
   Phase,
   ServeKind,
   type PendingResult,
+  type PerTeam,
   type Player,
   type Score,
   SwingStyle,
-  type Team,
+  Team,
   type UmpireSignal,
 } from './types.js';
+import type { Position } from '../utils/geometry.js';
 
 export const ball: Ball = {
   x: centerX,
@@ -46,34 +48,56 @@ export const menuState = {
 };
 
 /** The match: who plays, the score, and the phase it is in. */
-export const matchState = {
-  mode: GameMode.DoublesWithBot as GameMode,
+export const matchState: {
+  mode: GameMode;
+  isDemo: boolean;
+  isPaused: boolean;
+  arena: Arena;
+  phase: Phase;
+  time: number;
+  startTime: number;
+  players: Player[];
+  opponents: { name: string; shirt: string; shorts: string };
+  servingTeam: Team;
+  serverIndexByTeam: PerTeam<number>;
+  faults: number;
+  points: Score;
+  games: Score;
+  tiebreakFirstServer: Team;
+  setScores: Score[];
+  winner: Team;
+  pendingResult: PendingResult | null;
+  pointPauseRemaining: number;
+  introElapsed: number;
+  gameOverElapsed: number;
+} = {
+  mode: GameMode.DoublesWithBot,
   isDemo: true,
   isPaused: false,
-  arena: Arena.Club as Arena,
-  phase: Phase.Serve as Phase,
+  arena: Arena.Club,
+  phase: Phase.Serve,
   /** Game time, s (does not advance while paused). */
   time: 0,
   /** Game time the match started at, s. */
   startTime: 0,
-  players: [] as Player[],
+  players: [],
   /** The bots' team: its name and kit, new for each match. */
   opponents: { name: '', shirt: kitColors[0], shorts: kitColors[0] },
 
-  servingTeam: 0 as Team,
-  serverIndexByTeam: [0, 0] as [number, number],
+  servingTeam: Team.First,
+  serverIndexByTeam: [0, 0],
   faults: 0,
 
-  points: [0, 0] as Score,
+  points: [0, 0],
   /** Games of the current set; after the match, of its last set. */
-  games: [0, 0] as Score,
+  games: [0, 0],
   /** The team that served first in the tiebreak being played: it passes the serve every two points. */
-  tiebreakFirstServer: 0 as Team,
+  tiebreakFirstServer: Team.First,
   /** Games of each finished set. */
-  setScores: [] as Score[],
-  winner: 0 as Team,
+  setScores: [],
+  winner: Team.First,
 
-  pendingResult: null as PendingResult | null,
+  pendingResult: null,
   /** Time left of the pause after a rally, s. */
   pointPauseRemaining: 0,
   /** Time since the intro before the match began, s. */
@@ -83,10 +107,45 @@ export const matchState = {
 };
 
 /** The current rally and the serve that starts it. */
-export const rallyState = {
-  lastHitTeam: 0 as Team,
+export const rallyState: {
+  lastHitTeam: Team;
+  lastHitter: Player | null;
+  bounces: number;
+  isServe: boolean;
+  isNetTouched: boolean;
+  isOffBackGlass: boolean;
+  lastHitTime: number;
+  hits: number;
+  returningTeam: Team | null;
+  formationByTeam: PerTeam<Formation>;
+  isCallDecided: boolean;
+  isHardReturn: boolean;
+  receiver: Player | null;
+  calledReceiver: Player | null;
+  lastShotStyle: SwingStyle;
+  lastShotAbility: Ability | null;
+  abilityUsers: Set<Player>;
+  lastRage: number;
+  decoy: Ball | null;
+  isDecoyFooling: boolean;
+  shieldRemaining: PerTeam<number>;
+  timeSlowRemaining: number;
+  timeSlowCaster: Player | null;
+  server: Player | null;
+  serveElapsed: number;
+  serveKind: ServeKind;
+  botServeDelay: number;
+  serveAimAngle: number;
+  serveTurnElapsed: number;
+  serveRelease: { power: number; error: number; elapsed: number } | null;
+  serveBox: { minX: number; maxX: number };
+  servePlaces: Map<Player, Position>;
+  walkElapsed: number;
+  highFive: { spots: Map<Player, Position>; clapElapsed: number | null } | null;
+} = {
+  lastHitTeam: Team.First,
   /** Who hit the ball last; null — no player did (a shield). */
-  lastHitter: null as Player | null,
+  lastHitter: null,
   bounces: 0,
   isServe: false,
   isNetTouched: false,
@@ -95,67 +154,81 @@ export const rallyState = {
   /** Game time of the last hit, s. */
   lastHitTime: 0,
   hits: 0,
-  /** The team that will return the ball (its bot should run to the ball). */
-  teamIsReturning: [false, false] as [boolean, boolean],
+  /** The team that has the ball to return: its bot runs to it; null — nobody can. */
+  returningTeam: null,
   /** How each team's pair of bots stands, decided at the last hit. */
-  formations: [Formation.Hold, Formation.Hold] as [Formation, Formation],
+  formationByTeam: [Formation.Hold, Formation.Hold],
   /** A bot has already decided whether to call the ball since the last hit. */
   isCallDecided: false,
   /** The last hit was played against an opponent's ability (see trust.ts). */
   isHardReturn: false,
   /** Whose ball it is since the last hit; null — nobody's: it can't be returned. */
-  receiver: null as Player | null,
+  receiver: null,
   /** Whose ball it is by a human's call, whichever side it flies to; null — nobody called it. */
-  calledReceiver: null as Player | null,
+  calledReceiver: null,
   /** The stroke of the last hit as played: the swing may still show the one it began as. */
-  lastShotStyle: SwingStyle.Ground as SwingStyle,
+  lastShotStyle: SwingStyle.Ground,
   /** The shot ability the last hit was played with: a power shot, a curve...; a berserk's hit. */
-  lastShotAbility: null as Ability | null,
+  lastShotAbility: null,
   /** Whose abilities have acted in this rally. */
   abilityUsers: new Set<Player>(),
   /** How far the rage had grown at the last hit, if it was a berserk's: 0 to 1. */
   lastRage: 0,
   /** The fake ball flying with a decoy shot, until it touches anything. */
-  decoy: null as Ball | null,
+  decoy: null,
   /** The opponents run for the decoy for a moment after the hit. */
   isDecoyFooling: false,
   /** Time left of each team's shield, s; it is gone once it saves a ball. */
-  shieldRemaining: [0, 0] as [number, number],
+  shieldRemaining: [0, 0],
   /** Time left of the time slow, s, and who slowed it: they alone move as fast as ever. */
   timeSlowRemaining: 0,
-  timeSlowCaster: null as Player | null,
+  timeSlowCaster: null,
 
-  server: null as Player | null,
+  server: null,
   serveElapsed: 0,
   /** Picked by the server's keys, or by a bot, until the ball is released. */
-  serveKind: ServeKind.Flat as ServeKind,
+  serveKind: ServeKind.Flat,
   botServeDelay: 1,
   /** Serve aim, degrees from straight ahead; positive turns toward higher x. */
   serveAimAngle: 0,
   /** How long left/right has been held turning the serve aim, s; 0 — not turning. */
   serveTurnElapsed: 0,
   /** Set once the server releases the charge: the ball drops, bounces and is struck. */
-  serveRelease: null as { power: number; error: number; elapsed: number } | null,
+  serveRelease: null,
   /** The service box the serve must land in (x range). */
   serveBox: { minX: 0, maxX: centerX },
   /** Where each player stands for the coming serve, and how long they have been going there, s. */
-  servePlaces: new Map<Player, { x: number; y: number }>(),
+  servePlaces: new Map<Player, Position>(),
   walkElapsed: 0,
   /**
    * The partners meeting on the way: where each goes, and for how long they have been
    * high-fiving, s (null — not there yet).
    */
-  highFive: null as {
-    spots: Map<Player, { x: number; y: number }>;
-    clapElapsed: number | null;
-  } | null,
+  highFive: null,
 };
 
 /** Which training lesson is on, and how many of its strokes have passed. */
 export const trainingState = { lessonIndex: 0, successes: 0 };
 
 /** What the screen shows on top of the simulation. */
-export const displayState = {
+export const displayState: {
+  isCrowdSeated: boolean;
+  pointReason: string;
+  pointHeadline: string;
+  pointIsOwnError: boolean;
+  pointWinsGame: boolean;
+  umpireSignal: UmpireSignal | null;
+  reactionVariant: number;
+  banner: string;
+  bannerRemaining: number;
+  marks: BounceMark[];
+  impacts: Impact[];
+  cheerRemaining: number;
+  groanRemaining: number;
+  waveRemaining: number;
+  hitStopRemaining: number;
+  slowMotionRemaining: number;
+} = {
   /** Told by the frame loop: the intro waits for the crowd to take its seats. */
   isCrowdSeated: true,
   /** Why the point ended ("NET", "TWO BOUNCES"...); empty — no reason line. */
@@ -166,14 +239,14 @@ export const displayState = {
   /** The point wins its winner a game. */
   pointWinsGame: false,
   /** What the umpire shows during the pause after a rally. */
-  umpireSignal: null as UmpireSignal | null,
+  umpireSignal: null,
   /** Picks how the players take the last point. */
   reactionVariant: 0,
   banner: '',
   bannerRemaining: 0,
-  marks: [] as BounceMark[],
+  marks: [],
   /** What the ball struck since the last update; emptied at the start of each update. */
-  impacts: [] as Impact[],
+  impacts: [],
   /** How many more seconds the stands cheer after a point, or groan at an error. */
   cheerRemaining: 0,
   groanRemaining: 0,

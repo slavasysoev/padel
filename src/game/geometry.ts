@@ -1,20 +1,20 @@
 import { courtLength, courtWidth, netY, sideOpening } from '../config/court.js';
-import type { Player, Team } from './types.js';
+import { type Player, Team } from './types.js';
 
-export const teams: readonly Team[] = [0, 1];
+export const teams: readonly Team[] = [Team.First, Team.Second];
 
 export function opponentOf(team: Team): Team {
-  return team === 0 ? 1 : 0;
+  return team === Team.First ? Team.Second : Team.First;
 }
 
 /** Which team's half of the court the given y belongs to. */
 export function courtHalfOf(y: number): Team {
-  return y < netY ? 1 : 0;
+  return y < netY ? Team.Second : Team.First;
 }
 
 /** "Toward the opponent" direction along y. */
 export function forwardOf(team: Team): number {
-  return team === 0 ? -1 : 1;
+  return team === Team.First ? -1 : 1;
 }
 
 /** Distance on the floor from the player to (x, y). */
@@ -43,12 +43,12 @@ export function yFromNet(team: Team, distance: number): number {
 
 /** y at distance from the team's back line. */
 export function yFromBaseline(team: Team, distance: number): number {
-  return team === 0 ? courtLength - distance : distance;
+  return team === Team.First ? courtLength - distance : distance;
 }
 
 /** Hitting-arm (right) side on screen: bottom players stand with their backs to us, top players face us. */
 export function handSignOf(player: Player): number {
-  return player.team === 0 ? 1 : -1;
+  return player.team === Team.First ? 1 : -1;
 }
 
 /** A ball at x is on the side away from the racket arm: the player takes it on the backhand. */

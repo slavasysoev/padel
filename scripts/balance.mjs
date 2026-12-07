@@ -14,7 +14,7 @@ const baselineRounds = Number(process.env.BASELINE_ROUNDS ?? 50);
 const tolerance = 0.05;
 
 if (!isMainThread) {
-  const { playBotSet } = await import('../dist/game/balance.js');
+  const { playBotSet } = await import('../dist/game/match/balance.js');
   parentPort.on('message', (abilities) => {
     parentPort.postMessage({ abilities, winner: playBotSet(abilities) });
   });

@@ -15,8 +15,8 @@ import {
 import { floorQuad, projectToScreen } from '../../gfx/projection.js';
 import { modulo } from '../../utils/math.js';
 import { seededRandom } from '../../utils/random.js';
-import { backdropEdges, cornerShift, pavingEdges } from '../background.js';
-import { drawLampBank } from '../lighting.js';
+import { backdropEdges, cornerShift, pavingEdges } from '../court/background.js';
+import { drawLampBank } from '../court/lighting.js';
 import { drawGrounds, drawGroundsLamps, drawGroundsMotion } from './clubGrounds.js';
 import { clubSkyImage } from './clubSky.js';
 import { drawTreesBehindHedge } from './clubTrees.js';

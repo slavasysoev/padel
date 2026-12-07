@@ -7,8 +7,8 @@ import { colors } from '../../config/render.js';
 import { floodlightMasts, paving } from '../../config/venue.js';
 import { drawLine, drawRectangle, fillEllipse, fillPolygon } from '../../gfx/primitives.js';
 import { floorQuad, projectToScreen } from '../../gfx/projection.js';
-import { cornerShift, nearFloorEdge, pavingEdges } from '../background.js';
-import { drawLampBank } from '../lighting.js';
+import { cornerShift, nearFloorEdge, pavingEdges } from '../court/background.js';
+import { drawLampBank } from '../court/lighting.js';
 import { citySkyImage } from './citySky.js';
 import type { Theme } from './theme.js';
 

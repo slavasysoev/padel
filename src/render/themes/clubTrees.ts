@@ -14,7 +14,7 @@ import {
 import { projectToScreen } from '../../gfx/projection.js';
 import { linearInterpolation } from '../../utils/math.js';
 import { hashPick, integerHashRandom } from '../../utils/random.js';
-import { backdropEdges, nearFloorEdge } from '../background.js';
+import { backdropEdges, nearFloorEdge } from '../court/background.js';
 
 /** Independent draws for the same tree or leaf. */
 const salts = { grows: 0, x: 1, y: 2, height: 3, kind: 4, palette: 5, leafX: 6, leafY: 7 };

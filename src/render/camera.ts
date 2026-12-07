@@ -7,6 +7,7 @@ import { projectToScreen } from '../gfx/projection.js';
 import { ball, matchState, menuState, rallyState } from '../game/state.js';
 import { Ability, Phase } from '../game/types.js';
 import { clamp } from '../utils/math.js';
+import type { Position } from '../utils/geometry.js';
 
 const pan = { x: 0, y: 0 };
 const shake = { amplitude: 0, remaining: 0 };
@@ -15,7 +16,7 @@ let lastHitTime = 0;
 let lastPhase: Phase = Phase.Serve;
 
 /** World offset for this frame, whole pixels: draw the world shifted by (-x, -y). */
-export type CameraView = { x: number; y: number };
+export type CameraView = Position;
 
 function startShake(amplitude: number, duration: number): void {
   if (amplitude >= shake.amplitude || shake.remaining <= 0) {
@@ -79,7 +80,7 @@ function shakeOffset(): number {
 }
 
 /** The part of the scene (in scene pixels) shown zoomed in during a replay. */
-export function replayCrop(view: CameraView): { x: number; y: number } {
+export function replayCrop(view: CameraView): Position {
   const width = frame.width / replay.zoom;
   const height = frame.height / replay.zoom;
   const x = Math.round(focus.x - view.x - frame.left - width / 2);

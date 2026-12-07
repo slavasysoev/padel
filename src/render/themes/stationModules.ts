@@ -28,13 +28,12 @@ import {
 } from '../../gfx/primitives.js';
 import { floorQuad, frontPanel, projectToScreen, sidePanel } from '../../gfx/projection.js';
 import { mixColors } from '../../utils/color.js';
-import type { Point } from '../../utils/geometry.js';
+import type { Point, Position, Position3D } from '../../utils/geometry.js';
 import { blinkFrame, clamp, fullTurn, linearInterpolation, modulo } from '../../utils/math.js';
-import { bakeEllipseGlow, ditheredPick } from '../lighting.js';
+import { bakeEllipseGlow, ditheredPick } from '../court/lighting.js';
 
-type Place = { x: number; y: number };
 /** A round thing's foot on screen: its center and half-axes, pixels. */
-type Foot = Place & { radiusX: number; radiusY: number };
+type Foot = Position & { radiusX: number; radiusY: number };
 
 /** Corners of a round shape drawn as a polygon. */
 const roundCorners = 32;
@@ -65,7 +64,7 @@ const thrusterFps = 12;
 const easeWeight = 3;
 
 /** The lights along the near edge of the pad: the shuttle hides the far one. */
-const padLights: readonly Place[] = Array.from({ length: landingPad.lights }, (_, index) => {
+const padLights: readonly Position[] = Array.from({ length: landingPad.lights }, (_, index) => {
   const angle = (index / (landingPad.lights - 1)) * Math.PI;
   const [x, y] = projectToScreen(
     landingPad.x - Math.cos(angle) * landingPad.radius,
@@ -107,7 +106,7 @@ export function drawModules(): void {
 }
 
 /** A circle on a level `z` m above the deck, as screen corners. */
-function roundOutline({ x, y }: Place, radius: number, z: number): Point[] {
+function roundOutline({ x, y }: Position, radius: number, z: number): Point[] {
   return Array.from({ length: roundCorners }, (_, index): Point => {
     const angle = (index / roundCorners) * fullTurn;
     return projectToScreen(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, z);
@@ -116,7 +115,7 @@ function roundOutline({ x, y }: Place, radius: number, z: number): Point[] {
 
 /** A box with its far left bottom corner at x, y, z: the side turned to the court is seen. */
 function drawBox(
-  { x, y, z }: Place & { z: number },
+  { x, y, z }: Position3D,
   size: { width: number; length: number; height: number },
   palette: { top: string; front: string; side: string },
 ): void {
@@ -130,7 +129,7 @@ function drawBox(
 }
 
 /** The bowl under a round module, its rim with lights along the near edge, and its top. */
-function drawModuleHull(module: Place, radius: number): void {
+function drawModuleHull(module: Position, radius: number): void {
   const { rim, depth, keelRadius, edge, lights } = moduleHull;
   const keel = footOf(module, radius * keelRadius, -depth);
   const under = footOf(module, radius, -rim);
@@ -348,7 +347,7 @@ function drawShuttleWindows(): void {
 }
 
 /** Screen center of a round thing's foot and its half-axes, pixels. */
-function footOf({ x, y }: Place, radius: number, z: number): Foot {
+function footOf({ x, y }: Position, radius: number, z: number): Foot {
   const [screenX, screenY] = projectToScreen(x, y, z);
   return {
     x: Math.round(screenX),
@@ -530,7 +529,7 @@ function drawCargoLedge(): void {
   }
 }
 
-function drawHatch({ x, y }: Place): void {
+function drawHatch({ x, y }: Position): void {
   const { hatch, crate } = cargoDrone;
   const [stripe, gap] = stationColors.hazard;
   const edge = floorQuad(x - hatch, y - hatch, x + hatch, y + hatch);
@@ -577,7 +576,7 @@ function drawDrone(elapsed: number): void {
 }
 
 /** A crate around `x`, `y`, `height` m of it above `z`: less than it is while on a lift. */
-function drawCrate({ x, y }: Place, z: number, size: number, height: number): void {
+function drawCrate({ x, y }: Position, z: number, size: number, height: number): void {
   if (height <= 0) {
     return;
   }

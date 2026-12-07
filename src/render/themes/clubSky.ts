@@ -23,7 +23,7 @@ import { onFrameResize } from '../../gfx/frame.js';
 import { drawCross, drawFoliage, drawRectangle, type Blob } from '../../gfx/primitives.js';
 import { blinkFrame, linearInterpolation } from '../../utils/math.js';
 import { seededRandom } from '../../utils/random.js';
-import { cyclePosition } from '../lighting.js';
+import { cyclePosition } from '../court/lighting.js';
 import { drawSkyBands, forEachRepeat, forEachStarTile } from './skyBands.js';
 
 const cloudsSeed = 11;

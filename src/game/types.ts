@@ -1,8 +1,16 @@
 import type { BotStyle } from '../config/bots.js';
 import type { Controls } from '../input/controls.js';
+import type { Position } from '../utils/geometry.js';
 
 /** 0 — the player's team (bottom), 1 — the bots (top). */
-export type Team = 0 | 1;
+/** The left wall is at x = 0. */
+export const WallSide = { Left: -1, Right: 1 } as const;
+export type WallSide = (typeof WallSide)[keyof typeof WallSide];
+
+export const Team = { First: 0, Second: 1 } as const;
+export type Team = (typeof Team)[keyof typeof Team];
+/** A value for each team, indexed by it. */
+export type PerTeam<T> = [T, T];
 /** Points or games of both teams, by team. */
 export type Score = [number, number];
 
@@ -121,8 +129,8 @@ export const SwingStyle = {
 export type SwingStyle = (typeof SwingStyle)[keyof typeof SwingStyle];
 
 /**
- * A super ability. The shot ones are armed for the next hit: a power shot, a curve, a heavy drop
- * shot, a fire ball, a decoy flying with the ball. The rest act at once: a stomp, a freeze, a
+ * A super ability. The shot ones are armed for the next hit: a power shot, a curve, a heavy
+ * dejada, a fire ball, a decoy flying with the ball. The rest act at once: a stomp, a freeze, a
  * mana drain, a time slow, a dash, a shield, long arms, an anthem for the partner, a berserk rage.
  */
 export const Ability = {
@@ -354,11 +362,11 @@ export type Impact = {
   x: number;
   y: number;
   z: number;
-  toward?: { x: number; y: number };
+  toward?: Position;
   wall?: CourtWall;
   impactSpeed?: number;
   ability?: Ability;
 };
 
-/** A mark left by a bounce; `life` fades from 1 to 0. */
-export type BounceMark = { x: number; y: number; life: number };
+/** A mark left by a bounce, fading over the `remaining` seconds. */
+export type BounceMark = { x: number; y: number; remaining: number };
