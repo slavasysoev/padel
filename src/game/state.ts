@@ -71,6 +71,8 @@ export const matchState = {
   pendingResult: null as PendingResult | null,
   /** Time left of the pause after a rally, s. */
   pointPauseRemaining: 0,
+  /** Time since the intro before the match began, s. */
+  introElapsed: 0,
   /** Time since the match ended, s. */
   gameOverElapsed: 0,
 };
@@ -136,6 +138,8 @@ export const rallyState = {
 
 /** What the screen shows on top of the simulation. */
 export const displayState = {
+  /** Told by the frame loop: the intro waits for the crowd to take its seats. */
+  isCrowdSeated: true,
   /** Why the point ended ("NET", "TWO BOUNCES"...); empty — no reason line. */
   pointReason: '',
   pointHeadline: '',
@@ -152,8 +156,11 @@ export const displayState = {
   marks: [] as BounceMark[],
   /** What the ball struck since the last update; emptied at the start of each update. */
   impacts: [] as Impact[],
-  /** How many more seconds the stands cheer after a point. */
+  /** How many more seconds the stands cheer after a point, or groan at an error. */
   cheerRemaining: 0,
+  groanRemaining: 0,
+  /** A wave runs along the stands for this much longer, s. */
+  waveRemaining: 0,
   /** The game stands still for a moment as a power shot is hit, s. */
   hitStopRemaining: 0,
   /** The point that wins the match is played slowly for this long, s of real time. */

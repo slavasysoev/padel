@@ -1,10 +1,12 @@
-// The glass panes of the walls, drawn live over the baked walls: of a broken pane only jagged
-// edges are left, a cracked one shows its cracks and trembles after a hit.
+// The glass panes of the walls, drawn over the baked walls: of a broken pane only jagged edges
+// are left, a cracked one shows its cracks and trembles after a hit. The far and the side glass
+// is kept in a layer, redrawn when a pane changes.
+import { cameraPan } from '../config/camera.js';
 import { courtLength, courtWidth } from '../config/court.js';
 import { glass } from '../config/physics.js';
-import { colors, effects } from '../config/render.js';
+import { colors, effects, screenHeight, screenWidth } from '../config/render.js';
 import { glare } from '../config/venue.js';
-import { drawingContext } from '../gfx/canvas.js';
+import { contextOf, createCanvas, drawingContext, drawInto } from '../gfx/canvas.js';
 import { drawLine, fillPolygon } from '../gfx/primitives.js';
 import { projectToScreen } from '../gfx/projection.js';
 import { glassPanes, isBackWall, paneAt, type Crack, type GlassPane } from '../game/glass.js';
@@ -17,12 +19,38 @@ import { hashRandom } from '../utils/random.js';
 /** The tremble's vertical part runs at this share of its frequency and amplitude. */
 const trembleVerticalShare = 0.5;
 
+const layerPanes = glassPanes.filter((pane) => pane.wall !== CourtWall.Near);
+/** `layerPanes` drawn with the camera pan margin, and how they looked then. */
+let glassLayer: { canvas: HTMLCanvasElement; key: string } | null = null;
+
 /** The far and the side glass: after the background, before everything on the court. */
 export function drawGlass(): void {
-  for (const pane of glassPanes) {
-    if (pane.wall === CourtWall.Near) {
-      continue;
-    }
+  const { marginX, marginY } = cameraPan;
+  if (!glassLayer) {
+    const canvas = createCanvas(screenWidth + 2 * marginX, screenHeight + 2 * marginY);
+    contextOf(canvas).translate(marginX, marginY);
+    glassLayer = { canvas, key: '' };
+  }
+  const { canvas } = glassLayer;
+  const key = layerPanes.map(paneKey).join('|');
+  if (glassLayer.key !== key) {
+    glassLayer.key = key;
+    drawInto(contextOf(canvas), () => {
+      drawingContext.clearRect(-marginX, -marginY, canvas.width, canvas.height);
+      drawPanes();
+    });
+  }
+  drawingContext.drawImage(canvas, -marginX, -marginY);
+}
+
+/** Changes whenever the pane looks different. */
+function paneKey(pane: GlassPane): string {
+  const cracks = pane.cracks.map((crack) => crack.along);
+  return [pane.isBroken, ...trembleShift(pane), ...cracks].join(',');
+}
+
+function drawPanes(): void {
+  for (const pane of layerPanes) {
     const shift = trembleShift(pane);
     const point = (along: number, z: number): Point => wallPoint(pane.wall, along, z, shift);
     if (pane.isBroken) {

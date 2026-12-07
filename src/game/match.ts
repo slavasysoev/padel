@@ -5,6 +5,7 @@ import { randomPick } from '../utils/random.js';
 import { teams } from './geometry.js';
 import { renewAllGlass } from './glass.js';
 import { buildPlayers } from './roster.js';
+import { startIntro } from './intro.js';
 import { setupServe } from './serve.js';
 import { resetStats } from './stats.js';
 import { ball, displayState, matchState, menuState } from './state.js';
@@ -29,10 +30,16 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   resetStats();
   displayState.marks = [];
   displayState.cheerRemaining = 0;
+  displayState.groanRemaining = 0;
+  displayState.waveRemaining = 0;
   renewAllGlass();
   displayState.banner = isDemo ? '' : serveBanner();
   displayState.bannerRemaining = bannerDuration.matchStart;
   setupServe();
+  // Only the demo has the intro: whoever chose to play is not kept waiting.
+  if (isDemo) {
+    startIntro();
+  }
 }
 
 function serveBanner(): string {

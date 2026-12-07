@@ -3,6 +3,7 @@ import { crowd } from '../config/crowd.js';
 import { highFive } from '../config/players.js';
 import { bannerDuration } from '../config/render.js';
 import { deucePoints, setsToWinMatch } from '../config/rules.js';
+import { crowdView } from '../config/venue.js';
 import { opponentOf } from './geometry.js';
 import { celebratePoint, shout, winnerShout } from './rally.js';
 import { walkToServe } from './serve.js';
@@ -55,6 +56,7 @@ function awardPoint(winner: Team): void {
         displayState.banner = 'TIEBREAK';
       }
     }
+    displayState.waveRemaining = crowdView.wave.time;
   } else if (wasTiebreak) {
     passTiebreakServe();
   }

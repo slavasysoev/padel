@@ -10,12 +10,20 @@ import {
   type ShadowCaster,
 } from '../config/render.js';
 import { floodlightMasts } from '../config/venue.js';
-import { contextOf, createCanvas, drawingContext, opaque, pixelBytes } from '../gfx/canvas.js';
+import {
+  contextOf,
+  createCanvas,
+  drawingContext,
+  keepFrameSize,
+  opaque,
+  pixelBytes,
+} from '../gfx/canvas.js';
+import { frame } from '../gfx/frame.js';
 import { drawRectangle } from '../gfx/primitives.js';
 import { projectToScreen } from '../gfx/projection.js';
 import { matchState } from '../game/state.js';
 import { channelsOf, mixColors } from '../utils/color.js';
-import { linearInterpolation } from '../utils/math.js';
+import { clamp, linearInterpolation, modulo } from '../utils/math.js';
 import type { CameraView } from './camera.js';
 
 const hexRadix = 16;
@@ -38,8 +46,8 @@ export const light = {
 };
 
 /** The scene's light, before it multiplies the scene. */
-const lightMap = createCanvas(screenWidth, screenHeight);
-const lightContext = contextOf(lightMap);
+const lightMap = createCanvas(1, 1);
+const lightContext = keepFrameSize(contextOf(lightMap));
 /** The floodlights' pools at full strength, with the camera pan margin; and the glow of a lamp bank. */
 let poolLayer: HTMLCanvasElement | null = null;
 let halo: HTMLCanvasElement | null = null;
@@ -96,12 +104,16 @@ export function drawLighting(view: CameraView): void {
   lightContext.globalCompositeOperation = 'source-over';
   lightContext.globalAlpha = 1;
   lightContext.fillStyle = light.tint;
-  lightContext.fillRect(0, 0, screenWidth, screenHeight);
+  lightContext.fillRect(0, 0, frame.width, frame.height);
   if (light.floodlights > 0) {
     poolLayer ??= buildPoolLayer();
     lightContext.globalCompositeOperation = 'lighter';
     lightContext.globalAlpha = light.floodlights;
-    lightContext.drawImage(poolLayer, -cameraPan.marginX - view.x, -cameraPan.marginY - view.y);
+    lightContext.drawImage(
+      poolLayer,
+      -frame.left - cameraPan.marginX - view.x,
+      -frame.top - cameraPan.marginY - view.y,
+    );
   }
   // Only the world is lit: where nothing is drawn yet, the sky will show, as it is.
   lightContext.globalCompositeOperation = 'destination-in';
@@ -124,8 +136,20 @@ export function drawLighting(view: CameraView): void {
  * flooring, it mixes neighboring steps into crisp pixels.
  */
 export function bayerThreshold(x: number, y: number): number {
-  const cell = parseInt(bayer[y % bayer.length][x % bayer.length], hexRadix);
+  const row = bayer[modulo(y, bayer.length)];
+  const cell = parseInt(row[modulo(x, bayer.length)], hexRadix);
   return (cell + 1 / 2) / bayerCells;
+}
+
+/** The color of `palette` for a brightness of `share` 0..1 at the pixel, dithered into its neighbor. */
+export function ditheredPick(
+  palette: readonly string[],
+  share: number,
+  x: number,
+  y: number,
+): string {
+  const step = Math.floor(share * (palette.length - 1) + bayerThreshold(x, y));
+  return palette[clamp(step, 0, palette.length - 1)];
 }
 
 /**
@@ -160,6 +184,24 @@ export function bakeGlow(
   return canvas;
 }
 
+/** An ellipse of light fading to its edge, its center in the middle of the canvas. */
+export function bakeEllipseGlow(
+  radiusX: number,
+  radiusY: number,
+  color: string,
+  alpha: number,
+  levels: number,
+): HTMLCanvasElement {
+  return bakeGlow(
+    2 * radiusX + 1,
+    2 * radiusY + 1,
+    (x, y) => 1 - Math.hypot((x - radiusX) / radiusX, (y - radiusY) / radiusY),
+    color,
+    alpha,
+    levels,
+  );
+}
+
 /** The pools of light on the floor, ellipses flattened by the view, fading to their edges. */
 function buildPoolLayer(): HTMLCanvasElement {
   const { marginX, marginY } = cameraPan;
@@ -189,12 +231,9 @@ function buildPoolLayer(): HTMLCanvasElement {
 }
 
 function buildHalo(): HTMLCanvasElement {
-  const radius = floodlightLook.haloRadius;
-  const size = 2 * radius + 1;
-  return bakeGlow(
-    size,
-    size,
-    (x, y) => 1 - Math.hypot(x - radius, y - radius) / radius,
+  return bakeEllipseGlow(
+    floodlightLook.haloRadius,
+    floodlightLook.haloRadius,
     floodlightLook.haloColor,
     floodlightLook.haloAlpha,
     floodlightLook.haloLevels,

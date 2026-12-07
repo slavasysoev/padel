@@ -17,6 +17,10 @@ export type Theme = {
   drawBesideCourt: () => void;
   /** Baked once in front of everything, in the bottom corners. */
   drawForeground: () => void;
+  /** What moves at the venue `elapsed` s into the match, drawn live over the baked world. */
+  drawMotion?: (elapsed: number) => void;
+  /** The venue's own lamps `elapsed` s into the match, drawn over the lit scene. */
+  drawLamps?: (elapsed: number) => void;
   /** The sky behind the world `elapsed` s into the match; panX is the camera's pan, pixels. */
   skyImage: (elapsed: number, panX: number) => HTMLCanvasElement;
 };

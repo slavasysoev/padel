@@ -4,8 +4,10 @@ import {
   besideCourtReach,
   celebration,
   ceremony,
+  intro,
   serveWalk,
   dive,
+  missTime,
   human,
   netMargin,
   netTouch,
@@ -106,6 +108,7 @@ export function makePlayer(
     isDiver: false,
     botState: BotState.Home,
     chaseTarget: null,
+    plannedStyle: null,
     botStyle,
     ...randomAbility(hasPartner),
     armedShot: null,
@@ -115,6 +118,7 @@ export function makePlayer(
     lieRemaining: 0,
     diveDirectionX: 0,
     diveDirectionY: 1,
+    missRemaining: 0,
   };
 }
 
@@ -131,6 +135,8 @@ export function resetForPoint(player: Player): void {
   player.previousDistance = Infinity;
   player.botState = BotState.Home;
   player.chaseTarget = null;
+  player.plannedStyle = null;
+  player.missRemaining = 0;
   player.bumpRemaining = 0;
   player.diveRemaining = 0;
   player.lieRemaining = 0;
@@ -141,7 +147,13 @@ export function resetForPoint(player: Player): void {
 }
 
 export function updatePlayer(player: Player, deltaTime: number): void {
+  const wasSwinging = player.swingRemaining > 0;
   player.swingRemaining = Math.max(0, player.swingRemaining - deltaTime);
+  player.missRemaining = Math.max(0, player.missRemaining - deltaTime);
+  const isSwingOver = wasSwinging && player.swingRemaining <= 0;
+  if (isSwingOver && !player.swingHasHit && matchState.phase === Phase.Rally) {
+    player.missRemaining = missTime;
+  }
   player.bumpRemaining = Math.max(0, player.bumpRemaining - deltaTime);
   player.lieRemaining = Math.max(0, player.lieRemaining - deltaTime);
   player.bodyHitRemaining = Math.max(0, player.bodyHitRemaining - deltaTime);
@@ -156,6 +168,9 @@ export function updatePlayer(player: Player, deltaTime: number): void {
     player.dashRemaining = Math.max(0, player.dashRemaining - deltaTime);
   } else if (isDiving) {
     player.diveRemaining = Math.max(0, player.diveRemaining - deltaTime);
+  } else if (matchState.phase === Phase.Intro) {
+    const spot = introSpotOf(player);
+    Object.assign(player, moveTo(player, spot.x, spot.y, deltaTime, intro.speed));
   } else if (matchState.phase === Phase.Walk) {
     // Not inertia: the place has to be reached in time.
     Object.assign(player, walkToPlace(player, deltaTime));
@@ -286,10 +301,30 @@ function celebrationMove(player: Player, winner: Team, elapsed: number, deltaTim
   return standStill;
 }
 
+/**
+ * Where the player goes in the intro before the match: to shake hands with the opponent in the
+ * same lane, then to warm up.
+ */
+function introSpotOf(player: Player): Spot {
+  const x = centerX + pairSideOf(player) * intro.apart;
+  if (matchState.introElapsed >= intro.warmUpAt) {
+    return { x, y: yFromNet(player.team, intro.warmUpFromNet) };
+  }
+  // The opponents stand to either side of the lane, so that the hands show from the camera.
+  return { x: x - forwardOf(player.team) * intro.handReach, y: yFromNet(player.team, netMargin) };
+}
+
 /** Where a winner stands to lift the trophy: the pair side by side in the middle of their half. */
 function trophySpotOf(player: Player): Spot {
-  const side = partnerOf(player) ? player.indexInTeam - 1 / 2 : 0;
-  return { x: centerX + side * ceremony.apart, y: yFromNet(player.team, ceremony.fromNet) };
+  return {
+    x: centerX + pairSideOf(player) * ceremony.apart,
+    y: yFromNet(player.team, ceremony.fromNet),
+  };
+}
+
+/** Where the player stands in their pair side by side, in gaps from its middle. */
+function pairSideOf(player: Player): number {
+  return partnerOf(player) ? player.indexInTeam - 1 / 2 : 0;
 }
 
 export function partnerOf(player: Player): Player | undefined {
@@ -320,7 +355,7 @@ function humanInput(player: Player, controls: Controls, deltaTime: number): Move
     player.swingIsLob = player.chargeIsLob;
     // Corrected at the hit, when the real contact point is known.
     const plan = chargingRallyPlan(player, controls);
-    player.swingStyle = swingStyleOf(plan.trajectory, false);
+    player.swingStyle = swingStyleOf(plan.trajectory, player.chaseTarget?.bounces === 0);
     aimSwing(player, plan.from.x, plan.from.y, plan.from.z);
     player.swingHasHit = false;
   }

@@ -7,7 +7,7 @@
 import type { CharacterPalette } from '../config/palettes.js';
 import { colors } from '../config/render.js';
 import { channelsOf } from '../utils/color.js';
-import { clamp, degreesToRadians, fullTurn, linearInterpolation } from '../utils/math.js';
+import { clamp, degreesToRadians, fullTurn, linearInterpolation, modulo } from '../utils/math.js';
 import { contextOf, createCanvas, opaque, pixelBytes } from './canvas.js';
 
 /** Sprite canvas size; the feet are at (originX, originY). */
@@ -36,6 +36,9 @@ export const stepWays = 8;
  * net, fist… — pumping the fist, lift — both hands under a trophy overhead.
  * Bounce and ball hand — the server bouncing and holding the ball in the free hand, serve back —
  * the low backswing with the ball still held out.
+ * On the backhand side the overhead strokes and the dejada have their own backswings, contacts and
+ * follow-throughs. Inspect — looking at the racket after a miss.
+ * Umpire far and near — the umpire's arm out toward the team at that end, up for the far one.
  * Without a racket: hold — something held up before the chest, film — a phone before the face,
  * cheer — both hands thrown up forward, so that they show side-on too, clap — hands together
  * before the chest.
@@ -70,6 +73,18 @@ export const SwingPose = {
   OverBack: 'overBack',
   OverHit: 'overHit',
   OverBackhandHit: 'overBackhandHit',
+  OverBackhandBack: 'overBackhandBack',
+  SmashBackhandFollow: 'smashBackhandFollow',
+  BandejaBackhandHit: 'bandejaBackhandHit',
+  BandejaBackhandFollow: 'bandejaBackhandFollow',
+  ViboraBackhandBack: 'viboraBackhandBack',
+  ViboraBackhandHit: 'viboraBackhandHit',
+  ViboraBackhandFollow: 'viboraBackhandFollow',
+  RuloBackhandFollow: 'ruloBackhandFollow',
+  BackhandDejadaHit: 'backhandDejadaHit',
+  Inspect: 'inspect',
+  UmpireFar: 'umpireFar',
+  UmpireNear: 'umpireNear',
   SmashFollow: 'smashFollow',
   BandejaHit: 'bandejaHit',
   BandejaFollow: 'bandejaFollow',
@@ -89,6 +104,10 @@ export const SwingPose = {
   Dive: 'dive',
   Sprawl: 'sprawl',
   HighFive: 'highFive',
+  HandshakeNear: 'handshakeNear',
+  HandshakeNearDown: 'handshakeNearDown',
+  HandshakeFar: 'handshakeFar',
+  HandshakeFarDown: 'handshakeFarDown',
   ChestOut: 'chestOut',
   Chest: 'chest',
   Point: 'point',
@@ -112,6 +131,7 @@ export const Stance = {
   Sit: 'sit',
   Kneel: 'kneel',
   Floor: 'floor',
+  KneeUp: 'kneeUp',
 } as const;
 export type Stance = (typeof Stance)[keyof typeof Stance];
 
@@ -221,6 +241,8 @@ export type CharacterPose = Motion &
     scale: number;
     /** Absent — upright. */
     tumble?: Tumble;
+    /** The arms' length, times the usual; absent — 1. */
+    armScale?: number;
     /** The head turned beyond the body's heading, radians clockwise seen from above; absent — 0. */
     headYaw?: number;
   };
@@ -284,10 +306,11 @@ const sittingHipsForward = 1.5;
 /**
  * Knees bent: the hips drop by `drop` and move `hipsForward`, the feet spread apart by `spread`
  * and both move `reach` forward; in a lunge the foot opposite the racket steps forward by `step`.
+ * The foot on the racket's side is off the floor by `raise`.
  */
 const stances: Record<
   Stance,
-  { drop: number; hipsForward: number; spread: number; reach: number; step: number }
+  { drop: number; hipsForward: number; spread: number; reach: number; step: number; raise?: number }
 > = {
   stand: { drop: 0, hipsForward: 0, spread: 0, reach: 0, step: 0 },
   crouch: { drop: 2, hipsForward: 0, spread: 1.5, reach: 0, step: 0 },
@@ -305,6 +328,8 @@ const stances: Record<
   kneel: { drop: 6.5, hipsForward: 0, spread: 0.5, reach: -4, step: 0 },
   // Sitting on the floor, the legs ahead with the knees up.
   floor: { drop: 8, hipsForward: 0, spread: 1, reach: 7, step: 0 },
+  // The knee drawn up to stamp.
+  kneeUp: { drop: 1, hipsForward: 0, spread: 1, reach: 0, step: 0, raise: 6 },
 };
 
 /** The stride cycle; the legs are half a cycle apart. */
@@ -548,6 +573,23 @@ class Fall {
 
 const upright: Tumble = { share: 0, way: 0, brace: 0 };
 
+/** How high the hand is held at the top and the bottom of a shake, by the near and the far player. */
+const handshakeHeights = { near: 28, nearDown: 25, far: 16, farDown: 13 };
+
+/**
+ * The free hand held out `height` up to shake. Across the net the near player is drawn lower on the
+ * screen than the far one, so their hands are held higher to meet.
+ */
+function handshakeAt(height: number) {
+  return {
+    hand: { x: 7, y: 15, z: 0.5 },
+    heldDirection: { x: 0.1, y: -1, z: 0.2 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -2, y: height, z: 11 },
+  };
+}
+
 const handPoses: Record<SwingPose, HandPose> = {
   rest: {
     hand: { x: 7.5, y: 15, z: 1 },
@@ -746,6 +788,88 @@ const handPoses: Record<SwingPose, HandPose> = {
     twist: -30,
     freeHand: { x: -9, y: 21, z: -1 },
   },
+  overBackhandBack: {
+    hand: { x: -6, y: 31, z: 0 },
+    heldDirection: { x: -0.5, y: 0.9, z: -0.5 },
+    face: { x: -1, y: 0, z: 0.2 },
+    twist: -70,
+    freeHand: { x: -9, y: 30, z: 6 },
+  },
+  smashBackhandFollow: {
+    hand: { x: 9, y: 15, z: 8 },
+    heldDirection: { x: 0.5, y: -0.8, z: 0.4 },
+    face: { x: 0.3, y: -0.2, z: 1 },
+    twist: 35,
+    freeHand: { x: -10, y: 20, z: -3 },
+  },
+  bandejaBackhandHit: {
+    hand: { x: -5, y: 34, z: 7 },
+    heldDirection: { x: -0.7, y: 0.7, z: 0.2 },
+    face: { x: 0, y: 0.6, z: 0.8 },
+    twist: -45,
+    freeHand: { x: -9, y: 24, z: -3 },
+  },
+  bandejaBackhandFollow: {
+    hand: { x: 1, y: 27, z: 10 },
+    heldDirection: { x: -0.2, y: 0.5, z: 0.8 },
+    face: { x: 0, y: 0.6, z: 0.8 },
+    twist: -10,
+    freeHand: { x: -9, y: 22, z: -1 },
+  },
+  viboraBackhandBack: {
+    hand: { x: -10, y: 28, z: -1 },
+    heldDirection: { x: -0.9, y: 0.4, z: -0.4 },
+    face: { x: -0.4, y: 0, z: 1 },
+    twist: -90,
+    freeHand: { x: -4, y: 27, z: 6 },
+  },
+  viboraBackhandHit: {
+    hand: { x: -8, y: 35, z: 6 },
+    heldDirection: { x: -0.55, y: 0.85, z: 0.2 },
+    face: { x: 0.5, y: 0, z: 0.9 },
+    twist: -35,
+    freeHand: { x: -10, y: 21, z: -2 },
+  },
+  viboraBackhandFollow: {
+    hand: { x: 10, y: 21, z: 7 },
+    heldDirection: { x: 1, y: -0.2, z: 0.2 },
+    face: { x: 0.6, y: 0, z: 0.8 },
+    twist: 50,
+    freeHand: { x: -10, y: 20, z: -4 },
+  },
+  ruloBackhandFollow: {
+    hand: { x: 4, y: 35, z: 6 },
+    heldDirection: { x: 0.8, y: 0.4, z: 0.4 },
+    face: { x: 0, y: -0.6, z: 0.8 },
+    twist: 15,
+    freeHand: { x: -9, y: 20, z: -2 },
+  },
+  backhandDejadaHit: {
+    hand: { x: -4, y: 18, z: 8 },
+    heldDirection: { x: -0.8, y: 0.1, z: 0.5 },
+    face: { x: 0, y: 0.9, z: 0.5 },
+    twist: -35,
+    freeHand: { x: -9, y: 21, z: -1 },
+  },
+  inspect: {
+    hand: { x: 3, y: 24, z: 8 },
+    heldDirection: { x: -0.3, y: 1, z: 0 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+  },
+  umpireFar: {
+    hand: { x: 12, y: 31, z: 6 },
+    heldDirection: { x: 0.8, y: 0.5, z: 0.4 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+  },
+  umpireNear: {
+    hand: { x: 7.5, y: 15, z: 1 },
+    heldDirection: { x: 0.2, y: 1, z: 0.3 },
+    face: { x: 0, y: 0, z: 1 },
+    twist: 0,
+    freeHand: { x: -12, y: 22, z: 7 },
+  },
   smashFollow: {
     hand: { x: -2, y: 15, z: 8 },
     heldDirection: { x: -0.4, y: -0.8, z: 0.4 },
@@ -879,6 +1003,10 @@ const handPoses: Record<SwingPose, HandPose> = {
     twist: 0,
     freeHand: { x: -3, y: 34, z: 8 },
   },
+  handshakeNear: handshakeAt(handshakeHeights.near),
+  handshakeNearDown: handshakeAt(handshakeHeights.nearDown),
+  handshakeFar: handshakeAt(handshakeHeights.far),
+  handshakeFarDown: handshakeAt(handshakeHeights.farDown),
   chestOut: {
     hand: { x: 7, y: 15, z: 0.5 },
     heldDirection: { x: 0.1, y: -1, z: 0.2 },
@@ -983,6 +1111,8 @@ export function characterSprite(palette: CharacterPalette, pose: CharacterPose):
     pose.lean,
     pose.freeArm,
     pose.mood,
+    pose.headYaw,
+    pose.armScale,
     pose.tumble?.share,
     pose.tumble?.way,
     pose.tumble?.brace,
@@ -1045,6 +1175,20 @@ function turned(vector: Vector, angle: number): Vector {
 
 export function headingAngle(heading: number): number {
   return (heading * fullTurn) / headingSteps;
+}
+
+/** The head turns after something this far to either side of the body at most, headings. */
+const maxHeadTurn = 3;
+
+/**
+ * The `headYaw` of a body at `heading` looking at what is (deltaX, deltaY) away across the court
+ * (x to the screen's right, y toward the camera): in steps of a heading, so that the sprites repeat.
+ */
+export function headYawToward(heading: number, deltaX: number, deltaY: number): number {
+  const toward = Math.round(Math.atan2(deltaX, -deltaY) / headingAngle(1));
+  const halfTurn = headingSteps / 2;
+  const turn = modulo(toward - heading + halfTurn, headingSteps);
+  return headingAngle(clamp(turn - halfTurn, -maxHeadTurn, maxHeadTurn));
 }
 
 /** The body, `girth` times a player's, turned to its heading and seen by the camera. */
@@ -1135,6 +1279,10 @@ function bytesOf(color: string): Uint8ClampedArray {
     colorBytes.set(color, bytes);
   }
   return bytes;
+}
+
+function isInGrid(x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < spriteGrid.width && y < spriteGrid.height;
 }
 
 /** Pixel grid of colors (null — transparent) with shape helpers in sprite units. */
@@ -1253,6 +1401,17 @@ class SpriteCanvas {
     this.set(spriteGrid.originX + column, spriteGrid.originY + row, colorAt(column, row));
   }
 
+  /** The pixel under a spot, unless `depths` (by pixel) has a nearer spot there already. */
+  plotNearest(spot: Projected, depths: Map<number, number>, color: string): void {
+    const x = spriteGrid.originX + Math.floor(spot.x * this.scale);
+    const y = spriteGrid.originY + Math.floor(spot.y * this.scale);
+    const pixel = y * spriteGrid.width + x;
+    if (isInGrid(x, y) && spot.depth >= (depths.get(pixel) ?? -Infinity)) {
+      depths.set(pixel, spot.depth);
+      this.pixels[pixel] = color;
+    }
+  }
+
   /** Every empty pixel next to a filled one becomes the outline. */
   outline(color: string): void {
     const filled = this.pixels.slice();
@@ -1286,7 +1445,7 @@ class SpriteCanvas {
   }
 
   private set(x: number, y: number, color: string): void {
-    if (x >= 0 && y >= 0 && x < spriteGrid.width && y < spriteGrid.height) {
+    if (isInGrid(x, y)) {
       this.pixels[y * spriteGrid.width + x] = color;
     }
   }
@@ -1398,9 +1557,19 @@ function skeletonOf(pose: CharacterPose, girth: number, fall: Fall): Skeleton {
     freeHand = mix(freeHand, floor, fall.tumble.brace);
   }
   const freeElbowPole = isPumping(pose) ? pumpingElbowPole : sided(elbowPole, -1);
+  const armScale = pose.armScale ?? 1;
+  // Longer arms put the hands as much farther from the shoulders.
+  const arm = (shoulder: Vector, hand: Vector, pole: Vector): Limb =>
+    bentLimb(
+      shoulder,
+      mix(shoulder, hand, armScale),
+      body.upperArm * armScale,
+      body.forearm * armScale,
+      pole,
+    );
   const arms = [
-    bentLimb(shoulders[0], freeHand, body.upperArm, body.forearm, freeElbowPole),
-    bentLimb(shoulders[1], racketHand, body.upperArm, body.forearm, sided(elbowPole, 1)),
+    arm(shoulders[0], freeHand, freeElbowPole),
+    arm(shoulders[1], racketHand, sided(elbowPole, 1)),
   ].map(placedLimb);
   return {
     legs,
@@ -1445,7 +1614,7 @@ function feetOf(pose: CharacterPose, fall: Fall): { ankles: Vector[]; drop: numb
   const standing = sides.map((side) =>
     point(
       side * (body.hipHalfWidth + stance.spread),
-      body.ankleHeight,
+      body.ankleHeight + (side > 0 ? (stance.raise ?? 0) : 0),
       (side < 0 ? stance.step : 0) + stance.reach,
     ),
   );
@@ -1655,14 +1824,14 @@ function drawLeg(
   drawShoe(sprite, view, palette, add(leg.end, view.rotate(point(side * shoe.outward, 0, 0))));
 }
 
-/** A box from the heel to the toe, filled point by point from the far side to the near one. */
+/** A box from the heel to the toe, filled point by point: the nearest one shows in each pixel. */
 function drawShoe(
   sprite: SpriteCanvas,
   view: View,
   palette: CharacterPalette,
   ankle: Vector,
 ): void {
-  const samples: { spot: Projected; color: string }[] = [];
+  const depths = new Map<number, number>();
   for (
     let across = -shoe.halfWidth + sampleStep / 2;
     across < shoe.halfWidth;
@@ -1670,18 +1839,11 @@ function drawShoe(
   ) {
     for (let along = shoe.heel + sampleStep / 2; along < shoe.toe; along += sampleStep) {
       for (let height = sampleStep / 2; height < shoe.height; height += sampleStep) {
-        samples.push({
-          spot: view.project(
-            add(ankle, view.rotate(point(across, height - body.ankleHeight, along))),
-          ),
-          color: height < shoe.soleHeight ? palette.shoesShade : palette.shoes,
-        });
+        const offset = view.rotate(point(across, height - body.ankleHeight, along));
+        const color = height < shoe.soleHeight ? palette.shoesShade : palette.shoes;
+        sprite.plotNearest(view.project(add(ankle, offset)), depths, color);
       }
     }
-  }
-  samples.sort((first, second) => first.spot.depth - second.spot.depth);
-  for (const { spot, color } of samples) {
-    sprite.plot(spot, () => color);
   }
 }
 

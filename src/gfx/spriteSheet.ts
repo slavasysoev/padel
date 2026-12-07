@@ -1,89 +1,93 @@
-// Sprite sheets: many sprites packed into one image, baked ahead by a script (see
-// scripts/sprites.mjs) and loaded before the game starts, so that nothing is built at load time.
-import { drawingContext, pixelBytes } from './canvas.js';
+// Sprite sheets: several sprites packed side by side into one image, without the empty margins
+// around them. Packing needs no canvas, so a worker can do it.
+import { contextOf, createCanvas, drawingContext, pixelBytes } from './canvas.js';
 
-/** Where a sprite lies in the sheet, pixels. */
-export type SheetEntry = { x: number; y: number; width: number; height: number };
+/** The part of a sprite that is not empty, pixels from its top left corner. */
+type Crop = { left: number; top: number; width: number; height: number };
+
+/** Where a sprite's crop lies in the sheet, pixels from the sheet's left edge; all are at its top. */
+export type SheetEntry = Crop & { x: number };
 
 /** A sprite to pack: its name in the sheet, size and RGBA bytes, row by row. */
 export type SheetSprite = { name: string; width: number; height: number; bytes: Uint8ClampedArray };
 
-/** The sheet's index, kept beside its image. */
-export type SheetIndex = { width: number; height: number; sprites: Record<string, SheetEntry> };
+/** A packed sheet: its size, where each sprite lies, and its RGBA bytes. */
+export type PackedSheet = {
+  width: number;
+  height: number;
+  sprites: Record<string, SheetEntry>;
+  bytes: Uint8ClampedArray<ArrayBuffer>;
+};
 
-/** A packed sheet: its index and RGBA bytes. */
-export type PackedSheet = { index: SheetIndex; bytes: Uint8ClampedArray };
+export type SpriteSheet = { image: HTMLCanvasElement; sprites: Record<string, SheetEntry> };
 
-export type SpriteSheet = { image: HTMLImageElement; sprites: Record<string, SheetEntry> };
+function cropOf(sprite: SheetSprite): Crop {
+  let left = sprite.width;
+  let right = 0;
+  let top = sprite.height;
+  let bottom = 0;
+  for (let y = 0; y < sprite.height; y++) {
+    for (let x = 0; x < sprite.width; x++) {
+      const alpha = sprite.bytes[(y * sprite.width + x + 1) * pixelBytes - 1];
+      if (alpha > 0) {
+        left = Math.min(left, x);
+        right = Math.max(right, x + 1);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y + 1);
+      }
+    }
+  }
+  return { left, top, width: right - left, height: bottom - top };
+}
 
-const sheetWidth = 2048;
-
-/** Packs the sprites in rows, left to right in their order: the same sprites give the same sheet. */
+/** Packs the sprites, cropped, in one row, left to right in their order. */
 export function packSheet(sprites: SheetSprite[]): PackedSheet {
   const entries: Record<string, SheetEntry> = {};
-  let x = 0;
-  let y = 0;
-  let rowHeight = 0;
+  let width = 0;
   for (const sprite of sprites) {
     if (sprite.name in entries) {
       throw new Error(`sprite ${sprite.name} is packed twice`);
     }
-    if (x + sprite.width > sheetWidth) {
-      x = 0;
-      y += rowHeight;
-      rowHeight = 0;
-    }
-    entries[sprite.name] = { x, y, width: sprite.width, height: sprite.height };
-    x += sprite.width;
-    rowHeight = Math.max(rowHeight, sprite.height);
+    const crop = cropOf(sprite);
+    entries[sprite.name] = { ...crop, x: width };
+    width += crop.width;
   }
-  const height = y + rowHeight;
-  const bytes = new Uint8ClampedArray(sheetWidth * height * pixelBytes);
+  const height = Math.max(...Object.values(entries).map((entry) => entry.height));
+  const bytes = new Uint8ClampedArray(width * height * pixelBytes);
   for (const sprite of sprites) {
     const entry = entries[sprite.name];
-    const rowBytes = sprite.width * pixelBytes;
-    for (let row = 0; row < sprite.height; row++) {
+    for (let row = 0; row < entry.height; row++) {
+      const start = ((entry.top + row) * sprite.width + entry.left) * pixelBytes;
       bytes.set(
-        sprite.bytes.subarray(row * rowBytes, (row + 1) * rowBytes),
-        ((entry.y + row) * sheetWidth + entry.x) * pixelBytes,
+        sprite.bytes.subarray(start, start + entry.width * pixelBytes),
+        (row * width + entry.x) * pixelBytes,
       );
     }
   }
-  return { index: { width: sheetWidth, height, sprites: entries }, bytes };
+  return { width, height, sprites: entries, bytes };
 }
 
-/** Loads `path`.png and its index `path`.json. */
-export async function loadSpriteSheet(path: string): Promise<SpriteSheet> {
-  const image = new Image();
-  image.src = `${path}.png`;
-  const [index] = await Promise.all([
-    fetch(`${path}.json`).then((response): Promise<unknown> => response.json()),
-    image.decode(),
-  ]);
-  if (!isSheetIndex(index)) {
-    throw new Error(`${path}.json is not a sprite sheet index`);
-  }
-  return { image, sprites: index.sprites };
+/** The packed sheet as an image to draw from. */
+export function sheetOf(packed: PackedSheet): SpriteSheet {
+  const image = createCanvas(packed.width, packed.height);
+  contextOf(image).putImageData(new ImageData(packed.bytes, packed.width, packed.height), 0, 0);
+  return { image, sprites: packed.sprites };
 }
 
-function isSheetIndex(value: unknown): value is SheetIndex {
-  return typeof value === 'object' && value !== null && 'sprites' in value;
-}
-
-/** Draws the sheet's sprite with its top left corner at (x, y). */
+/** Draws the sheet's sprite with its top left corner, before the cropping, at (x, y). */
 export function drawSheetSprite(sheet: SpriteSheet, name: string, x: number, y: number): void {
   const entry = sheet.sprites[name] as SheetEntry | undefined;
   if (!entry) {
-    throw new Error(`no sprite ${name} in the sheet ${sheet.image.src}: run npm run sprites`);
+    throw new Error(`no sprite ${name} in the sheet`);
   }
   drawingContext.drawImage(
     sheet.image,
     entry.x,
-    entry.y,
+    0,
     entry.width,
     entry.height,
-    x,
-    y,
+    x + entry.left,
+    y + entry.top,
     entry.width,
     entry.height,
   );

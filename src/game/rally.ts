@@ -106,7 +106,11 @@ export function endPoint(
     displayState.slowMotionRemaining = matchPointSlowMotion.duration;
   }
   const cheer = crowdView.cheer;
-  displayState.cheerRemaining = Math.min(cheer.max, cheer.base + cheer.perHit * rallyState.hits);
+  const reactionTime = Math.min(cheer.max, cheer.base + cheer.perHit * rallyState.hits);
+  // The stands cheer a point that was won, and groan at one that was given away.
+  const isError = kind === PointKind.Error || kind === PointKind.DoubleFault;
+  displayState.cheerRemaining = isError ? 0 : reactionTime;
+  displayState.groanRemaining = isError ? reactionTime : 0;
   // Input isn't read while the players celebrate: a held charge would hang over the pause.
   for (const player of matchState.players) {
     player.isCharging = false;

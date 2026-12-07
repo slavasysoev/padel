@@ -4,6 +4,7 @@
 import { ballLook } from '../config/render.js';
 import { ballSprites } from '../gfx/sprites.js';
 import { ImpactKind, type Ball, type Impact } from '../game/types.js';
+import { modulo } from '../utils/math.js';
 
 export const SquashAxis = {
   Vertical: 'vertical',
@@ -76,7 +77,7 @@ export function glintStep(ball: Ball, time: number): number | null {
   }
   const direction = Math.sign(ball.spin) * (ball.velocityX < 0 ? -1 : 1);
   const turns = Math.floor(time * ballLook.glintRate * Math.abs(ball.spin)) * direction;
-  return ((turns % glintCells.length) + glintCells.length) % glintCells.length;
+  return modulo(turns, glintCells.length);
 }
 
 const squashedSprites = new Map<string, readonly string[]>();

@@ -16,6 +16,8 @@ export const swingTime = 0.3;
 export const swingContact = 0.5;
 /** How much of the swing is left once the racket has met the ball, s. */
 export const swingRemainingAfterContact = swingTime * (1 - swingContact);
+/** Running to the ball, a player takes the racket back over this long before the swing, s. */
+export const preparationTime = 0.25;
 /** A ball met below this height is played with the knees bent deep, m. */
 export const lowBallZ = 0.6;
 /** How long a player struck by the ball, or having run into the net, shows it, s. */
@@ -38,6 +40,28 @@ export const ceremony = {
   apart: 1,
   arriveSlack: 0.3,
 };
+/**
+ * Before a demo match the players come in from beside the court, `entranceFromNet` m from the net,
+ * `queueGap` m behind one another, walking at `speed` m/s. From `shakeAt` s they shake hands across
+ * the net, the pairs `apart` m from each other and the opponents `handReach` m to either side; from
+ * `warmUpAt` s they warm up `warmUpFromNet` m from the net, a practice swing every
+ * `practiceSwingPeriod` s,
+ * until `endAt` s.
+ */
+export const intro = {
+  entranceFromNet: 0.7,
+  queueGap: 0.6,
+  speed: 3.2,
+  shakeAt: 3,
+  warmUpAt: 4.8,
+  endAt: 8,
+  apart: 2.4,
+  handReach: 0.4,
+  warmUpFromNet: 3,
+  practiceSwingPeriod: 1.1,
+};
+/** After a swing that misses the ball the player is carried on by it, then looks at the racket, s. */
+export const missTime = 0.6;
 /** A ball farther than `minDistance` is reached with a lunge: the body leans toward it, up to `maxOffset` m. */
 export const lunge = { minDistance: 0.75, maxOffset: 0.45 };
 /**

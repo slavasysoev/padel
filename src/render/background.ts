@@ -24,12 +24,15 @@ import {
 import {
   contextOf,
   createCanvas,
+  drawFrameLayer,
   drawingContext,
   drawInto,
-  renderOffscreen,
+  keepFrameSize,
+  renderFrameLayer,
 } from '../gfx/canvas.js';
+import { frame, onFrameResize } from '../gfx/frame.js';
 import { drawLine, drawRectangle, fillPolygon } from '../gfx/primitives.js';
-import { floorQuad, projectToScreen } from '../gfx/projection.js';
+import { floorDepthAt, floorQuad, projectToScreen } from '../gfx/projection.js';
 import type { Point } from '../utils/geometry.js';
 import { seededRandom } from '../utils/random.js';
 import type { CrowdLook, CrowdMode } from './spectators.js';
@@ -38,19 +41,40 @@ import type { Theme, WallPalette } from './themes/theme.js';
 
 const marginX = cameraPan.marginX;
 const marginY = cameraPan.marginY;
-/** The edges of the baked world, screen pixels: larger than the screen by the camera pan margin. */
-export const backdropEdges = {
-  left: -marginX,
-  right: screenWidth + marginX,
-  bottom: screenHeight + marginY,
-};
+
+type BackdropEdges = { left: number; right: number; bottom: number };
+
+/** The edges of the baked world, screen pixels: larger than the frame by the camera pan margin. */
+export function backdropEdges(): BackdropEdges {
+  return {
+    left: frame.left - marginX,
+    right: frame.right + marginX,
+    bottom: frame.bottom + marginY,
+  };
+}
+
+/** Where a floor ends toward the camera, m along the court: at `y`, or further to reach the bottom edge. */
+export function nearFloorEdge(y: number): number {
+  return Math.max(y, floorDepthAt(backdropEdges().bottom));
+}
+
+type PavingEdges = { left: number; right: number; far: number; near: number };
+
 /** The floor around the court that each theme paves its own way, meters. */
-export const pavingEdges = {
-  left: -paving.sideMargin,
-  right: courtWidth + paving.sideMargin,
-  far: -paving.farMargin,
-  near: courtLength + paving.nearMargin,
-};
+export function pavingEdges(): PavingEdges {
+  return {
+    left: -paving.sideMargin,
+    right: courtWidth + paving.sideMargin,
+    far: -paving.farMargin,
+    near: nearFloorEdge(courtLength + paving.nearMargin),
+  };
+}
+
+/** How far what stands at `x` in a bottom corner of the screen is moved to the frame's corner, pixels. */
+export function cornerShift(x: number): Point {
+  const shiftX = x < screenWidth / 2 ? frame.left : frame.right - screenWidth;
+  return [shiftX, frame.bottom - screenHeight];
+}
 
 /** Lines in the near half are drawn thicker: they are closer. */
 const farLineThickness = 1;
@@ -86,20 +110,24 @@ export function sidePostsBetween(from: number, to: number): number[] {
  * spectators, the first with the landscape under the stands.
  */
 const standsLayers = new Map<Theme, HTMLCanvasElement[]>();
+onFrameResize(() => {
+  standsLayers.clear();
+});
 
-/** The one canvas the background is redrawn into: larger than the screen by the pan margin. */
-let backgroundCanvas: HTMLCanvasElement | null = null;
+/** The one canvas the background is redrawn into: larger than the frame by the pan margin. */
+const backgroundCanvas = createCanvas(1, 1);
+const backgroundContext = keepFrameSize(contextOf(backgroundCanvas), marginX, marginY);
 
 /**
  * The world behind the players at the theme's venue for one crowd mood frame, with `standShare`
  * of the crowd standing and looking where `look` says. The canvas is
- * larger than the screen by the camera pan margin on each side; it is the same one every time, so
+ * larger than the frame by the camera pan margin on each side; it is the same one every time, so
  * draw it before the next redraw.
  */
 export function redrawBackground(
   theme: Theme,
   mode: CrowdMode,
-  frame: number,
+  frameIndex: number,
   standShare: number,
   look: CrowdLook,
 ): HTMLCanvasElement {
@@ -108,7 +136,7 @@ export function redrawBackground(
     layers = [];
     for (let layer = 0; layer <= stands.segments.length; layer++) {
       layers.push(
-        renderOffscreen(
+        renderFrameLayer(
           () => {
             if (layer === 0) {
               drawLandscape(theme);
@@ -123,22 +151,17 @@ export function redrawBackground(
     standsLayers.set(theme, layers);
   }
   const baked = layers;
-  const canvas =
-    backgroundCanvas ?? createCanvas(screenWidth + 2 * marginX, screenHeight + 2 * marginY);
-  if (!backgroundCanvas) {
-    contextOf(canvas).translate(marginX, marginY);
-    backgroundCanvas = canvas;
-  }
-  drawInto(contextOf(canvas), () => {
-    drawingContext.clearRect(-marginX, -marginY, canvas.width, canvas.height);
+  const { width, height } = backgroundCanvas;
+  drawInto(backgroundContext, () => {
+    drawingContext.clearRect(frame.left - marginX, frame.top - marginY, width, height);
     baked.forEach((layer, index) => {
-      drawingContext.drawImage(layer, -marginX, -marginY);
+      drawFrameLayer(layer, marginX, marginY);
       if (index < stands.segments.length) {
-        drawSegmentCrowd(index, mode, frame, standShare, look);
+        drawSegmentCrowd(index, mode, frameIndex, standShare, look);
       }
     });
   });
-  return canvas;
+  return backgroundCanvas;
 }
 
 /** The theme's backdrop, the court with its lines and walls, and what stands beside it. */

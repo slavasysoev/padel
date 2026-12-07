@@ -9,60 +9,104 @@ import {
   skyline,
   type CitySkyName,
 } from '../../config/city.js';
-import { screenHeight, screenWidth } from '../../config/render.js';
 import {
   contextOf,
   createCanvas,
+  drawFrameLayer,
   drawingContext,
   drawInto,
-  renderOffscreen,
+  fitToFrame,
+  keepFrameSize,
+  renderFrameLayer,
 } from '../../gfx/canvas.js';
+import { frame, onFrameResize } from '../../gfx/frame.js';
 import { drawRectangle, fillCircle, fillEllipse } from '../../gfx/primitives.js';
-import { linearInterpolation } from '../../utils/math.js';
+import { mixColors } from '../../utils/color.js';
+import { isBeaconOn, linearInterpolation, modulo } from '../../utils/math.js';
 import { randomPick, seededRandom } from '../../utils/random.js';
-import { bakeGlow, cyclePosition } from '../lighting.js';
+import { bakeEllipseGlow, cyclePosition } from '../lighting.js';
+import { drawCityCars } from './cityCars.js';
+import {
+  buildDistrict,
+  districtTop,
+  drawDistrictBeacons,
+  drawDistrictGround,
+  drawDistrictHouses,
+} from './cityDistrict.js';
 import { drawSkyBands } from './skyBands.js';
 
-const skylineSeed = 53;
+const farSeed = 53;
+const nearSeed = 71;
+const windowSeed = 97;
+const windowSeedStep = 7919;
+const windowSeedRange = 100000;
 /** A crown is this many pixels tall; a setback narrows the spire by this much on each side. */
 const crownHeight = 3;
 const setbackInset = 2;
 const beaconWidth = 3;
 
 type Block = { x: number; top: number; width: number };
-/** A sky baked in its colors: the bands, sun and clouds; the skyline, wider than the screen. */
-type BakedSky = { layer: HTMLCanvasElement; skyline: HTMLCanvasElement };
+/**
+ * A sky baked in its colors: the bands, sun and clouds; then, wider than the frame, the skyline with
+ * the streets of the district, and the district's houses: its cars drive between the two.
+ */
+type BakedSky = {
+  layer: HTMLCanvasElement;
+  skyline: HTMLCanvasElement;
+  houses: HTMLCanvasElement;
+};
 
-const skylineWidth = screenWidth + 2 * skyline.margin;
-const skyCanvas = createCanvas(screenWidth, screenHeight);
-const skyContext = contextOf(skyCanvas);
+const skyCanvas = createCanvas(1, 1);
+const skyContext = keepFrameSize(contextOf(skyCanvas));
 const bakedSkies = new Map<CitySkyName, BakedSky>();
 let farBlocks: Block[] = [];
 let nearBlocks: Block[] = [];
 /** The windows in groups by the moment they light up, each group baked on its own layer. */
-const windowLayers: HTMLCanvasElement[] = [];
+let windowLayers: HTMLCanvasElement[] = [];
 let sunGlow: HTMLCanvasElement | null = null;
+onFrameResize(() => {
+  bakedSkies.clear();
+  nearBlocks = [];
+});
 
 /** The sky of the evening `elapsed` s into the match; panX is the camera's pan, pixels. */
 export function citySkyImage(elapsed: number, panX: number): HTMLCanvasElement {
   const { from, to, fraction } = cyclePosition(cityLight, elapsed);
-  const skylineX = Math.round(-skyline.margin - panX * skyline.parallax);
-  drawInto(skyContext, () => {
-    drawBakedSky(bakedSky(from.sky), skylineX);
+  const skylineShift = Math.round(-panX * skyline.parallax);
+  const lit = linearInterpolation(from.windows, to.windows, fraction);
+  /** Draws a part of this sky, and the same one of the next sky fading in over it. */
+  const drawFading = (draw: (baked: BakedSky) => void): void => {
+    draw(bakedSky(from.sky));
     if (to.sky !== from.sky && fraction > 0) {
       drawingContext.globalAlpha = fraction;
-      drawBakedSky(bakedSky(to.sky), skylineX);
+      draw(bakedSky(to.sky));
       drawingContext.globalAlpha = 1;
     }
-    drawWindows(linearInterpolation(from.windows, to.windows, fraction), skylineX);
-    drawBeacon(elapsed, skylineX);
+  };
+  drawInto(skyContext, () => {
+    drawFading((baked) => {
+      drawFrameLayer(baked.layer);
+    });
+    drawingContext.save();
+    drawingContext.translate(skylineShift, 0);
+    drawFading((baked) => {
+      drawFrameLayer(baked.skyline, skyline.margin);
+    });
+    const shadow = mixColors(
+      citySkies[from.sky].district.shadow,
+      citySkies[to.sky].district.shadow,
+      fraction,
+    );
+    drawCityCars(elapsed, lit, shadow);
+    drawFading((baked) => {
+      drawFrameLayer(baked.houses, skyline.margin);
+    });
+    drawWindows(lit);
+    drawDistrictBeacons(elapsed);
+    drawBeacon(elapsed);
+    drawingContext.restore();
   });
   return skyCanvas;
-}
-
-function drawBakedSky(baked: BakedSky, skylineX: number): void {
-  drawingContext.drawImage(baked.layer, 0, 0);
-  drawingContext.drawImage(baked.skyline, skylineX, 0);
 }
 
 function bakedSky(name: CitySkyName): BakedSky {
@@ -73,18 +117,21 @@ function bakedSky(name: CitySkyName): BakedSky {
   if (!baked) {
     const sky = citySkies[name];
     baked = {
-      layer: renderOffscreen(() => {
+      layer: renderFrameLayer(() => {
         drawSkyBands(sky.bands);
         drawSun(sky.sunY);
         drawClouds(sky.clouds);
       }),
-      skyline: createCanvas(skylineWidth, screenHeight),
+      skyline: renderFrameLayer(() => {
+        drawBlocks(farBlocks, sky.farBuildings);
+        drawBlocks(nearBlocks, sky.nearBuildings);
+        drawSpire(sky.nearBuildings);
+        drawDistrictGround(sky.district, sky.nearBuildings, skyline.margin);
+      }, skyline.margin),
+      houses: renderFrameLayer(() => {
+        drawDistrictHouses(sky.district, sky.nearBuildings);
+      }, skyline.margin),
     };
-    drawInto(contextOf(baked.skyline), () => {
-      drawBlocks(farBlocks, sky.farBuildings);
-      drawBlocks(nearBlocks, sky.nearBuildings);
-      drawSpire(sky.nearBuildings);
-    });
     bakedSkies.set(name, baked);
   }
   return baked;
@@ -92,10 +139,9 @@ function bakedSky(name: CitySkyName): BakedSky {
 
 function drawSun(centerY: number): void {
   const { glowRadius } = citySun;
-  sunGlow ??= bakeGlow(
-    2 * glowRadius + 1,
-    2 * glowRadius + 1,
-    (x, y) => 1 - Math.hypot(x - glowRadius, y - glowRadius) / glowRadius,
+  sunGlow ??= bakeEllipseGlow(
+    glowRadius,
+    glowRadius,
     citySun.glow,
     citySun.glowAlpha,
     citySun.glowLevels,
@@ -112,29 +158,19 @@ function drawClouds([body, lit]: readonly string[]): void {
   }
 }
 
-/** Towers in rows across the wide skyline, and the near towers' windows. */
+/** Towers in rows across the skyline, wider than the frame, the near towers' windows, and the district. */
 function buildSkyline(): void {
-  const random = seededRandom(skylineSeed);
-  const between = (min: number, max: number): number => Math.round(min + (max - min) * random());
-  const row = (shape: typeof skyline.far): Block[] => {
-    const blocks: Block[] = [];
-    for (let x = 0; x < skylineWidth;) {
-      const width = between(shape.minWidth, shape.maxWidth);
-      blocks.push({ x, top: between(shape.minTop, shape.maxTop), width });
-      x += width;
-    }
-    return blocks;
-  };
-  farBlocks = row(skyline.far);
-  nearBlocks = row(skyline.near);
-  const contexts = Array.from({ length: skyline.windowGroups }, () => {
-    const layer = createCanvas(skylineWidth, screenHeight);
-    windowLayers.push(layer);
-    return contextOf(layer);
-  });
+  farBlocks = buildRow(skyline.far, farSeed);
+  nearBlocks = buildRow(skyline.near, nearSeed);
+  const contexts = Array.from({ length: skyline.windowGroups }, () =>
+    fitToFrame(contextOf(createCanvas(1, 1)), skyline.margin),
+  );
+  windowLayers = contexts.map((context) => context.canvas);
   const { windowStep } = skyline;
   for (const block of nearBlocks) {
-    for (let y = block.top + windowStep; y < screenHeight; y += windowStep) {
+    // Its own generator: the windows do not depend on how many towers the frame has.
+    const random = seededRandom(windowSeed + modulo(block.x * windowSeedStep, windowSeedRange));
+    for (let y = block.top + windowStep; y < districtTop; y += windowStep) {
       for (let x = block.x + 2; x < block.x + block.width - 1; x += windowStep) {
         if (random() < skyline.windowChance) {
           const context = randomPick(contexts, random);
@@ -144,6 +180,11 @@ function buildSkyline(): void {
       }
     }
   }
+  for (const light of buildDistrict(skyline.margin)) {
+    const context = contexts[Math.floor(light.share * contexts.length)];
+    context.fillStyle = light.color;
+    context.fillRect(light.x, light.y, light.width, light.height);
+  }
   // The spire's crown lights up first.
   const { spire } = skyline;
   const crownWidth = spire.width - 2 * setbackInset * (spire.setbacks - 1);
@@ -151,9 +192,29 @@ function buildSkyline(): void {
   contexts[0].fillRect(spire.x - Math.floor(crownWidth / 2), spire.top, crownWidth, crownHeight);
 }
 
+/** A row of towers laid from the screen's left edge both ways, so that a wider frame only adds to it. */
+function buildRow(shape: typeof skyline.far, seed: number): Block[] {
+  const blocks: Block[] = [];
+  const addUntil = (random: () => number, isFull: (x: number) => boolean, side: 1 | -1): void => {
+    const between = (min: number, max: number): number => Math.round(min + (max - min) * random());
+    for (let x = 0; !isFull(x);) {
+      const width = between(shape.minWidth, shape.maxWidth);
+      blocks.push({
+        x: side === 1 ? x : x - width,
+        top: between(shape.minTop, shape.maxTop),
+        width,
+      });
+      x += side * width;
+    }
+  };
+  addUntil(seededRandom(seed), (x) => x >= frame.right + skyline.margin, 1);
+  addUntil(seededRandom(seed + 1), (x) => x <= frame.left - skyline.margin, -1);
+  return blocks;
+}
+
 function drawBlocks(blocks: readonly Block[], color: string): void {
   for (const block of blocks) {
-    drawRectangle(block.x, block.top, block.width, screenHeight - block.top, color);
+    drawRectangle(block.x, block.top, block.width, frame.bottom - block.top, color);
   }
 }
 
@@ -163,30 +224,23 @@ function drawSpire(color: string): void {
   for (let setback = 0; setback < spire.setbacks; setback++) {
     const width = spire.width - 2 * setbackInset * setback;
     const top = spire.top + (spire.setbacks - 1 - setback) * spire.setbackStep;
-    drawRectangle(spire.x - Math.floor(width / 2), top, width, screenHeight - top, color);
+    drawRectangle(spire.x - Math.floor(width / 2), top, width, frame.bottom - top, color);
   }
   drawRectangle(spire.x, spire.top - spire.mastHeight, 1, spire.mastHeight, color);
 }
 
 /** The groups of windows lit by now: `lit` of them, 0..1. */
-function drawWindows(lit: number, skylineX: number): void {
+function drawWindows(lit: number): void {
   windowLayers.forEach((layer, group) => {
     if (group < lit * windowLayers.length) {
-      drawingContext.drawImage(layer, skylineX, 0);
+      drawFrameLayer(layer, skyline.margin);
     }
   });
 }
 
-function drawBeacon(elapsed: number, skylineX: number): void {
+function drawBeacon(elapsed: number): void {
   const { beacon, spire } = skyline;
-  const phase = elapsed / beacon.period;
-  if (phase - Math.floor(phase) < beacon.onShare) {
-    drawRectangle(
-      skylineX + spire.x - 1,
-      spire.top - spire.mastHeight - 1,
-      beaconWidth,
-      2,
-      beacon.color,
-    );
+  if (isBeaconOn(elapsed, beacon.period, beacon.onShare)) {
+    drawRectangle(spire.x - 1, spire.top - spire.mastHeight - 1, beaconWidth, 2, beacon.color);
   }
 }

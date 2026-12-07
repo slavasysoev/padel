@@ -1,7 +1,14 @@
 import { botBehavior } from '../config/bots.js';
 import { centerX } from '../config/court.js';
 import { prediction } from '../config/physics.js';
-import { comfortZ, inertia, reach, swingContact, swingTime } from '../config/players.js';
+import {
+  comfortZ,
+  inertia,
+  preparationTime,
+  reach,
+  swingContact,
+  swingTime,
+} from '../config/players.js';
 import { reachOf } from './abilities.js';
 import {
   courtHalfOf,
@@ -16,7 +23,13 @@ import { runSpeedOf } from './players.js';
 import { stepBall } from './physics.js';
 import { callShout, shout } from './rally.js';
 import { ballSeenBy } from './shotAbilities.js';
-import { aimSwing, botGanchoStyle, botOverheadStyle, isOverheadHeight } from './shots.js';
+import {
+  aimSwing,
+  botGanchoStyle,
+  botOverheadStyle,
+  isOverheadHeight,
+  isOverheadStyle,
+} from './shots.js';
 import { matchState, rallyState, teamPlayers, timeSinceLastHit } from './state.js';
 import {
   BotState,
@@ -165,6 +178,7 @@ export function planBots(): void {
     chaser.botState = BotState.Chase;
     chaser.chaseTarget = chooseIntercept(chaser, intercepts);
     callBall(chaser, players.length);
+    planSwing(chaser, chaser.chaseTarget);
     windUpSwing(chaser, chaser.chaseTarget);
   }
 }
@@ -180,6 +194,45 @@ function callBall(player: Player, teamSize: number): void {
   }
 }
 
+/** The bot picks its stroke as it begins to take the racket back, so the backswing is its own. */
+function planSwing(player: Player, target: Intercept): void {
+  if (target.time <= swingTime * swingContact + preparationTime) {
+    player.plannedStyle = plannedStyleOf(player, target);
+  }
+}
+
+/** The stroke already picked, if it still suits the ball; else a new pick. */
+export function plannedStyleOf(player: Player, target: Intercept): SwingStyle {
+  const planned = player.plannedStyle;
+  if (planned !== null && isStyleFor(planned, target)) {
+    return planned;
+  }
+  if (target.isContraparedBall) {
+    return SwingStyle.Contrapared;
+  }
+  if (isOverheadHeight(target.z)) {
+    return botOverheadStyle(player);
+  }
+  if (target.bounces === 0) {
+    return botGanchoStyle(player, target.z, target.y) ?? SwingStyle.Volley;
+  }
+  return SwingStyle.Ground;
+}
+
+function isStyleFor(style: SwingStyle, target: Intercept): boolean {
+  if (target.isContraparedBall) {
+    return style === SwingStyle.Contrapared;
+  }
+  if (isOverheadHeight(target.z)) {
+    return isOverheadStyle(style);
+  }
+  if (target.bounces === 0) {
+    // A víbora below the head is a gancho.
+    return style === SwingStyle.Volley || style === SwingStyle.Vibora;
+  }
+  return style === SwingStyle.Ground;
+}
+
 /** The bot within reach starts its swing ahead, so the racket meets the ball mid-swing. */
 function windUpSwing(player: Player, target: Intercept): void {
   if (player.swingRemaining > 0 || target.time > swingTime * swingContact) {
@@ -190,14 +243,7 @@ function windUpSwing(player: Player, target: Intercept): void {
   }
   player.swingRemaining = swingTime;
   player.swingHasHit = false;
-  if (target.isContraparedBall) {
-    player.swingStyle = SwingStyle.Contrapared;
-  } else if (isOverheadHeight(target.z)) {
-    player.swingStyle = botOverheadStyle(player);
-  } else if (target.bounces === 0) {
-    player.swingStyle = botGanchoStyle(player, target.z, target.y) ?? SwingStyle.Volley;
-  } else {
-    player.swingStyle = SwingStyle.Ground;
-  }
+  player.swingStyle = plannedStyleOf(player, target);
+  player.plannedStyle = null;
   aimSwing(player, target.x, target.y, target.z);
 }

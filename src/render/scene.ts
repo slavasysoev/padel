@@ -1,13 +1,19 @@
-import { manaSpec, stomp } from '../config/abilities.js';
+import { castTime, manaSpec, stomp } from '../config/abilities.js';
+import { castPoses, stompWindUp } from './castPoses.js';
+import { strokeKeysOf } from './strokes.js';
+import { bumpShout } from '../game/bump.js';
 import { cameraPan } from '../config/camera.js';
 import { backWallHeight, courtLength, courtWidth, netHeight, netY } from '../config/court.js';
 import { playerPalettes } from '../config/palettes.js';
 import {
   bump,
+  missTime,
   celebration,
   ceremony,
   dive,
   highFive,
+  intro,
+  preparationTime,
   sprint,
   swingContact,
   swingTime,
@@ -21,7 +27,10 @@ import {
   colors,
   diveLook,
   effects,
+  handshakeRate,
   hops,
+  longArmScale,
+  shiverFps,
   lieDownTime,
   playerMotion,
   playerScale,
@@ -37,6 +46,7 @@ import {
   type HandSpot,
   FreeArm,
   headingAngle,
+  headYawToward,
   headingSteps,
   stepWays,
   isForwardStep,
@@ -53,8 +63,16 @@ import {
   type SwingAndStance,
   type Tumble,
 } from '../gfx/characterSprites.js';
-import { contextOf, createCanvas, drawingContext, renderOffscreen } from '../gfx/canvas.js';
+import {
+  contextOf,
+  createCanvas,
+  drawFrameLayer,
+  drawingContext,
+  renderFrameLayer,
+  renderOffscreen,
+} from '../gfx/canvas.js';
 import { Align, drawText, glyphHeight, textWidth } from '../gfx/font.js';
+import { onFrameResize } from '../gfx/frame.js';
 import {
   drawBitmap,
   drawCross,
@@ -64,13 +82,8 @@ import {
   fillEllipse,
   fillPolygon,
 } from '../gfx/primitives.js';
-import {
-  crossCourtWall,
-  depthScale,
-  limitedDepthScale,
-  projectToScreen,
-} from '../gfx/projection.js';
-import { isHoldingBall, type ServeBall } from './serveBall.js';
+import { depthScale, frontPanel, limitedDepthScale, projectToScreen } from '../gfx/projection.js';
+import { isBallAway, isHoldingBall, type ServeBall } from './serveBall.js';
 import { markerSprite } from '../gfx/sprites.js';
 import { ballRows } from './ballLook.js';
 import { gestureBlendOf, gestures, isWipingBrow } from './reactions.js';
@@ -94,7 +107,7 @@ import {
   isAimingShot,
   isContraparedBall,
   jumpOf,
-  isOverheadHeight,
+  chargingSwingStyle,
   isOverheadStyle,
   rallyAimX,
 } from '../game/shots.js';
@@ -119,7 +132,7 @@ import {
   type Player,
 } from '../game/types.js';
 import { directionTo, type Point } from '../utils/geometry.js';
-import { blinkFrame, clamp, fullTurn, linearInterpolation } from '../utils/math.js';
+import { blinkFrame, clamp, fullTurn, linearInterpolation, modulo } from '../utils/math.js';
 import { light } from './lighting.js';
 import { isNetMoving, netCrumpleAt, netDropAt } from './sway.js';
 import type { Theme } from './themes/theme.js';
@@ -179,39 +192,39 @@ const ballPalette = { o: colors.outline, y: colors.ball, s: colors.ballShade, w:
 
 let netLayer: HTMLCanvasElement | null = null;
 const foregroundLayers = new Map<Theme, HTMLCanvasElement>();
-
-function bakeWithPanMargin(draw: () => void): HTMLCanvasElement {
-  return renderOffscreen(draw, cameraPan.marginX, cameraPan.marginY);
-}
-
-function drawLayer(layer: HTMLCanvasElement): void {
-  drawingContext.drawImage(layer, -cameraPan.marginX, -cameraPan.marginY);
-}
+onFrameResize(() => {
+  foregroundLayers.clear();
+});
 
 /** The net is drawn between the halves when sorting by depth; it gives where it was struck. */
 export function drawNet(): void {
-  netLayer ??= bakeWithPanMargin(() => {
-    const quad = crossCourtWall(netY, netHeight);
-    const [, , topRight, topLeft] = quad;
-    fillPolygon(quad, colors.netFill);
-    fillPolygon(quad, colors.netMesh, (x, y) => (x + y) % 2 === 0);
-    drawLine(topLeft, topRight, colors.netTape, netTapeThickness);
-    drawLine(
-      [topLeft[0], topLeft[1] + netTapeThickness],
-      [topRight[0], topRight[1] + netTapeThickness],
-      colors.netTapeShade,
-    );
-    for (const x of [0, courtWidth]) {
-      const [bottomX, bottomY] = projectToScreen(x, netY, 0);
-      const top = projectToScreen(x, netY, netPostHeight)[1];
-      drawRectangle(bottomX - 2, top - 1, netPostOutlineWidth, bottomY - top + 2, colors.outline);
-      drawRectangle(bottomX - 1, top, 2, bottomY - top, colors.netPost);
-    }
-  });
+  const { marginX, marginY } = cameraPan;
+  netLayer ??= renderOffscreen(
+    () => {
+      const quad = frontPanel(0, courtWidth, netY, 0, netHeight);
+      const [topLeft, topRight] = quad;
+      fillPolygon(quad, colors.netFill);
+      fillPolygon(quad, colors.netMesh, (x, y) => (x + y) % 2 === 0);
+      drawLine(topLeft, topRight, colors.netTape, netTapeThickness);
+      drawLine(
+        [topLeft[0], topLeft[1] + netTapeThickness],
+        [topRight[0], topRight[1] + netTapeThickness],
+        colors.netTapeShade,
+      );
+      for (const x of [0, courtWidth]) {
+        const [bottomX, bottomY] = projectToScreen(x, netY, 0);
+        const top = projectToScreen(x, netY, netPostHeight)[1];
+        drawRectangle(bottomX - 2, top - 1, netPostOutlineWidth, bottomY - top + 2, colors.outline);
+        drawRectangle(bottomX - 1, top, 2, bottomY - top, colors.netPost);
+      }
+    },
+    marginX,
+    marginY,
+  );
   if (isNetMoving()) {
     drawGivingNet(netLayer);
   } else {
-    drawLayer(netLayer);
+    drawingContext.drawImage(netLayer, -marginX, -marginY);
   }
 }
 
@@ -221,7 +234,7 @@ export function drawNet(): void {
  */
 function drawGivingNet(layer: HTMLCanvasElement): void {
   const { marginX, marginY } = cameraPan;
-  const [bottomLeft, bottomRight, , topLeft] = crossCourtWall(netY, netHeight);
+  const [topLeft, , bottomRight, bottomLeft] = frontPanel(0, courtWidth, netY, 0, netHeight);
   // The posts stand at the ends of the net, half of each over it.
   const left = Math.round(bottomLeft[0]) + netPostOutlineWidth / 2;
   const right = Math.round(bottomRight[0]) - netPostOutlineWidth / 2;
@@ -273,32 +286,35 @@ function drawGivingNet(layer: HTMLCanvasElement): void {
 
 /** Near glass (frame only) and the theme's foreground, in front of everything. */
 export function drawForeground(theme: Theme): void {
+  const { marginX, marginY } = cameraPan;
   let foregroundLayer = foregroundLayers.get(theme);
   if (!foregroundLayer) {
-    foregroundLayer = bakeWithPanMargin(() => {
-      for (const x of [0, courtWidth]) {
+    foregroundLayer = renderFrameLayer(
+      () => {
+        for (const x of [0, courtWidth]) {
+          drawLine(
+            projectToScreen(x, courtLength, 0),
+            projectToScreen(x, courtLength, backWallHeight),
+            colors.nearWallFrame,
+            nearWallFrameThickness,
+          );
+        }
         drawLine(
-          projectToScreen(x, courtLength, 0),
-          projectToScreen(x, courtLength, backWallHeight),
-          colors.nearWallFrame,
+          projectToScreen(0, courtLength, nearWallBaseZ),
+          projectToScreen(courtWidth, courtLength, nearWallBaseZ),
+          colors.nearWallBase,
           nearWallFrameThickness,
         );
-      }
-      drawLine(
-        projectToScreen(0, courtLength, nearWallBaseZ),
-        projectToScreen(courtWidth, courtLength, nearWallBaseZ),
-        colors.nearWallBase,
-        nearWallFrameThickness,
-      );
-      theme.drawForeground();
-    });
+        theme.drawForeground();
+      },
+      marginX,
+      marginY,
+    );
     foregroundLayers.set(theme, foregroundLayer);
   }
-  drawLayer(foregroundLayer);
+  drawFrameLayer(foregroundLayer, marginX, marginY);
 }
 
-/** A racket pose of a stroke, reached `at` that share of the swing. */
-type StrokeKey = { at: number; swing: SwingPose };
 /** Worked out once a frame per player, read by the pose, the heading and the hop. */
 type Gait = { strideFrame: number | null; preparation: GlassPreparation | null };
 /** The racket being taken back, and whether for a shot off the own glass. */
@@ -321,7 +337,7 @@ const looks = new WeakMap<Player, PlayerLook>();
 
 /**
  * The whole body: reeling from a blow, celebrating after a point, or playing — the face open while
- * shouting.
+ * shouting, the free hand up apologizing for knocking into the partner.
  */
 function bodyPoseOf(
   player: Player,
@@ -336,11 +352,52 @@ function bodyPoseOf(
   if (afterPoint) {
     return celebrationPoseOf(player, afterPoint, gait);
   }
-  return {
-    ...swingPoseOf(player, look, gait),
-    freeArm: FreeArm.Hang,
-    mood: player.shoutRemaining > 0 ? Mood.Shout : Mood.Neutral,
-  };
+  return (
+    actingPoseOf(player) ?? {
+      ...swingPoseOf(player, look, gait),
+      freeArm: isApologizing(player) ? FreeArm.Up : FreeArm.Hang,
+      mood: player.shoutRemaining > 0 ? Mood.Shout : Mood.Neutral,
+    }
+  );
+}
+
+function isApologizing(player: Player): boolean {
+  return player.shoutRemaining > 0 && player.shout === bumpShout;
+}
+
+/**
+ * What takes the arms off the racket work between strokes: using an ability, staggering from a
+ * bump, or carried on by a swing that missed and then looking at the racket. Null — none of it.
+ */
+function actingPoseOf(player: Player): FigurePose | null {
+  const isBusy =
+    player.swingRemaining > 0 ||
+    player.diveRemaining > 0 ||
+    player.lieRemaining > 0 ||
+    isHoldingBall(player);
+  if (isBusy) {
+    return null;
+  }
+  const mood = player.shoutRemaining > 0 ? Mood.Shout : Mood.Neutral;
+  const freeArm = FreeArm.Hang;
+  if (player.castRemaining > 0) {
+    const shown = player.stompRemaining > 0 ? stompWindUp : castPoses[player.ability];
+    const swingBlend = blendStep(1 - player.castRemaining / castTime);
+    return { ...shown, swingBlend, freeArm, mood };
+  }
+  if (player.bumpRemaining > 0 && !isApologizing(player)) {
+    const stagger = held(SwingPose.Recoil, Stance.Lunge);
+    return { ...stagger, freeArm, mood: Mood.Sad, lean: -1 };
+  }
+  if (player.missRemaining > 0) {
+    if (player.missRemaining > missTime / 2) {
+      const keys = strokeKeysOf(player.swingStyle, player.isBackhand, player.contactZ);
+      const carried = held(keys[keys.length - 1].swing, Stance.Lunge);
+      return { ...carried, freeArm, mood, lean: 1 };
+    }
+    return { ...held(SwingPose.Inspect, Stance.Stand), freeArm, mood: Mood.Sad };
+  }
+  return null;
 }
 
 /**
@@ -379,6 +436,9 @@ function held(swing: SwingPose, stance: Stance): SwingAndStance {
  * after it, the racket comes back up, ready. Standing still in play the knees are bent.
  */
 function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStance {
+  if (matchState.phase === Phase.Intro) {
+    return introPoseOf(player, gait);
+  }
   if (highFivePartnerOf(player)) {
     return held(SwingPose.HighFive, Stance.Stand);
   }
@@ -437,6 +497,46 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
   return held(SwingPose.Carry, stance);
 }
 
+/** In the intro before the match the player is at the net shaking hands. */
+function isShakingHands(): boolean {
+  const { phase, introElapsed } = matchState;
+  return phase === Phase.Intro && introElapsed >= intro.shakeAt && introElapsed < intro.warmUpAt;
+}
+
+/** The practice swing of the warm-up, from the take-back to the follow-through and back. */
+const practiceSwing = [SwingPose.Carry, SwingPose.Back, SwingPose.Hit, SwingPose.Follow];
+
+/** The hands go up and down, by team: 0 — the near one. */
+const handshakePoses = [
+  { swing: SwingPose.HandshakeNear, swingTo: SwingPose.HandshakeNearDown },
+  { swing: SwingPose.HandshakeFar, swingTo: SwingPose.HandshakeFarDown },
+];
+
+/** Walking in, shaking hands, then swinging at no ball, each in their own time. */
+function introPoseOf(player: Player, gait: Gait): SwingAndStance {
+  const { introElapsed } = matchState;
+  if (gait.strideFrame !== null || introElapsed < intro.shakeAt) {
+    return held(SwingPose.Carry, Stance.Stand);
+  }
+  if (isShakingHands()) {
+    const pump = (Math.sin(fullTurn * handshakeRate * introElapsed) + 1) / 2;
+    return {
+      ...handshakePoses[player.team],
+      swingBlend: blendStep(pump),
+      stance: Stance.Stand,
+    };
+  }
+  const turn = introElapsed / intro.practiceSwingPeriod + matchState.players.indexOf(player) / 2;
+  const progress = (turn % 1) * practiceSwing.length;
+  const index = Math.floor(progress);
+  return {
+    swing: practiceSwing[index],
+    swingTo: practiceSwing[(index + 1) % practiceSwing.length],
+    swingBlend: blendStep(progress - index),
+    stance: Stance.Crouch,
+  };
+}
+
 /** The server waiting to serve: the free hand follows the ball bouncing off the floor. */
 function serveWaitPoseOf(): SwingAndStance {
   const ballHeight = Math.min(1, ball.z / serve.tossAmplitude);
@@ -450,8 +550,6 @@ function serveWaitPoseOf(): SwingAndStance {
 
 /** The racket blends between two poses in this many steps: each is a sprite of its own. */
 const swingBlendSteps = 6;
-/** Where the follow-through ends, as a share of the swing. */
-const followAt = 0.85;
 /** The smash is in the air between these shares of the swing. */
 const smashAirborne = { from: 0.3, to: 0.7 };
 /** A ground stroke at a far ball steps into the lunge from this share of the swing. */
@@ -459,69 +557,6 @@ const lungeFrom = 0.3;
 
 function blendStep(fraction: number): number {
   return Math.round(fraction * swingBlendSteps) / swingBlendSteps;
-}
-
-/** The poses of a stroke: the backswing, the hit and the follow-through, if any. */
-type Stroke = readonly [back: SwingPose, hit: SwingPose, follow: SwingPose | null];
-type Strokes = { forehand: Stroke; backhand: Stroke };
-
-/** A stroke played the same on either side. */
-function oneSided(...stroke: Stroke): Strokes {
-  return { forehand: stroke, backhand: stroke };
-}
-
-const lobStrokes: Strokes = {
-  forehand: [SwingPose.LowBack, SwingPose.LobHit, SwingPose.LobFollow],
-  backhand: [SwingPose.BackhandBack, SwingPose.BackhandHit, SwingPose.LobFollow],
-};
-
-/** An overhead stroke: at a ball on the backhand side the racket meets it across the head. */
-function overhead(...[back, hit, follow]: Stroke): Strokes {
-  return { forehand: [back, hit, follow], backhand: [back, SwingPose.OverBackhandHit, follow] };
-}
-
-/**
- * A serve is swung underhand, the overhead strokes above the head, a volley with a short punch, a
- * dejada with a soft touch, both without a follow-through; a lob goes from low to high.
- */
-const strokes: Record<SwingStyle, Strokes> = {
-  ground: {
-    forehand: [SwingPose.Back, SwingPose.Hit, SwingPose.Follow],
-    backhand: [SwingPose.BackhandBack, SwingPose.BackhandHit, SwingPose.BackhandFollow],
-  },
-  volley: {
-    forehand: [SwingPose.VolleyBack, SwingPose.VolleyHit, null],
-    backhand: [SwingPose.BackhandVolleyBack, SwingPose.BackhandVolleyHit, null],
-  },
-  serve: oneSided(SwingPose.LowBack, SwingPose.LowHit, SwingPose.Follow),
-  smash: overhead(SwingPose.OverBack, SwingPose.OverHit, SwingPose.SmashFollow),
-  bandeja: overhead(SwingPose.OverBack, SwingPose.BandejaHit, SwingPose.BandejaFollow),
-  vibora: overhead(SwingPose.ViboraBack, SwingPose.ViboraHit, SwingPose.ViboraFollow),
-  rulo: overhead(SwingPose.OverBack, SwingPose.OverHit, SwingPose.RuloFollow),
-  lob: lobStrokes,
-  dejada: {
-    forehand: [SwingPose.VolleyBack, SwingPose.DejadaHit, null],
-    backhand: [SwingPose.BackhandVolleyBack, SwingPose.BackhandVolleyHit, null],
-  },
-  contrapared: lobStrokes,
-};
-
-/**
- * The stroke from the backswing through the hit at the contact to the follow-through, if any. A
- * lob or the like at a ball up high meets it overhead.
- */
-function strokeKeysOf(style: SwingStyle, isBackhand: boolean, contactZ: number): StrokeKey[] {
-  // Facing the own glass, the sides of the body change places.
-  const isAcross = isBackhand !== (style === SwingStyle.Contrapared);
-  const [back, hit, follow] = strokes[style][isAcross ? 'backhand' : 'forehand'];
-  const keys = [
-    { at: 0, swing: back },
-    {
-      at: swingContact,
-      swing: isOverheadHeight(contactZ) && !isOverheadStyle(style) ? SwingPose.OverHit : hit,
-    },
-  ];
-  return follow ? [...keys, { at: followAt, swing: follow }] : keys;
 }
 
 /** The racket between the stroke's poses around the swing's progress. */
@@ -579,31 +614,26 @@ function preparationOf(player: Player): GlassPreparation | null {
     return null;
   }
   const untilSwing = target.time - swingTime * swingContact;
-  const fraction = 1 - untilSwing / playerMotion.preparationTime;
+  const fraction = 1 - untilSwing / preparationTime;
   if (fraction <= 0) {
     return null;
   }
   const isBackhand = isOnBackhandSide(player, target.x);
   const isContraparedHit = isContraparedBall(player, target);
-  let swingTo = backswingOf(target, isBackhand);
-  if (isContraparedHit) {
-    swingTo = strokeKeysOf(SwingStyle.Contrapared, isBackhand, target.z)[0].swing;
-  }
+  const style = isContraparedHit ? SwingStyle.Contrapared : preparedStyleOf(player, target);
   return {
-    swingTo,
+    swingTo: strokeKeysOf(style, isBackhand, target.z)[0].swing,
     swingBlend: blendStep(Math.min(1, fraction)),
     isContraparedBall: isContraparedHit,
   };
 }
 
-function backswingOf(target: Intercept, isBackhand: boolean): SwingPose {
-  if (isOverheadHeight(target.z)) {
-    return SwingPose.OverBack;
+/** The stroke the racket is being taken back for: a human's by the keys, a bot's as it picked. */
+function preparedStyleOf(player: Player, target: Intercept): SwingStyle {
+  if (player.controls) {
+    return chargingSwingStyle(player, player.controls, target);
   }
-  if (target.bounces === 0) {
-    return isBackhand ? SwingPose.BackhandVolleyBack : SwingPose.VolleyBack;
-  }
-  return isBackhand ? SwingPose.BackhandBack : SwingPose.Back;
+  return player.plannedStyle ?? (target.bounces === 0 ? SwingStyle.Volley : SwingStyle.Ground);
 }
 
 /**
@@ -692,7 +722,7 @@ function highFivePartnerOf(player: Player): Player | null {
 
 /** A heading kept within one turn. */
 function wrapHeading(heading: number): number {
-  return ((heading % headingSteps) + headingSteps) % headingSteps;
+  return modulo(heading, headingSteps);
 }
 
 /** The heading of a way across the floor: court x runs to the screen's right, y toward the camera. */
@@ -728,6 +758,16 @@ function wantedHeadingOf(player: Player, afterPoint: Celebration | null, gait: G
       return headingSteps / 2;
     }
     return reactionHeadingOf(player, reactionShownOf(player, afterPoint));
+  }
+  if (matchState.phase === Phase.Intro) {
+    if (isStepping) {
+      return headingAlong(player.velocityX, player.velocityY);
+    }
+    // Shaking hands they stand in profile: the near one to the right of the far one.
+    if (isShakingHands()) {
+      return player.team === 0 ? headingSteps - quarterTurn : quarterTurn;
+    }
+    return playHeadingOf(player, false);
   }
   const highFiveWith = highFivePartnerOf(player);
   if (highFiveWith && !isStepping) {
@@ -985,14 +1025,18 @@ export function figureOf(player: Player): Figure {
     ...bodyPoseOf(player, afterPoint, look, gait),
     tumble,
   };
-  const sprite = characterSprite(playerPalettes[player.team][player.indexInTeam], pose);
+  const sprite = characterSprite(playerPalettes[player.team][player.indexInTeam], {
+    ...pose,
+    headYaw: headYawOf(player, heading, tumble),
+    armScale: player.longArmsRemaining > 0 ? longArmScale : 1,
+  });
   const hop = hopOf(player, afterPoint, gait);
   const stretchY = bodyStretchOf(hop);
   const standingHeight = characterHeight * scale * stretchY;
   const lyingHeight = diveLook.lyingHeight * scale;
   return {
     sprite,
-    footX: Math.round(screenX),
+    footX: Math.round(screenX) + shiverOf(player),
     footY: Math.round(screenY),
     scale,
     lift: Math.round((liftOf(hop) + diveFlightOf(player)) * scale),
@@ -1000,6 +1044,23 @@ export function figureOf(player: Player): Figure {
     height: Math.round(linearInterpolation(standingHeight, lyingHeight, tumble?.share ?? 0)),
     freeHand: isHoldingBall(player) ? freeHandSpot(pose) : null,
   };
+}
+
+/** In play the eyes follow the ball, unless the body is down or reeling. */
+function headYawOf(player: Player, heading: number, tumble: Tumble | undefined): number {
+  const isInPlay = matchState.phase === Phase.Rally || matchState.phase === Phase.Serve;
+  if (!isInPlay || tumble || isHoldingBall(player) || reelingPoseOf(player)) {
+    return 0;
+  }
+  return headYawToward(heading, ball.x - player.x, ball.y - player.y);
+}
+
+/** A frozen body shivers a pixel from side to side. */
+function shiverOf(player: Player): number {
+  if (player.slowRemaining <= 0) {
+    return 0;
+  }
+  return blinkFrame(matchState.time, shiverFps) === 0 ? -1 : 1;
 }
 
 /** Falling flat after a lost game. */
@@ -1138,7 +1199,13 @@ function netShadowFill(): CanvasPattern {
 
 /** The net's shadow: its mesh dotted on the floor, the tape a solid line. */
 function drawNetShadow(caster: ShadowCaster): void {
-  const [bottomLeft, bottomRight, topRight, topLeft] = crossCourtWall(netY, netHeight);
+  const [topLeft, topRight, bottomRight, bottomLeft] = frontPanel(
+    0,
+    courtWidth,
+    netY,
+    0,
+    netHeight,
+  );
   const tapeLeft = shadowOnFloor(bottomLeft, bottomLeft[1] - topLeft[1], caster);
   const tapeRight = shadowOnFloor(bottomRight, bottomRight[1] - topRight[1], caster);
   drawingContext.globalAlpha = caster.alpha;
@@ -1191,8 +1258,8 @@ export function drawPlayer(player: Player, figure: Figure): void {
   drawingContext.restore();
 
   const top = footY - figure.lift - figure.height;
-  // The ceremony is not the time for bars and markers.
-  if (isCeremony()) {
+  // Neither the intro nor the ceremony is the time for bars and markers.
+  if (isCeremony() || matchState.phase === Phase.Intro) {
     if (isAtTrophy(player) && isTrophyHolder(player)) {
       drawTrophy(footX, footY - figure.lift - Math.round(trophyHeight * figure.scale));
     }
@@ -1438,7 +1505,7 @@ export function drawGroundLayer(figures: readonly Figure[], heldBall: ServeBall 
     for (const figure of figures) {
       drawPlayerShadow(figure, caster);
     }
-    if (!rallyState.highFive) {
+    if (!isBallAway()) {
       drawBallShadow(caster, ball, heldBall);
     }
     if (rallyState.decoy) {

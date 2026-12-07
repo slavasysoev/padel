@@ -35,7 +35,7 @@ describe('where a spectator looks', () => {
 describe('where the crowd looks', () => {
   const spectators = Array.from({ length: 300 }, (_, index) => ({ ...place(0), index }));
   const gazesAt = (look: CrowdLook): Gaze[] => spectators.map((one) => gazeAt(one, look));
-  const watching = { y: 20, previousY: null, hit: 1, ballY: null, ballStretch: null };
+  const watching = { y: 20, previousY: null, hit: 1, ballY: null, ballStretch: null, waveY: null };
   const turned = (gazes: Gaze[]): number => gazes.filter((gaze) => gaze === Gaze.Near).length;
   const lastStage = crowdView.look.delaySteps;
 

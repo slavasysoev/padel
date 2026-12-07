@@ -1,4 +1,4 @@
-import { centerX, courtLength, courtWidth } from '../config/court.js';
+import { centerX, courtLength } from '../config/court.js';
 import { camera, screenWidth } from '../config/render.js';
 import type { Point } from '../utils/geometry.js';
 import { clamp } from '../utils/math.js';
@@ -18,6 +18,12 @@ export function projectToScreen(x: number, y: number, z: number): Point {
   ];
 }
 
+/** The depth, m, of the floor seen at `screenY`, pixels; of a level `z` m above it, if given. */
+export function floorDepthAt(screenY: number, z = 0): number {
+  const distance = (camera.focalLength * (camera.height - z)) / (screenY - horizonY);
+  return camera.distance + courtLength - distance;
+}
+
 /** How much smaller things are drawn at depth y than at the near back line (1 there). */
 export function depthScale(y: number): number {
   return camera.distance / distanceFromCamera(y);
@@ -32,37 +38,52 @@ export function limitedDepthScale(
 }
 
 /**
- * Vertical wall across the court at depth y, from the floor up to `height`.
- * Corners: bottom left, bottom right, top right, top left.
+ * A rectangle of the floor between x fromX..toX and y fromY..toY, meters, as screen corners; of a
+ * level `z` m above it, if given.
  */
-export function crossCourtWall(y: number, height: number): Point[] {
+export function floorQuad(fromX: number, fromY: number, toX: number, toY: number, z = 0): Point[] {
   return [
-    projectToScreen(0, y, 0),
-    projectToScreen(courtWidth, y, 0),
-    projectToScreen(courtWidth, y, height),
-    projectToScreen(0, y, height),
+    projectToScreen(fromX, fromY, z),
+    projectToScreen(toX, fromY, z),
+    projectToScreen(toX, toY, z),
+    projectToScreen(fromX, toY, z),
   ];
 }
 
 /**
- * Vertical wall along the court at lateral position x, between depths fromY and toY.
- * Corners: bottom at fromY, bottom at toY, top at toY, top at fromY.
+ * An upright rectangle facing the camera at depth `y`.
+ * Corners: top left, top right, bottom right, bottom left.
  */
-export function sideWall(x: number, fromY: number, toY: number, height: number): Point[] {
+export function frontPanel(
+  fromX: number,
+  toX: number,
+  y: number,
+  bottom: number,
+  top: number,
+): Point[] {
   return [
-    projectToScreen(x, fromY, 0),
-    projectToScreen(x, toY, 0),
-    projectToScreen(x, toY, height),
-    projectToScreen(x, fromY, height),
+    projectToScreen(fromX, y, top),
+    projectToScreen(toX, y, top),
+    projectToScreen(toX, y, bottom),
+    projectToScreen(fromX, y, bottom),
   ];
 }
 
-/** A rectangle of the floor between x fromX..toX and y fromY..toY, meters, as screen corners. */
-export function floorQuad(fromX: number, fromY: number, toX: number, toY: number): Point[] {
+/**
+ * An upright rectangle along the court at `x`.
+ * Corners: top at fromY, top at toY, bottom at toY, bottom at fromY.
+ */
+export function sidePanel(
+  x: number,
+  fromY: number,
+  toY: number,
+  bottom: number,
+  top: number,
+): Point[] {
   return [
-    projectToScreen(fromX, fromY, 0),
-    projectToScreen(toX, fromY, 0),
-    projectToScreen(toX, toY, 0),
-    projectToScreen(fromX, toY, 0),
+    projectToScreen(x, fromY, top),
+    projectToScreen(x, toY, top),
+    projectToScreen(x, toY, bottom),
+    projectToScreen(x, fromY, bottom),
   ];
 }

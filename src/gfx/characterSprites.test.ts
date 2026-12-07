@@ -7,6 +7,7 @@ import {
   characterBytes,
   FreeArm,
   headingSteps,
+  headYawToward,
   Mood,
   playerAppearance,
   quarterTurn,
@@ -113,6 +114,8 @@ describe('the contact of a stroke', () => {
       SwingPose.OverBackhandHit,
       SwingPose.BandejaHit,
       SwingPose.ViboraHit,
+      SwingPose.BandejaBackhandHit,
+      SwingPose.ViboraBackhandHit,
     ]) {
       expect(racketTopZ(swing)).toBeGreaterThan(smashSpec.minZ);
       expect(racketTopZ(swing)).toBeGreaterThan(racketReachZ - 0.1);
@@ -123,5 +126,76 @@ describe('the contact of a stroke', () => {
     for (const swing of [SwingPose.VolleyHit, SwingPose.BackhandVolleyHit, SwingPose.LowHit]) {
       expect(racketTopZ(swing)).toBeGreaterThan(serve.height);
     }
+  });
+});
+
+describe('the head following something', () => {
+  const step = (Math.PI * 2) / headingSteps;
+
+  it('looks straight on at what is ahead, and turns after what is aside', () => {
+    expect(headYawToward(0, 0, -5)).toBeCloseTo(0);
+    expect(headYawToward(0, 5, -5)).toBeCloseTo(2 * step);
+    expect(headYawToward(0, -5, -5)).toBeCloseTo(-2 * step);
+    expect(headYawToward(headingSteps / 2, 0, 5)).toBeCloseTo(0);
+  });
+
+  it('turns no farther than the neck allows', () => {
+    expect(headYawToward(0, 5, 1)).toBeCloseTo(3 * step);
+    expect(headYawToward(0, -5, 1)).toBeCloseTo(-3 * step);
+  });
+});
+
+describe('the shoes', () => {
+  const marks = new Map([
+    ['255,0,255', '#'],
+    ['0,255,255', '='],
+  ]);
+  /** The rows with the shoes: # — the upper, = — the sole. */
+  function shoesOf(heading: number): string {
+    const bytes = characterBytes(
+      { ...palette, shoes: '#ff00ff', shoesShade: '#00ffff' },
+      playerAppearance,
+      { ...standing, heading },
+    );
+    const rows = Array.from({ length: spriteGrid.height }, (_row, row) =>
+      Array.from({ length: spriteGrid.width }, (_column, column) => {
+        const start = (row * spriteGrid.width + column) * 4;
+        return marks.get(bytes.subarray(start, start + 3).join(',')) ?? '.';
+      })
+        .join('')
+        .slice(spriteGrid.originX - 8, spriteGrid.originX + 8),
+    );
+    return rows.filter((row) => /[#=]/.test(row)).join('\n');
+  }
+
+  it('show their near side, from every quarter', () => {
+    expect(shoesOf(0)).toMatchInlineSnapshot(`
+      "..#####..#####..
+      ..#####..#####..
+      ..#####..#####..
+      ..=====..=====.."
+    `);
+    expect(shoesOf(2)).toMatchInlineSnapshot(`
+      "....#####.......
+      ...######.......
+      ...=##########..
+      ....====######..
+      ........=####=..
+      ..........==...."
+    `);
+    expect(shoesOf(quarterTurn)).toMatchInlineSnapshot(`
+      "..........#.....
+      ..........#.....
+      .......####.....
+      .......####.....
+      .......####.....
+      .......====....."
+    `);
+    expect(shoesOf(headingSteps / 2)).toMatchInlineSnapshot(`
+      "..#####..#####..
+      ..#####..#####..
+      ..#####..#####..
+      ..=====..=====.."
+    `);
   });
 });

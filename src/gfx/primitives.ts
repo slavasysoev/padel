@@ -1,7 +1,8 @@
-import { colors, screenHeight, screenWidth } from '../config/render.js';
+import { colors } from '../config/render.js';
 import type { Point } from '../utils/geometry.js';
 import { fullTurn } from '../utils/math.js';
-import { drawingContext } from './canvas.js';
+import { drawingContext, setFrameTransform } from './canvas.js';
+import { frame } from './frame.js';
 import { projectToScreen } from './projection.js';
 
 /** Scanlines are sampled at the middle of a pixel row. */
@@ -56,6 +57,13 @@ export function drawLine(
       y += stepY;
     }
   }
+}
+
+/** The edges of a closed polygon. */
+export function drawOutline(corners: readonly Point[], color: string): void {
+  corners.forEach((corner, index) => {
+    drawLine(corner, corners[(index + 1) % corners.length], color);
+  });
 }
 
 /** Scanline fill of a convex polygon — crisp pixel edges. */
@@ -246,12 +254,12 @@ export function fillStar(
   }
 }
 
-/** The whole screen in one color, whatever the transform; for flashes and tints. */
+/** The whole frame in one color, whatever the transform; for flashes and tints. */
 export function fillScreen(color: string, alpha = 1): void {
   drawingContext.save();
-  drawingContext.setTransform(1, 0, 0, 1, 0, 0);
+  setFrameTransform();
   drawingContext.globalAlpha = alpha;
-  drawRectangle(0, 0, screenWidth, screenHeight, color);
+  drawRectangle(frame.left, frame.top, frame.width, frame.height, color);
   drawingContext.restore();
 }
 

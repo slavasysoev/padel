@@ -9,6 +9,7 @@ import {
   anthem,
   berserk,
   botAbilityChance,
+  castTime,
   dash,
   freeze,
   longArms,
@@ -78,6 +79,7 @@ export function noAbilityEffects(): AbilityEffects {
     dashRemaining: 0,
     longArmsRemaining: 0,
     berserkRemaining: 0,
+    castRemaining: 0,
   };
 }
 
@@ -90,6 +92,7 @@ export function abilityEffectsOf(player: Player): AbilityEffects {
     dashRemaining: player.dashRemaining,
     longArmsRemaining: player.longArmsRemaining,
     berserkRemaining: player.berserkRemaining,
+    castRemaining: player.castRemaining,
   };
 }
 
@@ -165,6 +168,7 @@ export function updateAbilities(deltaTime: number): void {
     player.slowRemaining = Math.max(0, player.slowRemaining - deltaTime);
     player.longArmsRemaining = Math.max(0, player.longArmsRemaining - deltaTime);
     player.berserkRemaining = Math.max(0, player.berserkRemaining - deltaTime);
+    player.castRemaining = Math.max(0, player.castRemaining - deltaTime);
     if (player.stompRemaining > 0) {
       player.stompRemaining -= deltaTime;
       if (player.stompRemaining <= 0) {
@@ -249,6 +253,7 @@ const abilityActions: Record<Ability, (player: Player) => void> = {
 function useAbility(player: Player): void {
   player.mana -= abilityCostOf(player);
   player.abilityCooldownRemaining = abilityCooldownOf(player);
+  player.castRemaining = castTime;
   shout(player, abilityShouts[player.ability]);
   playSound(SoundName.AbilityUse);
   displayState.impacts.push({

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BotStyle, botBehavior, botTraits, difficulties, opponentStyles } from '../config/bots.js';
-import { isFlyingIntoOwnGlass } from './bots.js';
+import { isFlyingIntoOwnGlass, plannedStyleOf } from './bots.js';
 import { yFromBaseline } from './geometry.js';
 import { makePlayer } from './players.js';
 import { buildPlayers } from './roster.js';
@@ -55,6 +55,22 @@ describe('bot styles', () => {
       BotStyle.Balanced,
       BotStyle.Balanced,
     ]);
+  });
+});
+
+describe('the stroke a bot plans', () => {
+  const high = { x: 5, y: 5, z: 1.5, time: 1, bounces: 0, isContraparedBall: false };
+
+  it('is kept while it suits the ball', () => {
+    const bot = botWith(BotStyle.Balanced);
+    bot.plannedStyle = SwingStyle.Rulo;
+    expect(plannedStyleOf(bot, high)).toBe(SwingStyle.Rulo);
+  });
+
+  it('is picked anew for a ball it no longer suits', () => {
+    const bot = botWith(BotStyle.Balanced);
+    bot.plannedStyle = SwingStyle.Rulo;
+    expect(plannedStyleOf(bot, { ...high, z: 1, bounces: 1 })).toBe(SwingStyle.Ground);
   });
 });
 

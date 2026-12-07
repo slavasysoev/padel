@@ -13,7 +13,7 @@ import { effects } from '../config/render.js';
 import { meshPeriod } from '../config/venue.js';
 import { drawingContext, renderOffscreen } from '../gfx/canvas.js';
 import { drawLine, fillPolygon } from '../gfx/primitives.js';
-import { projectToScreen, sideWall } from '../gfx/projection.js';
+import { projectToScreen, sidePanel } from '../gfx/projection.js';
 import { displayState } from '../game/state.js';
 import { CourtWall, ImpactKind, type Impact } from '../game/types.js';
 import type { Point } from '../utils/geometry.js';
@@ -88,7 +88,7 @@ function meshStretches(): { from: number; to: number }[] {
 
 /** The panel's pixel columns: on a side wall each column is at one depth, so panels do not share one. */
 function panelScreen(x: number, from: number, to: number): ScreenRectangle {
-  const corners = sideWall(x, from, to, sideWallHeight);
+  const corners = sidePanel(x, from, to, 0, sideWallHeight);
   const xs = corners.map(([cornerX]) => cornerX);
   const ys = corners.map(([, cornerY]) => cornerY);
   const left = Math.round(Math.min(...xs));
@@ -266,7 +266,7 @@ function fillMesh(corners: Point[], color: string): void {
 function bakeMesh(color: string): void {
   for (const x of [0, courtWidth]) {
     for (const { from, to } of meshStretches()) {
-      fillMesh(sideWall(x, from, to, sideWallHeight), color);
+      fillMesh(sidePanel(x, from, to, 0, sideWallHeight), color);
     }
     const { from, to } = openingStretch;
     fillMesh(

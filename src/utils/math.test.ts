@@ -3,7 +3,9 @@ import {
   blinkFrame,
   clamp,
   degreesToRadians,
+  isBeaconOn,
   linearInterpolation,
+  modulo,
   radiansToDegrees,
 } from './math.js';
 
@@ -24,6 +26,18 @@ describe('math', () => {
     expect(clamp(-1, 0, 10)).toBe(0);
     expect(clamp(5, 0, 10)).toBe(5);
     expect(clamp(11, 0, 10)).toBe(10);
+  });
+
+  it('modulo stays from 0 up to the divisor for negative values too', () => {
+    expect(modulo(7, 5)).toBe(2);
+    expect(modulo(-1, 5)).toBe(4);
+    expect(modulo(-5, 5)).toBe(0);
+  });
+
+  it('isBeaconOn is lit at the start of every period', () => {
+    expect(isBeaconOn(0, 2, 0.25)).toBe(true);
+    expect(isBeaconOn(0.6, 2, 0.25)).toBe(false);
+    expect(isBeaconOn(2.4, 2, 0.25)).toBe(true);
   });
 
   it('blinkFrame switches between 0 and 1 fps times a second', () => {

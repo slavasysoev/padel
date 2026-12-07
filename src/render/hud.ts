@@ -1,9 +1,10 @@
 import { BotStyle, difficulties } from '../config/bots.js';
 import { ceremony } from '../config/players.js';
-import { colors, screenHeight, screenWidth } from '../config/render.js';
+import { colors, screenWidth } from '../config/render.js';
 import { deucePoints, pointLabels, setLengths, setsToWinMatch, timing } from '../config/rules.js';
 import { Align, drawText, textWidth } from '../gfx/font.js';
-import { drawPanel, drawRectangle, fillCircle } from '../gfx/primitives.js';
+import { frame } from '../gfx/frame.js';
+import { drawPanel, drawRectangle, fillCircle, fillScreen } from '../gfx/primitives.js';
 import { isTiebreak, pointStake, setsWonBy, Stake } from '../game/stakes.js';
 import { abilityHighlights, matchStats } from '../game/stats.js';
 import { displayState, matchState, menuState, requireServer, teamPlayers } from '../game/state.js';
@@ -197,7 +198,7 @@ export function drawBanner(): void {
     return;
   }
   const layout = bannerLayout;
-  const y = layout.y + slideOffset(elapsed, layout.y + layout.height);
+  const y = layout.y + slideOffset(elapsed, layout.y + layout.height - frame.top);
   const width = textWidth(displayState.banner, layout.scale) + layout.padding * 2;
   drawAccentPanel(Math.round(middleX - width / 2), y, width, layout.height);
   drawText(
@@ -228,7 +229,7 @@ export function drawPointMessage(): void {
   const layout = pointMessageLayout;
   const hasReason = displayState.pointReason.length > 0;
   const height = hasReason ? layout.heightWithReason : layout.height;
-  const y = layout.y + slideOffset(elapsed, layout.y + height);
+  const y = layout.y + slideOffset(elapsed, layout.y + height - frame.top);
   drawAccentPanel(middleX - layout.width / 2, y, layout.width, height);
   if (hasReason) {
     drawText(
@@ -358,7 +359,7 @@ export function drawGameOver(): void {
     }
     return;
   }
-  drawRectangle(0, 0, screenWidth, screenHeight, colors.gameOverOverlay);
+  fillScreen(colors.gameOverOverlay);
   const layout = gameOverLayout;
   const y = layout.y;
   drawAccentPanel(middleX - layout.width / 2, y, layout.width, layout.height);
@@ -393,8 +394,8 @@ export function drawCurtain(): void {
   if (barHeight === 0) {
     return;
   }
-  drawRectangle(0, 0, screenWidth, barHeight, colors.outline);
-  drawRectangle(0, screenHeight - barHeight, screenWidth, barHeight, colors.outline);
+  drawRectangle(frame.left, frame.top, frame.width, barHeight, colors.outline);
+  drawRectangle(frame.left, frame.bottom - barHeight, frame.width, barHeight, colors.outline);
 }
 
 export function drawPause(): void {
@@ -416,22 +417,17 @@ export function drawPause(): void {
 /** Letterbox bars, a blinking "recording" dot and how to skip. */
 export function drawReplayOverlay(): void {
   const layout = replayLayout;
-  drawRectangle(0, 0, screenWidth, layout.barHeight, colors.replayBars);
-  drawRectangle(
-    0,
-    screenHeight - layout.barHeight,
-    screenWidth,
-    layout.barHeight,
-    colors.replayBars,
-  );
+  const { left, top, right, bottom, width } = frame;
+  drawRectangle(left, top, width, layout.barHeight, colors.replayBars);
+  drawRectangle(left, bottom - layout.barHeight, width, layout.barHeight, colors.replayBars);
   if (blinkFrame(matchState.time, layout.blinkFps) === 0) {
-    fillCircle(layout.dotX, layout.dotY, layout.dotRadius, colors.replayDot);
+    fillCircle(left + layout.dotX, top + layout.dotY, layout.dotRadius, colors.replayDot);
   }
-  drawText('REPLAY', layout.labelX, layout.labelY, colors.white, 1, Align.Left, false);
+  drawText('REPLAY', left + layout.labelX, top + layout.labelY, colors.white, 1, Align.Left, false);
   drawText(
     'SPACE/ENTER - SKIP',
-    screenWidth - layout.hintMargin,
-    screenHeight - layout.hintY,
+    right - layout.hintMargin,
+    bottom - layout.hintY,
     colors.textDim,
     1,
     Align.Right,

@@ -1,9 +1,9 @@
 import { arenaChoices } from '../config/arenas.js';
 import { difficulties } from '../config/bots.js';
-import { colors, screenHeight, screenWidth } from '../config/render.js';
+import { colors } from '../config/render.js';
 import { setLengths } from '../config/rules.js';
 import { Align, drawText, textWidth } from '../gfx/font.js';
-import { drawPanel, drawRectangle } from '../gfx/primitives.js';
+import { drawPanel, fillScreen } from '../gfx/primitives.js';
 import { activeMenuItems, type MenuItem } from '../game/menu.js';
 import { matchState, menuState } from '../game/state.js';
 import { blinkFrame } from '../utils/math.js';
@@ -44,7 +44,7 @@ function menuLabel(item: MenuItem): string {
 }
 
 export function drawMenu(): void {
-  drawRectangle(0, 0, screenWidth, screenHeight, colors.menuOverlay);
+  fillScreen(colors.menuOverlay);
   drawText('PADEL', middleX, menuLayout.titleY, colors.accent, menuLayout.titleScale, Align.Center);
   drawText('PIXEL TOURNAMENT', middleX, menuLayout.subtitleY, colors.textSoft, 1, Align.Center);
 

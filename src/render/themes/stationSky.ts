@@ -1,23 +1,43 @@
 // Open space behind the station: twinkling stars, shimmering nebulae drifting to and fro, and a
 // ringed gas giant that turns, drifts, and is lit from a side that slowly moves round, its limb
-// glowing; rocks drift across.
-import { screenHeight, screenWidth } from '../../config/render.js';
-import { asteroids, nebulae, planet, spaceStars, stationColors } from '../../config/station.js';
+// glowing; a small moon, rocks drifting across and a ship passing by.
+import { cameraPan } from '../../config/camera.js';
+import { screenWidth } from '../../config/render.js';
+import {
+  asteroids,
+  moon,
+  nebulae,
+  planet,
+  spaceStars,
+  spaceship,
+  stationColors,
+} from '../../config/station.js';
+import { stationDeck } from '../../config/stationModules.js';
 import {
   contextOf,
   createCanvas,
+  drawFrameLayer,
   drawingContext,
   drawInto,
+  keepFrameSize,
   opaque,
   pixelBytes,
-  renderOffscreen,
+  renderFrameLayer,
 } from '../../gfx/canvas.js';
-import { drawCross, drawFoliage, drawRectangle, type Blob } from '../../gfx/primitives.js';
+import { frame, onFrameResize } from '../../gfx/frame.js';
+import {
+  drawCross,
+  drawFoliage,
+  drawRectangle,
+  drawSprite,
+  type Blob,
+} from '../../gfx/primitives.js';
+import { floorDepthAt, projectToScreen } from '../../gfx/projection.js';
 import { channelsOf } from '../../utils/color.js';
-import { clamp, fullTurn } from '../../utils/math.js';
+import { blinkFrame, clamp, fullTurn } from '../../utils/math.js';
 import { randomPick, seededRandom } from '../../utils/random.js';
-import { bakeGlow, bayerThreshold } from '../lighting.js';
-import { drawSkyBands } from './skyBands.js';
+import { bakeGlow, bayerThreshold, ditheredPick } from '../lighting.js';
+import { drawSkyBands, forEachRepeat, forEachStarTile } from './skyBands.js';
 
 const starsSeed = 31;
 const rocksSeed = 37;
@@ -26,9 +46,6 @@ const lumpSpread = 0.7;
 const lumpShrink = 0.55;
 /** Room around a rock sprite for its shading, pixels. */
 const rockPadding = 4;
-/** Nebulae are baked this much wider than the screen on each side, so they can drift. */
-const nebulaMargin = 40;
-const nebulaHeight = 140;
 /** Nebulae break up into wisps: waves across them multiply the brightness. */
 const wisps = {
   base: 0.55,
@@ -54,12 +71,17 @@ type DiscPixel = {
 /** A pixel of the ring: its color, and whether it passes in front of the planet. */
 type RingPixel = { index: number; color: number[]; isFront: boolean };
 
-const skyCanvas = createCanvas(screenWidth, screenHeight);
-const skyContext = contextOf(skyCanvas);
+const skyCanvas = createCanvas(1, 1);
+const skyContext = keepFrameSize(contextOf(skyCanvas));
 let spaceLayer: HTMLCanvasElement | null = null;
 let nebulaLayers: HTMLCanvasElement[] = [];
 let stars: Star[] = [];
 let rockSprites: HTMLCanvasElement[] = [];
+let moonSprite: HTMLCanvasElement | null = null;
+onFrameResize(() => {
+  spaceLayer = null;
+  stars = [];
+});
 
 const ringWidth = 2 * planet.ring.radiusX + 1;
 const planetHeight = 2 * planet.radius + 1;
@@ -76,15 +98,18 @@ let planetShadeTick = NaN;
 
 /** The sky `elapsed` s into the match; panX is the camera's pan, pixels. */
 export function stationSkyImage(elapsed: number, panX: number): HTMLCanvasElement {
-  spaceLayer ??= renderOffscreen(() => {
-    drawSkyBands(stationColors.space);
+  spaceLayer ??= renderFrameLayer(() => {
+    // The glow is behind the deck's far edge: below it space is as dark as above.
+    drawSkyBands([...stationColors.space, ...[...stationColors.space].reverse()]);
   });
   const space = spaceLayer;
   drawInto(skyContext, () => {
-    drawingContext.drawImage(space, 0, 0);
+    drawFrameLayer(space);
     drawNebulae(elapsed, panX);
     drawStars(elapsed, panX);
+    drawMoon(panX);
     drawPlanet(elapsed, panX);
+    drawSpaceship(elapsed, panX);
     drawAsteroids(elapsed, panX);
   });
   return skyCanvas;
@@ -92,11 +117,13 @@ export function stationSkyImage(elapsed: number, panX: number): HTMLCanvasElemen
 
 function bakeNebula(cloud: (typeof nebulae.clouds)[number]): HTMLCanvasElement {
   return bakeGlow(
-    screenWidth + 2 * nebulaMargin,
-    nebulaHeight,
-    (x, y) => {
-      const deltaX = (x - nebulaMargin - cloud.x) / cloud.radiusX;
-      const deltaY = (y - cloud.y) / cloud.radiusY;
+    2 * cloud.radiusX,
+    2 * cloud.radiusY,
+    (column, row) => {
+      const x = (cloud.x - cloud.radiusX + column) / cloud.wisps;
+      const y = (cloud.y - cloud.radiusY + row) / cloud.wisps;
+      const deltaX = column / cloud.radiusX - 1;
+      const deltaY = row / cloud.radiusY - 1;
       const body = 1 - deltaX * deltaX - deltaY * deltaY;
       if (body <= 0) {
         return 0;
@@ -117,25 +144,63 @@ function drawNebulae(elapsed: number, panX: number): void {
     nebulaLayers = nebulae.clouds.map(bakeNebula);
   }
   const drift = Math.sin((fullTurn * elapsed) / nebulae.driftPeriod) * nebulae.drift;
-  const x = Math.round(drift - panX * nebulae.parallax - nebulaMargin);
+  const shift = Math.round(drift - panX * nebulae.parallax);
   nebulaLayers.forEach((layer, index) => {
+    const { x, y, radiusX, radiusY } = nebulae.clouds[index];
     const swing = (1 + Math.sin((fullTurn * elapsed) / nebulae.shimmerPeriod + index)) / 2;
     drawingContext.globalAlpha = 1 - nebulae.shimmer * swing;
-    drawingContext.drawImage(layer, x, 0);
+    drawingContext.drawImage(layer, x - radiusX + shift, y - radiusY);
   });
   drawingContext.globalAlpha = 1;
 }
 
 function makeStars(): Star[] {
-  const random = seededRandom(starsSeed);
-  return Array.from({ length: spaceStars.count }, (_, index) => ({
-    x: random() * screenWidth,
-    y: Math.floor(random() * spaceStars.depth),
-    speed: spaceStars.minSpeed + (spaceStars.maxSpeed - spaceStars.minSpeed) * random(),
-    phase: random() * fullTurn,
-    color: randomPick(stationColors.stars, random),
-    isBig: index % spaceStars.bigEvery === 0,
-  }));
+  const { count, depth, minSpeed, maxSpeed, bigEvery } = spaceStars;
+  const made: Star[] = [];
+  forEachStarTile(
+    depth,
+    starsSeed,
+    (left, top, random) => {
+      for (let index = 0; index < count; index++) {
+        const star = {
+          x: left + random() * screenWidth,
+          y: Math.floor(top + random() * depth),
+          speed: minSpeed + (maxSpeed - minSpeed) * random(),
+          phase: random() * fullTurn,
+          color: randomPick(stationColors.stars, random),
+          isBig: index % bigEvery === 0,
+        };
+        if (isInFrame(star.x, star.y) && !isBehindDeck(star.x, star.y)) {
+          made.push(star);
+        }
+      }
+    },
+    frame.bottom,
+  );
+  return made;
+}
+
+/** Whether this place of the sky may be seen: the camera moves the stars by less than its margin. */
+function isInFrame(x: number, y: number): boolean {
+  const { marginX } = cameraPan;
+  return (
+    x > frame.left - marginX && x < frame.right + marginX && y >= frame.top && y < frame.bottom
+  );
+}
+
+/** Whether the deck always hides this place of the sky, however the camera moves. */
+function isBehindDeck(x: number, y: number): boolean {
+  const { left, right, far, near } = stationDeck;
+  const [, farY] = projectToScreen(0, far, 0);
+  const [, nearY] = projectToScreen(0, near, 0);
+  const { marginX, marginY } = cameraPan;
+  if (y < farY + marginY || y > nearY - marginY) {
+    return false;
+  }
+  const depth = floorDepthAt(y - marginY);
+  const [leftX] = projectToScreen(left, depth, 0);
+  const [rightX] = projectToScreen(right, depth, 0);
+  return x > leftX + marginX && x < rightX - marginX;
 }
 
 function drawStars(elapsed: number, panX: number): void {
@@ -148,7 +213,7 @@ function drawStars(elapsed: number, panX: number): void {
     if (brightness < spaceStars.visible) {
       continue;
     }
-    const x = Math.round((((star.x - shift) % screenWidth) + screenWidth) % screenWidth);
+    const x = Math.round(star.x - shift);
     drawingContext.globalAlpha = brightness;
     drawRectangle(x, star.y, 1, 1, star.color);
     if (star.isBig && brightness > spaceStars.bigBright) {
@@ -310,9 +375,61 @@ function drawAsteroids(elapsed: number, panX: number): void {
   }
   asteroids.rocks.forEach((rock, index) => {
     const sprite = rockSprites[index];
-    const span = screenWidth + sprite.width;
     const travelled = rock.x + elapsed * rock.speed - panX * asteroids.parallax;
-    const x = (((travelled % span) + span) % span) - sprite.width;
-    drawingContext.drawImage(sprite, Math.round(x), rock.y);
+    forEachRepeat(travelled, sprite.width, asteroids.span, (x) => {
+      drawingContext.drawImage(sprite, Math.round(x), rock.y);
+    });
+  });
+}
+
+/** A ball of rock lit from the top left; each crater has its shaded side toward the light. */
+function bakeMoon(): HTMLCanvasElement {
+  const { radius, palette, craters, light } = moon;
+  const canvas = createCanvas(2 * radius + 1, 2 * radius + 1);
+  drawInto(contextOf(canvas), () => {
+    for (let y = -radius; y <= radius; y++) {
+      for (let x = -radius; x <= radius; x++) {
+        const squared = (x * x + y * y) / (radius * radius);
+        if (squared > 1) {
+          continue;
+        }
+        let brightness =
+          (x * light.x + y * light.y) / radius + Math.sqrt(1 - squared) * light.toward;
+        for (const crater of craters) {
+          const deltaX = (x - crater.x) / crater.radius;
+          const deltaY = (y - crater.y) / crater.radius;
+          if (deltaX * deltaX + deltaY * deltaY <= 1) {
+            brightness += (deltaX + deltaY) * moon.craterDepth - moon.craterDepth / 2;
+          }
+        }
+        const color = ditheredPick(palette, brightness, x + radius, y + radius);
+        drawRectangle(x + radius, y + radius, 1, 1, color);
+      }
+    }
+  });
+  return canvas;
+}
+
+function drawMoon(panX: number): void {
+  moonSprite ??= bakeMoon();
+  const x = Math.round(moon.x - moon.radius - panX * moon.parallax);
+  drawingContext.drawImage(moonSprite, x, moon.y - moon.radius);
+}
+
+/** A far ship flying right, the trail of its engine fading out behind it. */
+function drawSpaceship(elapsed: number, panX: number): void {
+  const { rows, palette, trail, y, speed, span } = spaceship;
+  const travelled = spaceship.x + elapsed * speed - panX * spaceship.parallax;
+  forEachRepeat(travelled, trail.length + rows[0].length, span, (left) => {
+    const x = Math.round(left);
+    for (let pixel = 0; pixel < trail.length; pixel++) {
+      drawingContext.globalAlpha = ((pixel + 1) / trail.length) * trail.alpha;
+      drawRectangle(x + pixel, y + trail.row, 1, 1, trail.color);
+    }
+    drawingContext.globalAlpha = 1;
+    drawSprite(rows, palette, x + trail.length, y);
+    if (blinkFrame(elapsed, spaceship.blinkFps) === 0) {
+      drawRectangle(x + trail.length, y, 1, 1, stationColors.beacon);
+    }
   });
 }

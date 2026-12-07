@@ -1,7 +1,8 @@
 // Motion of the interface: a changed number hops, a banner slides in from the top, a curtain
 // opens on a new match or set. Each is a function of the time since its cause, so the screens
 // stay free of timers; `elapsedSinceChange` remembers what the screens showed.
-import { motion, screenHeight } from '../config/render.js';
+import { motion } from '../config/render.js';
+import { frame } from '../gfx/frame.js';
 
 const watched = new Map<string, { value: string; time: number }>();
 
@@ -30,7 +31,7 @@ export function popOffset(elapsed: number): number {
   return 0 - Math.round(Math.sin((elapsed / motion.popTime) * Math.PI) * motion.popHeight);
 }
 
-/** Where a panel `distance` pixels below the screen's top edge is while it slides in from it, relative to its place. */
+/** Where a panel `distance` pixels below the frame's top edge is while it slides in from it, relative to its place. */
 export function slideOffset(elapsed: number, distance: number): number {
   const share = Math.min(1, elapsed / motion.slideTime);
   return 0 - Math.round((1 - easeOut(share)) * distance);
@@ -45,5 +46,5 @@ function easeOut(share: number): number {
 /** Height of each of the two bars of the curtain that opens from the middle; 0 — open. */
 export function curtainBarHeight(elapsed: number): number {
   const share = Math.min(1, elapsed / motion.curtainTime);
-  return Math.round((screenHeight / 2) * (1 - easeOut(share)));
+  return Math.round((frame.height / 2) * (1 - easeOut(share)));
 }

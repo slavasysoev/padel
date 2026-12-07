@@ -3,7 +3,7 @@
 import { courtWidth, netY } from '../config/court.js';
 import { umpirePalette } from '../config/palettes.js';
 import { colors, playerScale } from '../config/render.js';
-import { bench, stands, standsSeed, umpire } from '../config/venue.js';
+import { bench, stands, umpire } from '../config/venue.js';
 import {
   Held,
   Mood,
@@ -12,23 +12,21 @@ import {
   Stance,
   SwingPose,
 } from '../gfx/characterSprites.js';
-import { displayState, matchState } from '../game/state.js';
+import { celebrationOf, displayState, matchState } from '../game/state.js';
 import { Phase, UmpireSignal } from '../game/types.js';
 import { drawLine, drawRectangle, fillEllipse, fillPolygon } from '../gfx/primitives.js';
 import { limitedDepthScale, projectToScreen } from '../gfx/projection.js';
-import type { SheetSprite } from '../gfx/spriteSheet.js';
+import { packSheet, sheetOf, type SheetSprite, type SpriteSheet } from '../gfx/spriteSheet.js';
 import type { Point } from '../utils/geometry.js';
-import { seededRandom } from '../utils/random.js';
-import { allBackgroundFrames, standShareOf } from './crowdFrames.js';
+import { paintCrowd, seatCrowd, summonCrowd, visitorsOf } from './crowdArrival.js';
 import {
-  bakeSpectatorSprite,
   drawAtFeet,
   drawSpectator,
+  drawWalker,
   Gaze,
   gazes,
   gazeToward,
   makeSpectator,
-  spectatorSpriteName,
   stillCharacterSprite,
   type CrowdLook,
   type CrowdMode,
@@ -69,8 +67,31 @@ function umpireChairSpot(): Point {
   return projectToScreen(courtWidth + umpire.wallOffset, netY, 0);
 }
 
-function umpireSpriteName(shown: Gaze | UmpireSignal): string {
+/** The umpire pointing to the end of the team that won the point. */
+const UmpirePoint = { Far: 'pointFar', Near: 'pointNear' } as const;
+type UmpirePoint = (typeof UmpirePoint)[keyof typeof UmpirePoint];
+
+/** What the umpire is doing: watching, showing a call, or pointing to the winners. */
+type UmpireShown = Gaze | UmpireSignal | UmpirePoint;
+
+function umpireSpriteName(shown: UmpireShown): string {
   return `umpire|${shown}`;
+}
+
+/** The arm toward the winners' end, the head turned after it. */
+const umpirePoints = {
+  [UmpirePoint.Far]: { swing: SwingPose.UmpireFar, gaze: Gaze.Far },
+  [UmpirePoint.Near]: { swing: SwingPose.UmpireNear, gaze: Gaze.Near },
+} as const;
+
+/** After a rally the call, then the winners of the point; in play the umpire follows the ball. */
+export function umpireShownOf(look: CrowdLook): UmpireShown {
+  const signal = matchState.phase === Phase.PointOver ? displayState.umpireSignal : null;
+  const won = celebrationOf();
+  if (won && !(signal && won.elapsed < umpire.callTime)) {
+    return won.winner === 0 ? UmpirePoint.Near : UmpirePoint.Far;
+  }
+  return signal ?? gazeToward({ y: netY }, look.ballY);
 }
 
 /** The umpire's arms: where the gaze follows the ball, or showing a call. */
@@ -92,13 +113,43 @@ type WallSide = -1 | 1;
 const wallSides: readonly WallSide[] = [-1, 1];
 
 /**
- * The spectators by segment, then by wall side: placed once, they are the same in every frame
- * and at every venue.
+ * The spectators by segment, then by wall side: drawn at random, they stay until `renewCrowd`.
  */
 let crowd: Spectator[][][] | null = null;
 
 export function placedCrowd(): Spectator[][][] {
   return (crowd ??= placeCrowd());
+}
+
+/** The crowd of the next match with its sprites, drawn in advance; null — not ready yet. */
+let nextCrowd: { placed: Spectator[][][]; sheets: Map<number, SpriteSheet> } | null = null;
+
+function prepareNextCrowd(): void {
+  const placed = placeCrowd();
+  const sheets = new Map<number, SpriteSheet>();
+  paintCrowd(
+    placed.flat(2),
+    ({ index }, sheet) => sheets.set(index, sheet),
+    () => {
+      nextCrowd = { placed, sheets };
+    },
+  );
+}
+
+/** The first crowd comes to the empty stands. */
+export function openStands(): void {
+  summonCrowd(placedCrowd().flat(2), prepareNextCrowd);
+}
+
+/** Other people are in the stands, already seated; the same ones stay if the others are not ready. */
+export function renewCrowd(): void {
+  if (!nextCrowd) {
+    return;
+  }
+  crowd = nextCrowd.placed;
+  seatCrowd(nextCrowd.sheets);
+  nextCrowd = null;
+  prepareNextCrowd();
 }
 
 /** x of a row's front (or back) edge on the given side. */
@@ -151,18 +202,21 @@ export function drawSegmentCrowd(
     drawUmpire(look);
   }
   for (const sideCrowd of placedCrowd()[segmentIndex]) {
-    for (const spectator of sideCrowd) {
-      drawSpectator(spectator, mode, frame, standShare, look);
+    for (const { spectator, sheet, walk } of visitorsOf(sideCrowd)) {
+      if (walk) {
+        drawWalker(spectator, sheet, walk);
+      } else {
+        drawSpectator(spectator, sheet, mode, frame, standShare, look);
+      }
     }
   }
 }
 
-/**
- * Every sprite of the umpire and of the spectators in every pose of every baked frame, to bake
- * into the crowd sheet.
- */
-export function crowdSheetSprites(): SheetSprite[] {
-  const umpireSprite = (shown: Gaze | UmpireSignal, swing: SwingPose, gaze: Gaze): SheetSprite =>
+/** The umpire's sprites, built on first use. */
+let umpireSheet: SpriteSheet | null = null;
+
+function umpireSprites(): SheetSprite[] {
+  const umpireSprite = (shown: UmpireShown, swing: SwingPose, gaze: Gaze): SheetSprite =>
     stillCharacterSprite(umpireSpriteName(shown), umpirePalette, umpireAppearance, {
       scale: umpireScale(),
       facing: -1,
@@ -172,34 +226,19 @@ export function crowdSheetSprites(): SheetSprite[] {
       mood: Mood.Neutral,
       gaze,
     });
-  const sprites = [
+  return [
     ...gazes.map((gaze) => umpireSprite(gaze, SwingPose.Rest, gaze)),
     ...Object.values(UmpireSignal).map((signal) =>
       umpireSprite(signal, umpireSignalPoses[signal], Gaze.Ahead),
     ),
+    ...Object.values(UmpirePoint).map((shown) =>
+      umpireSprite(shown, umpirePoints[shown].swing, umpirePoints[shown].gaze),
+    ),
   ];
-  const names = new Set<string>();
-  const frames = allBackgroundFrames();
-  for (const spectator of placedCrowd().flat(2)) {
-    for (const frame of frames) {
-      const standShare = standShareOf(frame);
-      for (const gaze of gazes) {
-        const name = spectatorSpriteName(spectator, frame.to, frame.frameIndex, standShare, gaze);
-        if (!names.has(name)) {
-          names.add(name);
-          sprites.push(
-            bakeSpectatorSprite(spectator, frame.to, frame.frameIndex, standShare, gaze),
-          );
-        }
-      }
-    }
-  }
-  return sprites;
 }
 
-/** The spectators of each segment, on each wall side, far ones first. */
+/** The spectators of each segment, on each wall side. */
 function placeCrowd(): Spectator[][][] {
-  const random = seededRandom(standsSeed);
   let spectatorIndex = 0;
   return stands.segments.map((segment) =>
     wallSides.map((side) => {
@@ -210,7 +249,7 @@ function placeCrowd(): Spectator[][][] {
           y < segment.toY - stands.seatEndMargin;
           y += stands.seatStep
         ) {
-          if (random() < stands.emptySeatChance) {
+          if (Math.random() < stands.emptySeatChance) {
             continue;
           }
           const front = rowX(side, row, false);
@@ -224,11 +263,10 @@ function placeCrowd(): Spectator[][][] {
             facing: -side,
             index: spectatorIndex++,
           };
-          sideCrowd.push(makeSpectator(place, random));
+          sideCrowd.push(makeSpectator(place, Math.random));
         }
       }
-      // At the same depth the back (higher) rows first.
-      return sideCrowd.sort((first, second) => first.y - second.y || second.row - first.row);
+      return sideCrowd;
     }),
   );
 }
@@ -362,14 +400,13 @@ function drawUmpireChair(): void {
 }
 
 /**
- * The umpire on the chair, built like a player seated there, facing the court and following the
- * ball; after a rally showing the call.
+ * The umpire on the chair, built like a player seated there, facing the court.
  */
 function drawUmpire(look: CrowdLook): void {
   const [x, y] = umpireChairSpot();
-  const signal = matchState.phase === Phase.PointOver ? displayState.umpireSignal : null;
-  const shown = signal ?? gazeToward({ y: netY }, look.ballY);
-  drawAtFeet(umpireSpriteName(shown), x, y - chair.seatHeight + seatHeight * umpireScale());
+  const name = umpireSpriteName(umpireShownOf(look));
+  umpireSheet ??= sheetOf(packSheet(umpireSprites()));
+  drawAtFeet(umpireSheet, name, x, y - chair.seatHeight + seatHeight * umpireScale());
 }
 
 function umpireScale(): number {

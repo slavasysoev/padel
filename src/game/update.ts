@@ -12,6 +12,7 @@ import { planBots } from './bots.js';
 import { separatePartners } from './bump.js';
 import { updateGlass } from './glass.js';
 import { crowdMood } from './crowdMood.js';
+import { updateIntro } from './intro.js';
 import { startDemo } from './match.js';
 import { canContinue, openMenu, pauseToMenu, updateMenu } from './menu.js';
 import { stepBall } from './physics.js';
@@ -86,11 +87,18 @@ export function update(rawDeltaTime: number): void {
   const deltaTime = rawDeltaTime * sim.gameSpeed * timeScale() * slowMotion;
   matchState.time += deltaTime;
   // The banner waits for the serve it announces.
-  if (displayState.bannerRemaining > 0 && matchState.phase !== Phase.Walk) {
+  const isBannerWaiting = matchState.phase === Phase.Intro || matchState.phase === Phase.Walk;
+  if (displayState.bannerRemaining > 0 && !isBannerWaiting) {
     displayState.bannerRemaining -= deltaTime;
   }
   if (displayState.cheerRemaining > 0) {
     displayState.cheerRemaining -= deltaTime;
+  }
+  if (displayState.groanRemaining > 0) {
+    displayState.groanRemaining -= deltaTime;
+  }
+  if (displayState.waveRemaining > 0) {
+    displayState.waveRemaining -= deltaTime;
   }
   for (const mark of displayState.marks) {
     mark.life -= deltaTime * bounceMarkFadeRate;
@@ -101,7 +109,9 @@ export function update(rawDeltaTime: number): void {
   }
   updateGlass(deltaTime);
 
-  if (matchState.phase === Phase.Walk) {
+  if (matchState.phase === Phase.Intro) {
+    updateIntro(deltaTime);
+  } else if (matchState.phase === Phase.Walk) {
     updateWalk(deltaTime, tapped(menuKeys.confirm));
   } else if (matchState.phase === Phase.Serve) {
     clearRecording();

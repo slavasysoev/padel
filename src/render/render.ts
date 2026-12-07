@@ -1,15 +1,24 @@
 import { cameraPan, replay } from '../config/camera.js';
 import { netY } from '../config/court.js';
-import { screenHeight, screenWidth } from '../config/render.js';
 import { crowdView } from '../config/venue.js';
-import { contextOf, createCanvas, drawingContext, drawInto } from '../gfx/canvas.js';
-import { clamp } from '../utils/math.js';
+import {
+  contextOf,
+  createCanvas,
+  drawFrameLayer,
+  drawingContext,
+  drawInto,
+  keepFrameSize,
+  setFrameTransform,
+} from '../gfx/canvas.js';
+import { frame, onFrameResize } from '../gfx/frame.js';
+import { clamp, modulo } from '../utils/math.js';
 import type { Arena } from '../config/arenas.js';
 import { ball, displayState, matchState, menuState, rallyState } from '../game/state.js';
 import { isBesideCourt, teams } from '../game/geometry.js';
 import { Phase } from '../game/types.js';
 import { redrawBackground } from './background.js';
 import { crowdFrames, standShareOf } from './crowdFrames.js';
+import { arrivalFrame, updateCrowdArrival } from './crowdArrival.js';
 import { updateCrowdLook } from './crowdLook.js';
 import { replayCrop, updateCamera, type CameraView } from './camera.js';
 import {
@@ -43,7 +52,7 @@ import {
   figureOf,
   type Figure,
 } from './scene.js';
-import { serveBallOf, type ServeBall } from './serveBall.js';
+import { isBallAway, serveBallOf, type ServeBall } from './serveBall.js';
 import { drawAbilityFloor, drawAbilityStars } from './abilityBlasts.js';
 import {
   drawAfterimages,
@@ -54,7 +63,13 @@ import {
   shieldY,
 } from './abilityEffects.js';
 import { CrowdMode } from './spectators.js';
-import { drawStruckShout, drawStruckSpectator, updateStruckSpectator } from './struckSpectator.js';
+import { renewCrowd, umpireShownOf } from './stands.js';
+import {
+  clearStruckSpectator,
+  drawStruckShout,
+  drawStruckSpectator,
+  updateStruckSpectator,
+} from './struckSpectator.js';
 import { drawMesh, updateSway } from './sway.js';
 import { cityTheme } from './themes/city.js';
 import { clubTheme } from './themes/club.js';
@@ -69,6 +84,9 @@ const themes: Readonly<Record<Arena, Theme>> = {
 };
 /** What the background was last drawn as, to redraw it only when the crowd changes. */
 let drawnBackground: { theme: Theme; key: string; canvas: HTMLCanvasElement } | null = null;
+onFrameResize(() => {
+  drawnBackground = null;
+});
 /**
  * The stands' latest change of mood: from which, to which, and when it began, s of match time;
  * at first they have long been calm.
@@ -87,12 +105,15 @@ let lastTime = 0;
 const ballDepthBias = 0.01;
 
 /** The world is drawn here first, so a replay can show a zoomed-in part of it. */
-const sceneCanvas = createCanvas(screenWidth, screenHeight);
-const sceneContext = contextOf(sceneCanvas);
+const sceneCanvas = createCanvas(1, 1);
+const sceneContext = keepFrameSize(contextOf(sceneCanvas));
 
 function currentCrowdMode(): CrowdMode {
   if (displayState.cheerRemaining > 0) {
     return CrowdMode.Cheer;
+  }
+  if (displayState.groanRemaining > 0) {
+    return CrowdMode.Groan;
   }
   if (matchState.phase === Phase.Rally && rallyState.hits >= crowdView.tenseHits) {
     return CrowdMode.Tense;
@@ -112,11 +133,16 @@ function currentBackground(): HTMLCanvasElement {
   const progress = (matchState.time - crowdChange.startTime) / crowdView.transitionTime[mode];
   const step = progress < 1 ? steps - Math.floor(progress * steps) : 0;
   const tick = Math.floor(matchState.time * crowdView.fps[mode]);
-  const frameIndex = ((tick % crowdFrames) + crowdFrames) % crowdFrames;
+  const frameIndex = modulo(tick, crowdFrames);
   const { from } = crowdChange;
   const look = updateCrowdLook();
   const theme = themes[matchState.arena];
-  const key = [from, mode, step, frameIndex, look.hit, look.y, look.stage, look.ballY].join('|');
+  const { hit, y, stage, ballY, waveY } = look;
+  const umpire = umpireShownOf(look);
+  const arrival = arrivalFrame();
+  const key = [from, mode, step, frameIndex, hit, y, stage, ballY, waveY, umpire, arrival].join(
+    '|',
+  );
   if (drawnBackground?.theme !== theme || drawnBackground.key !== key) {
     const canvas = redrawBackground(
       theme,
@@ -160,8 +186,8 @@ function depthLayers(figures: readonly Figure[], held: ServeBall | null): DepthL
     isBesideCourt: isBesideCourt(held?.depth?.x ?? ball.x),
     draw: () => {
       drawTrail();
-      // The server takes the ball out after the high five.
-      if (!rallyState.highFive) {
+      // The server takes the ball out after the intro and the high five.
+      if (!isBallAway()) {
         drawBall(ball, held);
       }
     },
@@ -200,10 +226,12 @@ function drawLayers(layers: DepthLayer[], areBesideCourt: boolean): void {
 
 function drawWorld(view: CameraView): void {
   const theme = themes[matchState.arena];
-  drawingContext.setTransform(1, 0, 0, 1, 0, 0);
-  drawingContext.clearRect(0, 0, screenWidth, screenHeight);
-  drawingContext.setTransform(1, 0, 0, 1, -view.x, -view.y);
-  drawingContext.drawImage(currentBackground(), -cameraPan.marginX, -cameraPan.marginY);
+  setFrameTransform();
+  drawingContext.clearRect(frame.left, frame.top, frame.width, frame.height);
+  setFrameTransform(view.x, view.y);
+  drawFrameLayer(currentBackground(), cameraPan.marginX, cameraPan.marginY);
+  const elapsed = matchState.time - matchState.startTime;
+  theme.drawMotion?.(elapsed);
   drawStruckSpectator();
   const figures = matchState.players.map(figureOf);
   const held = heldBallOf(figures);
@@ -225,28 +253,43 @@ function drawWorld(view: CameraView): void {
   drawForeground(theme);
   drawNearGlassCracks();
   drawLighting(view);
+  theme.drawLamps?.(elapsed);
   // The power shot's burst is not dimmed by the light: it blazes even at night.
-  drawingContext.setTransform(1, 0, 0, 1, -view.x, -view.y);
+  setFrameTransform(view.x, view.y);
   drawStarbursts();
   drawAbilityStars();
-  drawingContext.setTransform(1, 0, 0, 1, 0, 0);
+  setFrameTransform();
 
   // The sky goes behind the world, untouched by the light: the theme colors it for the time.
-  const elapsed = matchState.time - matchState.startTime;
   drawingContext.globalCompositeOperation = 'destination-over';
-  drawingContext.drawImage(theme.skyImage(elapsed, view.x), 0, 0);
+  drawFrameLayer(theme.skyImage(elapsed, view.x));
   drawingContext.globalCompositeOperation = 'source-over';
   drawTimeSlowTint();
   drawFlash();
 }
 
+/** The start time of the match the crowd came for; null — it came for the demo. */
+let crowdMatchStart: number | null = null;
+
+/** Each match started from the menu gets a new crowd, already seated; the demos keep the one there is. */
+function updateCrowdOfMatch(): void {
+  if (!matchState.isDemo && matchState.startTime !== crowdMatchStart) {
+    crowdMatchStart = matchState.startTime;
+    clearStruckSpectator();
+    renewCrowd();
+    drawnBackground = null;
+  }
+}
+
 export function render(): void {
+  updateCrowdOfMatch();
   const step = clamp(matchState.time - lastTime, 0, maxStep);
   lastTime = matchState.time;
   const view = updateCamera(step);
   updateEffects(step);
   updateBallSquash(displayState.impacts, matchState.time);
   updateSway(step);
+  updateCrowdArrival(step);
   updateStruckSpectator(step);
   updateLight(themes[matchState.arena].lightCycle);
   drawInto(sceneContext, () => {
@@ -255,18 +298,18 @@ export function render(): void {
 
   if (matchState.phase === Phase.Replay) {
     const crop = replayCrop(view);
-    const width = screenWidth / replay.zoom;
-    const height = screenHeight / replay.zoom;
+    const width = frame.width / replay.zoom;
+    const height = frame.height / replay.zoom;
     drawingContext.drawImage(
       sceneCanvas,
       crop.x,
       crop.y,
       width,
       height,
-      0,
-      0,
-      screenWidth,
-      screenHeight,
+      frame.left,
+      frame.top,
+      frame.width,
+      frame.height,
     );
     if (menuState.isOpen) {
       drawMenu();
@@ -276,7 +319,7 @@ export function render(): void {
     drawPause();
     return;
   }
-  drawingContext.drawImage(sceneCanvas, 0, 0);
+  drawFrameLayer(sceneCanvas);
 
   if (menuState.isOpen) {
     drawMenu();

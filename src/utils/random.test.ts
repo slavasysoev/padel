@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { hashRandom, integerHashRandom, pickByChance, randomPick, seededRandom } from './random.js';
+import {
+  hashPick,
+  hashRandom,
+  integerHashRandom,
+  pickByChance,
+  randomPick,
+  seededRandom,
+} from './random.js';
 
 describe('random', () => {
   it('seededRandom repeats for the same seed and stays in 0..1', () => {
@@ -42,6 +49,14 @@ describe('random', () => {
     expect(randomPick(items, () => 0)).toBe('a');
     expect(randomPick(items, () => 0.5)).toBe('b');
     expect(randomPick(items, () => 0.999)).toBe('c');
+  });
+
+  it('hashPick is fixed by its inputs and picks from the items', () => {
+    const items = ['a', 'b', 'c'] as const;
+    for (let index = 0; index < 100; index++) {
+      expect(items).toContain(hashPick(items, index, 1));
+      expect(hashPick(items, index, 1)).toBe(hashPick(items, index, 1));
+    }
   });
 
   it('pickByChance lays the chances end to end and falls back past them', () => {

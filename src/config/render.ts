@@ -24,7 +24,7 @@ export const turnToGlassDistance = 0.5;
 /**
  * The body turns a sixteenth of a turn every `turnStepTime` s, toward a way it has wanted to face
  * for `settleTime` s, so that a wish that comes and goes doesn't twitch it. Running to the ball, the player
- * takes the racket back over the last `preparationTime` s before the swing; after the swing the
+ * takes the racket back before the swing (see `preparationTime` in players.ts); after the swing the
  * racket comes back to the ready position over `recoveryTime` s. Slower than `minStepSpeed` m/s
  * the feet stay put: the player only shifts their weight; slower than `walkMaxSpeed` m/s the
  * player walks rather than runs.
@@ -32,7 +32,6 @@ export const turnToGlassDistance = 0.5;
 export const playerMotion = {
   turnStepTime: 0.0125,
   settleTime: 0.08,
-  preparationTime: 0.25,
   recoveryTime: 0.2,
   minStepSpeed: 0.8,
   walkMaxSpeed: 3,
@@ -378,6 +377,13 @@ export const diveLook = {
  * `period` s, each next player `stagger` s later.
  */
 export const rituals = { period: 7, wipeTime: 0.9, stagger: 2.3 };
+
+/** A frozen player shivers this many times a second. */
+export const shiverFps = 20;
+/** How much longer the long arms are drawn. */
+export const longArmScale = 1.3;
+/** Shakes of the handshake a second. */
+export const handshakeRate = 2.5;
 
 /** A stunned player sways `daze` times a second. */
 export const swayRates = { daze: 1.5 };

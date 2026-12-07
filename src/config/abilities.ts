@@ -187,5 +187,8 @@ export const berserk = {
   doublesReturnErrorScale: { start: 1, end: 1.4 },
 };
 
+/** How long a player's body shows the ability being used, s. */
+export const castTime = 0.5;
+
 /** A bot uses its ready ability when it makes sense, with this chance a second. */
 export const botAbilityChance = 0.8;

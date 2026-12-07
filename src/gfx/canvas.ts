@@ -1,4 +1,5 @@
 import { screenHeight, screenWidth } from '../config/render.js';
+import { fitFrame, frame, onFrameResize } from './frame.js';
 
 /** Bytes per pixel in image data: red, green, blue, alpha. */
 export const pixelBytes = 4;
@@ -13,16 +14,12 @@ export function initCanvas(id: string): HTMLCanvasElement {
   if (!(canvas instanceof HTMLCanvasElement)) {
     throw new Error(`canvas #${id} not found`);
   }
-  canvas.width = screenWidth;
-  canvas.height = screenHeight;
-  drawingContext = contextOf(canvas);
+  drawingContext = keepFrameSize(contextOf(canvas));
 
   const fit = (): void => {
-    const fitRatio = Math.min(window.innerWidth / screenWidth, window.innerHeight / screenHeight);
-    // Integer scale keeps pixels crisp; on small screens we just scale down.
-    const scale = fitRatio >= 1 ? Math.floor(fitRatio) : fitRatio;
-    canvas.style.width = `${screenWidth * scale}px`;
-    canvas.style.height = `${screenHeight * scale}px`;
+    const scale = fitFrame(window.innerWidth, window.innerHeight);
+    canvas.style.width = `${frame.width * scale}px`;
+    canvas.style.height = `${frame.height * scale}px`;
   };
   window.addEventListener('resize', fit);
   fit();
@@ -66,4 +63,50 @@ export function renderOffscreen(draw: () => void, marginX = 0, marginY = 0): HTM
   context.translate(marginX, marginY);
   drawInto(context, draw);
   return offscreen;
+}
+
+/**
+ * Clears the canvas and makes it as large as the frame plus `marginX`/`marginY` on each side;
+ * screen coordinates stay the same.
+ */
+export function fitToFrame(
+  context: CanvasRenderingContext2D,
+  marginX = 0,
+  marginY = 0,
+): CanvasRenderingContext2D {
+  context.canvas.width = frame.width + 2 * marginX;
+  context.canvas.height = frame.height + 2 * marginY;
+  // A resized canvas forgets its settings.
+  context.imageSmoothingEnabled = false;
+  context.translate(marginX - frame.left, marginY - frame.top);
+  return context;
+}
+
+/** Keeps the canvas as large as the frame plus the margins, now and when the frame's size changes. */
+export function keepFrameSize(
+  context: CanvasRenderingContext2D,
+  marginX = 0,
+  marginY = 0,
+): CanvasRenderingContext2D {
+  onFrameResize(() => {
+    fitToFrame(context, marginX, marginY);
+  });
+  return fitToFrame(context, marginX, marginY);
+}
+
+/** `renderOffscreen` for what fills the frame: to be rendered anew when the frame's size changes. */
+export function renderFrameLayer(draw: () => void, marginX = 0, marginY = 0): HTMLCanvasElement {
+  const context = fitToFrame(contextOf(createCanvas(1, 1)), marginX, marginY);
+  drawInto(context, draw);
+  return context.canvas;
+}
+
+/** Draws a canvas of the frame's size plus the margins in its place. */
+export function drawFrameLayer(layer: HTMLCanvasElement, marginX = 0, marginY = 0): void {
+  drawingContext.drawImage(layer, frame.left - marginX, frame.top - marginY);
+}
+
+/** Screen coordinates on a canvas of the frame's size, with everything moved by (-x, -y). */
+export function setFrameTransform(x = 0, y = 0): void {
+  drawingContext.setTransform(1, 0, 0, 1, -frame.left - x, -frame.top - y);
 }

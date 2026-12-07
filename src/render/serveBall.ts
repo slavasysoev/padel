@@ -26,6 +26,11 @@ const hiddenHandDepth = -6;
 /** How much nearer or farther than the body the held ball is drawn, m. */
 const handDepth = 0.01;
 
+/** No ball to be seen: the intro before the match, or the high five before it is taken out. */
+export function isBallAway(): boolean {
+  return matchState.phase === Phase.Intro || rallyState.highFive !== null;
+}
+
 /** Whether the ball is the player's to hold: going to serve (past the high five), or serving. */
 export function isHoldingBall(player: Player): boolean {
   const isBeforeServe = matchState.phase === Phase.Walk || matchState.phase === Phase.Serve;

@@ -2,6 +2,7 @@
 // while the court quakes after a stomp, and frames the ball during a replay.
 import { cameraPan, cameraShake, replay } from '../config/camera.js';
 import { screenHeight, screenWidth } from '../config/render.js';
+import { frame } from '../gfx/frame.js';
 import { projectToScreen } from '../gfx/projection.js';
 import { ball, matchState, rallyState } from '../game/state.js';
 import { Ability, Phase } from '../game/types.js';
@@ -74,10 +75,9 @@ function shakeOffset(): number {
 
 /** The part of the scene (in scene pixels) shown zoomed in during a replay. */
 export function replayCrop(view: CameraView): { x: number; y: number } {
-  const width = screenWidth / replay.zoom;
-  const height = screenHeight / replay.zoom;
-  return {
-    x: clamp(Math.round(focus.x - view.x - width / 2), 0, screenWidth - width),
-    y: clamp(Math.round(focus.y - view.y - height / 2), 0, screenHeight - height),
-  };
+  const width = frame.width / replay.zoom;
+  const height = frame.height / replay.zoom;
+  const x = Math.round(focus.x - view.x - frame.left - width / 2);
+  const y = Math.round(focus.y - view.y - frame.top - height / 2);
+  return { x: clamp(x, 0, frame.width - width), y: clamp(y, 0, frame.height - height) };
 }

@@ -51,6 +51,11 @@ export function randomPick<T>(items: readonly T[], random: () => number = Math.r
   return items[Math.floor(random() * items.length)];
 }
 
+/** One of the items, fixed by an integer and a salt (see `integerHashRandom`). */
+export function hashPick<T>(items: readonly T[], index: number, salt: number): T {
+  return randomPick(items, () => integerHashRandom(index, salt));
+}
+
 /** Picks each choice with its chance, `otherwise` with the chance left over. */
 export function pickByChance<T>(
   choices: readonly (readonly [T, number])[],

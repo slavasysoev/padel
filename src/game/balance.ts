@@ -26,8 +26,9 @@ export function playBotSet(abilities: (Ability | null)[]): Team {
     matchState.players = teams.map((team) =>
       makePlayer(team, 0, null, 0, difficulties[partnerDifficultyIndex], false),
     );
-    setupServe();
   }
+  // Straight to the first serve, without the intro.
+  setupServe();
   matchState.players.forEach((player, index) => {
     const ability = abilities[index];
     if (ability === null) {

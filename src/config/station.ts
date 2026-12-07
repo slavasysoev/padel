@@ -7,11 +7,6 @@ export const stationColors = {
   space: ['#010207', '#02040b', '#03060f', '#040814', '#050a19', '#060c1e', '#080f24', '#0a122a'],
   stars: ['#ffffff', '#cfe0ff', '#a8c8ff', '#fff0c8'],
 
-  /** The station's hull far behind the court and nearer to it: body, lit top edge. */
-  farHull: '#12161f',
-  farHullEdge: '#2a3142',
-  nearHull: '#1c212c',
-  nearHullEdge: '#3c4558',
   windows: ['#4aa8ff', '#8ad4ff', '#ffb040'],
   beacon: '#ff3a30',
 
@@ -130,15 +125,25 @@ export const spaceStars = {
 };
 
 /**
- * Nebulae: soft clouds of color, each an ellipse fading to its edges, broken up by waves.
+ * Nebulae: soft clouds of color, each an ellipse fading to its edges, broken up by waves
+ * `wisps` times larger than the smallest.
  * They drift slowly to and fro by `drift` pixels over `driftPeriod` s and shimmer: their opacity
  * swings by `shimmer` over `shimmerPeriod` s.
  */
 export const nebulae = {
   clouds: [
-    { x: 160, y: 40, radiusX: 180, radiusY: 44, color: '#1a4aa8', alpha: 0.4 },
-    { x: 300, y: 24, radiusX: 60, radiusY: 22, color: '#4ab0ff', alpha: 0.5 },
-    { x: 600, y: 70, radiusX: 150, radiusY: 30, color: '#6a3a1c', alpha: 0.35 },
+    { x: 160, y: 40, radiusX: 180, radiusY: 44, color: '#1a4aa8', alpha: 0.4, wisps: 1 },
+    { x: 300, y: 24, radiusX: 60, radiusY: 22, color: '#4ab0ff', alpha: 0.5, wisps: 1 },
+    { x: 600, y: 70, radiusX: 150, radiusY: 30, color: '#6a3a1c', alpha: 0.35, wisps: 1 },
+    // Beside the screen and above it: in a wide or a tall window.
+    { x: -150, y: -20, radiusX: 190, radiusY: 60, color: '#4c2a86', alpha: 0.42, wisps: 2.4 },
+    { x: -90, y: 18, radiusX: 80, radiusY: 24, color: '#a04a90', alpha: 0.32, wisps: 2.4 },
+    { x: 810, y: -10, radiusX: 180, radiusY: 60, color: '#17606c', alpha: 0.42, wisps: 2.4 },
+    { x: 320, y: -110, radiusX: 260, radiusY: 50, color: '#1c3a80', alpha: 0.34, wisps: 2.4 },
+    { x: -170, y: 250, radiusX: 210, radiusY: 90, color: '#1a4aa8', alpha: 0.42, wisps: 2.4 },
+    { x: 830, y: 290, radiusX: 220, radiusY: 100, color: '#6a3a70', alpha: 0.42, wisps: 2.4 },
+    { x: -620, y: 0, radiusX: 220, radiusY: 70, color: '#1a4aa8', alpha: 0.36, wisps: 2.4 },
+    { x: 1270, y: 0, radiusX: 220, radiusY: 70, color: '#5a2a70', alpha: 0.36, wisps: 2.4 },
   ],
   levels: 3,
   drift: 10,
@@ -160,8 +165,47 @@ export const asteroids = {
     { x: 330, y: 52, radius: 6, speed: 1.6 },
     { x: 620, y: 14, radius: 10, speed: 0.9 },
     { x: 400, y: 4, radius: 3, speed: 2.4 },
+    // Below the deck's far edge: beside the station and under it.
+    { x: -60, y: 232, radius: 9, speed: 1.4 },
+    { x: 700, y: 208, radius: 5, speed: 2 },
+    { x: -130, y: 330, radius: 5, speed: 1.8 },
+    { x: 760, y: 322, radius: 12, speed: 0.8 },
+    { x: 240, y: 490, radius: 8, speed: 1.2 },
   ],
+  /** A rock is repeated across the sky this far apart, however wide the frame is. */
+  span: 800,
   lumps: 3,
   palette: ['#22160e', '#4e3622', '#7e5a3c', '#b08a62'],
+  parallax: 0.15,
+};
+
+/** A small cratered moon far from the planet; the craters are placed from its center. */
+export const moon = {
+  x: -88,
+  y: 2,
+  radius: 17,
+  light: { x: -0.55, y: -0.5, toward: 0.6 },
+  craters: [
+    { x: -6, y: -5, radius: 4 },
+    { x: 4, y: -9, radius: 3 },
+    { x: 3, y: 3, radius: 5 },
+    { x: -9, y: 5, radius: 3 },
+    { x: 10, y: -2, radius: 2 },
+  ],
+  craterDepth: 0.2,
+  palette: ['#11141f', '#2c3142', '#4e556a', '#7a8298', '#a8b0c2'],
+  parallax: 0.1,
+};
+
+/** A ship passing far away, one every `span` pixels. */
+export const spaceship = {
+  x: -400,
+  y: -36,
+  speed: 14,
+  span: 1300,
+  rows: ['.a.......', '.bba.....', 'bbbbcbba.', '.ddddddbb', '..d..dd..'],
+  palette: { a: '#8e9ab4', b: '#68738c', c: '#8adcff', d: '#3a4258' },
+  trail: { length: 18, row: 2, color: '#6ac8ff', alpha: 0.8 },
+  blinkFps: 1.5,
   parallax: 0.15,
 };

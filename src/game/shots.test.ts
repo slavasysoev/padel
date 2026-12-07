@@ -27,6 +27,7 @@ import { makePlayer } from './players.js';
 import {
   aimSwing,
   chargingRallyPlan,
+  chargingSwingStyle,
   hitStopOf,
   isContraparedBall,
   rallyAimX,
@@ -54,6 +55,25 @@ function playerAt(x: number, y: number, team: Team = 0): Player {
   player.y = y;
   return player;
 }
+
+describe('chargingSwingStyle', () => {
+  const styleAt = (z: number, bounces: number, isLob = false): SwingStyle => {
+    const player = playerAt(centerX, netY + 5);
+    player.chargeIsLob = isLob;
+    const target = { x: centerX, y: netY + 5, z, time: 1, bounces, isContraparedBall: false };
+    return chargingSwingStyle(player, controlsPlayerOne, target);
+  };
+
+  it('with no keys held is by the height and the bounce of the ball', () => {
+    expect(styleAt(1, 0)).toBe(SwingStyle.Volley);
+    expect(styleAt(1, 1)).toBe(SwingStyle.Ground);
+    expect(styleAt(1.5, 0)).toBe(SwingStyle.Smash);
+  });
+
+  it('charging a lob is a lob', () => {
+    expect(styleAt(1, 1, true)).toBe(SwingStyle.Lob);
+  });
+});
 
 describe('shotTrajectory', () => {
   const baseline: Contact = { z: 1, netDistance: 8, isOffBackGlass: false, isBesideCourt: false };

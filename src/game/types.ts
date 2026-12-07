@@ -168,6 +168,8 @@ export type PlayerMotion = {
   lieRemaining: number;
   diveDirectionX: number;
   diveDirectionY: number;
+  /** The swing has missed the ball, s. */
+  missRemaining: number;
 };
 
 /** The player's ability for the match and what is left to spend on it. */
@@ -193,6 +195,8 @@ export type AbilityEffects = {
   dashRemaining: number;
   longArmsRemaining: number;
   berserkRemaining: number;
+  /** Showing that the ability is being used, s. */
+  castRemaining: number;
 };
 
 export type Player = PlayerMotion &
@@ -236,6 +240,8 @@ export type Player = PlayerMotion &
     isDiver: boolean;
     botState: BotState;
     chaseTarget: Intercept | null;
+    /** The stroke a bot means to play as it takes the racket back; null — not decided. */
+    plannedStyle: SwingStyle | null;
 
     /** How the bot plays; a human's is unused. */
     botStyle: BotStyle;
@@ -253,10 +259,12 @@ export const Formation = {
 export type Formation = (typeof Formation)[keyof typeof Formation];
 
 /**
+ * Intro — before a demo match the players come in, shake hands and warm up (see intro.ts).
  * Replay — the end of a long rally in slow motion, before the point is awarded. Walk — the players
  * go to their places for the next serve.
  */
 export const Phase = {
+  Intro: 'intro',
   Walk: 'walk',
   Serve: 'serve',
   Rally: 'rally',

@@ -6,7 +6,7 @@ export const crowdView = {
   /** From this hit on in a rally, the stands get tense: some spectators stand up. */
   tenseHits: 6,
   /** Frames per second in each mode (each mode has 2 frames). */
-  fps: { calm: 1.5, tense: 4, cheer: 6 },
+  fps: { calm: 1.5, tense: 4, cheer: 6, groan: 1.5 },
   /** How long the cheering lasts after a point: base + perHit per hit, capped at max. */
   cheer: { base: 1.2, perHit: 0.15, max: 3.5 },
 
@@ -15,7 +15,7 @@ export const crowdView = {
    * heated one too. The back rows stand more often: the front row `frontRowStand` times as often
    * as on average, the top row 2 − that.
    */
-  stand: { calm: 0.15, tense: 0.4, cheer: 0.7 },
+  stand: { calm: 0.15, tense: 0.4, cheer: 0.7, groan: 0.3 },
   frontRowStand: 0.5,
   /**
    * The stands change mood gradually: in this many steps between the two moods' standing
@@ -23,7 +23,7 @@ export const crowdView = {
    * stand up first and sit down last.
    */
   transitionSteps: 2,
-  transitionTime: { calm: 1.5, tense: 0.5, cheer: 0.3 },
+  transitionTime: { calm: 1.5, tense: 0.5, cheer: 0.3, groan: 0.3 },
   /**
    * Spectator fractions: swaying when calm and when tense; raising their arms when cheering, of
    * those standing.
@@ -31,6 +31,13 @@ export const crowdView = {
   calmBob: 0.15,
   tenseBob: 0.35,
   cheerArms: 0.65,
+  /** Spectator fraction clutching their heads at an error. */
+  groanHeads: 0.5,
+  /**
+   * After a won game a wave runs once along the stands in `time` s: those within `halfWidth` m of
+   * its crest are up with their arms raised. The crest moves in steps of `step` m.
+   */
+  wave: { time: 2.4, halfWidth: 1.5, step: 0.5 },
   /** Chance of a small jump for the others while cheering. */
   lowLiftChance: 0.3,
   /** Jumps while cheering, pixels: those with arms raised jump high, the others low. */
@@ -70,7 +77,12 @@ export const spectatorLooks = {
 };
 
 export const backgroundSeed = 4242;
-export const standsSeed = 7;
+
+/**
+ * The crowd comes in when the page opens: each sets off within `spread` s (later if their sprites
+ * are not drawn yet) and walks at `speed` m/s, `fps` stride frames a second.
+ */
+export const crowdArrival = { spread: 5, speed: 2.5, fps: 8 };
 
 /** Paved area around the court. */
 export const paving = {
@@ -118,8 +130,11 @@ export const stands = {
  */
 export const struckSpectator = { chestHeight: 1, time: 1.5, shake: 1, shakeFrequency: 9 };
 
-/** Umpire chair by the net, on the right. */
-export const umpire = { wallOffset: 1.7 };
+/**
+ * Umpire chair by the net, on the right. A call is shown for `callTime` s before the umpire points
+ * to the winners of the point.
+ */
+export const umpire = { wallOffset: 1.7, callTime: 0.8 };
 
 /** Players' bench with bags by the net, on the left. */
 export const bench = {

@@ -1,32 +1,34 @@
-// The space station: the court stands on a landing pad on the station's deck, the hull with its
-// lit windows and antennas beyond, open space and a ringed planet above. Lamp pylons stand where
-// the club has its masts, a dish antenna where it has its tree, cargo crates in the corners.
-import { courtLength, courtWidth } from '../../config/court.js';
+// The space station: the court stands on a platform in open space, a ringed planet beyond; modules
+// are joined to its sides. Lamp pylons stand where the club has its masts, a dish antenna where it
+// has its tree, cargo crates in the corners.
+import { courtWidth } from '../../config/court.js';
 import { colors } from '../../config/render.js';
 import { stationColors, stationLight } from '../../config/station.js';
+import { stationBeacons, stationDeck } from '../../config/stationModules.js';
 import { floodlightMasts, paving } from '../../config/venue.js';
-import { drawLine, drawRectangle, fillEllipse, fillPolygon } from '../../gfx/primitives.js';
-import { floorQuad, projectToScreen } from '../../gfx/projection.js';
-import { randomPick, seededRandom } from '../../utils/random.js';
-import { backdropEdges, pavingEdges } from '../background.js';
+import {
+  drawCross,
+  drawLine,
+  drawRectangle,
+  fillEllipse,
+  fillPolygon,
+} from '../../gfx/primitives.js';
+import { floorQuad, frontPanel, projectToScreen } from '../../gfx/projection.js';
+import { isBeaconOn } from '../../utils/math.js';
+import { hashPick, integerHashRandom, randomPick, seededRandom } from '../../utils/random.js';
+import { cornerShift, pavingEdges } from '../background.js';
 import { drawLampBank } from '../lighting.js';
+import { drawModuleLamps, drawModules } from './stationModules.js';
 import { stationSkyImage } from './stationSky.js';
 import type { Theme } from './theme.js';
 
-const { left, right, bottom } = backdropEdges;
-const hullSeed = 17;
-const deckSeed = 29;
+/** Rows of deck plates have hashes this far apart. */
+const plateRowStride = 1009;
+/** Independent draws for the same place on the deck. */
+const salts = { plate: 0, window: 1, windowColor: 2 };
 const crateSeed = 43;
 
-/**
- * The hull as a row of blocks, far and near: their widths and tops, pixels; how often a window
- * is lit on their faces, and the window grid step.
- */
-const farHull = { minWidth: 16, maxWidth: 44, minTop: 46, maxTop: 74, windowChance: 0.12 };
-const nearHull = { minWidth: 26, maxWidth: 64, minTop: 70, maxTop: 80, windowChance: 0.08 };
-const hullBottom = 90;
-const windowStep = 3;
-/** Antenna masts over the far hull, with a beacon on top, pixels. */
+/** Antenna masts on the far edge of the deck, with a beacon on top, pixels. */
 const beaconWidth = 3;
 const antennas = [
   { x: 96, top: 24 },
@@ -34,11 +36,6 @@ const antennas = [
   { x: 512, top: 20 },
 ];
 
-/** The deck from here down to the bottom, its plates (meters) and the railing along its edge. */
-const deckTop = 84;
-const deck = { minX: -14, maxX: 24, minY: -2, beyondCourt: 4, plate: 2, lighterChance: 0.3 };
-const railPostStep = 9;
-const railHeight = 3;
 /** Hazard stripes around the landing pad: their width, m, and the stripes' width, pixels. */
 const hazardWidth = 0.3;
 const hazardStripe = 3;
@@ -69,7 +66,7 @@ const dishLayers = [
   { x: -4, y: -2, shrinkX: 12, shrinkY: 5 },
 ];
 
-/** Cargo crates in the bottom corners, back to front, pixels. */
+/** Cargo crates in the bottom corners, back to front, pixels, for a frame that is just the screen. */
 const crates = [
   { x: 2, y: 292, width: 30, height: 26 },
   { x: -6, y: 318, width: 50, height: 46 },
@@ -78,6 +75,8 @@ const crates = [
   { x: 586, y: 306, width: 60, height: 58 },
   { x: 552, y: 332, width: 38, height: 32 },
 ];
+/** They end this low, with room to the deck's edge, pixels. */
+const lowestCrate = 372;
 const crateTopHeight = 3;
 const crateShadeWidth = 4;
 const crateBandHeight = 4;
@@ -93,8 +92,9 @@ export const stationTheme: Theme = {
   },
   walls: { frame: colors.wallFrame, light: colors.wallFrameLight },
   drawBackdrop: () => {
-    drawHull();
+    drawModules();
     drawDeck();
+    drawAntennas();
     drawPad();
   },
   drawBesideCourt: () => {
@@ -102,78 +102,103 @@ export const stationTheme: Theme = {
     drawDish();
   },
   drawForeground: drawCrates,
+  drawLamps: (elapsed) => {
+    drawModuleLamps(elapsed);
+    drawBeacons(elapsed);
+  },
   skyImage: stationSkyImage,
 };
 
-function drawHull(): void {
-  const random = seededRandom(hullSeed);
-  for (const antenna of antennas) {
-    drawRectangle(antenna.x, antenna.top, 1, hullBottom - antenna.top, stationColors.farHullEdge);
-    drawRectangle(antenna.x - 1, antenna.top - 1, beaconWidth, 2, stationColors.beacon);
+function drawAntennas(): void {
+  const [, footY] = projectToScreen(0, stationDeck.far, 0);
+  for (const { x, top } of antennas) {
+    drawRectangle(x, top, 1, footY - top, stationColors.trussLight);
+    drawRectangle(x - 1, top - 1, beaconWidth, 2, stationColors.beacon);
   }
-  drawHullBlocks(farHull, stationColors.farHull, stationColors.farHullEdge, random);
-  drawHullBlocks(nearHull, stationColors.nearHull, stationColors.nearHullEdge, random);
 }
 
-function drawHullBlocks(
-  shape: typeof farHull,
-  color: string,
-  edgeColor: string,
-  random: () => number,
-): void {
-  const between = (min: number, max: number): number => Math.round(min + (max - min) * random());
-  for (let x = left; x < right;) {
-    const width = between(shape.minWidth, shape.maxWidth);
-    const top = between(shape.minTop, shape.maxTop);
-    drawRectangle(x, top, width, hullBottom - top, color);
-    drawRectangle(x, top, width, 1, edgeColor);
-    drawRectangle(x, top, 1, hullBottom - top, edgeColor);
-    for (let windowY = top + windowStep; windowY < hullBottom - 1; windowY += windowStep) {
-      for (let windowX = x + 2; windowX < x + width - 1; windowX += windowStep) {
-        if (random() < shape.windowChance) {
-          drawRectangle(windowX, windowY, 1, 1, randomPick(stationColors.windows, random));
-        }
-      }
+/** The lights on the antennas, shining while they are on. */
+function drawBeacons(elapsed: number): void {
+  const { period, onShare, stagger } = stationBeacons;
+  antennas.forEach((antenna, index) => {
+    if (isBeaconOn(elapsed + index * stagger, period, onShare)) {
+      drawCross(antenna.x, antenna.top - 1, stationColors.beacon);
     }
-    x += width;
-  }
+  });
 }
 
-/** Metal plates with seams and bolts between them, and the railing along the deck's far edge. */
+/** Metal plates with seams and bolts between them, the railing round them and the side below. */
 function drawDeck(): void {
-  const random = seededRandom(deckSeed);
-  drawRectangle(left, deckTop, right - left, bottom - deckTop, stationColors.deck);
-  const { minX, maxX, minY, plate } = deck;
-  const maxY = courtLength + deck.beyondCourt;
-  for (let x = minX; x < maxX; x += plate) {
-    for (let y = minY; y < maxY; y += plate) {
-      if (random() < deck.lighterChance) {
+  const { left, right, far, near, plate, railHeight } = stationDeck;
+  fillPolygon(floorQuad(left, far, right, near), stationColors.deck);
+  for (let x = left; x < right; x += plate) {
+    for (let y = far; y < near; y += plate) {
+      const hash = Math.round(x / plate) + Math.round(y / plate) * plateRowStride;
+      if (integerHashRandom(hash, salts.plate) < stationDeck.lighterChance) {
         fillPolygon(floorQuad(x, y, x + plate, y + plate), stationColors.deckPlate);
       }
     }
   }
-  for (let x = minX; x <= maxX; x += plate) {
-    drawLine(projectToScreen(x, minY, 0), projectToScreen(x, maxY, 0), stationColors.deckSeam);
+  for (let x = left; x <= right; x += plate) {
+    drawLine(projectToScreen(x, far, 0), projectToScreen(x, near, 0), stationColors.deckSeam);
   }
-  for (let y = minY; y <= maxY; y += plate) {
-    drawLine(projectToScreen(minX, y, 0), projectToScreen(maxX, y, 0), stationColors.deckSeam);
+  for (let y = far; y <= near; y += plate) {
+    drawLine(projectToScreen(left, y, 0), projectToScreen(right, y, 0), stationColors.deckSeam);
   }
-  for (let x = minX; x <= maxX; x += plate) {
-    for (let y = minY; y <= maxY; y += plate) {
+  for (let x = left; x <= right; x += plate) {
+    for (let y = far; y <= near; y += plate) {
       const [boltX, boltY] = projectToScreen(x, y, 0);
       drawRectangle(boltX, boltY, 1, 1, stationColors.deckBolt);
     }
   }
-  drawRectangle(left, deckTop - railHeight, right - left, 1, stationColors.rail);
-  drawRectangle(left, deckTop, right - left, 1, stationColors.deckSeam);
-  for (let x = left; x < right; x += railPostStep) {
-    drawRectangle(x, deckTop - railHeight, 1, railHeight, stationColors.rail);
+  drawDeckFront();
+
+  const post = (x: number, y: number): void => {
+    drawLine(projectToScreen(x, y, 0), projectToScreen(x, y, railHeight), stationColors.rail);
+  };
+  for (let x = left; x <= right; x += 1) {
+    post(x, far);
   }
+  for (const x of [left, right]) {
+    for (let y = far + 1; y <= near; y += 1) {
+      post(x, y);
+    }
+    for (const z of [0, railHeight]) {
+      drawLine(projectToScreen(x, far, z), projectToScreen(x, near, z), stationColors.rail);
+    }
+    for (let y = far; y <= near; y += stationDeck.lightStep) {
+      const [lightX, lightY] = projectToScreen(x, y, railHeight);
+      drawRectangle(lightX - 1, lightY - 1, 2, 2, stationColors.guideLight);
+    }
+  }
+  for (const z of [0, railHeight]) {
+    drawLine(projectToScreen(left, far, z), projectToScreen(right, far, z), stationColors.rail);
+  }
+}
+
+/** The side under the near edge, seen in a tall window: beams, and windows between them. */
+function drawDeckFront(): void {
+  const { left, right, near, thickness, beamStep, window: pane, colors: palette } = stationDeck;
+  fillPolygon(frontPanel(left, right, near, -thickness, 0), palette.front);
+  fillPolygon(frontPanel(left, right, near, -thickness, -thickness / 2), palette.frontLow);
+  for (let x = left; x <= right; x += beamStep) {
+    drawLine(projectToScreen(x, near, 0), projectToScreen(x, near, -thickness), palette.beam, 2);
+  }
+  const panes = Math.round((right - left) / pane.step);
+  for (let index = 0; index < panes; index++) {
+    if (integerHashRandom(index, salts.window) < pane.litChance) {
+      const paneLeft = left + index * pane.step + (pane.step - pane.width) / 2;
+      const color = hashPick(stationColors.windows, index, salts.windowColor);
+      fillPolygon(frontPanel(paneLeft, paneLeft + pane.width, near, pane.bottom, pane.top), color);
+    }
+  }
+  drawLine(projectToScreen(left, near, 0), projectToScreen(right, near, 0), palette.edge, 2);
 }
 
 /** The landing pad under the court, edged with hazard stripes and guide lights. */
 function drawPad(): void {
-  const { left: outerLeft, right: outerRight, far: farY, near: nearY } = pavingEdges;
+  const { left: outerLeft, right: outerRight, far: farY, near } = pavingEdges();
+  const nearY = Math.min(near, stationDeck.near);
   fillPolygon(floorQuad(outerLeft, farY, outerRight, nearY), stationColors.pad);
   for (let y = paving.jointStart; y < nearY - 1; y += paving.jointStep) {
     drawLine(projectToScreen(outerLeft, y, 0), projectToScreen(0, y, 0), stationColors.padSeam);
@@ -252,8 +277,11 @@ function drawDish(): void {
 /** Crates with a lit top, a shaded side, a band of hazard stripes and a status light. */
 function drawCrates(): void {
   const random = seededRandom(crateSeed);
+  const [, deckBottom] = projectToScreen(0, stationDeck.near, 0);
   for (const crate of crates) {
-    const { x, y, width, height } = crate;
+    const { x, width, height } = crate;
+    // Only down, to the deck's edge: around it there is nothing to stand on.
+    const y = crate.y + Math.min(cornerShift(x)[1], Math.floor(deckBottom) - lowestCrate);
     drawRectangle(x - 1, y - 1, width + 2, height + 2, colors.outline);
     drawRectangle(x, y, width, height, stationColors.crate);
     drawRectangle(x, y, width, crateTopHeight, stationColors.crateTop);

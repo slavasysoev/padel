@@ -7,7 +7,7 @@ import { colors } from '../../config/render.js';
 import { floodlightMasts, paving } from '../../config/venue.js';
 import { drawLine, drawRectangle, fillEllipse, fillPolygon } from '../../gfx/primitives.js';
 import { floorQuad, projectToScreen } from '../../gfx/projection.js';
-import { pavingEdges } from '../background.js';
+import { cornerShift, nearFloorEdge, pavingEdges } from '../background.js';
 import { drawLampBank } from '../lighting.js';
 import { citySkyImage } from './citySky.js';
 import type { Theme } from './theme.js';
@@ -29,7 +29,7 @@ const roof = {
   postStep: 2,
 };
 
-/** Air conditioning units in the bottom corners, back to front, pixels. */
+/** Air conditioning units in the bottom corners, back to front, pixels, for a frame that is just the screen. */
 const units = [
   { x: 4, y: 296, width: 46, height: 30 },
   { x: -8, y: 322, width: 64, height: 42 },
@@ -65,8 +65,10 @@ export const cityTheme: Theme = {
 
 /** The roofing with seams across it, and the glass railing round it: only its rail and posts show. */
 function drawRoof(): void {
-  fillPolygon(floorQuad(roof.left, roof.far, roof.right, roof.near), cityColors.roof);
-  for (let y = roof.far + roof.seamStep; y < roof.near; y += roof.seamStep) {
+  // A post further than the floor is seen: the railing is above it and leaves the frame later.
+  const near = nearFloorEdge(roof.near - roof.postStep) + roof.postStep;
+  fillPolygon(floorQuad(roof.left, roof.far, roof.right, near), cityColors.roof);
+  for (let y = roof.far + roof.seamStep; y < near; y += roof.seamStep) {
     drawLine(
       projectToScreen(roof.left, y, 0),
       projectToScreen(roof.right, y, 0),
@@ -80,12 +82,12 @@ function drawRoof(): void {
     post(x, roof.far);
   }
   for (const x of [roof.left, roof.right]) {
-    for (let y = roof.far + roof.postStep; y <= roof.near; y += roof.postStep) {
+    for (let y = roof.far + roof.postStep; y <= near; y += roof.postStep) {
       post(x, y);
     }
     drawLine(
       projectToScreen(x, roof.far, roof.railHeight),
-      projectToScreen(x, roof.near, roof.railHeight),
+      projectToScreen(x, near, roof.railHeight),
       cityColors.rail,
     );
   }
@@ -98,7 +100,7 @@ function drawRoof(): void {
 
 /** The rubber deck under the court, with joints across it beside the court. */
 function drawDeck(): void {
-  const { left: outerLeft, right: outerRight, far: farY, near: nearY } = pavingEdges;
+  const { left: outerLeft, right: outerRight, far: farY, near: nearY } = pavingEdges();
   fillPolygon(floorQuad(outerLeft, farY, outerRight, nearY), cityColors.deck);
   for (let y = paving.jointStart; y < nearY - 1; y += paving.jointStep) {
     drawLine(projectToScreen(outerLeft, y, 0), projectToScreen(0, y, 0), cityColors.deckJoint);
@@ -123,7 +125,9 @@ function drawPoles(): void {
 /** Boxy units with a lit top, a shaded side and a round fan grill on the face. */
 function drawUnits(): void {
   for (const unit of units) {
-    const { x, y, width, height } = unit;
+    const { x, width, height } = unit;
+    // Only down: at the sides of a wide frame there is no roof to stand on.
+    const y = unit.y + cornerShift(x)[1];
     drawRectangle(x - 1, y - 1, width + 2, height + 2, colors.outline);
     drawRectangle(x, y, width, height, cityColors.unit);
     drawRectangle(x, y, width, unitTopHeight, cityColors.unitTop);

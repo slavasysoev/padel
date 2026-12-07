@@ -3,12 +3,13 @@ import { Arena, arenaChoices } from './config/arenas.js';
 import { sim } from './config/physics.js';
 import { startDemo } from './game/match.js';
 import { canContinue } from './game/menu.js';
-import { matchState, menuState } from './game/state.js';
+import { displayState, matchState, menuState } from './game/state.js';
 import { update } from './game/update.js';
 import { initCanvas } from './gfx/canvas.js';
 import { endFrame, initKeyboard } from './input/keyboard.js';
+import { isCrowdSeated } from './render/crowdArrival.js';
 import { render } from './render/render.js';
-import { loadCrowdSheet } from './render/spectators.js';
+import { openStands } from './render/stands.js';
 
 const millisecondsPerSecond = 1000;
 
@@ -42,12 +43,12 @@ function frame(now: number): void {
   lastFrameTime = now;
   update(deltaTime);
   render();
+  // The intro waits for the crowd, which only the drawing knows about.
+  displayState.isCrowdSeated = isCrowdSeated();
   endFrame();
   requestAnimationFrame(frame);
 }
-// The crowd is drawn from its baked sprite sheet: the game starts once it is loaded.
-void loadCrowdSheet().then(() => {
-  startDemo();
-  lastFrameTime = performance.now();
-  requestAnimationFrame(frame);
-});
+openStands();
+startDemo();
+lastFrameTime = performance.now();
+requestAnimationFrame(frame);

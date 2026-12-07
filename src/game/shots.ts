@@ -10,6 +10,7 @@ import {
   hitMaxZ,
   human,
   maxJump,
+  missTime,
   racketReachZ,
   lunge,
   sweetSpot,
@@ -205,8 +206,8 @@ function isGanchoContact(z: number, netDistance: number): boolean {
   return z >= gancho.minZ && netDistance < gancho.netDistance;
 }
 
-/** The contact with the ball `at` now, in this rally. */
-function contactAt(at: Ball): Contact {
+/** The contact with the ball `at` that spot, in this rally. */
+function contactAt(at: { x: number; y: number; z: number }): Contact {
   return {
     z: at.z,
     netDistance: distanceToNet(at.y),
@@ -254,6 +255,18 @@ export function isContraparedBall(player: Player, target: Intercept): boolean {
     return target.isContraparedBall;
   }
   return player.chargeIsLob && aimAxes(player.controls).y < 0 && !isBesideCourt(target.x);
+}
+
+/** The swing a charging human is going to play at `target`, by the keys held now. */
+export function chargingSwingStyle(
+  player: Player,
+  controls: Controls,
+  target: Intercept,
+): SwingStyle {
+  const arc = aimAxes(controls).y;
+  const isSlice = held(controls.slice) > 0;
+  const trajectory = shotTrajectory(player.chargeIsLob, arc, isSlice, contactAt(target));
+  return swingStyleOf(trajectory, target.bounces === 0);
 }
 
 /** A human from pressing hit until the contact: the arrows aim the shot instead of running. */
@@ -372,6 +385,7 @@ function whiff(player: Player): void {
   }
   aimSwing(player, ball.x, ball.y, ball.z);
   player.swingHasHit = true;
+  player.missRemaining = player.swingRemaining + missTime;
   shout(player, whiffShout);
 }
 

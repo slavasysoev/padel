@@ -1,4 +1,4 @@
-- choose character
+- choose character and skills
 - experience
 - statistics
 

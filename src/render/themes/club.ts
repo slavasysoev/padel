@@ -1,7 +1,8 @@
 // The outdoor club: hills, trees and a lawn around a paved court, floodlight masts, a big tree and
 // flowering bushes; the day turns to night over the match.
+import { cameraPan } from '../../config/camera.js';
 import { courtWidth } from '../../config/court.js';
-import { colors, dayCycle } from '../../config/render.js';
+import { colors, dayCycle, screenHeight, screenWidth } from '../../config/render.js';
 import { backgroundSeed, floodlightMasts, grassTexture, paving } from '../../config/venue.js';
 import {
   drawFoliage,
@@ -12,13 +13,15 @@ import {
   type Blob,
 } from '../../gfx/primitives.js';
 import { floorQuad, projectToScreen } from '../../gfx/projection.js';
+import { modulo } from '../../utils/math.js';
 import { seededRandom } from '../../utils/random.js';
-import { backdropEdges, pavingEdges } from '../background.js';
+import { backdropEdges, cornerShift, pavingEdges } from '../background.js';
 import { drawLampBank } from '../lighting.js';
+import { drawGrounds, drawGroundsLamps, drawGroundsMotion } from './clubGrounds.js';
 import { clubSkyImage } from './clubSky.js';
+import { drawTreesBehindHedge } from './clubTrees.js';
+import { tileSeedSteps } from './skyBands.js';
 import type { Theme } from './theme.js';
-
-const { left, right, bottom } = backdropEdges;
 
 /** Rolling hills: base height plus two sine waves; speckles every few columns. */
 const farHills = {
@@ -46,6 +49,14 @@ const nearHills = {
 const treeLine = { minStep: 12, maxStep: 20, minY: 74, maxY: 80, minRadius: 8, maxRadius: 13 };
 const grassTop = 86;
 const tuftTop = 92;
+/**
+ * The landscape is scattered tile by tile, each tile with its own seed: a frame of another size
+ * shows more or less of the same one. `grassTexture` covers a tile, pixels: the lawn of the screen.
+ */
+const landscapeTile = {
+  width: screenWidth + 2 * cameraPan.marginX,
+  height: screenHeight + cameraPan.marginY - grassTop,
+};
 const hedge = { step: 7, y: 82, jitter: 1, minRadius: 6, maxRadius: 8, baseY: 88, baseHeight: 2 };
 const pavingSpeckle = { stepX: 7, stepY: 13, period: 17 };
 
@@ -66,7 +77,7 @@ const bigTree = {
 };
 
 const foregroundSeed = 5;
-/** Bushes in the bottom corners, screen pixels; the flowers are scattered over them. */
+/** Bushes in the bottom corners, pixels, for a frame that is just the screen; the flowers are scattered over them. */
 const cornerBushes: Blob[][] = [
   [
     { x: 18, y: 352, radius: 26 },
@@ -85,6 +96,8 @@ const flowerSpread = 0.7;
 /** Flowers grow on the upper part of a bush: how far below its center they may be, in radii. */
 const flowerLowest = 0.3;
 
+type Tile = { left: number; top: number; random: () => number };
+
 export const clubTheme: Theme = {
   lightCycle: dayCycle,
   stands: {
@@ -101,55 +114,99 @@ export const clubTheme: Theme = {
     drawBigTree();
   },
   drawForeground,
+  drawMotion: drawGroundsMotion,
+  drawLamps: drawGroundsLamps,
   skyImage: clubSkyImage,
 };
 
+/** The tiles that cover the lawn, row by row: the first row reaches up to the trees behind the hedge. */
+function landscapeTiles(): Tile[] {
+  const { left, right, bottom } = backdropEdges();
+  const { width, height } = landscapeTile;
+  const tiles: Tile[] = [];
+  for (let row = 0; grassTop + row * height < bottom; row++) {
+    const firstColumn = Math.floor((left + cameraPan.marginX) / width);
+    for (let column = firstColumn; column * width - cameraPan.marginX < right; column++) {
+      const seed = backgroundSeed + column * tileSeedSteps.column + row * tileSeedSteps.row;
+      tiles.push({
+        left: column * width - cameraPan.marginX,
+        top: grassTop + row * height,
+        random: seededRandom(seed),
+      });
+    }
+  }
+  return tiles;
+}
+
+function between(random: () => number, min: number, max: number): number {
+  return min + (max - min) * random();
+}
+
+function integerBetween(random: () => number, min: number, max: number): number {
+  return Math.floor(between(random, min, max + 1));
+}
+
 function drawBackdrop(): void {
-  const random = seededRandom(backgroundSeed);
-  const between = (min: number, max: number): number => min + (max - min) * random();
-  const integerBetween = (min: number, max: number): number => Math.floor(between(min, max + 1));
+  const { left, right, bottom } = backdropEdges();
+  const tiles = landscapeTiles();
+  const topTiles = tiles.filter(({ top }) => top === grassTop);
 
   drawHills(farHills, colors.farHills, colors.farHillsSpeckle);
   const trees: Blob[] = [];
-  for (let x = left - treeLine.minStep; x < right + treeLine.maxStep;) {
-    trees.push({
-      x,
-      y: integerBetween(treeLine.minY, treeLine.maxY),
-      radius: integerBetween(treeLine.minRadius, treeLine.maxRadius),
-    });
-    x += integerBetween(treeLine.minStep, treeLine.maxStep);
+  for (const { left: tileLeft, random } of topTiles) {
+    const end = tileLeft + landscapeTile.width + treeLine.maxStep;
+    for (let x = tileLeft - treeLine.minStep; x < end;) {
+      trees.push({
+        x,
+        y: integerBetween(random, treeLine.minY, treeLine.maxY),
+        radius: integerBetween(random, treeLine.minRadius, treeLine.maxRadius),
+      });
+      x += integerBetween(random, treeLine.minStep, treeLine.maxStep);
+    }
   }
   drawHills(nearHills, colors.nearHills, colors.nearHillsSpeckle);
+  drawTreesBehindHedge();
   drawFoliage(trees, colors.farTrees);
 
   drawRectangle(left, grassTop, right - left, bottom - grassTop, colors.grass);
+  tiles.forEach(drawGrass);
+  const bushes: Blob[] = [];
+  for (const { left: tileLeft, random } of topTiles) {
+    const end = tileLeft + landscapeTile.width + hedge.step;
+    for (let x = tileLeft - hedge.step; x < end; x += hedge.step) {
+      bushes.push({
+        x,
+        y: hedge.y + integerBetween(random, -hedge.jitter, hedge.jitter),
+        radius: integerBetween(random, hedge.minRadius, hedge.maxRadius),
+      });
+    }
+  }
+  drawFoliage(bushes, colors.hedge);
+  drawRectangle(left, hedge.baseY, right - left, hedge.baseHeight, colors.hedge[0]);
+
+  drawGrounds();
+  drawPaving();
+}
+
+function drawGrass({ left, top, random }: Tile): void {
+  const right = left + landscapeTile.width;
+  const bottom = top + landscapeTile.height;
   for (let speckle = 0; speckle < grassTexture.speckles; speckle++) {
     const color = random() < 1 / 2 ? colors.grassDark : colors.grassLight;
-    drawRectangle(between(left, right), between(grassTop, bottom), 1, 1, color);
+    drawRectangle(between(random, left, right), between(random, top, bottom), 1, 1, color);
   }
   for (let tuft = 0; tuft < grassTexture.tufts; tuft++) {
-    const x = Math.round(between(left, right));
-    const y = Math.round(between(tuftTop, bottom));
+    const x = Math.round(between(random, left, right));
+    const y = Math.round(between(random, Math.max(top, tuftTop), bottom));
     drawRectangle(x, y, 1, 1, colors.grassTuft);
     drawRectangle(x - 1, y - 1, 1, 1, colors.grassTuft);
     drawRectangle(x + 1, y - 1, 1, 1, colors.grassTuft);
     drawRectangle(x, y + 1, 1, 1, colors.grassDark);
   }
-  const bushes: Blob[] = [];
-  for (let x = left - hedge.step; x < right + hedge.step; x += hedge.step) {
-    bushes.push({
-      x,
-      y: hedge.y + integerBetween(-hedge.jitter, hedge.jitter),
-      radius: integerBetween(hedge.minRadius, hedge.maxRadius),
-    });
-  }
-  drawFoliage(bushes, colors.hedge);
-  drawRectangle(left, hedge.baseY, right - left, hedge.baseHeight, colors.hedge[0]);
-
-  drawPaving();
 }
 
 function drawHills(hills: typeof farHills, color: string, speckleColor: string): void {
+  const { left, right, bottom } = backdropEdges();
   for (let x = left; x < right; x++) {
     let y = hills.baseY;
     for (const wave of hills.waves) {
@@ -157,14 +214,15 @@ function drawHills(hills: typeof farHills, color: string, speckleColor: string):
     }
     y = Math.round(y);
     drawRectangle(x, y, 1, bottom - y, color);
-    if (x % hills.speckleEvery === hills.speckleOffset) {
-      drawRectangle(x, y + hills.speckleDepth + (x % hills.speckleSpread), 1, 1, speckleColor);
+    if (modulo(x, hills.speckleEvery) === hills.speckleOffset) {
+      const depth = hills.speckleDepth + modulo(x, hills.speckleSpread);
+      drawRectangle(x, y + depth, 1, 1, speckleColor);
     }
   }
 }
 
 function drawPaving(): void {
-  const { left: outerLeft, right: outerRight, far: farY, near: nearY } = pavingEdges;
+  const { left: outerLeft, right: outerRight, far: farY, near: nearY } = pavingEdges();
   const area = floorQuad(outerLeft, farY, outerRight, nearY);
   fillPolygon(area, colors.paving);
   fillPolygon(
@@ -191,8 +249,6 @@ function drawPaving(): void {
 
 function drawBigTree(): void {
   const random = seededRandom(backgroundSeed);
-  const integerBetween = (min: number, max: number): number =>
-    Math.floor(min + (max + 1 - min) * random());
   const tree = bigTree;
   const trunk = tree.trunk;
   fillPolygon(
@@ -235,9 +291,9 @@ function drawBigTree(): void {
   const blobs: Blob[] = [];
   for (let index = 0; index < crown.blobs; index++) {
     blobs.push({
-      x: integerBetween(crown.left, crown.right),
-      y: integerBetween(crown.top, crown.bottom),
-      radius: integerBetween(crown.minRadius, crown.maxRadius),
+      x: integerBetween(random, crown.left, crown.right),
+      y: integerBetween(random, crown.top, crown.bottom),
+      radius: integerBetween(random, crown.minRadius, crown.maxRadius),
     });
   }
   blobs.sort((first, second) => first.y - second.y);
@@ -256,10 +312,14 @@ function drawFloodlightMasts(): void {
 /** Flowering bushes in the bottom corners. */
 function drawForeground(): void {
   const random = seededRandom(foregroundSeed);
-  for (const bushes of cornerBushes) {
+  const corners = cornerBushes.map((bushes) => {
+    const [shiftX, shiftY] = cornerShift(bushes[0].x);
+    return bushes.map(({ x, y, radius }) => ({ x: x + shiftX, y: y + shiftY, radius }));
+  });
+  for (const bushes of corners) {
     drawFoliage(bushes, colors.hedge);
   }
-  for (const bushes of cornerBushes) {
+  for (const bushes of corners) {
     for (const bush of bushes) {
       for (let index = 0; index < flowersPerBush; index++) {
         const x = bush.x + (random() * 2 - 1) * bush.radius * flowerSpread;
