@@ -22,7 +22,8 @@ import {
   rallyState,
 } from '../game/state.js';
 import { isBesideCourt, teams } from '../game/geometry.js';
-import { Phase } from '../game/types.js';
+import { Phase, type Player } from '../game/types.js';
+import { partnerOf } from '../game/players/players.js';
 import { redrawBackground } from './court/background.js';
 import { crowdFrames, standShareOf } from './crowd/crowdFrames.js';
 import { arrivalFrame, updateCrowdArrival } from './crowd/crowdArrival.js';
@@ -50,6 +51,7 @@ import {
 } from './ui/hud.js';
 import { drawLighting, updateLight } from './court/lighting.js';
 import { drawMenu } from './ui/menu.js';
+import { drawSkillBars } from './ui/skillBar.js';
 import { drawBall } from './court/ballScene.js';
 import { drawForeground, drawNet } from './court/net.js';
 import { drawGroundLayer, drawPlayer } from './court/scene.js';
@@ -106,6 +108,8 @@ let lastTime = 0;
 
 /** The ball is slightly "closer" than a player at the same depth — drawn on top. */
 const ballDepthBias = 0.01;
+/** One lying on the partner is drawn just in front of them, m. */
+const pileDepthBias = 0.005;
 
 /** The world is drawn here first, so a replay can show a zoomed-in part of it. */
 const sceneCanvas = createCanvas(1, 1);
@@ -173,11 +177,21 @@ function heldBallOf(figures: readonly Figure[]): ServeBall | null {
   return null;
 }
 
+/** One diving over the partner on the floor, or lying on them, is drawn over them. */
+function playerDepthOf(player: Player): number {
+  const partner = partnerOf(player);
+  const isOver = player.diveRemaining > 0 || (player.lieRemaining > 0 && player.isOnPartner);
+  if (!partner || partner.lieRemaining <= 0 || !isOver) {
+    return player.y;
+  }
+  return Math.max(player.y, partner.y + pileDepthBias);
+}
+
 function depthLayers(figures: readonly Figure[], held: ServeBall | null): DepthLayer[] {
   const layers: DepthLayer[] = [{ y: netY, isBesideCourt: false, draw: drawNet }];
   matchState.players.forEach((player, index) => {
     layers.push({
-      y: player.y,
+      y: playerDepthOf(player),
       isBesideCourt: isBesideCourt(player.x),
       draw: () => {
         drawPlayer(player, figures[index]);
@@ -332,6 +346,7 @@ export function render(): void {
     drawTrainingHud();
   } else {
     drawHud();
+    drawSkillBars();
   }
   drawServeHint();
   drawBanner();

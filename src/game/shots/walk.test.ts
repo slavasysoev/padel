@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { courtWidth } from '../../config/court.js';
-import { highFive, serveWalk } from '../../config/players.js';
+import { ballPickup, highFive, serveWalk } from '../../config/players.js';
 import { speedOf } from '../geometry.js';
 import { buildPlayers } from '../match/roster.js';
 import { updateWalk, walkToServe } from './serve.js';
-import { displayState, matchState, rallyState, teamPlayers } from '../state.js';
+import { ball, displayState, matchState, rallyState, teamPlayers } from '../state.js';
 import { GameMode, ImpactKind, Phase, Team } from '../types.js';
 
 const frame = 1 / 60;
@@ -25,13 +25,29 @@ beforeEach(() => {
 });
 
 describe('the walk to the serve', () => {
+  it('the ball rolls to the server and is picked up, but for the second serve', () => {
+    matchState.faults = 0;
+    matchState.phase = Phase.PointOver;
+    Object.assign(ball, { x: 2, y: 4 });
+    walkToServe();
+    updateWalk(frame, false);
+    expect(ball.z).toBe(0);
+    expect(rallyState.ballPickup).not.toBeNull();
+    walkToTheEnd();
+    expect(rallyState.ballPickup).toBeNull();
+    matchState.faults = 1;
+    walkToServe();
+    expect(rallyState.ballPickup).toBeNull();
+    matchState.faults = 0;
+  });
+
   it('takes everyone to their places, from beside the court too', () => {
     walkToServe();
     for (const [player, place] of rallyState.servePlaces) {
       player.x = courtWidth + 1;
       player.y = place.y;
     }
-    expect(walkToTheEnd()).toBeLessThanOrEqual(serveWalk.maxTime + frame);
+    expect(walkToTheEnd()).toBeLessThanOrEqual(serveWalk.maxTime + ballPickup.time + 2 * frame);
     expect(matchState.phase).toBe(Phase.Serve);
     for (const [player, place] of rallyState.servePlaces) {
       expect(player.x).toBeCloseTo(place.x);

@@ -231,9 +231,11 @@ export function hairTailParts(
     return [];
   }
   const from = view.project(add(headCenter, view.rotate(tail.from)));
+  // An upright body's head is drawn level with its middle, however it leans, and the hair by it.
+  const leanDepth = view.isFallen ? 0 : view.project(headCenter).depth;
   return [
     {
-      depth: from.depth,
+      depth: from.depth - leanDepth,
       draw: () => {
         const to = view.project(add(headCenter, view.rotate(tail.to)));
         sprite.stroke(from, to, palette.hair, tail.thickness);

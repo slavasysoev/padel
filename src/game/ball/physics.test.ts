@@ -18,6 +18,7 @@ function makeBall(overrides: Partial<Ball> = {}): Ball {
     kick: 0,
     isOut: false,
     gravityScale: 1,
+    pace: 1,
     ...overrides,
   };
 }

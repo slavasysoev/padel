@@ -28,6 +28,8 @@ import {
   timeSinceLastHit,
 } from '../state.js';
 import { finishAttempt, judgeAttempt } from '../match/training.js';
+import { planPairMoments } from '../players/pairMoments.js';
+import { Reaction, reactionOf } from '../players/reactions.js';
 import { recordTactics } from '../players/tactics.js';
 import { creditReturn, isAgainstAbility, recordTrust } from '../players/trust.js';
 import { challengesNow, recordLoss, recordReturn } from '../players/weaknesses.js';
@@ -43,10 +45,11 @@ import {
   UmpireSignal,
 } from '../types.js';
 
-/** What a winner of a point or the match shouts; calling the ball, and leaving it to the partner. */
+/** What a winner of a point or the match shouts; calling the ball, and leaving it to the partner; arguing it was in. */
 export const winnerShout = 'VAMOS!';
 export const callShout = 'MIA!';
 export const leaveShout = 'TUYA!';
+const argueShout = 'DENTRO!';
 const glassBrokenReason = 'GLASS BROKEN!';
 
 /** Resets the rally counters for a new hit by `team`; a serve starts a fresh rally. */
@@ -132,6 +135,7 @@ export function endPoint(
   displayState.pointIsOwnError = winner !== rallyState.lastHitTeam;
   displayState.pointWinsGame = isGamePoint(winner);
   celebratePoint(winner, rallyState.hits);
+  planPairMoments(winner);
   const atStake = pointStake();
   if (atStake?.team === winner && atStake.stake === Stake.Match && !matchState.isDemo) {
     displayState.slowMotionRemaining = matchPointSlowMotion.duration;
@@ -161,6 +165,10 @@ function fault(team: Team, reason: string, signal: UmpireSignal | null = null): 
   if (!rallyState.isServe) {
     endPoint(opponentOf(team), reason);
     displayState.umpireSignal = signal;
+    const hitter = rallyState.lastHitter;
+    if (hitter && reactionOf(hitter, opponentOf(team)) === Reaction.Argue) {
+      shout(hitter, argueShout);
+    }
     return;
   }
   matchState.faults++;

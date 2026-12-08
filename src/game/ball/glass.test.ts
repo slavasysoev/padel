@@ -18,6 +18,7 @@ function ballAtFarWall(): Ball {
     kick: 0,
     isOut: false,
     gravityScale: 1,
+    pace: 1,
   };
 }
 

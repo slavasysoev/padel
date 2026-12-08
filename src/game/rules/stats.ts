@@ -2,7 +2,7 @@
 // when it is over.
 import { opponentOf } from '../geometry.js';
 import { rallyState } from '../state.js';
-import type { Player, Score, Team } from '../types.js';
+import type { Ability, Player, Score, Team } from '../types.js';
 
 /**
  * How a point was decided: a winner (the last hitter put the ball away), an ace (a serve nobody
@@ -18,8 +18,11 @@ export const PointKind = {
 } as const;
 export type PointKind = (typeof PointKind)[keyof typeof PointKind];
 
-/** Points a player's team won and lost with the player's ability at work. */
+/** Points a player's team won and lost with an ability of the player's at work. */
 export type AbilityTally = { won: number; lost: number };
+
+/** An ability of the player's. */
+export type OwnAbility = { player: Player; ability: Ability };
 
 /** Counts by team; errors and double faults are counted against the team that made them. */
 export type MatchStats = {
@@ -30,7 +33,7 @@ export type MatchStats = {
   doubleFaults: Score;
   /** Strokes of the longest rally, the serve included. */
   longestRally: number;
-  abilityTallies: Map<Player, AbilityTally>;
+  abilityTallies: Map<Player, Map<Ability, AbilityTally>>;
 };
 
 function emptyStats(): MatchStats {
@@ -72,26 +75,32 @@ export function recordPoint(winner: Team, kind: PointKind): void {
     matchStats.doubleFaults[loser]++;
   }
   matchStats.longestRally = Math.max(matchStats.longestRally, rallyState.hits + 1);
-  for (const player of rallyState.abilityUsers) {
-    const tally = matchStats.abilityTallies.get(player) ?? { won: 0, lost: 0 };
-    tally[player.team === winner ? 'won' : 'lost']++;
-    matchStats.abilityTallies.set(player, tally);
+  for (const [player, used] of rallyState.abilitiesUsed) {
+    const tallies = matchStats.abilityTallies.get(player) ?? new Map<Ability, AbilityTally>();
+    matchStats.abilityTallies.set(player, tallies);
+    for (const ability of used) {
+      const tally = tallies.get(ability) ?? { won: 0, lost: 0 };
+      tally[player.team === winner ? 'won' : 'lost']++;
+      tallies.set(ability, tally);
+    }
   }
 }
 
 /**
- * Whose ability did best and worst, by points won minus lost, among those who used theirs; null —
- * they all did equally well.
+ * Which abilities did best and worst, by points won minus lost, among those used; null — they all
+ * did equally well.
  */
-export function abilityHighlights(players: Player[]): { best: Player; worst: Player } | null {
-  const ranked = players
-    .flatMap((player) => {
-      const tally = matchStats.abilityTallies.get(player);
-      return tally ? [{ player, balance: tally.won - tally.lost }] : [];
-    })
+export function abilityHighlights(): { best: OwnAbility; worst: OwnAbility } | null {
+  const ranked = [...matchStats.abilityTallies]
+    .flatMap(([player, tallies]) =>
+      [...tallies].map(([ability, { won, lost }]) => ({
+        own: { player, ability },
+        balance: won - lost,
+      })),
+    )
     .sort((first, second) => second.balance - first.balance);
   if (ranked.length === 0 || ranked[0].balance === ranked[ranked.length - 1].balance) {
     return null;
   }
-  return { best: ranked[0].player, worst: ranked[ranked.length - 1].player };
+  return { best: ranked[0].own, worst: ranked[ranked.length - 1].own };
 }

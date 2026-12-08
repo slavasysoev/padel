@@ -4,12 +4,13 @@ import { body } from './proportions.js';
 
 /**
  * A body falling over turns about the hips, and sinks by `sink` as it comes to lie; the feet are
- * drawn up toward `tuck` (relative to standing) behind it, the further the more it has fallen. A hand
- * bracing on the floor is `braceReach` from the shoulder.
+ * drawn up toward `tuck` (relative to standing) behind it as they kick up. A hand bracing on the
+ * floor is up to `braceReach` from the shoulder, `palmHeight` above the floor.
  */
 export const fallLook = {
   sink: 7,
   braceReach: 10,
+  palmHeight: 1,
   tuck: [
     { x: 0.5, y: 4, z: -3 },
     { x: 0.5, y: 4, z: -5 },
@@ -58,4 +59,4 @@ export class Fall {
   }
 }
 
-export const upright: Tumble = { share: 0, way: 0, brace: 0 };
+export const upright: Tumble = { share: 0, way: 0, brace: 0, kick: 0, isGrounded: false };

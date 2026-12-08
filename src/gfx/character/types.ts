@@ -13,7 +13,8 @@ export const stepWays = 8;
  * Low… — the underhand serve swing, over… — the overhead bandeja and smash, volley… — the short
  * punch before the bounce, backhand… — the strokes across the body. Carry — the racket held up
  * while running or ready, raise — held high in joy or to tap rackets, droop — hanging in sorrow,
- * dive — both arms stretched up past the head (forward, as the body falls over), sprawl — the
+ * dive — both arms stretched up past the head (forward, as the body falls over), prone — the same
+ * with the elbows bent, the body lying on the chest, sprawl — the
  * arms thrown out, the body lying. Each overhead stroke has its own contact and follow-through: the
  * smash goes down across the body, the bandeja is short and open, the víbora comes from the side,
  * the rulo goes up closing the wrist, the por 4 goes steeply down, the gancho hooks round with a
@@ -30,6 +31,12 @@ export const stepWays = 8;
  * shoe tap… and spin… — fidgeting with it before a tense point.
  * On the backhand side the overhead strokes and the dejada have their own backswings, contacts and
  * follow-throughs. Inspect — looking at the racket after a miss.
+ * Duck — the hands over the head; track — the free hand pointing up at a lob, the racket ready
+ * overhead; tweener… — the stroke between the legs; back sign… — the free hand signing to the server
+ * behind the back; scoop… — the racket down to a ball on the floor and up with it; help down and
+ * helped up — the free hand given to one on the floor, and taken; chest bump — the arms thrown back;
+ * hug — the arms round the partner; argue… — the arms out at the umpire, and down at the line; cap
+ * touch — the free hand at the visor; racket wipe… — the racket rubbed on the shirt.
  * Umpire far and near — the umpire's arm out toward the team at that end, up for the far one.
  * Without a racket: hold — something held up before the chest, film — a phone before the face,
  * cheer — both hands thrown up forward, so that they show side-on too, clap — hands together
@@ -95,6 +102,7 @@ export const SwingPose = {
   FistHigh: 'fistHigh',
   Lift: 'lift',
   Dive: 'dive',
+  Prone: 'prone',
   Sprawl: 'sprawl',
   HighFive: 'highFive',
   HandshakeNear: 'handshakeNear',
@@ -153,6 +161,24 @@ export const SwingPose = {
   ShoeTapUp: 'shoeTapUp',
   SpinOpen: 'spinOpen',
   SpinClosed: 'spinClosed',
+  Duck: 'duck',
+  Track: 'track',
+  TweenerBack: 'tweenerBack',
+  TweenerHit: 'tweenerHit',
+  TweenerFollow: 'tweenerFollow',
+  BackSign: 'backSign',
+  BackSignOpen: 'backSignOpen',
+  Scoop: 'scoop',
+  ScoopUp: 'scoopUp',
+  HelpDown: 'helpDown',
+  HelpedUp: 'helpedUp',
+  ChestBump: 'chestBump',
+  Hug: 'hug',
+  ArgueOut: 'argueOut',
+  ArgueLine: 'argueLine',
+  CapTouch: 'capTouch',
+  RacketWipe: 'racketWipe',
+  RacketWipeUp: 'racketWipeUp',
 } as const;
 export type SwingPose = (typeof SwingPose)[keyof typeof SwingPose];
 
@@ -166,20 +192,30 @@ export const Stance = {
   Kneel: 'kneel',
   Floor: 'floor',
   KneeUp: 'kneeUp',
+  Straddle: 'straddle',
+  LegsBack: 'legsBack',
+  LegsAhead: 'legsAhead',
+  Squat: 'squat',
 } as const;
 export type Stance = (typeof Stance)[keyof typeof Stance];
 
-/** Walking with short steps, or running with long ones. */
+/** Walking with short steps, running with long ones, or skidding to a stop on a foot put out ahead. */
 export const Stride = {
   Walk: 'walk',
   Run: 'run',
+  Skid: 'skid',
 } as const;
 export type Stride = (typeof Stride)[keyof typeof Stride];
 
-/** The arm without the racket: free (hanging, swinging or helping the stroke) or raised high. */
+/**
+ * The arm without the racket: free (hanging, swinging or helping the stroke), raised high, or
+ * stretched out to its own side or across to the other.
+ */
 export const FreeArm = {
   Hang: 'hang',
   Up: 'up',
+  Aside: 'aside',
+  Across: 'across',
 } as const;
 export type FreeArm = (typeof FreeArm)[keyof typeof FreeArm];
 
@@ -275,9 +311,16 @@ export type BodyPose = SwingAndStance & { freeArm: FreeArm; mood: Mood };
 /**
  * The body falling over about the hips: `share` of a quarter turn, toward `way` (headings from the
  * way the body faces: 0 — forward onto the chest, a quarter turn — to its right, and so on).
- * The free hand is `brace` of the way down to the floor.
+ * The free hand is `brace` of the way down to the floor; the feet are thrown up behind by `kick`,
+ * 0..1. `isGrounded` — the feet stay on the floor while the trunk goes over, else the legs go with it.
  */
-export type Tumble = { share: number; way: number; brace: number };
+export type Tumble = {
+  share: number;
+  way: number;
+  brace: number;
+  kick: number;
+  isGrounded: boolean;
+};
 export type CharacterPose = Motion &
   BodyPose & {
     /** Depth scale: 1 near the camera, smaller farther away. */

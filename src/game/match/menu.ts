@@ -5,6 +5,7 @@ import { SoundName } from '../../config/sounds.js';
 import { playUiSound } from '../../audio/effects.js';
 import { backKeys, menuKeys } from '../../input/controls.js';
 import { tapped } from '../../input/keyboard.js';
+import { abilityChoices, abilityKinds, allowedLoadout } from '../abilities/loadout.js';
 import { startDemo, startMatch } from './match.js';
 import { matchState, menuState } from '../state.js';
 import { GameMode, Phase } from '../types.js';
@@ -64,7 +65,70 @@ function continueMatch(): void {
   matchState.isPaused = false;
 }
 
+/** Everyone has a partner in doubles; what the abilities cost and which there are depends on it. */
+export function isDoubles(mode: GameMode): boolean {
+  return mode === GameMode.DoublesWithBot || mode === GameMode.DoublesTwoHumans;
+}
+
+/** A match begins with choosing the abilities; the training has none. */
+function chooseMode(mode: GameMode): void {
+  if (mode === GameMode.Training) {
+    play(mode);
+    return;
+  }
+  menuState.loadouts = [
+    allowedLoadout(menuState.loadouts[0], isDoubles(mode)),
+    allowedLoadout(menuState.loadouts[1], isDoubles(mode)),
+  ];
+  menuState.loadoutPick = { mode, humanIndex: 0, kindIndex: 0 };
+}
+
+function play(mode: GameMode): void {
+  menuState.loadoutPick = null;
+  menuState.isOpen = false;
+  startMatch(mode, false);
+}
+
+export type LoadoutPick = NonNullable<typeof menuState.loadoutPick>;
+
+/** Up and down go over the kinds, left and right over the abilities of the kind; two humans choose in turn. */
+function updateLoadoutPick(pick: LoadoutPick): void {
+  const { mode, humanIndex } = pick;
+  if (tapped(backKeys)) {
+    playUiSound(SoundName.Menu);
+    menuState.loadoutPick = humanIndex > 0 ? { mode, humanIndex: 0, kindIndex: 0 } : null;
+    return;
+  }
+  if (tapped(menuKeys.confirm)) {
+    playUiSound(SoundName.Menu);
+    if (mode === GameMode.DoublesTwoHumans && humanIndex === 0) {
+      menuState.loadoutPick = { mode, humanIndex: 1, kindIndex: 0 };
+    } else {
+      play(mode);
+    }
+    return;
+  }
+  if (tapped(menuKeys.up)) {
+    pick.kindIndex = cycleWithSound(pick.kindIndex, abilityKinds.length, -1);
+  }
+  if (tapped(menuKeys.down)) {
+    pick.kindIndex = cycleWithSound(pick.kindIndex, abilityKinds.length, 1);
+  }
+  const goesLeft = tapped(menuKeys.left);
+  if (goesLeft || tapped(menuKeys.right)) {
+    const kind = abilityKinds[pick.kindIndex];
+    const choices = abilityChoices(kind, isDoubles(mode));
+    const loadout = menuState.loadouts[humanIndex];
+    const index = choices.indexOf(loadout[kind]);
+    loadout[kind] = choices[cycleWithSound(index, choices.length, goesLeft ? -1 : 1)];
+  }
+}
+
 export function updateMenu(): void {
+  if (menuState.loadoutPick) {
+    updateLoadoutPick(menuState.loadoutPick);
+    return;
+  }
   const items = activeMenuItems();
   if (tapped(backKeys) && canContinue()) {
     continueMatch();
@@ -103,7 +167,6 @@ export function updateMenu(): void {
     }
   } else if (tapped(menuKeys.confirm)) {
     playUiSound(SoundName.Menu);
-    menuState.isOpen = false;
-    startMatch(item.mode, false);
+    chooseMode(item.mode);
   }
 }

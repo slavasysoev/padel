@@ -79,6 +79,7 @@ export function buildPlayers(mode: GameMode, isDemo: boolean): Player[] {
         difficulties[difficultyIndex],
         roster[team].length > 1,
         seat.skill === SeatSkill.Opponent ? styles[indexInTeam] : BotStyle.Balanced,
+        seat.humanNumber > 0 ? menuState.loadouts[seat.humanNumber - 1] : undefined,
       );
     }),
   );

@@ -79,6 +79,10 @@ export const gestures: Record<Reaction, Gesture> = {
   sit: gesture(SwingPose.Slump, { stance: Stance.Floor, lean: -1, facesCamera: true }),
   lieDown: gesture(SwingPose.Sprawl, { facesCamera: true, isLying: true }),
   console: gesture(SwingPose.Pat, { swingTo: SwingPose.PatDown, rate: 3 }),
+  argue: gesture(SwingPose.ArgueOut, { swingTo: SwingPose.ArgueLine, rate: 1.5 }),
+  helpUp: gesture(SwingPose.HelpDown, { stance: Stance.Crouch, lean: 1 }),
+  chestBump: gesture(SwingPose.ChestBump, { hasHops: true }),
+  hug: gesture(SwingPose.Hug),
 };
 
 /** How far the arms are from `swing` to `swingTo`, 0..1, `elapsed` s into the gesture. */
@@ -89,8 +93,21 @@ export function gestureBlendOf({ rate, isOnce }: Gesture, elapsed: number): numb
   return rate === 0 ? 0 : (1 + Math.sin(fullTurn * rate * elapsed)) / 2;
 }
 
-/** Whether the player at `playerIndex` wipes their brow at `time`: each in turn, now and then. */
-export function isWipingBrow(time: number, playerIndex: number): boolean {
-  const phase = (time + playerIndex * rituals.stagger) % rituals.period;
-  return phase < rituals.wipeTime;
+export const Ritual = {
+  Wipe: 'wipe',
+  Cap: 'cap',
+  Racket: 'racket',
+  Bounce: 'bounce',
+} as const;
+export type Ritual = (typeof Ritual)[keyof typeof Ritual];
+const ritualOrder = Object.values(Ritual);
+
+/** What the player at `playerIndex` does at `time` waiting: each in turn, now and then; null — nothing. */
+export function ritualOf(time: number, playerIndex: number): Ritual | null {
+  const turn = time + playerIndex * rituals.stagger;
+  if (turn % rituals.period >= rituals.time) {
+    return null;
+  }
+  // Each player starts from another one.
+  return ritualOrder[(Math.floor(turn / rituals.period) + playerIndex) % ritualOrder.length];
 }

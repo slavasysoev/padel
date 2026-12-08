@@ -65,7 +65,7 @@ export function drawReachRings(): void {
   }
 }
 
-/** Snapshots of a dashing player's body, and of the one moving fast in their time slow. */
+/** Snapshots of a dashing player's body, and of one moving fast: with a second wind, in their time slow. */
 export function recordAfterimages(figures: readonly Figure[]): void {
   const now = matchState.time;
   matchState.players.forEach((player, index) => {
@@ -84,6 +84,9 @@ export function recordAfterimages(figures: readonly Figure[]): void {
 function afterimageColorOf(player: Player): string | null {
   if (player.dashRemaining > 0) {
     return colors.dashAfterimage;
+  }
+  if (player.secondWindRemaining > 0 && player.isMoving) {
+    return colors.secondWindAfterimage;
   }
   const isFastInTimeSlow =
     rallyState.timeSlowCaster === player && timeScale() < 1 && player.isMoving;

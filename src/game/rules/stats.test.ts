@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties } from '../../config/bots.js';
-import { resetAbilitiesForPoint } from '../abilities/abilities.js';
+import { markAbilityUsed, resetAbilitiesForPoint } from '../abilities/abilities.js';
 import { makePlayer } from '../players/players.js';
 import { takeShotAbility } from '../abilities/shotAbilities.js';
 import {
@@ -18,11 +18,11 @@ function player(team: Team): Player {
   return makePlayer(team, 0, null, 0, difficulties[0], false);
 }
 
-/** A point in which the abilities of `users` acted. */
+/** A point in which the dash of each of `users` acted. */
 function playPoint(winner: Team, ...users: Player[]): void {
   resetAbilitiesForPoint();
   for (const user of users) {
-    rallyState.abilityUsers.add(user);
+    markAbilityUsed(user, Ability.Dash);
   }
   recordPoint(winner, PointKind.Winner);
 }
@@ -42,7 +42,21 @@ describe('ability stats', () => {
     playPoint(Team.Second, own);
     playPoint(Team.First, own);
     playPoint(Team.First);
-    expect(matchStats.abilityTallies.get(own)).toEqual({ won: 2, lost: 1 });
+    expect(matchStats.abilityTallies.get(own)?.get(Ability.Dash)).toEqual({ won: 2, lost: 1 });
+  });
+
+  it("counts each of the player's abilities apart", () => {
+    const own = player(Team.First);
+    markAbilityUsed(own, Ability.Stomp);
+    markAbilityUsed(own, Ability.Dash);
+    recordPoint(Team.First, PointKind.Winner);
+    playPoint(Team.Second, own);
+    expect(matchStats.abilityTallies.get(own)?.get(Ability.Stomp)).toEqual({ won: 1, lost: 0 });
+    expect(matchStats.abilityTallies.get(own)?.get(Ability.Dash)).toEqual({ won: 1, lost: 1 });
+    expect(abilityHighlights()).toEqual({
+      best: { player: own, ability: Ability.Stomp },
+      worst: { player: own, ability: Ability.Dash },
+    });
   });
 
   it('counts an armed shot in the point it is hit in', () => {
@@ -52,26 +66,27 @@ describe('ability stats', () => {
     resetAbilitiesForPoint();
     takeShotAbility(own);
     recordPoint(Team.First, PointKind.Winner);
-    expect(matchStats.abilityTallies.get(own)).toEqual({ won: 1, lost: 0 });
+    expect(matchStats.abilityTallies.get(own)?.get(Ability.FireBall)).toEqual({
+      won: 1,
+      lost: 0,
+    });
   });
 
   it('names the best and the worst by points won minus lost', () => {
-    const [steady, lucky, poor, idle] = [
-      player(Team.First),
-      player(Team.First),
-      player(Team.Second),
-      player(Team.Second),
-    ];
+    const [steady, lucky, poor] = [player(Team.First), player(Team.First), player(Team.Second)];
     playPoint(Team.First, steady);
     playPoint(Team.First, steady, lucky);
     playPoint(Team.First, steady, poor);
-    expect(abilityHighlights([steady, lucky, poor, idle])).toEqual({ best: steady, worst: poor });
+    expect(abilityHighlights()).toEqual({
+      best: { player: steady, ability: Ability.Dash },
+      worst: { player: poor, ability: Ability.Dash },
+    });
   });
 
   it('names nobody when there is nothing to compare', () => {
     const own = player(Team.First);
     playPoint(Team.First, own);
-    expect(abilityHighlights([own, player(Team.Second)])).toBeNull();
+    expect(abilityHighlights()).toBeNull();
   });
 });
 

@@ -1,3 +1,4 @@
+import { manaSpec } from '../../config/abilities.js';
 import { botBehavior, BotStyle, habit, type Difficulty } from '../../config/bots.js';
 import { centerX, courtLength, courtWidth, netY, sideOpening } from '../../config/court.js';
 import {
@@ -11,6 +12,7 @@ import {
   human,
   netMargin,
   netTouch,
+  pairMoment,
   positions,
   sprint,
   stamina,
@@ -22,7 +24,8 @@ import {
 import { aimAxes, type Controls } from '../../input/controls.js';
 import { tapped } from '../../input/keyboard.js';
 import { clamp } from '../../utils/math.js';
-import { isRooted, noAbilityEffects, randomAbility, speedScaleOf } from '../abilities/abilities.js';
+import { isRooted, noAbilityEffects, speedScaleOf } from '../abilities/abilities.js';
+import { randomLoadout, slotsOf } from '../abilities/loadout.js';
 import { advanceCharge, beginCharge, chargeFraction } from '../shots/charge.js';
 import {
   distanceFrom,
@@ -35,7 +38,9 @@ import {
   teams,
   yFromNet,
 } from '../geometry.js';
+import { land, slide } from './fall.js';
 import { waitingYOf } from './formation.js';
+import { isAwaitingHelp, momentSpotOf } from './pairMoments.js';
 import { spendStamina } from './stamina.js';
 import { Reaction, reactionOf } from './reactions.js';
 import { arrivalSpeed, standStill, steer, type Move, type TopSpeed } from './movement.js';
@@ -66,6 +71,7 @@ import {
   type Intercept,
   type Player,
   Team,
+  type Loadout,
 } from '../types.js';
 import type { Position } from '../../utils/geometry.js';
 
@@ -77,6 +83,7 @@ export function makePlayer(
   difficulty: Difficulty,
   hasPartner: boolean,
   botStyle: BotStyle = BotStyle.Balanced,
+  loadout: Loadout = randomLoadout(hasPartner),
 ): Player {
   const y = yFromNet(team, positions.startFromNet);
   return {
@@ -132,14 +139,20 @@ export function makePlayer(
     chaseTarget: null,
     plannedStyle: null,
     botStyle,
-    ...randomAbility(hasPartner),
+    abilities: slotsOf(loadout),
+    mana: manaSpec.max * manaSpec.startShare,
     armedShot: null,
     ...noAbilityEffects(),
     bumpRemaining: 0,
     diveRemaining: 0,
     lieRemaining: 0,
-    diveDirectionX: 0,
-    diveDirectionY: 1,
+    lieElapsed: 0,
+    fallDirectionX: 0,
+    fallDirectionY: 1,
+    isKnockedDown: false,
+    isOnPartner: false,
+    duckRemaining: 0,
+    isTweener: false,
     missRemaining: 0,
   };
 }
@@ -162,6 +175,7 @@ export function resetForPoint(player: Player): void {
   player.bumpRemaining = 0;
   player.diveRemaining = 0;
   player.lieRemaining = 0;
+  player.duckRemaining = 0;
   player.bodyHitRemaining = 0;
   player.netTouchRemaining = 0;
   player.wallTouchRemaining = 0;
@@ -178,7 +192,10 @@ export function updatePlayer(player: Player, deltaTime: number): void {
     player.missRemaining = missTime;
   }
   player.bumpRemaining = Math.max(0, player.bumpRemaining - deltaTime);
-  player.lieRemaining = Math.max(0, player.lieRemaining - deltaTime);
+  const lieLeft = player.lieRemaining > 0 && isAwaitingHelp(player) ? dive.riseTime : 0;
+  player.lieRemaining = Math.max(lieLeft, player.lieRemaining - deltaTime);
+  player.duckRemaining = Math.max(0, player.duckRemaining - deltaTime);
+  player.lieElapsed += deltaTime;
   player.bodyHitRemaining = Math.max(0, player.bodyHitRemaining - deltaTime);
   player.netTouchRemaining = Math.max(0, player.netTouchRemaining - deltaTime);
   player.wallTouchRemaining = Math.max(0, player.wallTouchRemaining - deltaTime);
@@ -192,6 +209,8 @@ export function updatePlayer(player: Player, deltaTime: number): void {
     player.dashRemaining = Math.max(0, player.dashRemaining - deltaTime);
   } else if (isDiving) {
     player.diveRemaining = Math.max(0, player.diveRemaining - deltaTime);
+  } else if (player.lieRemaining > 0) {
+    slide(player, deltaTime);
   } else if (matchState.phase === Phase.Intro) {
     const spot = introSpotOf(player);
     Object.assign(player, moveTo(player, spot.x, spot.y, deltaTime, intro.speed));
@@ -216,10 +235,8 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   if (isDashing && player.dashRemaining <= 0) {
     Object.assign(player, standStill);
   }
-  // The dive ends on the floor: the body stops and lies.
   if (isDiving && player.diveRemaining <= 0) {
-    Object.assign(player, standStill);
-    player.lieRemaining = dive.lieTime;
+    land(player);
   }
   if (matchState.phase === Phase.Rally) {
     spendStamina(player, distanceFrom(player, previous.x, previous.y) * stamina.perMeter);
@@ -291,8 +308,8 @@ function strideRateOf(player: Player): number {
 }
 
 /**
- * After a point everyone reacts to it where they are, but for a knee slide toward the net and a
- * partner coming to console. After the match everyone then walks to the net to meet the opponent
+ * After a point everyone reacts to it where they are, but for a knee slide toward the net, a
+ * partner coming to console, and a moment together (see pairMoments.ts). After the match everyone then walks to the net to meet the opponent
  * across it; then the winners go to lift the trophy.
  */
 function celebrationMove(player: Player, winner: Team, elapsed: number, deltaTime: number): Move {
@@ -313,6 +330,10 @@ function celebrationMove(player: Player, winner: Team, elapsed: number, deltaTim
       deltaTime,
       celebration.walkSpeed,
     );
+  }
+  const momentSpot = momentSpotOf(player);
+  if (momentSpot) {
+    return moveTo(player, momentSpot.x, momentSpot.y, deltaTime, pairMoment.speed);
   }
   const reaction = reactionOf(player, winner);
   const { kneeSlide, consoleDistance, consoleSpeed } = celebration;

@@ -11,6 +11,7 @@ import { updateBotAbilities } from '../players/botAbilities.js';
 import { PointKind } from '../rules/stats.js';
 import { planReturn } from '../players/bots.js';
 import { separatePartners } from '../players/bump.js';
+import { updateDucks } from '../players/duck.js';
 import { updateGlass } from '../ball/glass.js';
 import { crowdMood } from './crowdMood.js';
 import { updateIntro } from './intro.js';
@@ -153,7 +154,8 @@ function updatePlay(deltaTime: number): void {
   for (const player of matchState.players) {
     updatePlayer(player, deltaTime);
   }
-  separatePartners();
+  separatePartners(deltaTime);
+  updateDucks();
 
   for (let substep = 0; substep < physicsClock.substeps; substep++) {
     for (const event of stepBall(ball, deltaTime / physicsClock.substeps)) {

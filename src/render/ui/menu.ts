@@ -8,6 +8,7 @@ import { activeMenuItems, type MenuItem } from '../../game/match/menu.js';
 import { matchState, menuState } from '../../game/state.js';
 import { blinkFrame } from '../../utils/math.js';
 import { menuLayout, middleX } from './layout.js';
+import { drawLoadoutMenu } from './loadoutMenu.js';
 
 const cursorBlinkFps = 3;
 
@@ -25,7 +26,7 @@ const help = [
   'SLICE+DOWN - CHIQUITA, HIGH - VIBORA',
   'HOLD HIT - POWER, GREEN - IN',
   'SERVE: SLICE - CUT, UP - KICK',
-  'E / SLASH - SUPER, F / DOT - MIA/TUYA',
+  '123 / 890 - SKILLS, F / DOT - MIA/TUYA',
   'P - PAUSE, M - MUSIC, ESC - MENU',
 ];
 /** Help line highlighted in a different color. */
@@ -45,6 +46,10 @@ function menuLabel(item: MenuItem): string {
 }
 
 export function drawMenu(): void {
+  if (menuState.loadoutPick) {
+    drawLoadoutMenu(menuState.loadoutPick);
+    return;
+  }
   fillScreen(colors.menuOverlay);
   drawText('PADEL', middleX, menuLayout.titleY, colors.accent, menuLayout.titleScale, Align.Center);
   drawText('PIXEL TOURNAMENT', middleX, menuLayout.subtitleY, colors.textSoft, 1, Align.Center);

@@ -15,10 +15,10 @@ const frameTime = 1 / framesPerSecond;
 
 /**
  * Plays one set of bots of one skill and tells who won it: a whole match would widen every edge
- * and take longer. The abilities are dealt in the order of the players: two for singles, four
- * (two a team) for doubles; a player dealt null never uses theirs.
+ * and take longer. `abilities` are those of each player, in the order of the players: two for
+ * singles, four (two a team) for doubles.
  */
-export function playBotSet(abilities: (Ability | null)[]): Team {
+export function playBotSet(abilities: Ability[][]): Team {
   // The abilities are priced for the Earth's gravity.
   menuState.arenaIndex = arenaChoices.indexOf(Arena.Club);
   startMatch(GameMode.DoublesWithBot, true);
@@ -30,12 +30,7 @@ export function playBotSet(abilities: (Ability | null)[]): Team {
   // Straight to the first serve, without the intro.
   setupServe();
   matchState.players.forEach((player, index) => {
-    const ability = abilities[index];
-    if (ability === null) {
-      player.abilityCooldownRemaining = Infinity;
-    } else {
-      player.ability = ability;
-    }
+    player.abilities = abilities[index].map((ability) => ({ ability, cooldownRemaining: 0 }));
   });
   while (matchState.setScores.length === 0) {
     update(frameTime);

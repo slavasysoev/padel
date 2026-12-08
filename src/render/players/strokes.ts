@@ -1,8 +1,8 @@
 // The racket poses each stroke runs through.
 import { swingContact } from '../../config/players.js';
 import { SwingPose } from '../../gfx/character/types.js';
-import { isOverheadHeight, isOverheadStyle } from '../../game/shots/shots.js';
-import { SwingStyle } from '../../game/types.js';
+import { isOverheadHeight, isOverheadStyle, isServeStyle } from '../../game/shots/shots.js';
+import { type Player, SwingStyle } from '../../game/types.js';
 
 /** A racket pose of a stroke, reached `at` that share of the swing. */
 type StrokeKey = { at: number; swing: SwingPose };
@@ -118,6 +118,26 @@ const strokes: Record<SwingStyle, Strokes> = {
     ],
   },
 };
+
+const tweenerKeys: StrokeKey[] = [
+  { at: 0, swing: SwingPose.TweenerBack },
+  { at: swingContact, swing: SwingPose.TweenerHit },
+  { at: followAt, swing: SwingPose.TweenerFollow },
+];
+
+/** The player's swing is played between the legs: not a serve, nor overhead, nor off the own glass. */
+export function isTweenerSwing({ isTweener, swingStyle }: Player): boolean {
+  const isOther = isServeStyle(swingStyle) || isOverheadStyle(swingStyle);
+  return isTweener && !isOther && swingStyle !== SwingStyle.Contrapared;
+}
+
+/** The poses of the player's current or last swing. */
+export function swingKeysOf(player: Player): StrokeKey[] {
+  if (isTweenerSwing(player)) {
+    return tweenerKeys;
+  }
+  return strokeKeysOf(player.swingStyle, player.isBackhand, player.contactZ);
+}
 
 /**
  * The stroke from the backswing through the hit at the contact to the follow-through, if any. A

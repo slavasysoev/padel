@@ -6,6 +6,7 @@ import {
   type SwingAndStance,
   SwingPose,
   Stance,
+  headingSteps,
   quarterTurn,
 } from '../../gfx/character/types.js';
 import {
@@ -18,25 +19,27 @@ import {
   type Intercept,
 } from '../../game/types.js';
 import { type Celebration, matchState, rallyState, ball, teamPlayers } from '../../game/state.js';
-import type { PlayerLook } from './playerMotion.js';
+import { isTrackingLob, type PlayerLook } from './playerMotion.js';
 import { isTired } from '../../game/players/stamina.js';
 import { pointPressure } from '../../game/players/trust.js';
 import {
+  backSign,
   fidget,
+  racketWipeRate,
   rituals,
   breathingRate,
   swayRates,
-  diveLook,
   playerMotion,
   handshakeRate,
 } from '../../config/render.js';
-import { linearInterpolation, fullTurn, clamp } from '../../utils/math.js';
-import { isWipingBrow, gestures, gestureBlendOf } from './reactions.js';
+import { clamp, linearInterpolation, fullTurn } from '../../utils/math.js';
+import { gestures, gestureBlendOf, Ritual, ritualOf } from './reactions.js';
 import { bumpShout } from '../../game/players/bump.js';
 import { isHoldingBall } from './serveBall.js';
 import { stompWindUp, castPoses } from './castPoses.js';
 import { castTime } from '../../config/abilities.js';
 import {
+  ballPickup,
   missTime,
   intro,
   lowBallZ,
@@ -46,9 +49,9 @@ import {
   ceremony,
   celebration,
   highFive,
-  dive,
 } from '../../config/players.js';
-import { strokeKeysOf } from './strokes.js';
+import { lyingPoseOf } from './playerFall.js';
+import { isTweenerSwing, strokeKeysOf, swingKeysOf } from './strokes.js';
 import type { Position } from '../../utils/geometry.js';
 import { wrapHeading, headingAlong } from './heading.js';
 import { serve } from '../../config/shots.js';
@@ -61,7 +64,9 @@ import {
 } from '../../game/shots/shots.js';
 import { isOnBackhandSide, distanceFrom, distanceToNet } from '../../game/geometry.js';
 import { Reaction, reactionOf } from '../../game/players/reactions.js';
+import { isDown } from '../../game/players/fall.js';
 import { partnerOf } from '../../game/players/players.js';
+import { callShout, leaveShout } from '../../game/rules/rally.js';
 
 /** Players this close to the net after the match have come to tap rackets, m. */
 const atNetDistance = 0.6;
@@ -76,8 +81,8 @@ type GlassPreparation = Preparation & { isContraparedBall: boolean; isLowBall: b
 type FigurePose = BodyPose & { lean?: number };
 
 /**
- * The whole body: reeling from a blow, celebrating after a point, or playing — the face open while
- * shouting, the free hand up apologizing for knocking into the partner.
+ * The whole body: down on the floor, reeling from a blow, diving, celebrating after a point, or playing — the face open while
+ * shouting, the free hand up apologizing for knocking into the partner or calling the ball.
  */
 export function bodyPoseOf(
   player: Player,
@@ -85,9 +90,18 @@ export function bodyPoseOf(
   look: PlayerLook,
   gait: Gait,
 ): FigurePose {
+  if (player.lieRemaining > 0) {
+    const lying = lyingPoseOf(player, look.heading);
+    return { ...lying, freeArm: FreeArm.Hang, mood: Mood.Sad, lean: wallLeanOf(lying.stance) };
+  }
   const reeling = reelingPoseOf(player);
   if (reeling) {
     return reeling;
+  }
+  if (player.diveRemaining > 0) {
+    const flying =
+      player.swingRemaining > 0 ? strokePoseOf(player) : held(SwingPose.Dive, Stance.Stand);
+    return { ...flying, freeArm: FreeArm.Hang, mood: Mood.Shout };
   }
   if (afterPoint) {
     return celebrationPoseOf(player, afterPoint, gait);
@@ -95,10 +109,18 @@ export function bodyPoseOf(
   return (
     actingPoseOf(player, look) ?? {
       ...swingPoseOf(player, look, gait),
-      freeArm: isApologizing(player) ? FreeArm.Up : FreeArm.Hang,
+      freeArm: callingArmOf(player, look.heading),
       mood: playingMoodOf(player),
     }
   );
+}
+
+/** Folded up against a wall, the chest or the back is on it. */
+function wallLeanOf(stance: Stance): number {
+  if (stance === Stance.LegsBack) {
+    return 1;
+  }
+  return stance === Stance.LegsAhead ? -1 : 0;
 }
 
 /** The face between and during the points: tiredness shows over the nerves. */
@@ -123,13 +145,22 @@ function isFidgeting(player: Player): boolean {
 }
 
 /**
- * Standing as the server gets ready: bent over catching breath when tired, fidgeting when tense,
- * or wiping the brow now and then. Null — none of it.
+ * Standing as the server gets ready: signing to them behind the back, bent over catching breath when
+ * tired, fidgeting when tense, or busy with a ritual now and then. Null — none of it.
  */
 function waitingPoseOf(player: Player): SwingAndStance | null {
   const index = matchState.players.indexOf(player);
   const swingOf = (rate: number): number =>
     blendStep((1 + Math.sin(fullTurn * rate * matchState.time)) / 2);
+  const { server, serveElapsed } = rallyState;
+  if (server?.team === player.team && server !== player && serveElapsed < backSign.time) {
+    return {
+      swing: SwingPose.BackSign,
+      swingTo: SwingPose.BackSignOpen,
+      swingBlend: swingOf(backSign.rate),
+      stance: Stance.Crouch,
+    };
+  }
   if (isTired(player)) {
     return {
       swing: SwingPose.Knees,
@@ -147,7 +178,35 @@ function waitingPoseOf(player: Player): SwingAndStance | null {
       stance: Stance.Stand,
     };
   }
-  return isWipingBrow(matchState.time, index) ? held(SwingPose.Wipe, Stance.Stand) : null;
+  const ritual = ritualOf(matchState.time, index);
+  if (ritual === Ritual.Racket) {
+    return {
+      swing: SwingPose.RacketWipe,
+      swingTo: SwingPose.RacketWipeUp,
+      swingBlend: swingOf(racketWipeRate),
+      stance: Stance.Stand,
+    };
+  }
+  if (ritual === Ritual.Wipe) {
+    return held(SwingPose.Wipe, Stance.Stand);
+  }
+  return ritual === Ritual.Cap ? held(SwingPose.CapTouch, Stance.Stand) : null;
+}
+
+/** Up, calling the ball or apologizing; out to the partner, leaving it to them. */
+function callingArmOf(player: Player, heading: number): FreeArm {
+  if (player.shoutRemaining <= 0) {
+    return FreeArm.Hang;
+  }
+  if (player.shout === callShout || isApologizing(player)) {
+    return FreeArm.Up;
+  }
+  const partner = player.shout === leaveShout ? partnerOf(player) : undefined;
+  if (!partner) {
+    return FreeArm.Hang;
+  }
+  const turn = wrapHeading(headingAlong(partner.x - player.x, partner.y - player.y) - heading);
+  return turn > 0 && turn < headingSteps / 2 ? FreeArm.Across : FreeArm.Aside;
 }
 
 function isApologizing(player: Player): boolean {
@@ -155,23 +214,22 @@ function isApologizing(player: Player): boolean {
 }
 
 /**
- * What takes the arms off the racket work between strokes: using an ability, staggering from a
+ * What takes the arms off the racket work between strokes: ducking under the partner's shot, using an ability, staggering from a
  * bump, bracing against a wall, or carried on by a swing that missed and then looking at the
  * racket. Null — none of it.
  */
 function actingPoseOf(player: Player, look: PlayerLook): FigurePose | null {
-  const isBusy =
-    player.swingRemaining > 0 ||
-    player.diveRemaining > 0 ||
-    player.lieRemaining > 0 ||
-    isHoldingBall(player);
+  const isBusy = player.swingRemaining > 0 || isHoldingBall(player);
   if (isBusy) {
     return null;
   }
   const mood = player.shoutRemaining > 0 ? Mood.Shout : Mood.Neutral;
   const freeArm = FreeArm.Hang;
-  if (player.castRemaining > 0) {
-    const shown = player.stompRemaining > 0 ? stompWindUp : castPoses[player.ability];
+  if (player.duckRemaining > 0) {
+    return { ...held(SwingPose.Duck, Stance.Squat), freeArm, mood: Mood.Shout, lean: 1 };
+  }
+  if (player.castAbility && player.castRemaining > 0) {
+    const shown = player.stompRemaining > 0 ? stompWindUp : castPoses[player.castAbility];
     const swingBlend = blendStep(1 - player.castRemaining / castTime);
     return { ...shown, swingBlend, freeArm, mood };
   }
@@ -184,7 +242,7 @@ function actingPoseOf(player: Player, look: PlayerLook): FigurePose | null {
   }
   if (player.missRemaining > 0) {
     if (player.missRemaining > missTime / 2) {
-      const keys = strokeKeysOf(player.swingStyle, player.isBackhand, player.contactZ);
+      const keys = swingKeysOf(player);
       const carried = held(keys[keys.length - 1].swing, Stance.Lunge);
       return { ...carried, freeArm, mood, lean: 1 };
     }
@@ -240,7 +298,7 @@ export function reelingPoseOf(player: Player): FigurePose | null {
 }
 
 /** The racket held still. */
-function held(swing: SwingPose, stance: Stance): SwingAndStance {
+export function held(swing: SwingPose, stance: Stance): SwingAndStance {
   return { swing, swingTo: swing, swingBlend: 0, stance };
 }
 
@@ -275,18 +333,14 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
   if (player.swingRemaining > 0) {
     return strokePoseOf(player);
   }
-  if (player.diveRemaining > 0) {
-    return held(SwingPose.Dive, Stance.Stand);
-  }
-  if (player.lieRemaining > 0) {
-    // Getting up: the racket comes back as the body comes up, in a crouch until it is straight.
-    const rise = riseOf(player);
-    const lifted = liftedOf(rise);
+  const pickup = player === rallyState.server ? rallyState.ballPickup : null;
+  if (pickup && pickup.elapsed !== null) {
+    const raised = clamp((2 * pickup.elapsed) / ballPickup.time - 1, 0, 1);
     return {
-      swing: SwingPose.Sprawl,
-      swingTo: SwingPose.Carry,
-      swingBlend: lifted,
-      stance: lifted > 0 && rise < diveLook.riseStand ? Stance.Crouch : Stance.Stand,
+      swing: SwingPose.Scoop,
+      swingTo: SwingPose.ScoopUp,
+      swingBlend: blendStep(raised),
+      stance: raised < 1 / 2 ? Stance.DeepLunge : Stance.Crouch,
     };
   }
   const isPlaying = matchState.phase === Phase.Rally || matchState.phase === Phase.Serve;
@@ -307,9 +361,12 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
       stance: gait.preparation.isLowBall ? lowStance : stance,
     };
   }
+  if (isTrackingLob(player)) {
+    return held(SwingPose.Track, Stance.Stand);
+  }
   const recovery = (matchState.time - look.swingEndTime) / playerMotion.recoveryTime;
   if (recovery >= 0 && recovery < 1) {
-    const keys = strokeKeysOf(player.swingStyle, player.isBackhand, player.contactZ);
+    const keys = swingKeysOf(player);
     const swing = keys[keys.length - 1].swing;
     return { swing, swingTo: SwingPose.Carry, swingBlend: blendStep(recovery), stance };
   }
@@ -381,14 +438,14 @@ const smashAirborne = { from: 0.3, to: 0.7 };
 /** A stroke at a far ball steps into the lunge from this share of the swing. */
 const lungeFrom = 0.3;
 
-function blendStep(fraction: number): number {
+export function blendStep(fraction: number): number {
   return Math.round(fraction * swingBlendSteps) / swingBlendSteps;
 }
 
 /** The racket between the stroke's poses around the swing's progress. */
 function strokePoseOf(player: Player): SwingAndStance {
   const progress = swingProgressOf(player);
-  const keys = strokeKeysOf(player.swingStyle, player.isBackhand, player.contactZ);
+  const keys = swingKeysOf(player);
   const stance = strokeStanceOf(player, progress);
   const nextIndex = keys.findIndex((key) => key.at > progress);
   if (nextIndex === -1) {
@@ -409,6 +466,9 @@ function strokeStanceOf(player: Player, progress: number): Stance {
   const style = player.swingStyle;
   if (isServeStyle(style)) {
     return Stance.Lunge;
+  }
+  if (isTweenerSwing(player)) {
+    return Stance.Straddle;
   }
   if (isOverheadStyle(style)) {
     const isInAir = progress >= smashAirborne.from && progress < smashAirborne.to;
@@ -492,7 +552,8 @@ function celebrationPoseOf(player: Player, afterPoint: Celebration, gait: Gait):
   const isWinner = player.team === afterPoint.winner;
   const reaction = reactionShownOf(player, afterPoint);
   let mood: Mood = isWinner ? Mood.Happy : Mood.Sad;
-  if (player.shoutRemaining > 0 || reaction === Reaction.RacketSlam) {
+  const isAngry = reaction === Reaction.RacketSlam || reaction === Reaction.Argue;
+  if (player.shoutRemaining > 0 || isAngry) {
     mood = Mood.Shout;
   }
   const pose = (swing: SwingPose, freeArm: FreeArm = FreeArm.Hang): FigurePose => ({
@@ -505,7 +566,10 @@ function celebrationPoseOf(player: Player, afterPoint: Celebration, gait: Gait):
     if (gait.strideFrame !== null || isConsoleOnTheWay) {
       return pose(isWinner || reaction === Reaction.Console ? SwingPose.Carry : SwingPose.Droop);
     }
-    const shown = gestures[reaction];
+    // Once the partner is up, a pat on the shoulder.
+    const helped = reaction === Reaction.HelpUp ? partnerOf(player) : undefined;
+    const isHelpOver = helped !== undefined && !isDown(helped);
+    const shown = gestures[isHelpOver ? Reaction.Console : reaction];
     const { swing, swingTo, stance, freeArm, lean } = shown;
     const swingBlend = blendStep(gestureBlendOf(shown, afterPoint.elapsed));
     return { swing, swingTo, swingBlend, stance, freeArm, mood, lean };
@@ -549,14 +613,4 @@ export function highFivePartnerOf(player: Player): Player | null {
 
 export function swingProgressOf(player: Player): number {
   return 1 - player.swingRemaining / swingTime;
-}
-
-/** How far the player has got in getting up, 0..1 (0 while lying still). */
-export function riseOf(player: Player): number {
-  return 1 - Math.min(1, player.lieRemaining / dive.riseTime);
-}
-
-/** How far the body has come up from the floor, 0..1: it does so between `riseLift` and `riseStand`. */
-export function liftedOf(rise: number): number {
-  return clamp((rise - diveLook.riseLift) / (diveLook.riseStand - diveLook.riseLift), 0, 1);
 }

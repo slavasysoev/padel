@@ -6,9 +6,9 @@ import { matchState, isTraining, displayState, ball, rallyState } from '../../ga
 import {
   drawTrophy,
   trophyHeight,
-  drawAbilityBar,
+  drawManaBar,
   drawStunStars,
-  abilityBarSpace,
+  manaBarSpace,
   drawHumanMarker,
   drawChargeBar,
   markerGap,
@@ -49,12 +49,12 @@ export function drawPlayer(player: Player, figure: Figure): void {
   }
   // The training has neither abilities nor fatigue.
   if (!isTraining()) {
-    drawAbilityBar(player, footX, top);
+    drawManaBar(player, footX, top);
   }
   if (player.stunRemaining > 0) {
     drawStunStars(footX, top);
   }
-  const aboveBar = top - abilityBarSpace;
+  const aboveBar = top - manaBarSpace;
   if (player.humanNumber > 0) {
     drawHumanMarker(player, footX, aboveBar);
   }

@@ -8,18 +8,14 @@ import {
   preparationOf,
   bodyPoseOf,
   reelingPoseOf,
-  riseOf,
-  liftedOf,
 } from './playerPose.js';
 import { partnerOf } from '../../game/players/players.js';
-import { bump, dive } from '../../config/players.js';
+import { bump } from '../../config/players.js';
 import { type HandSpot, characterSprite, freeHandSpot } from '../../gfx/character/sprite.js';
 import {
   strideCycle,
   characterHeight,
   type Tumble,
-  headingSteps,
-  quarterTurn,
   spriteGrid,
 } from '../../gfx/character/types.js';
 import { headYawToward } from '../../gfx/character/skeleton.js';
@@ -28,13 +24,13 @@ import {
   playerMotion,
   playerScale,
   longArmScale,
-  diveLook,
+  embraceShift,
+  fallMotion,
   shiverFps,
-  lieDownTime,
   colors,
 } from '../../config/render.js';
 import { projectToScreen, limitedDepthScale } from '../../gfx/projection.js';
-import { celebrationOf, matchState, ball, type Celebration } from '../../game/state.js';
+import { celebrationOf, displayState, matchState, ball } from '../../game/state.js';
 import { Reaction } from '../../game/players/reactions.js';
 import {
   wantedHeadingOf,
@@ -42,14 +38,16 @@ import {
   turnedHeading,
   motionOf,
   hopOf,
+  type Hop,
   bodyStretchOf,
   liftOf,
 } from './playerMotion.js';
 import { playerLookOf } from './teamLook.js';
 import { linearInterpolation, blinkFrame } from '../../utils/math.js';
 import { isHoldingBall } from './serveBall.js';
-import { gestures } from './reactions.js';
-import { headingAlong, wrapHeading } from './heading.js';
+import { fallLiftOf, headingDownOf, lieDownWayOf, lyingDownOf, tumbleOf } from './playerFall.js';
+import { isDown } from '../../game/players/fall.js';
+import { isAtMoment } from '../../game/players/pairMoments.js';
 import { drawingContext, createCanvas, contextOf } from '../../gfx/canvas.js';
 
 const scaleStep = 10;
@@ -69,6 +67,16 @@ function bodyPositionOf(player: Player): Position {
     x: player.x + player.lungeX * lean + jolt.x,
     y: player.y + player.lungeY * lean + jolt.y,
   };
+}
+
+/** Chest to chest the partners meet at the top of the jump; hugging, they stand close. */
+function embraceShiftOf(player: Player, hop: Hop | null): number {
+  const moment = celebrationOf() && displayState.pairMoments.get(player);
+  if (!moment?.spot || ![player, moment.partner].every(isAtMoment)) {
+    return 0;
+  }
+  const closeness = hop ? Math.sin(hop.progress * Math.PI) : 1;
+  return Math.sign(moment.partner.x - player.x) * embraceShift * closeness;
 }
 
 const noJolt = { x: 0, y: 0 } as const;
@@ -105,7 +113,7 @@ export type Figure = {
  * moving, so that small adjustments don't flicker the legs.
  */
 export function strideFrameOf(player: Player): number | null {
-  if (speedOf(player) < playerMotion.minStepSpeed) {
+  if (isDown(player) || speedOf(player) < playerMotion.minStepSpeed) {
     return null;
   }
   return Math.floor(player.stridesRun * strideCycle.frames) % strideCycle.frames;
@@ -113,8 +121,6 @@ export function strideFrameOf(player: Player): number | null {
 
 /** Computed once a frame: both the shadows and the player are drawn from it. */
 export function figureOf(player: Player): Figure {
-  const position = bodyPositionOf(player);
-  const [screenX, screenY] = projectToScreen(position.x, position.y, 0);
   const depth = limitedDepthScale(player.y, playerScale);
   const scale = Math.round(depth * scaleStep) / scaleStep;
   const afterPoint = celebrationOf();
@@ -124,18 +130,21 @@ export function figureOf(player: Player): Figure {
     strideFrame: isSliding ? null : strideFrameOf(player),
     preparation: preparationOf(player),
   };
-  const wantedHeading = wantedHeadingOf(player, afterPoint, gait);
-  const look = lookOf(player, wantedHeading);
+  const look = lookOf(player, wantedHeadingOf(player, afterPoint, gait));
   if (player.swingRemaining > 0) {
     look.swingEndTime = matchState.time + player.swingRemaining;
   }
-  // A body on the floor doesn't turn.
-  const isDown = player.diveRemaining > 0 || player.lieRemaining > 0;
-  const heading = isDown ? look.heading : turnedHeading(look, wantedHeading);
-  const tumble = lyingDownOf(player, afterPoint) ?? tumbleOf(player, heading);
+  if (isDown(player)) {
+    look.downTime = matchState.time;
+  }
+  const lieDownWay = lieDownWayOf(player, afterPoint);
+  const wantedHeading =
+    headingDownOf(player, look.heading, lieDownWay) ?? wantedHeadingOf(player, afterPoint, gait);
+  const heading = turnedHeading(look, wantedHeading);
+  const tumble = lyingDownOf(look, afterPoint, lieDownWay) ?? tumbleOf(player, heading);
   const pose = {
     scale,
-    ...motionOf(player, heading, gait.strideFrame),
+    ...motionOf(player, look, gait.strideFrame),
     ...bodyPoseOf(player, afterPoint, look, gait),
     tumble,
   };
@@ -146,15 +155,21 @@ export function figureOf(player: Player): Figure {
     armScale: player.longArmsRemaining > 0 ? longArmScale : 1,
   });
   const hop = hopOf(player, afterPoint, gait);
+  const position = bodyPositionOf(player);
+  const [screenX, screenY] = projectToScreen(
+    position.x + embraceShiftOf(player, hop),
+    position.y,
+    0,
+  );
   const stretchY = bodyStretchOf(hop);
   const standingHeight = characterHeight * scale * stretchY;
-  const lyingHeight = diveLook.lyingHeight * scale;
+  const lyingHeight = fallMotion.lyingHeight * scale;
   return {
     sprite,
     footX: Math.round(screenX) + shiverOf(player),
     footY: Math.round(screenY),
     scale,
-    lift: Math.round((liftOf(hop) + diveFlightOf(player)) * scale),
+    lift: Math.round((liftOf(hop) + fallLiftOf(player, tumble)) * scale),
     stretchY,
     height: Math.round(linearInterpolation(standingHeight, lyingHeight, tumble?.share ?? 0)),
     freeHand: isHoldingBall(player) ? freeHandSpot(appearance, pose) : null,
@@ -164,7 +179,7 @@ export function figureOf(player: Player): Figure {
 /** In play the eyes follow the ball, unless the body is down or reeling. */
 function headYawOf(player: Player, heading: number, tumble: Tumble | undefined): number {
   const isInPlay = matchState.phase === Phase.Rally || matchState.phase === Phase.Serve;
-  if (!isInPlay || tumble || isHoldingBall(player) || reelingPoseOf(player)) {
+  if (!isInPlay || tumble || isDown(player) || isHoldingBall(player) || reelingPoseOf(player)) {
     return 0;
   }
   return headYawToward(heading, ball.x - player.x, ball.y - player.y);
@@ -176,53 +191,6 @@ function shiverOf(player: Player): number {
     return 0;
   }
   return blinkFrame(matchState.time, shiverFps) === 0 ? -1 : 1;
-}
-
-/** Falling flat after a lost game. */
-function lyingDownOf(player: Player, afterPoint: Celebration | null): Tumble | undefined {
-  const reaction = reactionShownOf(player, afterPoint);
-  if (!afterPoint || !reaction || !gestures[reaction].isLying) {
-    return undefined;
-  }
-  const share = steppedOf(Math.min(1, afterPoint.elapsed / lieDownTime));
-  // Over sideways: toward the camera or away from it the body would be a blot.
-  return share === 0 ? undefined : { share, way: headingSteps - quarterTurn, brace: 0 };
-}
-
-/**
- * The body falls over in the first part of the dive toward the way it flew, lies, and gets up
- * over the last of the lying; in steps, so that the sprites repeat.
- */
-function tumbleOf(player: Player, heading: number): Tumble | undefined {
-  let share = 0;
-  let brace = 0;
-  if (player.diveRemaining > 0) {
-    share = (1 - player.diveRemaining / dive.time) / diveLook.fallShare;
-  } else if (player.lieRemaining > 0) {
-    const rise = riseOf(player);
-    share = 1 - liftedOf(rise);
-    // The hand goes down before the body comes up, and leaves the floor as it does.
-    brace = Math.min(share, rise / diveLook.riseLift);
-  }
-  const step = steppedOf(share);
-  if (step === 0) {
-    return undefined;
-  }
-  const flown = headingAlong(player.diveDirectionX, player.diveDirectionY);
-  return { share: step, way: wrapHeading(flown - heading), brace: steppedOf(brace) };
-}
-
-/** Limited to `tiltSteps` values, so that the sprites repeat. */
-function steppedOf(share: number): number {
-  return Math.round(Math.min(1, share) * diveLook.tiltSteps) / diveLook.tiltSteps;
-}
-
-/** How high the diving body flies, sprite units. */
-function diveFlightOf(player: Player): number {
-  if (player.diveRemaining <= 0) {
-    return 0;
-  }
-  return Math.sin((1 - player.diveRemaining / dive.time) * Math.PI) * diveLook.flightHeight;
 }
 
 /** Draws the figure's sprite (or its silhouette) with the feet at (0, 0) of the current transform. */

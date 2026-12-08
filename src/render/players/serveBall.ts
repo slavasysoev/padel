@@ -32,10 +32,11 @@ export function isBallAway(): boolean {
   return matchState.phase === Phase.Intro || rallyState.highFive !== null;
 }
 
-/** Whether the ball is the player's to hold: going to serve (past the high five), or serving. */
+/** Whether the ball is the player's to hold: going to serve (past the high five and the pickup), or serving. */
 export function isHoldingBall(player: Player): boolean {
   const isBeforeServe = matchState.phase === Phase.Walk || matchState.phase === Phase.Serve;
-  return isBeforeServe && !rallyState.highFive && player === rallyState.server;
+  const isInHand = !rallyState.highFive && !rallyState.ballPickup;
+  return isBeforeServe && isInHand && player === rallyState.server;
 }
 
 /**

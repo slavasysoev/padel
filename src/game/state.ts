@@ -3,7 +3,9 @@ import { Arena } from '../config/arenas.js';
 import { centerX, netY } from '../config/court.js';
 import { kitColors } from '../config/opponents.js';
 import { timing } from '../config/rules.js';
+import { firstLoadout } from './abilities/loadout.js';
 import { distanceFrom } from './geometry.js';
+import type { Reaction } from './players/reactions.js';
 import {
   type Ability,
   Formation,
@@ -12,6 +14,7 @@ import {
   type BounceMark,
   type Challenge,
   type Impact,
+  type Loadout,
   Phase,
   ServeKind,
   type PendingResult,
@@ -36,16 +39,32 @@ export const ball: Ball = {
   kick: 0,
   isOut: false,
   gravityScale: 1,
+  pace: 1,
 };
 
 /** Menu cursor and the settings chosen there. */
-export const menuState = {
+export const menuState: {
+  isOpen: boolean;
+  selectedIndex: number;
+  setLengthIndex: number;
+  difficultyIndex: number;
+  arenaIndex: number;
+  loadouts: [Loadout, Loadout];
+  loadoutPick: { mode: GameMode; humanIndex: number; kindIndex: number } | null;
+} = {
   isOpen: true,
   selectedIndex: 0,
   setLengthIndex: 0,
   difficultyIndex: defaultDifficultyIndex,
   /** Which of `arenaChoices`: 0 — a random arena for each match. */
   arenaIndex: 0,
+  /** The abilities each human takes to a match, kept for the next one. */
+  loadouts: [firstLoadout(), firstLoadout()],
+  /**
+   * Choosing the abilities for a match of the mode: whose, and the cursor's row in `abilityKinds`;
+   * null — in the menu itself.
+   */
+  loadoutPick: null,
 };
 
 /** The match: who plays, the score, and the phase it is in. */
@@ -132,7 +151,7 @@ export const rallyState: {
   calledReceiver: Player | null;
   lastShotStyle: SwingStyle;
   lastShotAbility: Ability | null;
-  abilityUsers: Set<Player>;
+  abilitiesUsed: Map<Player, Set<Ability>>;
   lastRage: number;
   decoy: Ball | null;
   isDecoyFooling: boolean;
@@ -151,6 +170,7 @@ export const rallyState: {
   servePlaces: Map<Player, Position>;
   walkElapsed: number;
   highFive: { spots: Map<Player, Position>; clapElapsed: number | null } | null;
+  ballPickup: { from: Position; elapsed: number | null } | null;
 } = {
   lastHitTeam: Team.First,
   /** Who hit the ball last; null — no player did (a shield). */
@@ -182,8 +202,8 @@ export const rallyState: {
   lastShotStyle: SwingStyle.Ground,
   /** The shot ability the last hit was played with: a power shot, a curve...; a berserk's hit. */
   lastShotAbility: null,
-  /** Whose abilities have acted in this rally. */
-  abilityUsers: new Set<Player>(),
+  /** Which abilities of each player have acted in this rally. */
+  abilitiesUsed: new Map<Player, Set<Ability>>(),
   /** How far the rage had grown at the last hit, if it was a berserk's: 0 to 1. */
   lastRage: 0,
   /** The fake ball flying with a decoy shot, until it touches anything. */
@@ -219,10 +239,18 @@ export const rallyState: {
    * high-fiving, s (null — not there yet).
    */
   highFive: null,
+  /**
+   * The ball rolling to the server from where the last point left it, and for how long they have
+   * been picking it up, s (null — not yet); null — it is in their hand.
+   */
+  ballPickup: null,
 };
 
 /** Which training lesson is on, and how many of its strokes have passed. */
 export const trainingState = { lessonIndex: 0, successes: 0 };
+
+/** The player's part in a moment with the partner, and where they go for it: null — nowhere fixed. */
+export type PairMoment = { reaction: Reaction; partner: Player; spot: Position | null };
 
 /** What the screen shows on top of the simulation. */
 export const displayState: {
@@ -233,6 +261,7 @@ export const displayState: {
   pointWinsGame: boolean;
   umpireSignal: UmpireSignal | null;
   reactionVariant: number;
+  pairMoments: Map<Player, PairMoment>;
   banner: string;
   bannerRemaining: number;
   marks: BounceMark[];
@@ -256,6 +285,8 @@ export const displayState: {
   umpireSignal: null,
   /** Picks how the players take the last point. */
   reactionVariant: 0,
+  /** What partners do together after the last point, by player. */
+  pairMoments: new Map<Player, PairMoment>(),
   banner: '',
   bannerRemaining: 0,
   marks: [],

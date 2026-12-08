@@ -27,6 +27,7 @@ const from: Ball = {
   kick: 0,
   isOut: false,
   gravityScale: 1,
+  pace: 1,
 };
 
 const drivePlan: ShotPlan = { from, team: Team.First, aimX: 5, aimY: 3, trajectory: drive.normal };

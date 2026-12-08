@@ -31,6 +31,10 @@ export const castPoses: Record<Ability, CastPose> = {
   [Ability.Anthem]: handsUp,
   [Ability.Dash]: cast(SwingPose.Carry, { stance: Stance.DeepLunge, lean: 1 }),
   [Ability.LongArms]: cast(SwingPose.Shrug),
+  [Ability.Bubble]: cast(SwingPose.Chest, { swingTo: SwingPose.Point }),
+  [Ability.SecondWind]: cast(SwingPose.Carry, { stance: Stance.Lunge, lean: 1 }),
+  [Ability.Silence]: cast(SwingPose.Point),
+  [Ability.Gust]: cast(SwingPose.Recoil, { swingTo: SwingPose.Point, stance: Stance.Lunge }),
   [Ability.Berserk]: cast(SwingPose.Shrug, { stance: Stance.DeepCrouch, lean: -1 }),
 };
 

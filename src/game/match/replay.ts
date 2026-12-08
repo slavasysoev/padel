@@ -17,7 +17,7 @@ type PlayerFrame = PlayerMotion & AbilityEffects;
 
 type ReplayFrame = {
   deltaTime: number;
-  ball: Position3D;
+  ball: Position3D & { pace: number };
   /** In the order of matchState.players. */
   players: PlayerFrame[];
   /** In the order of glassPanes. */
@@ -55,7 +55,7 @@ export function clearRecording(): void {
 export function recordFrame(deltaTime: number): void {
   recording.push({
     deltaTime,
-    ball: { x: ball.x, y: ball.y, z: ball.z },
+    ball: { x: ball.x, y: ball.y, z: ball.z, pace: ball.pace },
     players: matchState.players.map((player) => ({
       x: player.x,
       y: player.y,
@@ -78,8 +78,13 @@ export function recordFrame(deltaTime: number): void {
       bumpRemaining: player.bumpRemaining,
       diveRemaining: player.diveRemaining,
       lieRemaining: player.lieRemaining,
-      diveDirectionX: player.diveDirectionX,
-      diveDirectionY: player.diveDirectionY,
+      lieElapsed: player.lieElapsed,
+      fallDirectionX: player.fallDirectionX,
+      fallDirectionY: player.fallDirectionY,
+      isKnockedDown: player.isKnockedDown,
+      isOnPartner: player.isOnPartner,
+      duckRemaining: player.duckRemaining,
+      isTweener: player.isTweener,
       missRemaining: player.missRemaining,
       ...abilityEffectsOf(player),
     })),

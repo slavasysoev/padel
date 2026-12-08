@@ -1,6 +1,6 @@
-// Super abilities: each player has one for the match. The shot ones are armed for the next hit
-// (see shotAbilities.ts); the rest act at once. A human uses theirs by a key, a bot when it makes
-// sense.
+// Super abilities: each player has one of each kind for the match (see loadout.ts). The shot ones
+// are armed for the next hit (see shotAbilities.ts); the rest act at once. A human uses theirs by
+// keys, a bot when it makes sense.
 import { crowdReactToPoint } from '../../audio/crowd.js';
 import { playSound } from '../../audio/effects.js';
 import {
@@ -8,13 +8,17 @@ import {
   abilityCost,
   anthem,
   berserk,
+  bubble,
   castTime,
   dash,
   freeze,
+  gust,
   longArms,
   manaDrain,
   manaSpec,
+  secondWind,
   shield,
+  silence,
   stomp,
   timeSlow,
 } from '../../config/abilities.js';
@@ -23,24 +27,25 @@ import { reach, sweetSpot } from '../../config/players.js';
 import { lobSpec } from '../../config/shots.js';
 import { SoundName } from '../../config/sounds.js';
 import { tapped } from '../../input/keyboard.js';
-import { randomPick } from '../../utils/random.js';
+import { directionTo } from '../../utils/geometry.js';
 import { forwardOf, opponentOf, teams } from '../geometry.js';
 import { staminaSpeedScale } from '../players/stamina.js';
 import { partnerOf, shortOfNet } from '../players/players.js';
 import { botPower, launchBall } from '../ball/power.js';
 import { registerHit, shout } from '../rules/rally.js';
 import { ball, displayState, matchState, rallyState, teamPlayers } from '../state.js';
+import { isOfKind } from './loadout.js';
 import {
   Ability,
   type AbilityEffects,
-  type AbilityState,
+  AbilityKind,
+  type AbilitySlot,
   ImpactKind,
   Phase,
   type Player,
   type Team,
 } from '../types.js';
 
-const abilities = Object.values(Ability);
 /** What the player shouts using the ability. */
 const abilityShouts: Record<Ability, string> = {
   [Ability.PowerShot]: 'POWER!',
@@ -57,18 +62,11 @@ const abilityShouts: Record<Ability, string> = {
   [Ability.LongArms]: 'REACH!',
   [Ability.Anthem]: 'SING!',
   [Ability.Berserk]: 'RAGE!',
+  [Ability.Bubble]: 'BUBBLE!',
+  [Ability.SecondWind]: 'RUN!',
+  [Ability.Silence]: 'HUSH!',
+  [Ability.Gust]: 'GUST!',
 };
-
-/** A random ability and the starting mana, for a new match; the anthem only for one with a partner. */
-export function randomAbility(hasPartner: boolean): AbilityState {
-  return {
-    ability: randomPick(
-      hasPartner ? abilities : abilities.filter((ability) => ability !== Ability.Anthem),
-    ),
-    mana: manaSpec.max * manaSpec.startShare,
-    abilityCooldownRemaining: 0,
-  };
-}
 
 export function noAbilityEffects(): AbilityEffects {
   return {
@@ -76,10 +74,12 @@ export function noAbilityEffects(): AbilityEffects {
     stunRemaining: 0,
     shakenRemaining: 0,
     slowRemaining: 0,
+    secondWindRemaining: 0,
     dashRemaining: 0,
     longArmsRemaining: 0,
     berserkRemaining: 0,
     castRemaining: 0,
+    castAbility: null,
   };
 }
 
@@ -89,10 +89,12 @@ export function abilityEffectsOf(player: Player): AbilityEffects {
     stunRemaining: player.stunRemaining,
     shakenRemaining: player.shakenRemaining,
     slowRemaining: player.slowRemaining,
+    secondWindRemaining: player.secondWindRemaining,
     dashRemaining: player.dashRemaining,
     longArmsRemaining: player.longArmsRemaining,
     berserkRemaining: player.berserkRemaining,
     castRemaining: player.castRemaining,
+    castAbility: player.castAbility,
   };
 }
 
@@ -101,27 +103,31 @@ function formatOf(player: Player): 'singles' | 'doubles' {
   return partnerOf(player) ? 'doubles' : 'singles';
 }
 
-/** Mana the player's ability costs. */
-export function abilityCostOf(player: Player): number {
-  return abilityCost[formatOf(player)][player.ability];
+/** Mana the ability costs the player. */
+function abilityCostOf(player: Player, ability: Ability): number {
+  return abilityCost[formatOf(player)][ability];
 }
 
-function abilityCooldownOf(player: Player): number {
-  return abilityCooldown[formatOf(player)][player.ability];
+function abilityCooldownOf(player: Player, ability: Ability): number {
+  return abilityCooldown[formatOf(player)][ability];
 }
 
-/** Off cooldown, enough mana for it, and no shot armed already. */
-export function isAbilityReady(player: Player): boolean {
-  return (
-    player.abilityCooldownRemaining <= 0 &&
-    player.mana >= abilityCostOf(player) &&
-    player.armedShot === null
-  );
+export function hasManaFor(player: Player, ability: Ability): boolean {
+  return player.mana >= abilityCostOf(player, ability);
 }
 
-/** Share of the cooldown run down, 0..1. */
-export function abilityCharge(player: Player): number {
-  return 1 - player.abilityCooldownRemaining / abilityCooldownOf(player);
+/** Off cooldown, enough mana for it; an attack also waits for the shot armed already to be hit. */
+export function isAbilityReady(
+  player: Player,
+  { ability, cooldownRemaining }: AbilitySlot,
+): boolean {
+  const isWaiting = player.armedShot !== null && isOfKind(ability, AbilityKind.Attack);
+  return cooldownRemaining <= 0 && hasManaFor(player, ability) && !isWaiting;
+}
+
+/** Share of the cooldown left, 0..1; a silence may make it longer than the ability's own. */
+export function cooldownShare(player: Player, { ability, cooldownRemaining }: AbilitySlot): number {
+  return Math.min(1, cooldownRemaining / abilityCooldownOf(player, ability));
 }
 
 /** A stunned player, one stomping or lying after a dive stays in place and does not hit. */
@@ -140,11 +146,14 @@ export function timeScale(): number {
 }
 
 /**
- * How many times faster than usual the player runs: slower tired or frozen, faster in their own
- * time slow.
+ * How many times faster than usual the player runs: slower tired or frozen, faster with a second
+ * wind and in their own time slow.
  */
 export function speedScaleOf(player: Player): number {
-  const scale = staminaSpeedScale(player) * (player.slowRemaining > 0 ? freeze.speedScale : 1);
+  const scale =
+    staminaSpeedScale(player) *
+    (player.slowRemaining > 0 ? freeze.speedScale : 1) *
+    (player.secondWindRemaining > 0 ? secondWind.speedScale : 1);
   return rallyState.timeSlowCaster === player ? scale / timeScale() : scale;
 }
 
@@ -165,10 +174,13 @@ export function updateAbilities(deltaTime: number): void {
   }
   for (const player of matchState.players) {
     player.mana = Math.min(manaSpec.max, player.mana + manaSpec.regenPerSecond * deltaTime);
-    player.abilityCooldownRemaining = Math.max(0, player.abilityCooldownRemaining - deltaTime);
+    for (const slot of player.abilities) {
+      slot.cooldownRemaining = Math.max(0, slot.cooldownRemaining - deltaTime);
+    }
     player.stunRemaining = Math.max(0, player.stunRemaining - deltaTime);
     player.shakenRemaining = Math.max(0, player.shakenRemaining - deltaTime);
     player.slowRemaining = Math.max(0, player.slowRemaining - deltaTime);
+    player.secondWindRemaining = Math.max(0, player.secondWindRemaining - deltaTime);
     player.longArmsRemaining = Math.max(0, player.longArmsRemaining - deltaTime);
     player.berserkRemaining = Math.max(0, player.berserkRemaining - deltaTime);
     player.castRemaining = Math.max(0, player.castRemaining - deltaTime);
@@ -179,14 +191,15 @@ export function updateAbilities(deltaTime: number): void {
         landStomp(player);
       }
     }
-    if (
-      matchState.phase === Phase.Rally &&
-      isAbilityReady(player) &&
-      !isRooted(player) &&
-      player.controls &&
-      tapped(player.controls.ability)
-    ) {
-      useAbility(player);
+    const { controls } = player;
+    if (matchState.phase === Phase.Rally && controls && !isRooted(player)) {
+      const slot = player.abilities.find(
+        (candidate, index) =>
+          tapped(controls.abilities[index]) && isAbilityReady(player, candidate),
+      );
+      if (slot) {
+        useAbility(player, slot);
+      }
     }
   }
 }
@@ -194,15 +207,16 @@ export function updateAbilities(deltaTime: number): void {
 /** The abilities of the rally are gone before the next serve. */
 export function resetAbilitiesForPoint(): void {
   rallyState.lastShotAbility = null;
-  rallyState.abilityUsers.clear();
+  rallyState.abilitiesUsed.clear();
   rallyState.decoy = null;
   rallyState.shieldRemaining = [0, 0];
   rallyState.timeSlowRemaining = 0;
   rallyState.timeSlowCaster = null;
+  ball.pace = 1;
 }
 
 /** What each ability does as it is used. */
-const abilityActions: Record<Ability, (player: Player) => void> = {
+const abilityActions: Record<Ability, (player: Player, ability: Ability) => void> = {
   [Ability.PowerShot]: armShot,
   [Ability.CurveShot]: armShot,
   [Ability.HeavyShot]: armShot,
@@ -217,31 +231,43 @@ const abilityActions: Record<Ability, (player: Player) => void> = {
   [Ability.LongArms]: growLongArms,
   [Ability.Anthem]: singAnthem,
   [Ability.Berserk]: enrage,
+  [Ability.Bubble]: blowBubble,
+  [Ability.SecondWind]: catchSecondWind,
+  [Ability.Silence]: silenceOpponents,
+  [Ability.Gust]: blowOpponentsAway,
 };
 
-export function useAbility(player: Player): void {
-  player.mana -= abilityCostOf(player);
-  player.abilityCooldownRemaining = abilityCooldownOf(player);
+export function useAbility(player: Player, slot: AbilitySlot): void {
+  const { ability } = slot;
+  player.mana -= abilityCostOf(player, ability);
+  slot.cooldownRemaining = abilityCooldownOf(player, ability);
   player.castRemaining = castTime;
-  shout(player, abilityShouts[player.ability]);
+  player.castAbility = ability;
+  shout(player, abilityShouts[ability]);
   playSound(SoundName.AbilityUse);
   displayState.impacts.push({
     kind: ImpactKind.Cast,
     x: player.x,
     y: player.y,
     z: 0,
-    ability: player.ability,
+    ability,
   });
-  abilityActions[player.ability](player);
+  abilityActions[ability](player, ability);
   // An armed shot acts only when it is hit (see takeShotAbility).
-  if (player.armedShot === null) {
-    rallyState.abilityUsers.add(player);
+  if (player.armedShot !== ability) {
+    markAbilityUsed(player, ability);
   }
 }
 
+/** The player's ability has acted in this rally. */
+export function markAbilityUsed(player: Player, ability: Ability): void {
+  const used = rallyState.abilitiesUsed.get(player) ?? new Set();
+  rallyState.abilitiesUsed.set(player, used.add(ability));
+}
+
 /** A shot ability waits for the player's next hit. */
-function armShot(player: Player): void {
-  player.armedShot = player.ability;
+function armShot(player: Player, ability: Ability): void {
+  player.armedShot = ability;
 }
 
 function startStomp(player: Player): void {
@@ -268,13 +294,17 @@ function enrage(player: Player): void {
   player.berserkRemaining = berserk.time;
 }
 
-/** Defense abilities: control breaks them, they stop attacks. */
-const defenseAbilities: Ability[] = [
-  Ability.Shield,
-  Ability.LongArms,
-  Ability.Dash,
-  Ability.TimeSlow,
-];
+function blowBubble(): void {
+  ball.pace = bubble.pace;
+  playSound(SoundName.Bubble);
+}
+
+function catchSecondWind(player: Player): void {
+  player.stamina = 1;
+  player.slowRemaining = 0;
+  player.shakenRemaining = 0;
+  player.secondWindRemaining = secondWind.time;
+}
 
 /** A player about to attack (a shot armed, or in a rage) shrugs off control: a stomp, a freeze. */
 export function isFocused(player: Player): boolean {
@@ -312,12 +342,47 @@ function freezeOpponents(player: Player): void {
   playSound(SoundName.Freeze);
 }
 
+/** The only control that stops an attack about to come. */
+function silenceOpponents(player: Player): void {
+  for (const opponent of teamPlayers(opponentOf(player.team))) {
+    opponent.armedShot = null;
+    opponent.berserkRemaining = 0;
+    for (const slot of opponent.abilities) {
+      slot.cooldownRemaining = Math.max(slot.cooldownRemaining, silence.time);
+    }
+    showCastOn(opponent, Ability.Silence);
+  }
+  playSound(SoundName.Silence);
+}
+
+/** Away from where they would meet the ball, but not into the net. */
+function blowOpponentsAway(player: Player): void {
+  for (const opponent of teamPlayers(opponentOf(player.team))) {
+    if (isFocused(opponent)) {
+      continue;
+    }
+    const away = directionTo(opponent.chaseTarget ?? ball, opponent);
+    const landingY = shortOfNet(opponent.team, opponent.y + away.y * gust.distance);
+    opponent.dashRemaining = gust.time;
+    opponent.velocityX = (away.x * gust.distance) / gust.time;
+    opponent.velocityY = (landingY - opponent.y) / gust.time;
+    showCastOn(opponent, Ability.Gust);
+  }
+  playSound(SoundName.Gust);
+}
+
+/** The ability's star and sparkles on a player it is used against. */
+function showCastOn({ x, y }: Player, ability: Ability): void {
+  displayState.impacts.push({ kind: ImpactKind.Cast, x, y, z: 0, ability });
+}
+
 function drainMana(player: Player): void {
   for (const opponent of teamPlayers(opponentOf(player.team))) {
-    let amount = manaDrain.amount;
-    if (defenseAbilities.includes(opponent.ability)) {
-      amount *= manaDrain.defenseScale;
-    }
+    const isDefenseCharged = opponent.abilities.some(
+      ({ ability, cooldownRemaining }) =>
+        cooldownRemaining <= 0 && isOfKind(ability, AbilityKind.Defense),
+    );
+    const amount = manaDrain.amount * (isDefenseCharged ? manaDrain.defenseScale : 1);
     const taken = Math.min(opponent.mana, amount);
     opponent.mana -= taken;
     player.mana = Math.min(manaSpec.max, player.mana + taken);
@@ -358,7 +423,9 @@ function singAnthem(player: Player): void {
   const partner = partnerOf(player);
   if (partner) {
     partner.mana = Math.min(manaSpec.max, partner.mana + anthem.mana);
-    partner.abilityCooldownRemaining = 0;
+    for (const slot of partner.abilities) {
+      slot.cooldownRemaining = 0;
+    }
     displayState.impacts.push({ kind: ImpactKind.Anthem, x: partner.x, y: partner.y, z: 0 });
   }
   displayState.impacts.push({ kind: ImpactKind.Anthem, x: player.x, y: player.y, z: 0 });

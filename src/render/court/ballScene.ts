@@ -30,6 +30,22 @@ const ballMarkArm = 2;
 /** Serve aim line dashes, pixels. */
 const aimDash = { drawn: 3, skipped: 2 };
 
+/** The bubble around a slowed ball; how far it hangs below the ball, pixels. */
+const bubbleRows = [
+  '...ooooo...',
+  '..o.....o..',
+  '.o.ww....o.',
+  'o..w......o',
+  'o.........o',
+  'o.........o',
+  'o.........o',
+  'o.........o',
+  '.o.......o.',
+  '..o.....o..',
+  '...ooooo...',
+];
+const bubbleBelowBall = 3;
+
 const ballPalette = { o: colors.outline, y: colors.ball, s: colors.ballShade, w: colors.ballGlint };
 
 /** The ball's shadow falls as far from the spot under it as the ball is high. */
@@ -67,6 +83,9 @@ export function drawBallMark(): void {
 export function drawBall(drawn: Ball = ball, heldBall: ServeBall | null = null): void {
   const [x, y] = heldBall ? [heldBall.x, heldBall.y] : projectToScreen(drawn.x, drawn.y, drawn.z);
   const isNear = depthScale(drawn.y) > bigBallDepthScale;
+  if (drawn.pace < 1) {
+    drawBubble(Math.round(x), Math.round(y));
+  }
   const rows = ballRows(drawn, isNear, matchState.time, drawn === ball);
   drawSprite(
     rows,
@@ -74,6 +93,13 @@ export function drawBall(drawn: Ball = ball, heldBall: ServeBall | null = null):
     Math.round(x) - Math.floor(rows[0].length / 2),
     Math.round(y) - rows.length,
   );
+}
+
+/** Around the ball standing on (x, bottom), a glint at its top left. */
+function drawBubble(x: number, bottom: number): void {
+  const left = x - Math.floor(bubbleRows[0].length / 2);
+  const top = bottom - bubbleRows.length + bubbleBelowBall;
+  drawSprite(bubbleRows, { o: colors.bubble, w: colors.bubbleGlint }, left, top);
 }
 
 /** Dashed line on the floor from a human server's ball in the aimed direction. */

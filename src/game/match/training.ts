@@ -77,7 +77,7 @@ function placePlayers(): void {
   for (const player of matchState.players) {
     resetForPoint(player);
     player.stamina = 1;
-    player.abilityCooldownRemaining = Infinity;
+    player.abilities = [];
   }
   const [player, bot] = matchState.players;
   player.x = centerX;

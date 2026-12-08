@@ -78,8 +78,8 @@ export function startDive(player: Player): void {
   player.diveRemaining = dive.time;
   player.velocityX = (deltaX / distance) * speed;
   player.velocityY = (deltaY / distance) * speed;
-  player.diveDirectionX = deltaX / distance;
-  player.diveDirectionY = deltaY / distance;
+  player.fallDirectionX = deltaX / distance;
+  player.fallDirectionY = deltaY / distance;
   displayState.impacts.push({ kind: ImpactKind.Dash, x: player.x, y: player.y, z: 0 });
   playSound(SoundName.Dash);
 }

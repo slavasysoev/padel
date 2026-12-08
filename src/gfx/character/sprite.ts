@@ -52,6 +52,8 @@ export function characterSprite(
     pose.tumble?.share,
     pose.tumble?.way,
     pose.tumble?.brace,
+    pose.tumble?.kick,
+    pose.tumble?.isGrounded,
   ].join('|');
   let sprite = sprites.get(key);
   if (sprite) {

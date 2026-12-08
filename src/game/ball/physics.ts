@@ -40,6 +40,7 @@ export function stepBall(ball: Ball, deltaTime: number): readonly PhysicsEvent[]
   if (events.length > 0) {
     events.length = 0;
   }
+  deltaTime *= ball.pace;
   const previousX = ball.x;
   const previousY = ball.y;
   // Weaker gravity slows the whole flight down, what the spin does included.

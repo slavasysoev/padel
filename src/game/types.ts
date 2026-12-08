@@ -45,6 +45,8 @@ export type Ball = {
    * square root, so that it flies the same arc, only slower: it floats.
    */
   gravityScale: number;
+  /** How fast it goes along its path until the next hit: 1, or less in a bubble. */
+  pace: number;
 };
 
 /**
@@ -131,7 +133,8 @@ export type SwingStyle = (typeof SwingStyle)[keyof typeof SwingStyle];
 /**
  * A super ability. The shot ones are armed for the next hit: a power shot, a curve, a heavy
  * dejada, a fire ball, a decoy flying with the ball. The rest act at once: a stomp, a freeze, a
- * mana drain, a time slow, a dash, a shield, long arms, an anthem for the partner, a berserk rage.
+ * mana drain, a time slow, a dash, a shield, long arms, an anthem for the partner, a berserk rage, a
+ * bubble around the ball, a second wind, a silence, a gust.
  */
 export const Ability = {
   PowerShot: 'powerShot',
@@ -148,8 +151,21 @@ export const Ability = {
   LongArms: 'longArms',
   Anthem: 'anthem',
   Berserk: 'berserk',
+  Bubble: 'bubble',
+  SecondWind: 'secondWind',
+  Silence: 'silence',
+  Gust: 'gust',
 } as const;
 export type Ability = (typeof Ability)[keyof typeof Ability];
+
+/** A player takes one ability of each kind to a match. */
+export const AbilityKind = {
+  Attack: 'attack',
+  Defense: 'defense',
+  Control: 'control',
+} as const;
+export type AbilityKind = (typeof AbilityKind)[keyof typeof AbilityKind];
+export type Loadout = Record<AbilityKind, Ability>;
 
 /** The kinds of serve (see `serve.kinds`). */
 export const ServeKind = {
@@ -202,22 +218,32 @@ export type PlayerMotion = {
   wallTouched: CourtWall;
   /** Bumped by the partner: the body jolts away and the player can't hit, s. */
   bumpRemaining: number;
-  /** Flying in a dive, s; then lying on the floor, s; the way the body flew, a unit vector across the court. */
+  /** Flying in a dive, s; then lying on the floor, s, and for how long already; the way the body fell, a unit vector across the court. */
   diveRemaining: number;
   lieRemaining: number;
-  diveDirectionX: number;
-  diveDirectionY: number;
+  lieElapsed: number;
+  fallDirectionX: number;
+  fallDirectionY: number;
+  /** Lying knocked down by the partner's dive, not after one's own; lying on top of the partner. */
+  isKnockedDown: boolean;
+  isOnPartner: boolean;
+  /** Ducking under the partner's shot, s. */
+  duckRemaining: number;
+  /** The swing meets the ball between the legs, the back to the net. */
+  isTweener: boolean;
   /** The swing has missed the ball, s. */
   missRemaining: number;
 };
 
-/** The player's ability for the match and what is left to spend on it. */
+/** An ability the player has, and the time until it can be used again, s. */
+export type AbilitySlot = { ability: Ability; cooldownRemaining: number };
+
+/** The player's abilities for the match and what is left to spend on them. */
 export type AbilityState = {
-  ability: Ability;
-  /** Spent on the ability, refills slowly. */
+  /** In the order of the player's ability keys; none in the training. */
+  abilities: AbilitySlot[];
+  /** Spent on the abilities, refills slowly. */
   mana: number;
-  /** Time until the ability can be used again, s. */
-  abilityCooldownRemaining: number;
 };
 
 /** What the abilities do to a player, each lasting that many seconds; none outlasts the point. */
@@ -230,12 +256,15 @@ export type AbilityEffects = {
   shakenRemaining: number;
   /** Frozen by an opponent: moves slower, s. */
   slowRemaining: number;
-  /** Dashing at the player's velocity, s. */
+  /** Running faster with a second wind, s. */
+  secondWindRemaining: number;
+  /** Dashing at the player's velocity, or blown away by a gust, s. */
   dashRemaining: number;
   longArmsRemaining: number;
   berserkRemaining: number;
-  /** Showing that the ability is being used, s. */
+  /** Showing that an ability is being used, s; the one last used in the point. */
   castRemaining: number;
+  castAbility: Ability | null;
 };
 
 export type Player = PlayerMotion &

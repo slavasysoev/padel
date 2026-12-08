@@ -31,6 +31,9 @@ export const SoundName = {
   ShieldSave: 'shieldSave',
   Anthem: 'anthem',
   DecoyPop: 'decoyPop',
+  Bubble: 'bubble',
+  Silence: 'silence',
+  Gust: 'gust',
   Bump: 'bump',
   Ouch: 'ouch',
   HighFive: 'highFive',
@@ -125,6 +128,27 @@ export const sounds: Record<SoundName, Tone[]> = {
     { frequency: 1047, duration: 0.3, type: 'square', volume: 0.03, delay: 0.36 },
   ],
   decoyPop: [{ frequency: 1200, duration: 0.06, type: 'sine', volume: 0.04, endFrequency: 300 }],
+  bubble: [
+    { frequency: 300, duration: 0.12, type: 'sine', volume: 0.06, endFrequency: 700 },
+    { frequency: 450, duration: 0.14, type: 'sine', volume: 0.05, endFrequency: 1000, delay: 0.1 },
+  ],
+  /** Everything goes quiet. */
+  silence: [
+    { frequency: 660, duration: 0.15, type: 'triangle', volume: 0.05, endFrequency: 440 },
+    { frequency: 330, duration: 0.35, type: 'sine', volume: 0.05, endFrequency: 80, delay: 0.12 },
+  ],
+  /** A howl that rises and dies down. */
+  gust: [
+    { frequency: 180, duration: 0.2, type: 'sawtooth', volume: 0.03, endFrequency: 700 },
+    {
+      frequency: 700,
+      duration: 0.35,
+      type: 'sawtooth',
+      volume: 0.02,
+      endFrequency: 120,
+      delay: 0.2,
+    },
+  ],
   /** Rackets clacking together, and a body thud. */
   bump: [
     { frequency: 1500, duration: 0.03, type: 'triangle', volume: 0.06, endFrequency: 900 },

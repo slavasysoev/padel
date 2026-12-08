@@ -17,6 +17,7 @@ function ballAt(x: number, y: number): Ball {
     kick: 0,
     isOut: false,
     gravityScale: 1,
+    pace: 1,
   };
 }
 

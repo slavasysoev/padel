@@ -11,8 +11,9 @@ import {
 import { Align, drawText, textWidth } from '../../gfx/font.js';
 import { frame } from '../../gfx/frame.js';
 import { drawPanel, drawRectangle, fillCircle, fillScreen } from '../../gfx/primitives.js';
+import { abilityKinds } from '../../game/abilities/loadout.js';
 import { isTiebreak, pointStake, setsWonBy, Stake } from '../../game/rules/stakes.js';
-import { abilityHighlights, matchStats } from '../../game/rules/stats.js';
+import { abilityHighlights, matchStats, type OwnAbility } from '../../game/rules/stats.js';
 import {
   displayState,
   matchState,
@@ -20,9 +21,10 @@ import {
   rallyState,
   requireServer,
 } from '../../game/state.js';
-import { Ability, GameMode, Phase, type Player, Team } from '../../game/types.js';
+import { GameMode, Phase, type Player, Team } from '../../game/types.js';
 import { blinkFrame } from '../../utils/math.js';
 import { teamColor, teamDarkColor } from '../players/teamLook.js';
+import { abilityNames } from './abilityLook.js';
 import { curtainBarHeight, elapsedSinceChange, popOffset, slideOffset } from './transitions.js';
 import {
   bannerLayout,
@@ -302,23 +304,6 @@ function drawMatchStats(top: number): void {
   );
 }
 
-const abilityNames: Record<Ability, string> = {
-  [Ability.PowerShot]: 'POWER SHOT',
-  [Ability.Stomp]: 'STOMP',
-  [Ability.CurveShot]: 'CURVE SHOT',
-  [Ability.HeavyShot]: 'HEAVY SHOT',
-  [Ability.FireBall]: 'FIRE BALL',
-  [Ability.Decoy]: 'DECOY',
-  [Ability.Freeze]: 'FREEZE',
-  [Ability.ManaDrain]: 'MANA DRAIN',
-  [Ability.TimeSlow]: 'TIME SLOW',
-  [Ability.Dash]: 'DASH',
-  [Ability.Shield]: 'SHIELD',
-  [Ability.LongArms]: 'LONG ARMS',
-  [Ability.Anthem]: 'ANTHEM',
-  [Ability.Berserk]: 'BERSERK',
-};
-
 function playerName(player: Player): string {
   if (player.humanNumber > 0) {
     return matchState.mode === GameMode.DoublesTwoHumans ? `P${player.humanNumber}` : 'YOU';
@@ -337,32 +322,38 @@ function drawAbilityColumns(values: (string | number)[], y: number, color: strin
   });
 }
 
-/** Each player's ability: the points it was used in, won and lost; then the best and the worst. */
-function drawAbilityStats(panelY: number): void {
+/**
+ * Each of the humans' abilities: the points it was used in, won and lost; then the best and the
+ * worst of everyone's, `shift` lower for the rows added.
+ */
+function drawAbilityStats(panelY: number, rows: OwnAbility[], shift: number): void {
   const layout = gameOverLayout;
   const headerY = panelY + layout.abilitiesOffset;
   drawText('SKILLS', middleX + layout.playerX, headerY, colors.textSoft);
   drawAbilityColumns(['USED', 'WON', 'LOST'], headerY, colors.textSoft);
-  matchState.players.forEach((player, index) => {
+  rows.forEach(({ player, ability }, index) => {
     const y = headerY + (index + 1) * layout.statsStep;
-    const { won, lost } = matchStats.abilityTallies.get(player) ?? { won: 0, lost: 0 };
+    const { won, lost } = matchStats.abilityTallies.get(player)?.get(ability) ?? {
+      won: 0,
+      lost: 0,
+    };
     drawText(playerName(player), middleX + layout.playerX, y, teamColor(player.team));
-    drawText(abilityNames[player.ability], middleX + layout.abilityX, y, colors.white);
+    drawText(abilityNames[ability], middleX + layout.abilityX, y, colors.white);
     drawAbilityColumns([won + lost, won, lost], y, colors.white);
   });
-  const highlights = abilityHighlights(matchState.players);
+  const highlights = abilityHighlights();
   if (!highlights) {
     return;
   }
   const lines = [
-    { caption: 'BEST', player: highlights.best, color: colors.accent },
-    { caption: 'WORST', player: highlights.worst, color: colors.textSoft },
+    { caption: 'BEST', own: highlights.best, color: colors.accent },
+    { caption: 'WORST', own: highlights.worst, color: colors.textSoft },
   ];
-  lines.forEach(({ caption, player, color }, index) => {
+  lines.forEach(({ caption, own, color }, index) => {
     drawText(
-      `${caption}: ${abilityNames[player.ability]} (${playerName(player)})`,
+      `${caption}: ${abilityNames[own.ability]} (${playerName(own.player)})`,
       middleX,
-      panelY + layout.highlightsOffset + index * layout.statsStep,
+      panelY + layout.highlightsOffset + shift + index * layout.statsStep,
       color,
       1,
       Align.Center,
@@ -384,7 +375,11 @@ export function drawGameOver(): void {
   fillScreen(colors.gameOverOverlay);
   const layout = gameOverLayout;
   const y = layout.y;
-  drawAccentPanel(middleX - layout.width / 2, y, layout.width, layout.height);
+  const abilityRows = matchState.players
+    .filter(({ humanNumber }) => humanNumber > 0)
+    .flatMap((player) => player.abilities.map(({ ability }) => ({ player, ability })));
+  const shift = (abilityRows.length - abilityKinds.length) * layout.statsStep;
+  drawAccentPanel(middleX - layout.width / 2, y, layout.width, layout.height + shift);
   const isVictory = matchState.winner === Team.First;
   drawText(
     isVictory ? 'VICTORY!' : 'DEFEAT',
@@ -403,9 +398,16 @@ export function drawGameOver(): void {
     Align.Center,
   );
   drawMatchStats(y + layout.statsOffset);
-  drawAbilityStats(y);
+  drawAbilityStats(y, abilityRows, shift);
   if (matchState.gameOverElapsed > timing.gameOverInputDelay) {
-    drawText('SPACE - MENU', middleX, y + layout.hintOffset, colors.textSoft, 1, Align.Center);
+    drawText(
+      'SPACE - MENU',
+      middleX,
+      y + layout.hintOffset + shift,
+      colors.textSoft,
+      1,
+      Align.Center,
+    );
   }
 }
 

@@ -43,7 +43,7 @@ describe('a falling body', () => {
     const upright = characterBytes(palette, playerAppearance, standing);
     const noFall = characterBytes(palette, playerAppearance, {
       ...standing,
-      tumble: { share: 0, way: 3, brace: 0 },
+      tumble: { share: 0, way: 3, brace: 0, kick: 0, isGrounded: false },
     });
     expect(noFall).toEqual(upright);
   });
@@ -56,7 +56,7 @@ describe('a falling body', () => {
           const bytes = characterBytes(palette, playerAppearance, {
             ...standing,
             heading,
-            tumble: { share, way, brace: share },
+            tumble: { share, way, brace: share, kick: share, isGrounded: false },
           });
           // Not clipped away or lost, though falling toward the camera it is foreshortened.
           expect(opaquePixels(bytes)).toBeGreaterThan(upright * 0.2);

@@ -10,8 +10,8 @@ export type Controls = {
   lob: string[];
   /** Held at the hit: backspin; a smash becomes a bandeja. */
   slice: string[];
-  /** Uses the player's super ability. */
-  ability: string[];
+  /** The keys of each of the player's super abilities. */
+  abilities: string[][];
   /** Takes the ball flying to the bot partner, or leaves them one's own. */
   call: string[];
   /** Both hit keys at once: starts and releases a serve. */
@@ -20,6 +20,8 @@ export type Controls = {
   hitLabel: string;
   /** The keys that pick the kind of serve, for hints. */
   serveKindsLabel: string;
+  /** Names of the abilities' keys. */
+  abilityLabels: string[];
 };
 
 export const controlsPlayerOne: Controls = {
@@ -30,11 +32,12 @@ export const controlsPlayerOne: Controls = {
   hit: ['Space'],
   lob: ['ShiftLeft'],
   slice: ['KeyQ'],
-  ability: ['KeyE'],
+  abilities: [['Digit1'], ['Digit2'], ['Digit3']],
   call: ['KeyF'],
   hitOrLob: ['Space', 'ShiftLeft'],
   hitLabel: 'SPACE',
   serveKindsLabel: 'Q - SLICE, W - KICK',
+  abilityLabels: ['1', '2', '3'],
 };
 
 export const controlsPlayerTwo: Controls = {
@@ -45,11 +48,12 @@ export const controlsPlayerTwo: Controls = {
   hit: ['Enter', 'NumpadEnter'],
   lob: ['ShiftRight'],
   slice: ['ControlRight'],
-  ability: ['Slash'],
+  abilities: [['Digit8'], ['Digit9'], ['Digit0']],
   call: ['Period'],
   hitOrLob: ['Enter', 'NumpadEnter', 'ShiftRight'],
   hitLabel: 'ENTER',
   serveKindsLabel: 'RCTRL - SLICE, UP - KICK',
+  abilityLabels: ['8', '9', '0'],
 };
 
 /** A single player can use both control schemes. */
@@ -61,11 +65,15 @@ export const controlsSolo: Controls = {
   hit: [...controlsPlayerOne.hit, ...controlsPlayerTwo.hit],
   lob: [...controlsPlayerOne.lob, ...controlsPlayerTwo.lob],
   slice: [...controlsPlayerOne.slice, ...controlsPlayerTwo.slice],
-  ability: [...controlsPlayerOne.ability, ...controlsPlayerTwo.ability],
+  abilities: controlsPlayerOne.abilities.map((keys, index) => [
+    ...keys,
+    ...controlsPlayerTwo.abilities[index],
+  ]),
   call: [...controlsPlayerOne.call, ...controlsPlayerTwo.call],
   hitOrLob: [...controlsPlayerOne.hitOrLob, ...controlsPlayerTwo.hitOrLob],
   hitLabel: controlsPlayerOne.hitLabel,
   serveKindsLabel: controlsPlayerOne.serveKindsLabel,
+  abilityLabels: controlsPlayerOne.abilityLabels,
 };
 
 export const menuKeys = {

@@ -91,18 +91,19 @@ describe('a dive', () => {
     startDive(player);
     expect(player.diveRemaining).toBe(dive.time);
     expect(player.velocityX).toBeGreaterThan(0);
-    expect(player.diveDirectionX).toBeGreaterThan(0.5);
-    expect(Math.hypot(player.diveDirectionX, player.diveDirectionY)).toBeCloseTo(1);
+    expect(player.fallDirectionX).toBeGreaterThan(0.5);
+    expect(Math.hypot(player.fallDirectionX, player.fallDirectionY)).toBeCloseTo(1);
     const startX = player.x;
     for (let time = 0; time < dive.time + frame; time += frame) {
       updatePlayer(player, frame);
     }
     expect(player.x).toBeGreaterThan(startX + 0.5);
     expect(player.lieRemaining).toBeGreaterThan(dive.lieTime - 0.1);
-    expect(player.velocityX).toBe(0);
+    expect(player.velocityX).toBeGreaterThan(0);
     for (let time = 0; time < dive.lieTime + frame; time += frame) {
       updatePlayer(player, frame);
     }
     expect(player.lieRemaining).toBe(0);
+    expect(player.velocityX).toBe(0);
   });
 });

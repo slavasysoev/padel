@@ -1,8 +1,8 @@
 // What each player does about the point just ended.
-import { celebration } from '../../config/players.js';
+import { arguePeriod, celebration } from '../../config/players.js';
 import { displayState, rallyState, teamPlayers } from '../state.js';
 import { distrustOf } from './trust.js';
-import type { Player, Team } from '../types.js';
+import { type Player, type Team, UmpireSignal } from '../types.js';
 
 export const Reaction = {
   Raise: 'raise',
@@ -22,6 +22,10 @@ export const Reaction = {
   Sit: 'sit',
   LieDown: 'lieDown',
   Console: 'console',
+  Argue: 'argue',
+  HelpUp: 'helpUp',
+  ChestBump: 'chestBump',
+  Hug: 'hug',
 } as const;
 export type Reaction = (typeof Reaction)[keyof typeof Reaction];
 
@@ -36,9 +40,14 @@ const pointLosses = [Reaction.Shrug, Reaction.HandsOnHips, Reaction.Despair];
 /**
  * A point that wins a game is felt harder. After their own error the one who hit last blames
  * themselves, and the partner mostly comes to console them, but stands hands on hips if they
- * distrust them. The partners react differently.
+ * distrust them; over a ball called out they may argue with the umpire. The partners react
+ * differently, unless they have a moment together (see pairMoments.ts).
  */
 export function reactionOf(player: Player, winner: Team): Reaction {
+  const moment = displayState.pairMoments.get(player);
+  if (moment) {
+    return moment.reaction;
+  }
   const variant = displayState.reactionVariant + player.indexInTeam;
   const pick = (reactions: readonly Reaction[]): Reaction => reactions[variant % reactions.length];
   if (player.team === winner) {
@@ -53,6 +62,10 @@ export function reactionOf(player: Player, winner: Team): Reaction {
   const hitter = rallyState.lastHitter;
   if (displayState.pointIsOwnError && hitter?.team === player.team) {
     if (player === hitter) {
+      const isCalledOut = displayState.umpireSignal === UmpireSignal.Out;
+      if (isCalledOut && displayState.reactionVariant % arguePeriod === 0) {
+        return Reaction.Argue;
+      }
       return pick(ownErrors);
     }
     if (distrustOf(hitter) > 0) {

@@ -3,7 +3,7 @@ import { powerShot } from '../../config/abilities.js';
 import { difficulties } from '../../config/bots.js';
 import { backWallHeight, centerX, netY, sideWallHeight } from '../../config/court.js';
 import { controlsPlayerOne } from '../../input/controls.js';
-import { comfortZ, lowBallZ, lunge, sweetSpot } from '../../config/players.js';
+import { comfortZ, lowBallZ, lunge, sweetSpot, tweener } from '../../config/players.js';
 import {
   bajada,
   bandeja,
@@ -190,6 +190,22 @@ describe('aimSwing', () => {
     const far = playerAt(5, 5, Team.Second);
     aimSwing(far, 5.5, 5, 1);
     expect(far.isBackhand).toBe(true);
+  });
+});
+
+describe('aimSwing running back', () => {
+  it('meets a low ball that got past between the legs, but not a higher one, one ahead or standing', () => {
+    const player = makePlayer(Team.First, 0, null, 0, difficulties[0], false);
+    Object.assign(player, { x: 5, y: 15, velocityY: tweener.minSpeed + 1 });
+    aimSwing(player, 5.2, 15.4, 0.5);
+    expect(player.isTweener).toBe(true);
+    aimSwing(player, 5.2, 15.4, tweener.maxZ + 0.1);
+    expect(player.isTweener).toBe(false);
+    aimSwing(player, 5.2, 14.8, 0.5);
+    expect(player.isTweener).toBe(false);
+    player.velocityY = 0;
+    aimSwing(player, 5.2, 15.4, 0.5);
+    expect(player.isTweener).toBe(false);
   });
 });
 

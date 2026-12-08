@@ -14,6 +14,7 @@ import {
   stamina,
   sweetSpot,
   swingRemainingAfterContact,
+  tweener,
 } from '../../config/players.js';
 import {
   bajada,
@@ -468,13 +469,18 @@ export const overheadKeys: Record<OverheadStyle, { arc: number; isSlice: boolean
 
 /**
  * Aims the swing at a ball at (x, y, z): a backhand if it is on the side away from the racket arm,
- * its height for the bend or the jump, and a lunge toward it when it is too far for a comfortable hit.
+ * its height for the bend or the jump, and a lunge toward it when it is too far for a comfortable
+ * hit. Running back after a low ball, it is met between the legs.
  */
 export function aimSwing(player: Player, x: number, y: number, z: number): void {
   player.contactZ = z;
   const deltaX = x - player.x;
   const deltaY = y - player.y;
   player.isBackhand = isOnBackhandSide(player, x);
+  const speedBack = -player.velocityY * forwardOf(player.team);
+  const isPast = -deltaY * forwardOf(player.team) >= tweener.minBehind;
+  const isBetweenLegs = z < tweener.maxZ && Math.abs(deltaX) <= tweener.maxSide;
+  player.isTweener = isPast && isBetweenLegs && speedBack >= tweener.minSpeed;
   const distance = Math.hypot(deltaX, deltaY);
   if (distance < lunge.minDistance) {
     player.lungeX = 0;

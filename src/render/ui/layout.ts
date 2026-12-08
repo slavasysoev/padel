@@ -34,6 +34,25 @@ export const hudLayout = {
   stakeBlinkFps: 3,
 };
 
+/** A framed icon of an ability, its pixels `pixelSize` wide. */
+export const skillSlot = { size: 26, iconPadding: 3, pixelSize: 2 };
+/** Gaps between the slots, from them to the mana bar, and from its top to the screen's bottom. */
+const skillGaps = { slots: 5, mana: 3, bottom: 10 };
+const skillSlotStep = skillSlot.size + skillGaps.slots;
+const skillManaY = screenHeight - skillGaps.bottom;
+export const skillBarLayout = {
+  y: skillManaY - skillSlot.size - skillGaps.mana,
+  width: skillSlotStep * 2 + skillSlot.size,
+  slotStep: skillSlotStep,
+  manaY: skillManaY,
+  manaHeight: 6,
+  /** From the screen's side; two players' names are above their bars. */
+  sideMargin: 10,
+  nameGap: 11,
+  keyPadding: 1,
+  blinkFps: 4,
+};
+
 const hintGap = 12;
 
 export const hintY = screenHeight - hintGap;
@@ -52,18 +71,19 @@ export const pointMessageLayout = {
 export const gameOverLayout = {
   width: 260,
   y: 54,
-  height: 253,
+  /** With the abilities of one human; each row more makes it `statsStep` higher. */
+  height: 242,
   titleOffset: 14,
   titleScale: 3,
   gamesOffset: 50,
   gamesScale: 2,
-  hintOffset: 234,
+  hintOffset: 223,
   statsOffset: 72,
   statsStep: 11,
   statsHalfWidth: 100,
   /** The abilities' table, its rows `statsStep` apart; the best and the worst under it. */
   abilitiesOffset: 144,
-  highlightsOffset: 204,
+  highlightsOffset: 193,
   /** Columns, from the middle: the player and the ability start there, the counts end there. */
   playerX: -108,
   abilityX: -62,
@@ -93,6 +113,25 @@ export const trainingLayout = {
   pipSize: 6,
   pipGap: 3,
   keysY: 37,
+};
+
+export const loadoutLayout = {
+  titleY: 34,
+  titleScale: 3,
+  subtitleY: 62,
+  width: 400,
+  rowsY: 80,
+  rowHeight: 56,
+  rowStep: 64,
+  padding: 10,
+  kindY: 10,
+  nameY: 23,
+  slotsX: 180,
+  slotsY: 8,
+  slotStep: 34,
+  descriptionY: 42,
+  hintY: 282,
+  hintStep: 12,
 };
 
 export const menuLayout = {

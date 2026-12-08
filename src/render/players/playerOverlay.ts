@@ -1,9 +1,8 @@
-import { Ability, type Player, GameMode } from '../../game/types.js';
+import { type Player, GameMode } from '../../game/types.js';
 import { drawRectangle, drawBitmap, drawCross } from '../../gfx/primitives.js';
 import { colors, effects } from '../../config/render.js';
 import { manaSpec } from '../../config/abilities.js';
 import { isTired } from '../../game/players/stamina.js';
-import { abilityCostOf, isAbilityReady, abilityCharge } from '../../game/abilities/abilities.js';
 import { blinkFrame, fullTurn } from '../../utils/math.js';
 import { matchState } from '../../game/state.js';
 import { textWidth, glyphHeight, drawText, Align } from '../../gfx/font.js';
@@ -22,66 +21,21 @@ const chargeBarWidth = 16;
 const chargeBarFrameHeight = 4;
 /**
  * The mana bar right above the head, as wide as the charge bar: the space it takes, the rest is
- * drawn that much higher; how fast the ability's icon blinks when ready.
+ * drawn that much higher.
  */
-export const abilityBarSpace = 6;
+export const manaBarSpace = 6;
 /** The frame around the mana bar and the strength bar under it. */
-const abilityFrameHeight = 5;
-const abilityBlinkFps = 4;
-/** The ability's icon left of the mana bar, a pixel a character, from the top row down. */
-const abilityIcons: Record<Ability, readonly string[]> = {
-  [Ability.PowerShot]: ['...##', '..##.', '.####', '.##..', '##...'],
-  [Ability.Stomp]: ['.##..', '.##..', '.##..', '.####', '#...#'],
-  [Ability.CurveShot]: ['..##.', '.#..#', '.#...', '.#...', '..##.'],
-  [Ability.HeavyShot]: ['.###.', '.#.#.', '#####', '#####', '#####'],
-  [Ability.FireBall]: ['..#..', '.##..', '.###.', '#####', '.###.'],
-  [Ability.Decoy]: ['##...', '##...', '.....', '...##', '...##'],
-  [Ability.Freeze]: ['#.#.#', '.###.', '##.##', '.###.', '#.#.#'],
-  [Ability.ManaDrain]: ['#...#', '##.##', '.###.', '..#..', '..#..'],
-  [Ability.TimeSlow]: ['#####', '.###.', '..#..', '.#.#.', '#####'],
-  [Ability.Dash]: ['#.#..', '.#.#.', '..#.#', '.#.#.', '#.#..'],
-  [Ability.Shield]: ['#####', '#####', '#####', '.###.', '..#..'],
-  [Ability.LongArms]: ['.....', '.#.#.', '#####', '.#.#.', '.....'],
-  [Ability.Anthem]: ['..###', '..#.#', '..#.#', '###.#', '###..'],
-  [Ability.Berserk]: ['#.#.#', '#####', '#####', '#####', '.###.'],
-};
-const abilityIconSize = 5;
+const manaFrameHeight = 5;
 
-/** The mana bar with a tick at what the ability costs, the stamina under it, the ability's icon left. */
-export function drawAbilityBar(player: Player, footX: number, top: number): void {
+/** The mana bar, the stamina under it. */
+export function drawManaBar(player: Player, footX: number, top: number): void {
   const x = Math.round(footX - chargeBarWidth / 2);
-  const y = top - abilityBarSpace + 1;
-  drawRectangle(x - 1, y - 1, chargeBarWidth + 2, abilityFrameHeight, colors.outline);
+  const y = top - manaBarSpace + 1;
+  drawRectangle(x - 1, y - 1, chargeBarWidth + 2, manaFrameHeight, colors.outline);
   const manaWidth = Math.round((chargeBarWidth * player.mana) / manaSpec.max);
   drawRectangle(x, y, manaWidth, 2, colors.manaBar);
   const staminaColor = isTired(player) ? colors.warning : colors.staminaBar;
   drawRectangle(x, y + 2, Math.round(chargeBarWidth * player.stamina), 1, staminaColor);
-  const costX = x + Math.round((chargeBarWidth * abilityCostOf(player)) / manaSpec.max);
-  drawRectangle(costX, y, 1, 2, colors.manaCost);
-  // Outlined, bottom-aligned with the bar's frame, a pixel apart.
-  const iconBottom = y - 1 + abilityFrameHeight;
-  drawAbilityIcon(player, x - 2 - 1 - abilityIconSize, iconBottom - 1 - abilityIconSize);
-}
-
-/** On cooldown it fills up from the bottom; ready, it blinks; a shot armed blazes. */
-function drawAbilityIcon(player: Player, x: number, y: number): void {
-  drawRectangle(x - 1, y - 1, abilityIconSize + 2, abilityIconSize + 2, colors.outline);
-  const blink = blinkFrame(matchState.time, abilityBlinkFps);
-  let color = colors.manaBar;
-  if (player.armedShot) {
-    color = colors.abilityArmed[blink];
-  } else if (isAbilityReady(player)) {
-    color = colors.abilityReady[blink];
-  }
-  const chargedRows = Math.round(abilityIconSize * abilityCharge(player));
-  abilityIcons[player.ability].forEach((row, rowIndex) => {
-    const rowColor = rowIndex < abilityIconSize - chargedRows ? colors.abilityIconDim : color;
-    for (let column = 0; column < row.length; column++) {
-      if (row[column] === '#') {
-        drawRectangle(x + column, y + rowIndex, 1, 1, rowColor);
-      }
-    }
-  });
 }
 
 const trophyRows = [

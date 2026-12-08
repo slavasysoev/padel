@@ -186,16 +186,13 @@ export const colors = {
   playerTeamDark: '#24509c',
   /** Markers above human players: player 1 and player 2. */
   humanMarker: ['#f2c230', '#7cf0a0'],
-  /**
-   * Above a player: the mana bar with a tick at the ability's cost, and the ability's icon:
-   * dim filling up on cooldown, in the mana color short of mana, blinking when ready, blazing
-   * with a shot armed.
-   */
   manaBar: '#3a9cff',
-  manaCost: '#ffffff',
-  abilityIconDim: '#34405c',
-  abilityReady: ['#7cd0ff', '#d8f4ff'],
+  /** An ability's icon not picked or short of mana: its light, middle and dark. */
+  abilityIconDim: ['#7a86a4', '#566280', '#3c4664'],
+  /** The frame of an ability that is ready, and of one armed for the next hit; the shade of a cooldown. */
+  abilityReady: '#7cd0ff',
   abilityArmed: ['#ff6a2a', '#ffd040'],
+  cooldownShade: 'rgba(8,12,28,0.75)',
   glassCrack: 'rgba(240,250,255,0.85)',
   /** The jagged edges left of a broken pane. */
   glassEdge: 'rgba(220,240,255,0.5)',
@@ -215,6 +212,9 @@ export const colors = {
   /** Afterimages of a dash, and of the player moving fast in their time slow. */
   dashAfterimage: '#7cf0ff',
   timeSlowAfterimage: '#ffd040',
+  secondWindAfterimage: '#a0f070',
+  bubble: '#c8f4ff',
+  bubbleGlint: '#ffffff',
 };
 
 /** A player's body is overlaid with `color` at `alpha`: frozen, or in a berserk rage (pulsing). */
@@ -360,26 +360,53 @@ export const ballLook = {
 };
 
 /**
- * The dive is drawn as the body falling over about the hip in `tiltSteps` steps from upright to
- * lying, within the first `fallShare` of the flight; lying it is `lyingHeight` tall (sprite
- * units), in flight it rises `flightHeight` at the top. Getting up, the player first braces a hand
- * on the floor, from `riseLift` of the rise the body comes up in a crouch, and from `riseStand`
- * straightens.
+ * The body falls over about the hips in `tiltSteps` steps from upright to lying: a dive within the
+ * first `fallShare` of the flight, one knocked down in `knockedTime` s. Lying it is `lyingHeight`
+ * tall (sprite units); in flight it rises `flightHeight` at the top, by `turnShare` of the flight
+ * turned the way there is room to lie. Landing, it bounces `bounceHeight` for `bounceTime` s and the
+ * feet kick up for `kickTime` s, `flightKick` of it already in flight. On top of the partner it is
+ * `pileHeight` up, in `pileTime` s. Getting up, the player braces a hand on the floor, from
+ * `riseLift` of the rise the trunk comes up over the knees, upright by `riseKnees`; then a foot steps
+ * forward, and from `riseCrouch` the knees straighten. Flying into a wall the body is at most
+ * `wallTilt` over; then the player sinks to the floor over `slumpTime` s.
  */
-export const diveLook = {
+export const fallMotion = {
   fallShare: 0.4,
+  turnShare: 0.6,
+  knockedTime: 0.18,
   lyingHeight: 10,
   flightHeight: 6,
   tiltSteps: 6,
-  riseLift: 0.3,
-  riseStand: 0.85,
+  bounceHeight: 2.5,
+  bounceTime: 0.12,
+  kickTime: 0.3,
+  flightKick: 0.4,
+  pileHeight: 6,
+  pileTime: 0.06,
+  riseLift: 0.2,
+  riseKnees: 0.6,
+  riseCrouch: 0.8,
+  wallTilt: 0.35,
+  slumpTime: 0.25,
 };
 
 /**
- * Between points, waiting for the serve, a player wipes their brow for `wipeTime` s every
- * `period` s, each next player `stagger` s later.
+ * Between points, waiting for the serve, a player does one of the rituals (wipes their brow, sets the
+ * cap right, rubs the racket on the shirt, bounces on the toes) for `time` s every `period` s, each
+ * next player `stagger` s later.
  */
-export const rituals = { period: 7, wipeTime: 0.9, stagger: 2.3 };
+export const rituals = { period: 4, time: 0.9, stagger: 1.3 };
+/** The racket is rubbed on the shirt this many times a second. */
+export const racketWipeRate = 3;
+/** The server's partner signs behind the back for the first `time` s of the serve, `rate` times a second. */
+export const backSign = { time: 1.2, rate: 2 };
+/**
+ * Slowing down hard for `delay` s from faster than `minSpeed` m/s, a player skids, down to `endSpeed`
+ * m/s. Backing from the net at `minSpeed` m/s under a ball above `ballZ` m, they turn half away and
+ * run, pointing up at it.
+ */
+export const skidLook = { delay: 0.03, minSpeed: 3, endSpeed: 1 };
+export const trackLook = { minSpeed: 1.5, ballZ: 2, turn: 6 };
 
 /**
  * Waiting for the serve of a tense point, a player fidgets with the racket for `time` s every
@@ -399,6 +426,9 @@ export const handshakeRate = 2.5;
 
 /** A stunned player sways `daze` times a second. */
 export const swayRates = { daze: 1.5 };
+
+/** Jumping chest to chest or hugging, each is drawn this much nearer the partner, m. */
+export const embraceShift = 0.11;
 
 /** A player lying down after a lost game falls back over this long, s. */
 export const lieDownTime = 0.35;
@@ -822,6 +852,34 @@ export const effects = {
       speed: 1.5,
       rise: 3.5,
       gravity: -0.5,
+    }),
+    bubble: cast(['#ffffff', '#b8f0ff', '#58b0e8'], {
+      ringRadius: 2,
+      starRadius: 14,
+      speed: 1,
+      rise: 2,
+      gravity: -1,
+    }),
+    secondWind: cast(['#f8ffd0', '#a0f070', '#48a838'], {
+      ringRadius: 1.5,
+      starRadius: 18,
+      speed: 2,
+      rise: 3,
+      gravity: -1,
+    }),
+    silence: cast(['#f0d8ff', '#a878d8', '#583890'], {
+      ringRadius: 2,
+      starRadius: 18,
+      speed: 1,
+      rise: 1,
+      gravity: 2,
+    }),
+    gust: cast(['#ffffff', '#c8e8e0', '#78a8a8'], {
+      ringRadius: 3,
+      starRadius: 16,
+      speed: 5,
+      rise: 1,
+      gravity: 0,
     }),
     berserk: cast(abilityColors.rage, {
       ringRadius: 3,

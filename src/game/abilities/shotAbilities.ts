@@ -13,6 +13,7 @@ import { forwardOf } from '../geometry.js';
 import { stepBall } from '../ball/physics.js';
 import { botPower, launchBall, powerShotPlan, type ShotPlan } from '../ball/power.js';
 import { ball, displayState, rallyState, teamPlayers, timeSinceLastHit } from '../state.js';
+import { markAbilityUsed } from './abilities.js';
 import { Ability, ImpactKind, type Ball, type Player, type Team } from '../types.js';
 
 /** A hit about to be launched: where to, how hard, and how far it may stray. */
@@ -22,7 +23,7 @@ export type Stroke = { plan: ShotPlan; power: number; error: number };
 export function takeShotAbility(player: Player): Ability | null {
   const shotAbility = player.armedShot ?? (player.berserkRemaining > 0 ? Ability.Berserk : null);
   if (player.armedShot !== null) {
-    rallyState.abilityUsers.add(player);
+    markAbilityUsed(player, player.armedShot);
   }
   player.armedShot = null;
   return shotAbility;
@@ -39,8 +40,8 @@ function grownBy(setting: { start: number; end: number }, rage: number): number 
 }
 
 /**
- * The player returning a power, curve or fire shot, or a rage's hit, goes wild: their spread is
- * multiplied by this.
+ * The player returning a power, curve, heavy or fire shot, or a rage's hit, goes wild: their spread
+ * is multiplied by this.
  */
 export function returnErrorScale(player: Player): number {
   const isDoubles = teamPlayers(player.team).length > 1;
@@ -49,6 +50,9 @@ export function returnErrorScale(player: Player): number {
   }
   if (rallyState.lastShotAbility === Ability.CurveShot) {
     return curveShot.returnErrorScale;
+  }
+  if (rallyState.lastShotAbility === Ability.HeavyShot) {
+    return heavyShot.returnErrorScale;
   }
   if (rallyState.lastShotAbility === Ability.FireBall) {
     return fireBall.returnErrorScale;

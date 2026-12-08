@@ -3,7 +3,7 @@ import { celebration } from '../../config/players.js';
 import { Reaction, reactionOf } from './reactions.js';
 import { buildPlayers } from '../match/roster.js';
 import { displayState, matchState, rallyState, teamPlayers } from '../state.js';
-import { GameMode, Team } from '../types.js';
+import { GameMode, Team, UmpireSignal } from '../types.js';
 
 /** What the player of `indexInTeam` of the losing first team does, over every variant. */
 function lossesOf(indexInTeam: number): Set<Reaction> {
@@ -20,6 +20,7 @@ beforeEach(() => {
   matchState.players = buildPlayers(GameMode.DoublesWithBot, false);
   displayState.pointIsOwnError = false;
   displayState.pointWinsGame = false;
+  displayState.umpireSignal = null;
   rallyState.lastHitter = teamPlayers(Team.First)[0];
   rallyState.hits = 1;
 });
@@ -31,6 +32,13 @@ describe('reactionOf', () => {
       new Set([Reaction.Despair, Reaction.Facepalm, Reaction.RacketSlam]),
     );
     expect(lossesOf(1)).toContain(Reaction.Console);
+  });
+
+  it('over a ball called out they may argue', () => {
+    displayState.pointIsOwnError = true;
+    displayState.umpireSignal = UmpireSignal.Out;
+    expect(lossesOf(0)).toContain(Reaction.Argue);
+    expect(lossesOf(1)).not.toContain(Reaction.Argue);
   });
 
   it('a partner distrusting them stands hands on hips instead', () => {

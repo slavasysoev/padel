@@ -13,7 +13,7 @@ import {
 import { body } from './proportions.js';
 import {
   Stance,
-  type Stride,
+  Stride,
   headingSteps,
   type CharacterPose,
   strideCycle,
@@ -57,10 +57,15 @@ const sittingHipsForward = 1.5;
  * and both move `reach` forward; in a lunge the foot opposite the racket steps forward by `step`.
  * The foot on the racket's side is off the floor by `raise`.
  */
-const stances: Record<
-  Stance,
-  { drop: number; hipsForward: number; spread: number; reach: number; step: number; raise?: number }
-> = {
+type StanceShape = {
+  drop: number;
+  hipsForward: number;
+  spread: number;
+  reach: number;
+  step: number;
+  raise?: number;
+};
+const stances: Record<Stance, StanceShape> = {
   stand: { drop: 0, hipsForward: 0, spread: 0, reach: 0, step: 0 },
   crouch: { drop: 2, hipsForward: 0, spread: 1.5, reach: 0, step: 0 },
   lunge: { drop: 2, hipsForward: 0, spread: 1, reach: 0, step: 3.5 },
@@ -79,17 +84,30 @@ const stances: Record<
   floor: { drop: 8, hipsForward: 0, spread: 1, reach: 7, step: 0 },
   // The knee drawn up to stamp.
   kneeUp: { drop: 1, hipsForward: 0, spread: 1, reach: 0, step: 0, raise: 6 },
+  // The legs wide apart, the ball between them.
+  straddle: { drop: 2.5, hipsForward: 0, spread: 4, reach: 0, step: 0 },
+  // The hips on the floor, the legs stretched out flat behind, or ahead.
+  legsBack: { drop: 8, hipsForward: -4, spread: 1.5, reach: -13, step: 0 },
+  legsAhead: { drop: 8, hipsForward: 4, spread: 1.5, reach: 13, step: 0 },
+  // Down on the haunches.
+  squat: { drop: 6.5, hipsForward: 0, spread: 3, reach: 1, step: 0 },
 };
 /**
  * Each foot is on the floor for `stance` of the cycle, pushing back from `reach` in front of the
  * hip to `reach` behind it, then swings forward lifted up to `lift`; the body drops by `bob`
  * over the bent leg. Stepping backward the steps are `backwardReach` as long.
  */
-const strides: Record<Stride, { stance: number; reach: number; lift: number; bob: number }> = {
+const strides: Record<
+  SteppingStride,
+  { stance: number; reach: number; lift: number; bob: number }
+> = {
   walk: { stance: 0.6, reach: 3, lift: 1.5, bob: 0.5 },
   run: { stance: 0.4, reach: 4.5, lift: 3.5, bob: 1 },
 };
+type SteppingStride = Exclude<Stride, typeof Stride.Skid>;
 const backwardReach = 0.65;
+/** Skidding, one foot is `lead` out the way the body goes, the other `trail` behind, the body `drop` lower. */
+const skid = { lead: 6.5, trail: 1.5, drop: 3, sideways: 0.1 };
 /** The middle of a foot's time on the floor, as shares of it: the body is low over the bent leg. */
 const midStance = { center: 0.5, halfLength: 0.25 };
 /** A shuffle opens the feet `spread` each way, the body dropping by `drop`, and closes them with a hop of `hop`. */
@@ -101,6 +119,10 @@ const shuffle = { spread: 2.5, drop: 1, hop: 1.5 };
 const runningArm = { drop: 6.5, inward: 1, swing: 3.5, rise: 2 };
 /** The free arm hanging, and raised high, for the side −1: the hand's offset from the shoulder. */
 const hangingHand: Vector = { x: -0.5, y: -10, z: 0.5 };
+/** The free hand stretched out to its side, across the body, and out for balance in a skid. */
+const asideHand: Vector = { x: -9, y: 0, z: 5 };
+const acrossHand: Vector = { x: 8, y: -1, z: 7 };
+const skiddingHand: Vector = { x: -8, y: -2, z: 3 };
 export const raisedFist = { offset: { x: -1.5, y: 10.5, z: 1 }, size: 2.5 };
 /** In the ready position the free hand holds the racket's throat, this far up from the hand. */
 const throatReach = 3;
@@ -159,7 +181,14 @@ export function skeletonOf(pose: CharacterPose, girth: number, fall: Fall): Skel
       point(side * body.hipHalfWidth, body.hipHeight - drop, hipsForward),
       hipTurn,
     );
-    return placedLimb(bentLimb(hip, ankles[index], body.thigh, body.shin, sided(kneePole, side)));
+    const pole = sided(kneePole, side);
+    if (fall.isFallen && fall.tumble.isGrounded) {
+      // The trunk goes over at the hips; the feet go from where they stand to where they lie.
+      const standing = standingAnkles(stances[pose.stance])[index];
+      const ankle = mix(standing, fall.place(ankles[index]), fall.tumble.share);
+      return bentLimb(fall.place(hip), ankle, body.thigh, body.shin, fall.rotate(pole));
+    }
+    return placedLimb(bentLimb(hip, ankles[index], body.thigh, body.shin, pole));
   });
 
   const shoulderCenter = point(0, body.shoulderHeight - drop, lean);
@@ -181,7 +210,8 @@ export function skeletonOf(pose: CharacterPose, girth: number, fall: Fall): Skel
   }
   if (fall.tumble.brace > 0) {
     // Down in the body's own frame, which the fall has turned.
-    const floor = add(shoulders[0], scaled(fall.unrotate(point(0, -1, 0)), fallLook.braceReach));
+    const reach = Math.min(fallLook.braceReach, fall.place(shoulders[0]).y - fallLook.palmHeight);
+    const floor = add(shoulders[0], scaled(fall.unrotate(point(0, -1, 0)), reach));
     freeHand = mix(freeHand, floor, fall.tumble.brace);
   }
   const freeElbowPole = isPumping(pose) ? pumpingElbowPole : sided(elbowPole, -1);
@@ -236,26 +266,41 @@ function bentLimb(root: Vector, target: Vector, upper: number, lower: number, po
   };
 }
 
-/** Where the ankles are, and how far the body drops: the stance, plus the stride's bob or hop. */
-function feetOf(pose: CharacterPose, fall: Fall): { ankles: Vector[]; drop: number } {
-  const stance = stances[pose.stance];
-  const standing = sides.map((side) =>
+function standingAnkles(stance: StanceShape): Vector[] {
+  return sides.map((side) =>
     point(
       side * (body.hipHalfWidth + stance.spread),
       body.ankleHeight + (side > 0 ? (stance.raise ?? 0) : 0),
       (side < 0 ? stance.step : 0) + stance.reach,
     ),
   );
+}
+
+/** Where the ankles are, and how far the body drops: the stance, plus the stride's bob or hop. */
+function feetOf(pose: CharacterPose, fall: Fall): { ankles: Vector[]; drop: number } {
+  const stance = stances[pose.stance];
   if (fall.isFallen) {
     // The knees bend and the feet come up behind the falling body.
-    const ankles = standing.map((ankle, index) =>
-      add(ankle, scaled(fallLook.tuck[index], Math.sin((fall.tumble.share * Math.PI) / 2))),
+    const ankles = standingAnkles(stances.stand).map((ankle, index) =>
+      add(ankle, scaled(fallLook.tuck[index], fall.tumble.kick)),
     );
     return { ankles, drop: stance.drop * (1 - fall.tumble.share) };
   }
+  const standing = standingAnkles(stance);
   if (pose.strideFrame === null) {
     return { ankles: standing, drop: stance.drop };
   }
+  if (pose.stride === Stride.Skid) {
+    const angle = headingAngle(pose.stepHeading);
+    const way = point(Math.sin(angle), 0, Math.cos(angle));
+    // The foot on the side the body goes to leads; straight on, the one opposite the racket.
+    const leading = way.x > skid.sideways ? 1 : 0;
+    const ankles = standing.map((ankle, index) =>
+      add(ankle, scaled(way, index === leading ? skid.lead : -skid.trail)),
+    );
+    return { ankles, drop: stance.drop + skid.drop };
+  }
+  const { stride: steps } = pose;
   const phase = pose.strideFrame / strideCycle.frames;
   if (isShuffle(pose.stepHeading)) {
     const angle = phase * fullTurn;
@@ -266,13 +311,13 @@ function feetOf(pose: CharacterPose, fall: Fall): { ankles: Vector[]; drop: numb
     );
     return { ankles, drop: stance.drop + shuffle.drop * open - hop };
   }
-  const stride = strides[pose.stride];
+  const stride = strides[steps];
   const angle = headingAngle(pose.stepHeading);
   const way = point(Math.sin(angle), 0, Math.cos(angle));
   const reach = isBackward(pose.stepHeading) ? stride.reach * backwardReach : stride.reach;
   let drop = stance.drop;
   const ankles = standing.map((ankle, index) => {
-    const step = strideStepOf((phase + index / 2) % 1, pose.stride, reach);
+    const step = strideStepOf((phase + index / 2) % 1, steps, reach);
     if (step.isMidStance) {
       drop = stance.drop + stride.bob;
     }
@@ -287,7 +332,7 @@ function feetOf(pose: CharacterPose, fall: Fall): { ankles: Vector[]; drop: numb
  */
 function strideStepOf(
   phase: number,
-  stride: Stride,
+  stride: SteppingStride,
   reach: number,
 ): { along: number; lift: number; isMidStance: boolean } {
   const { stance, lift } = strides[stride];
@@ -321,7 +366,8 @@ function isBackward(stepHeading: number): boolean {
 }
 
 /**
- * The free hand when the stroke doesn't move it: raised high in joy, pumping while running, on
+ * The free hand when the stroke doesn't move it: raised high in joy, stretched out to leave the
+ * ball to the partner, out for balance in a skid, pumping while running, on
  * the racket's throat in the ready position, otherwise hanging.
  */
 function restingFreeHand(
@@ -333,7 +379,16 @@ function restingFreeHand(
   if (pose.freeArm === FreeArm.Up) {
     return add(shoulder, raisedFist.offset);
   }
-  if (pose.strideFrame !== null && isPumping(pose)) {
+  if (pose.freeArm === FreeArm.Aside) {
+    return add(shoulder, asideHand);
+  }
+  if (pose.freeArm === FreeArm.Across) {
+    return add(shoulder, acrossHand);
+  }
+  if (pose.stride === Stride.Skid && pose.strideFrame !== null) {
+    return add(shoulder, skiddingHand);
+  }
+  if (pose.strideFrame !== null && pose.stride !== Stride.Skid && isPumping(pose)) {
     // The arm swings with the opposite leg: the right one, half a cycle behind the left.
     const phase = (pose.strideFrame / strideCycle.frames + 1 / 2) % 1;
     const swing = strideStepOf(phase, pose.stride, 1).along;

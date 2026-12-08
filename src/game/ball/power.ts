@@ -44,6 +44,7 @@ export function launchBall(ball: Ball, plan: ShotPlan, power: number, error: num
   ball.spin = plan.trajectory.spin;
   ball.weight = plan.trajectory.weight;
   ball.kick = 0;
+  ball.pace = 1;
 }
 
 /** Depth past the net where the shot first bounces (negative — the hitter's own half); null — glass or out. */
@@ -60,6 +61,7 @@ export function landingDepth(plan: ShotPlan, power: number): number | null {
     spin: plan.trajectory.spin,
     weight: plan.trajectory.weight,
     kick: 0,
+    pace: 1,
     isOut: false,
   };
   const bounce = predictBounce(probe, plan.team);

@@ -1,6 +1,7 @@
 import { botBehavior, botTraits, serveRepetition, weakness } from '../../config/bots.js';
-import { centerX, courtWidth, netY, serviceDistance } from '../../config/court.js';
+import { centerX, courtLength, courtWidth, netY, serviceDistance } from '../../config/court.js';
 import {
+  ballPickup,
   highFive,
   positions,
   serveWalk,
@@ -13,7 +14,12 @@ import { SoundName } from '../../config/sounds.js';
 import { playSound } from '../../audio/effects.js';
 import type { Controls } from '../../input/controls.js';
 import { held, tapped } from '../../input/keyboard.js';
-import { clamp, degreesToRadians, radiansToDegrees } from '../../utils/math.js';
+import {
+  clamp,
+  degreesToRadians,
+  linearInterpolation,
+  radiansToDegrees,
+} from '../../utils/math.js';
 import { pickByWeight } from '../../utils/random.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
 import { resetFormations } from '../players/formation.js';
@@ -95,7 +101,14 @@ export function setupServe(): void {
  * `isHighFive` the partners meet and high-five on the way.
  */
 export function walkToServe(isHighFive = false): void {
+  // The second ball of a serve is in the pocket; the first one of the match is brought along.
+  const isPickedUp = matchState.faults === 0 && matchState.phase !== Phase.Intro;
+  const from = {
+    x: clamp(ball.x, wallMargin, courtWidth - wallMargin),
+    y: clamp(ball.y, wallMargin, courtLength - wallMargin),
+  };
   prepareServe();
+  rallyState.ballPickup = isPickedUp ? { from, elapsed: null } : null;
   rallyState.highFive = isHighFive ? planHighFive() : null;
   rallyState.walkElapsed = 0;
   matchState.phase = Phase.Walk;
@@ -110,11 +123,46 @@ export function updateWalk(deltaTime: number, isSkipped: boolean): void {
   placeServeBall(requireServer(), serve.holdZ);
   if (isSkipped) {
     startServe();
-  } else if (rallyState.highFive) {
+    return;
+  }
+  if (rallyState.highFive) {
     updateHighFive(deltaTime);
-  } else if (isWalkOver(rallyState.servePlaces)) {
+    return;
+  }
+  const isPickedUp = updatePickup(deltaTime);
+  if (isPickedUp && isWalkOver(rallyState.servePlaces)) {
     startServe();
   }
+}
+
+/** The ball rolls to the server's place and is scooped up off the floor; returns whether it has been. */
+function updatePickup(deltaTime: number): boolean {
+  const pickup = rallyState.ballPickup;
+  const server = requireServer();
+  const place = rallyState.servePlaces.get(server);
+  if (!pickup || !place) {
+    return true;
+  }
+  const rolled = Math.min(1, rallyState.walkElapsed / ballPickup.rollTime);
+  // Slowing down as it comes.
+  const way = 1 - (1 - rolled) ** 2;
+  const aside = handSignOf(server) * ballPickup.aside;
+  ball.x = linearInterpolation(pickup.from.x, place.x + aside, way);
+  ball.y = linearInterpolation(pickup.from.y, place.y, way);
+  ball.z = 0;
+  if (pickup.elapsed !== null) {
+    pickup.elapsed += deltaTime;
+    // Up with the racket and over to the free hand in the second half.
+    const raised = clamp((2 * pickup.elapsed) / ballPickup.time - 1, 0, 1);
+    ball.x = linearInterpolation(place.x + aside, place.x - aside, raised);
+    ball.z = serve.holdZ * Math.sqrt(raised);
+    if (pickup.elapsed >= ballPickup.time) {
+      rallyState.ballPickup = null;
+    }
+  } else if (rolled === 1 && isWalkOver(new Map([[server, place]]))) {
+    pickup.elapsed = 0;
+  }
+  return rallyState.ballPickup === null;
 }
 
 function isWalkOver(places: typeof rallyState.servePlaces): boolean {
@@ -260,6 +308,7 @@ function prepareServe(): void {
 function startServe(): void {
   const server = requireServer();
   rallyState.highFive = null;
+  rallyState.ballPickup = null;
   for (const [player, place] of rallyState.servePlaces) {
     Object.assign(player, place, { velocityX: 0, velocityY: 0, isMoving: false });
   }

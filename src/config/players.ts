@@ -172,6 +172,37 @@ export const dive = {
   riseTime: 0.4,
   maxZ: 1.2,
 };
+/**
+ * A body on the floor reaches `ahead` m from the hips with the racket stretched out, `head` m with
+ * the head, and `behind` m with the feet, and keeps `clearance` m off the walls and the net: it turns
+ * to lie along them. If less than `minAlong` (the cosine of the turn) of the fall would be left, a
+ * wall is sat down against instead. Landing from a dive it keeps `slideShare` of the speed and
+ * slides, slowed by `friction` m/s².
+ */
+export const fall = {
+  ahead: 1.1,
+  head: 0.8,
+  behind: 0.4,
+  clearance: 0.1,
+  minAlong: 0.3,
+  slideShare: 0.35,
+  friction: 10,
+};
+/**
+ * A dive into the partner knocks them off their feet: they slide away at `speed` m/s and lie for
+ * `lieTime` s. Partners diving into each other stop `diversDistance` m apart. Bodies on the floor closer than `touchDistance` m lie one on the other: the upper
+ * gets up after `upperLieTime` s, the lower `lowerDelay` s later. Anyone up is kept off a lying
+ * body, moved away at up to `stepOffSpeed` m/s.
+ */
+export const knockDown = {
+  speed: 1.5,
+  lieTime: 0.8,
+  diversDistance: 0.8,
+  touchDistance: 0.35,
+  upperLieTime: 0.6,
+  lowerDelay: 0.2,
+  stepOffSpeed: 3,
+};
 
 /**
  * A player reaching the net still running into it at `minSpeed` m/s or faster touches it and
@@ -220,3 +251,37 @@ export const positions = {
   receiverFromBaseline: 1.2,
   receiverPartnerFromNet: 5.5,
 };
+
+/**
+ * The partner of the hitter ducks under a ball about to pass over them: closer than `distance` m,
+ * within `leadTime` s, lower than `maxZ` m (one below `bodyHit.height` would strike them). They stay
+ * down `holdTime` s after it.
+ */
+export const duck = { distance: 0.5, leadTime: 0.3, maxZ: 2, holdTime: 0.15 };
+/**
+ * A ball below `maxZ` m that got past the player, `minBehind` m farther from the net and no more than
+ * `maxSide` m aside, caught up with running back at `minSpeed` m/s or faster, is hit between the legs.
+ */
+export const tweener = { maxZ: 0.8, minSpeed: 3.5, minBehind: 0.3, maxSide: 0.35 };
+/**
+ * What trusting partners do together after a point, going to each other at `speed` m/s from up to
+ * `maxDistance` m. One left on the floor waits up to `helpWait` s for a hand, given from `helpReach` m
+ * beyond the head; once they are up the partner is `patDistance` m away. After `joyChance` of the games won they jump chest to chest or hug, `joyDistance` m apart.
+ */
+export const pairMoment = {
+  speed: 4,
+  maxDistance: 4,
+  helpWait: 1.1,
+  helpReach: 1,
+  patDistance: 0.6,
+  joyChance: 0.6,
+  joyDistance: 0.54,
+  arriveSlack: 0.2,
+};
+/**
+ * Before a new point the ball rolls to the server's place in `rollTime` s, `aside` m to the racket's
+ * side of them; they scoop it up with the racket over to the free hand in `time` s.
+ */
+export const ballPickup = { rollTime: 0.9, aside: 0.45, time: 0.5 };
+/** One who hit a ball called out argues with the umpire once in this many. */
+export const arguePeriod = 3;
