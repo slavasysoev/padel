@@ -2,7 +2,7 @@
 import { netY } from '../../config/court.js';
 import { powerShot } from '../../config/abilities.js';
 import { chargeHint, powerSpec, shotNoise, type Trajectory } from '../../config/shots.js';
-import { linearInterpolation } from '../../utils/math.js';
+import { clamp, linearInterpolation } from '../../utils/math.js';
 import { normalNoise } from '../../utils/random.js';
 import { forwardOf } from '../geometry.js';
 import { launchVelocity, predictBounce } from './physics.js';
@@ -68,11 +68,11 @@ export function landingDepth(plan: ShotPlan, power: number): number | null {
 
 const powerSearchSteps = 12;
 
-/** The power that lands the shot at `depth`; the bot misjudges it more the worse its aim. */
-export function botPower(plan: ShotPlan, depth: number, aimError: number): number {
+/** The power that lands the shot at `depth`: the more steps, the more exactly. */
+export function powerToDepth(plan: ShotPlan, depth: number, steps = powerSearchSteps): number {
   let low = 0;
   let high = 1;
-  for (let step = 0; step < powerSearchSteps; step++) {
+  for (let step = 0; step < steps; step++) {
     const middle = (low + high) / 2;
     const landed = landingDepth(plan, middle);
     if (landed === null || landed > depth) {
@@ -81,8 +81,17 @@ export function botPower(plan: ShotPlan, depth: number, aimError: number): numbe
       low = middle;
     }
   }
-  const power = (low + high) / 2 + normalNoise() * powerSpec.botNoise * aimError;
-  return Math.max(0, Math.min(1, power));
+  return (low + high) / 2;
+}
+
+/** The power a bot hits with meaning to hit with `power`: the worse its aim, the more it is off. */
+export function misjudgedPower(power: number, aimError: number): number {
+  return clamp(power + normalNoise() * powerSpec.botNoise * aimError, 0, 1);
+}
+
+/** The power that lands the shot at `depth`; the bot misjudges it more the worse its aim. */
+export function botPower(plan: ShotPlan, depth: number, aimError: number): number {
+  return misjudgedPower(powerToDepth(plan, depth), aimError);
 }
 
 /**

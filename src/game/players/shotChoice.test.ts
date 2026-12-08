@@ -1,0 +1,74 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { difficulties } from '../../config/bots.js';
+import { centerX } from '../../config/court.js';
+import { yFromNet } from '../geometry.js';
+import { ball, matchState } from '../state.js';
+import { type Ball, type Player, Team } from '../types.js';
+import { makePlayer } from './players.js';
+import { chooseShot, learnHabit, type ShotOption } from './shotChoice.js';
+
+const drive: ShotOption = {
+  isLob: false,
+  arc: 0,
+  isSlice: false,
+  depths: [5.5, 7.8],
+  trait: 'drive',
+};
+const slice: ShotOption = { ...drive, isSlice: true, trait: 'slice' };
+const lob: ShotOption = { ...drive, isLob: true, depths: [8], trait: 'lob' };
+const spread = 0.2;
+const rolls = 100;
+
+let bot: Player;
+let opponent: Player;
+let from: Ball;
+
+beforeEach(() => {
+  bot = makePlayer(Team.Second, 0, null, 0, difficulties[2], false);
+  opponent = makePlayer(Team.First, 0, null, 0, difficulties[2], false);
+  matchState.players = [bot, opponent];
+  from = { ...ball, x: centerX, y: yFromNet(Team.Second, 7), z: 0.8 };
+});
+
+/** How often the bot's choice passes the check. */
+function shareOf(
+  options: ShotOption[],
+  isCounted: (choice: ReturnType<typeof chooseShot>) => boolean,
+): number {
+  let count = 0;
+  for (let roll = 0; roll < rolls; roll++) {
+    count += isCounted(chooseShot(bot, from, options, spread)) ? 1 : 0;
+  }
+  return count / rolls;
+}
+
+describe('the shot a bot chooses', () => {
+  it('goes away from the opponent', () => {
+    Object.assign(opponent, { x: 1.5, y: yFromNet(Team.First, 6) });
+    expect(shareOf([drive], ({ plan }) => plan.aimX > centerX)).toBeGreaterThan(0.8);
+  });
+
+  it('is a lob more often over a pair at the net than to one at the back', () => {
+    const partner = makePlayer(Team.First, 1, null, 0, difficulties[2], true);
+    matchState.players.push(partner);
+    const lobShare = (netDistance: number): number => {
+      const y = yFromNet(Team.First, netDistance);
+      Object.assign(opponent, { x: 2.5, y });
+      Object.assign(partner, { x: 7.5, y });
+      return shareOf([drive, lob], ({ option }) => option === lob);
+    };
+    const atNet = lobShare(3);
+    const atBack = lobShare(8);
+    expect(atNet).toBeGreaterThan(atBack);
+  });
+
+  it('is seldom the one it has kept playing', () => {
+    Object.assign(opponent, { x: centerX, y: yFromNet(Team.First, 7) });
+    const driveShare = (): number => shareOf([drive, slice], ({ option }) => option === drive);
+    const before = driveShare();
+    for (let hit = 0; hit < 10; hit++) {
+      learnHabit(bot, drive, [drive, slice]);
+    }
+    expect(driveShare()).toBeLessThan(Math.max(before, 0.1));
+  });
+});

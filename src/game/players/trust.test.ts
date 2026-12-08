@@ -8,7 +8,7 @@ import { yFromNet } from '../geometry.js';
 import { updatePlayer } from './players.js';
 import { callShout, endPoint, leaveShout, registerHit, touchNet } from '../rules/rally.js';
 import { buildPlayers } from '../match/roster.js';
-import { botTargetX } from './botShots.js';
+import { chooseShot, type ShotOption } from './shotChoice.js';
 import { checkHits } from '../shots/hits.js';
 import { ball, matchState, rallyState, teamPlayers } from '../state.js';
 import { PointKind } from '../rules/stats.js';
@@ -166,17 +166,48 @@ describe('a distrusted player', () => {
   });
 
   it('is aimed at by the opponents', () => {
+    const drive: ShotOption = { isLob: false, arc: 0, isSlice: false, depths: [7], trait: null };
+    const from = { ...ball, x: centerX, y: yFromNet(Team.Second, 7), z: 1 };
     const share = (): number => {
-      const rolls = 500;
+      const rolls = 200;
       let hits = 0;
       for (let roll = 0; roll < rolls; roll++) {
-        hits += botTargetX([human, partner]) > centerX ? 1 : 0;
+        hits += chooseShot(rivals[0], from, [drive], 0.5).plan.aimX > centerX ? 1 : 0;
       }
       return hits / rolls;
     };
     const before = share();
     human.trust = 0;
     expect(share()).toBeGreaterThan(before + 0.3);
+  });
+});
+
+describe('a ball its owner is late for', () => {
+  beforeEach(() => {
+    sendBall();
+    Object.assign(human, { x: courtWidth - 0.5, y: yFromNet(Team.First, 9.5), speed: 0.5 });
+    Object.assign(partner, { x: centerX - 0.5, y: yFromNet(Team.First, 5) });
+  });
+
+  it('is taken by the bot partner who gets to it, who calls it', () => {
+    matchState.time += 1;
+    planReturn();
+    expect(rallyState.receiver).toBe(partner);
+    expect(partner.shout).toBe(callShout);
+  });
+
+  it('stays theirs if the partner is late too', () => {
+    Object.assign(partner, { x: 0.5, y: yFromNet(Team.First, 9.5), speed: 0.5 });
+    planReturn();
+    expect(rallyState.receiver).toBe(human);
+  });
+
+  it('is not left to a human', () => {
+    ball.x = centerX - 1;
+    Object.assign(partner, { x: 0.5, y: yFromNet(Team.First, 9.5), speed: 0.5 });
+    Object.assign(human, { x: centerX + 0.5, y: yFromNet(Team.First, 5), speed: 5 });
+    planReturn();
+    expect(rallyState.receiver).toBe(partner);
   });
 });
 

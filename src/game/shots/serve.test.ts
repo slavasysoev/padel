@@ -6,9 +6,9 @@ import { serve } from '../../config/shots.js';
 import { startMatch } from '../match/match.js';
 import { stepBall } from '../ball/physics.js';
 import { inCourtPowerRange, launchBall } from '../ball/power.js';
-import { droppedBallZ, servePlan, serveTurnSpeed, setupServe } from './serve.js';
+import { droppedBallZ, servePlan, serveTurnSpeed, setupServe, updateServe } from './serve.js';
 import { matchState, menuState, rallyState } from '../state.js';
-import { GameMode, PhysicsEventType, ServeKind } from '../types.js';
+import { GameMode, PhysicsEventType, type Player, ServeKind } from '../types.js';
 
 /** The highest the ball gets between its first and second bounce, served without spread. */
 function bounceHeight(kind: ServeKind): number {
@@ -83,5 +83,29 @@ describe('serveTurnSpeed', () => {
       (serve.aimTurnSpeedStart + serve.aimTurnSpeed) / 2,
     );
     expect(serveTurnSpeed(serve.aimTurnRampTime * 2)).toBe(serve.aimTurnSpeed);
+  });
+});
+
+describe('the serve of a bot', () => {
+  /** How often the bot kicks its first serve to a receiver with these weaknesses. */
+  function kickShare(weaknesses: Player['weaknesses']): number {
+    const rolls = 200;
+    let kicks = 0;
+    for (let roll = 0; roll < rolls; roll++) {
+      setupServe();
+      for (const player of matchState.players) {
+        player.shotHabits = {};
+        player.weaknesses = weaknesses;
+      }
+      rallyState.botServeDelay = 0;
+      updateServe(0.01);
+      kicks += rallyState.serveKind === ServeKind.Kick ? 1 : 0;
+    }
+    return kicks / rolls;
+  }
+
+  it('is more often the one the receiver fails to return', () => {
+    startMatch(GameMode.DoublesWithBot, true);
+    expect(kickShare({ serveKick: 1 })).toBeGreaterThan(kickShare({ serveFlat: 1 }) + 0.2);
   });
 });

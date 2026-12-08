@@ -1,155 +1,124 @@
-// The bot's choice of stroke: whether to play the ball, which shot, where to and how precisely.
-import { botBehavior, botError, botTraits, trust, type BotTraits } from '../../config/bots.js';
-import { centerX } from '../../config/court.js';
+// The bot's choice of stroke: whether to play the ball, which shots it can play and how precisely.
+import { botBehavior, botError, type BotTraits } from '../../config/bots.js';
 import { bodyHit, selfDefenseDistance, sweetSpot } from '../../config/players.js';
 import { porCuatro } from '../../config/shots.js';
-import { pickByChance } from '../../utils/random.js';
-import { botPower } from '../ball/power.js';
+import type { Position3D } from '../../utils/geometry.js';
+import { misjudgedPower } from '../ball/power.js';
 import { distanceToNet, isBesideCourt, isFlyingIntoOwnGlass } from '../geometry.js';
 import {
-  contactAt,
   isClimbing,
   isGanchoContact,
   isOverheadHeight,
   isOverheadStyle,
   overheadKeys,
-  rallyPlan,
-  shotTrajectory,
   situationErrorScale,
   strike,
   type OverheadStyle,
 } from '../shots/shots.js';
-import { ball, distanceToBall, isLeftToPartner, matchState, rallyState } from '../state.js';
+import { ball, distanceToBall, isLeftToPartner, rallyState } from '../state.js';
 import { BotState, SwingStyle, type Player } from '../types.js';
+import { chooseShot, learnHabit, type ShotOption } from './shotChoice.js';
 import { staminaErrorScale } from './stamina.js';
-import { distrustedOf, distrustOf, nervesScale } from './trust.js';
+import { nervesScale } from './trust.js';
 
-/** A bot's chance of something, with its style's liking for it. */
-function chanceOf(player: Player, chance: number, trait: keyof BotTraits): number {
-  return chance * botTraits[player.botStyle][trait];
+const { driveDepths, overheadDepths, chiquitaDepth, dejadaDepth, lobDepths, contraparedDepth } =
+  botBehavior;
+
+const groundOptions: ShotOption[] = [
+  { isLob: false, arc: 0, isSlice: false, depths: driveDepths, trait: 'drive' },
+  { isLob: false, arc: -1, isSlice: false, depths: driveDepths, trait: 'flatDrive' },
+  { isLob: false, arc: 0, isSlice: true, depths: driveDepths, trait: 'slice' },
+  { isLob: false, arc: -1, isSlice: true, depths: [chiquitaDepth], trait: 'chiquita' },
+  { isLob: true, arc: 1, isSlice: false, depths: [dejadaDepth], trait: 'dejada' },
+  { isLob: true, arc: 0, isSlice: false, depths: lobDepths, trait: 'lob' },
+];
+/** Off the own glass. */
+const contraparedOptions: ShotOption[] = [
+  { isLob: true, arc: -1, isSlice: false, depths: [contraparedDepth], trait: null },
+];
+/** Beside the court only a lob clears the wall. */
+const outsideOptions: ShotOption[] = [
+  { isLob: true, arc: 0, isSlice: false, depths: lobDepths, trait: null },
+];
+
+type OverheadOption = ShotOption & { style: OverheadStyle };
+
+function overheadOption(style: OverheadStyle, trait: keyof BotTraits): OverheadOption {
+  return { ...overheadKeys[style], isLob: false, depths: overheadDepths, trait, style };
 }
 
-/**
- * A bot's overhead stroke at a ball met at `y`, picked at random by the weights of its style; a
- * smash close enough to the net now and then goes for a por 4.
- */
-export function botOverheadStyle(player: Player, y: number): OverheadStyle {
-  const chances = botBehavior.overheadChances;
-  const smashChance = 1 - chances.bandeja - chances.vibora - chances.rulo;
-  const weights: [OverheadStyle, number][] = [
-    [SwingStyle.Bandeja, chanceOf(player, chances.bandeja, 'bandeja')],
-    [SwingStyle.Vibora, chanceOf(player, chances.vibora, 'vibora')],
-    [SwingStyle.Rulo, chanceOf(player, chances.rulo, 'rulo')],
-    [SwingStyle.Smash, chanceOf(player, smashChance, 'smash')],
-  ];
-  const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
-  const stroke = pickByChance(
-    weights.map(([style, weight]) => [style, weight / total] as const),
-    SwingStyle.Smash,
+const ganchoOption = overheadOption(SwingStyle.Gancho, 'gancho');
+const porCuatroOption = overheadOption(SwingStyle.PorCuatro, 'porCuatro');
+const farOverheadOptions = [
+  overheadOption(SwingStyle.Smash, 'smash'),
+  overheadOption(SwingStyle.Bandeja, 'bandeja'),
+  overheadOption(SwingStyle.Vibora, 'vibora'),
+  overheadOption(SwingStyle.Rulo, 'rulo'),
+];
+const overheadOptions = [...farOverheadOptions, porCuatroOption];
+/** What a ball below the overhead height can be played as. */
+const lowOptions: ShotOption[] = [...groundOptions, ganchoOption];
+
+/** The overhead strokes at a ball met at `y`: a por 4 only close enough to the net. */
+function overheadOptionsAt(y: number): OverheadOption[] {
+  return distanceToNet(y) < porCuatro.netDistance ? overheadOptions : farOverheadOptions;
+}
+
+/** The spread of a bot's shot at a ball `distance` m from it. */
+function shotError(player: Player, distance: number): number {
+  return (
+    player.aimError *
+    (botError.base + Math.abs(distance - sweetSpot) * botError.offCenter) *
+    situationErrorScale() *
+    staminaErrorScale(player) *
+    nervesScale(player)
   );
-  const isPorCuatro =
-    stroke === SwingStyle.Smash &&
-    distanceToNet(y) < porCuatro.netDistance &&
-    Math.random() < chanceOf(player, botBehavior.porCuatroChance, 'porCuatro');
-  return isPorCuatro ? SwingStyle.PorCuatro : stroke;
 }
 
-/** A bot at the net plays a ball this high and close as a gancho now and then. */
-export function botGanchoStyle(player: Player, z: number, y: number): SwingStyle | null {
-  const chance = chanceOf(player, botBehavior.ganchoChance, 'gancho');
-  if (isGanchoContact(z, distanceToNet(y)) && Math.random() < chance) {
-    return SwingStyle.Gancho;
-  }
-  return null;
+/** The shot a bot getting ready for the ball at `at` would pick, were it well placed for it. */
+function planShot<T extends ShotOption>(player: Player, at: Position3D, options: readonly T[]): T {
+  const from = { ...ball, x: at.x, y: at.y, z: at.z };
+  return chooseShot(player, from, options, shotError(player, sweetSpot)).option;
 }
 
-/** Where along x a bot aims: away from the opponents but toward a distrusted one, somewhat at random. */
-export function botTargetX(opponents: Player[]): number {
-  const distrusted = distrustedOf(opponents);
-  const offBy = (targetX: number): number => (distrusted ? Math.abs(distrusted.x - targetX) : 0);
-  const distrustedX = [...botBehavior.targetsX].sort(
-    (first, second) => offBy(first) - offBy(second),
-  )[0];
-  const focus = distrusted ? distrustOf(distrusted) * trust.focusWeight : 0;
-  let bestX = centerX;
-  let bestScore = -Infinity;
-  for (const targetX of botBehavior.targetsX) {
-    let gap = Infinity;
-    for (const opponent of opponents) {
-      gap = Math.min(gap, Math.abs(opponent.x - targetX));
-    }
-    const bonus = targetX === distrustedX ? focus : 0;
-    const score = gap + bonus + Math.random() * botBehavior.targetRandom;
-    if (score > bestScore) {
-      bestScore = score;
-      bestX = targetX;
-    }
+/** The overhead stroke a bot gets ready to play at a ball met at `at`. */
+export function botOverheadStyle(player: Player, at: Position3D): OverheadStyle {
+  return planShot(player, at, overheadOptionsAt(at.y)).style;
+}
+
+/** A bot at the net plays a ball high and close enough as a gancho if that is its best shot. */
+export function botVolleyStyle(player: Player, at: Position3D): SwingStyle {
+  if (!isGanchoContact(at.z, distanceToNet(at.y))) {
+    return SwingStyle.Volley;
   }
-  return bestX;
+  return planShot(player, at, lowOptions) === ganchoOption ? SwingStyle.Gancho : SwingStyle.Volley;
+}
+
+/** What a bot can do with the ball as it is now. */
+function shotOptions(player: Player): readonly ShotOption[] {
+  // The ball got past the bot and flies into its glass: play it off the glass.
+  if (isFlyingIntoOwnGlass(ball, player.team)) {
+    return contraparedOptions;
+  }
+  if (isBesideCourt(ball.x)) {
+    return outsideOptions;
+  }
+  // An overhead swing begun at the wind-up keeps its choice of stroke.
+  const { swingStyle } = player;
+  if (player.swingRemaining > 0 && isOverheadStyle(swingStyle)) {
+    return [...overheadOptions, ganchoOption].filter((option) => option.style === swingStyle);
+  }
+  return isOverheadHeight(ball.z) ? overheadOptionsAt(ball.y) : groundOptions;
 }
 
 export function botHit(player: Player): void {
-  const opponents = matchState.players.filter((other) => other.team !== player.team);
-
-  // Lob more often if the opponent is at the net.
-  const isOpponentAtNet = opponents.some(
-    (opponent) => distanceToNet(opponent.y) < botBehavior.opponentNearNet,
-  );
-  // The ball got past the bot and flies into its glass: play it off the glass.
-  const isOffOwnGlass = isFlyingIntoOwnGlass(ball, player.team);
-  // An overhead swing begun at the wind-up keeps its choice of stroke.
-  const plannedOverhead =
-    player.swingRemaining > 0 && isOverheadStyle(player.swingStyle) ? player.swingStyle : null;
-  // Shortened if all opponents are back.
-  const areOpponentsDeep = opponents.every(
-    (opponent) => distanceToNet(opponent.y) > botBehavior.opponentAllDeep,
-  );
-  let isLob = false;
-  let arc = 0;
-  let isSlice = Math.random() < chanceOf(player, botBehavior.sliceChance, 'slice');
-  let depth = botBehavior.depthMin + Math.random() * botBehavior.depthRandom;
-  if (isOffOwnGlass) {
-    isLob = true;
-    arc = -1;
-    depth = botBehavior.contraparedDepth;
-  } else if (isBesideCourt(ball.x)) {
-    // Beside the court only a lob clears the wall.
-    isLob = true;
-    depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
-  } else if (plannedOverhead !== null || isOverheadHeight(ball.z)) {
-    ({ arc, isSlice } = overheadKeys[plannedOverhead ?? botOverheadStyle(player, ball.y)]);
-  } else if (
-    ball.z < botBehavior.lobMaxZ &&
-    Math.random() <
-      chanceOf(player, isOpponentAtNet ? botBehavior.lobChanceVsNet : botBehavior.lobChance, 'lob')
-  ) {
-    isLob = true;
-    depth = botBehavior.lobDepth + Math.random() * botBehavior.lobDepthRandom;
-  } else if (
-    areOpponentsDeep &&
-    Math.random() < chanceOf(player, botBehavior.dejadaChance, 'dejada')
-  ) {
-    isLob = true;
-    arc = 1;
-    depth = botBehavior.dejadaDepth;
-  } else if (
-    isOpponentAtNet &&
-    Math.random() < chanceOf(player, botBehavior.chiquitaChance, 'chiquita')
-  ) {
-    arc = -1;
-    isSlice = true;
-    depth = botBehavior.chiquitaDepth;
+  const error = shotError(player, distanceToBall(player));
+  const { option, plan, power } = chooseShot(player, ball, shotOptions(player), error);
+  strike(player, option.isLob, plan, error, misjudgedPower(power, player.aimError));
+  if (option.trait) {
+    rallyState.challenges = [option.trait];
+    learnHabit(player, option, lowOptions.includes(option) ? lowOptions : overheadOptions);
   }
-  const trajectory = shotTrajectory(isLob, arc, isSlice, contactAt(ball));
-
-  const error =
-    player.aimError *
-    (botError.base + Math.abs(distanceToBall(player) - sweetSpot) * botError.offCenter) *
-    situationErrorScale() *
-    staminaErrorScale(player) *
-    nervesScale(player);
-  const plan = rallyPlan(ball, player, trajectory, botTargetX(opponents), depth);
-  strike(player, isLob, plan, error, botPower(plan, depth, player.aimError));
 }
 
 /**

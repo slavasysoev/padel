@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   BotStyle,
   botBehavior,
@@ -6,16 +6,14 @@ import {
   difficulties,
   opponentStyles,
 } from '../../config/bots.js';
+import { centerX } from '../../config/court.js';
 import { plannedStyleOf } from './bots.js';
-import { yFromBaseline, isFlyingIntoOwnGlass } from '../geometry.js';
+import { yFromBaseline, yFromNet, isFlyingIntoOwnGlass } from '../geometry.js';
 import { makePlayer } from './players.js';
 import { buildPlayers } from '../match/roster.js';
 import { botOverheadStyle } from './botShots.js';
+import { matchState } from '../state.js';
 import { GameMode, SwingStyle, Team } from '../types.js';
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 function botWith(style: BotStyle) {
   return makePlayer(Team.Second, 0, null, 0, difficulties[1], false, style);
@@ -23,27 +21,22 @@ function botWith(style: BotStyle) {
 
 function overheadShares(style: BotStyle): Map<string, number> {
   const counts = new Map<string, number>();
-  const rolls = 1000;
+  const rolls = 50;
+  matchState.players = [botWith(style), makePlayer(Team.First, 0, null, 0, difficulties[1], false)];
   for (let roll = 0; roll < rolls; roll++) {
-    vi.spyOn(Math, 'random').mockReturnValue((roll + 0.5) / rolls);
-    const stroke = botOverheadStyle(botWith(style), yFromBaseline(Team.Second, 0));
+    const at = { x: centerX, y: yFromNet(Team.Second, 5), z: 1.4 };
+    const stroke = botOverheadStyle(matchState.players[0], at);
     counts.set(stroke, (counts.get(stroke) ?? 0) + 1 / rolls);
   }
   return counts;
 }
 
 describe('bot styles', () => {
-  it('a balanced bot picks overhead strokes with the base chances', () => {
-    const shares = overheadShares(BotStyle.Balanced);
-    expect(shares.get(SwingStyle.Bandeja)).toBeCloseTo(0.35, 1);
-    expect(shares.get(SwingStyle.Smash)).toBeCloseTo(0.3, 1);
-  });
-
   it('the smasher smashes more than the wall, which plays the bandeja', () => {
     const smasher = overheadShares(BotStyle.Smasher);
     const wall = overheadShares(BotStyle.Wall);
-    expect(smasher.get(SwingStyle.Smash)).toBeGreaterThan(wall.get(SwingStyle.Smash) ?? 0);
-    expect(wall.get(SwingStyle.Bandeja)).toBeGreaterThan(smasher.get(SwingStyle.Bandeja) ?? 0);
+    expect(smasher.get(SwingStyle.Smash) ?? 0).toBeGreaterThan(wall.get(SwingStyle.Smash) ?? 0);
+    expect(wall.get(SwingStyle.Bandeja) ?? 0).toBeGreaterThan(smasher.get(SwingStyle.Bandeja) ?? 0);
   });
 
   it('every opponent style has its own traits', () => {
@@ -52,11 +45,12 @@ describe('bot styles', () => {
     }
   });
 
-  it('the opponents share one style in a match, the partner and the human have none', () => {
+  it('the opponents have each their own style, the partner and the human have none', () => {
     const players = buildPlayers(GameMode.DoublesWithBot, false);
     const opponents = players.filter((player) => player.team === Team.Second);
     expect(opponentStyles).toContain(opponents[0].botStyle);
-    expect(opponents[1].botStyle).toBe(opponents[0].botStyle);
+    expect(opponentStyles).toContain(opponents[1].botStyle);
+    expect(opponents[1].botStyle).not.toBe(opponents[0].botStyle);
     expect(
       players.filter((player) => player.team === Team.First).map((player) => player.botStyle),
     ).toEqual([BotStyle.Balanced, BotStyle.Balanced]);

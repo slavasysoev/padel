@@ -56,6 +56,17 @@ export function hashPick<T>(items: readonly T[], index: number, salt: number): T
   return randomPick(items, () => integerHashRandom(index, salt));
 }
 
+/** Picks one of the items, each as likely as its weight is against the others. */
+export function pickByWeight<T>(items: readonly T[], weightOf: (item: T) => number): T {
+  const weights = items.map(weightOf);
+  let roll = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
+  const index = weights.findIndex((weight) => {
+    roll -= weight;
+    return roll < 0;
+  });
+  return items[Math.max(index, 0)];
+}
+
 /** Picks each choice with its chance, `otherwise` with the chance left over. */
 export function pickByChance<T>(
   choices: readonly (readonly [T, number])[],

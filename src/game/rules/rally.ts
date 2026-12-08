@@ -28,7 +28,9 @@ import {
   timeSinceLastHit,
 } from '../state.js';
 import { finishAttempt, judgeAttempt } from '../match/training.js';
+import { recordTactics } from '../players/tactics.js';
 import { creditReturn, isAgainstAbility, recordTrust } from '../players/trust.js';
+import { challengesNow, recordLoss, recordReturn } from '../players/weaknesses.js';
 import {
   type CourtWall,
   ImpactKind,
@@ -52,7 +54,10 @@ export function registerHit(team: Team, isServe: boolean, hitter: Player | null)
   // Read off the incoming ball, before this hit takes its place.
   if (!isServe) {
     creditReturn();
+    recordReturn();
   }
+  rallyState.answeredChallenges = isServe ? [] : challengesNow();
+  rallyState.challenges = [];
   rallyState.isHardReturn = !isServe && hitter !== null && isAgainstAbility(hitter);
   rallyState.lastHitTeam = team;
   rallyState.lastHitter = hitter;
@@ -116,6 +121,8 @@ export function endPoint(
   }
   recordPoint(winner, kind);
   recordTrust(kind, culprit);
+  recordLoss(kind, culprit);
+  recordTactics(winner);
   beginPointPause(
     { kind: 'point', winner },
     reason,

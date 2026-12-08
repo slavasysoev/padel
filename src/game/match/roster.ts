@@ -64,7 +64,9 @@ const rosters: Record<GameMode, Roster> = {
 
 export function buildPlayers(mode: GameMode, isDemo: boolean): Player[] {
   const roster = isDemo ? demoRoster : rosters[mode];
-  const opponentStyle = randomPick(opponentStyles);
+  const firstStyle = randomPick(opponentStyles);
+  const secondStyle = randomPick(opponentStyles.filter((style) => style !== firstStyle));
+  const styles = [firstStyle, secondStyle];
   return teams.flatMap((team) =>
     roster[team].map((seat, indexInTeam) => {
       const difficultyIndex =
@@ -76,7 +78,7 @@ export function buildPlayers(mode: GameMode, isDemo: boolean): Player[] {
         seat.humanNumber,
         difficulties[difficultyIndex],
         roster[team].length > 1,
-        seat.skill === SeatSkill.Opponent ? opponentStyle : BotStyle.Balanced,
+        seat.skill === SeatSkill.Opponent ? styles[indexInTeam] : BotStyle.Balanced,
       );
     }),
   );

@@ -1,99 +1,18 @@
 import { botBehavior } from '../../config/bots.js';
 import { centerX } from '../../config/court.js';
-import { prediction } from '../../config/physics.js';
-import {
-  comfortZ,
-  inertia,
-  preparationTime,
-  reach,
-  swingContact,
-  swingTime,
-} from '../../config/players.js';
+import { comfortZ, preparationTime, swingContact, swingTime } from '../../config/players.js';
 import { tapped } from '../../input/keyboard.js';
 import { reachOf } from '../abilities/abilities.js';
-import {
-  courtHalfOf,
-  distanceFrom,
-  distanceToNet,
-  isFlyingIntoOwnGlass,
-  teams,
-} from '../geometry.js';
-import { judgeBallEvent, type RallySituation } from '../rules/judge.js';
-import { botGanchoStyle, botOverheadStyle } from './botShots.js';
-import { runSpeedOf } from './players.js';
-import { stepBall } from '../ball/physics.js';
+import { distanceFrom, distanceToNet, teams } from '../geometry.js';
+import { botOverheadStyle, botVolleyStyle } from './botShots.js';
+import { predictIntercepts, slackOf } from './interception.js';
+import { playerOnSide } from './players.js';
 import { callShout, leaveShout, shout } from '../rules/rally.js';
 import { ballSeenBy } from '../abilities/shotAbilities.js';
 import { aimSwing, isOverheadHeight, isOverheadStyle } from '../shots/shots.js';
 import { isTraining, matchState, rallyState, teamPlayers, timeSinceLastHit } from '../state.js';
 import { zoneShiftOf } from './trust.js';
-import {
-  BotState,
-  Phase,
-  PhysicsEventType,
-  SwingStyle,
-  type Intercept,
-  type Player,
-  type Team,
-} from '../types.js';
-
-/**
- * Simulates the ball's flight, as the team sees it, and collects the points where the team can
- * legally return it. Empty list — the ball is "bad" (out, glass, net) and should be let go.
- */
-function predictIntercepts(team: Team): Intercept[] {
-  const probe = ballSeenBy(team);
-  const situation: RallySituation = {
-    lastHitTeam: rallyState.lastHitTeam,
-    bounces: rallyState.bounces,
-    isServe: rallyState.isServe,
-    isNetTouched: rallyState.isNetTouched,
-  };
-  const results: Intercept[] = [];
-  for (let step = 0; step < prediction.interceptSteps; step++) {
-    for (const event of stepBall(probe, prediction.stepTime)) {
-      if (event.type === PhysicsEventType.Floor) {
-        situation.bounces++;
-      }
-      const judgement = judgeBallEvent(event, probe, situation);
-      if (judgement.kind === 'fault') {
-        return [];
-      }
-      if (judgement.kind === 'pointForLastHitter') {
-        return results;
-      }
-    }
-    const isReachable =
-      probe.z >= botBehavior.candidateMinZ && probe.z <= botBehavior.candidateMaxZ;
-    if (
-      courtHalfOf(probe.y) === team &&
-      isReachable &&
-      !(situation.isServe && situation.bounces === 0)
-    ) {
-      results.push({
-        x: probe.x,
-        y: probe.y,
-        z: probe.z,
-        time: (step + 1) * prediction.stepTime,
-        bounces: situation.bounces,
-        isContraparedBall: isFlyingIntoOwnGlass(probe, team),
-      });
-    }
-  }
-  return results;
-}
-
-/** How much farther the player has to run than they can by the intercept; ≤ 0 — in time. */
-function slackOf(player: Player, intercept: Intercept): number {
-  // Long arms reach farther.
-  const distanceToRun =
-    distanceFrom(player, intercept.x, intercept.y) -
-    botBehavior.reachSlack -
-    (reachOf(player) - reach);
-  // Setting off from a standstill, half the acceleration time is lost to speeding up.
-  const runTime = Math.max(0, intercept.time - inertia.accelerationTime / 2);
-  return distanceToRun - runSpeedOf(player) * runTime;
-}
+import { BotState, Phase, SwingStyle, type Intercept, type Player } from '../types.js';
 
 /**
  * The first point at a comfortable height the bot can reach in time; otherwise the first one
@@ -143,8 +62,13 @@ export function planReturn(): void {
       continue;
     }
 
-    const intercepts = predictIntercepts(team);
-    if (!intercepts.length) {
+    const intercepts = predictIntercepts(ballSeenBy(team), team, {
+      lastHitTeam: rallyState.lastHitTeam,
+      bounces: rallyState.bounces,
+      isServe: rallyState.isServe,
+      isNetTouched: rallyState.isNetTouched,
+    });
+    if (!intercepts?.length) {
       continue;
     }
     rallyState.returningTeam = team;
@@ -156,7 +80,7 @@ export function planReturn(): void {
     }
 
     const reference = intercepts.find((intercept) => intercept.bounces >= 1) ?? intercepts[0];
-    const chaser = applyHumanCall(players, receiverOf(players, reference.x));
+    const chaser = applyHumanCall(players, receiverOf(players, reference.x, intercepts));
     rallyState.receiver = chaser;
     // The bot of the training only feeds the ball.
     if (chaser.controls || isTraining()) {
@@ -176,14 +100,29 @@ export function planReturn(): void {
 
 /**
  * Who takes a ball arriving at x: the player a human's call gave it to, otherwise the one on whose
- * side of the border it arrives. A serve is returned by the one it is served to.
+ * side of the border it arrives, or their bot partner if only the partner gets to it in time. A
+ * serve is returned by the one it is served to.
  */
-function receiverOf(players: Player[], x: number): Player {
+function receiverOf(players: Player[], x: number, intercepts: Intercept[]): Player {
   const border = rallyState.isServe ? centerX : centerX + zoneShiftOf(players[0].team);
   if (rallyState.calledReceiver?.team === players[0].team) {
     return rallyState.calledReceiver;
   }
-  return players.find((player) => player.homeX > centerX === x > border) ?? players[0];
+  const owner = playerOnSide(players, x > border);
+  if (rallyState.isServe || isInTime(owner, intercepts)) {
+    return owner;
+  }
+  // A human isn't left a ball they don't expect.
+  const helper = players.find((player) => player !== owner && !player.controls);
+  if (helper && (rallyState.receiver === helper || isInTime(helper, intercepts))) {
+    return helper;
+  }
+  return owner;
+}
+
+function isInTime(player: Player, intercepts: Intercept[]): boolean {
+  const delay = Math.max(0, player.reactionDelay - timeSinceLastHit());
+  return intercepts.some((intercept) => slackOf(player, intercept, delay) <= 0);
 }
 
 /**
@@ -235,10 +174,10 @@ export function plannedStyleOf(player: Player, target: Intercept): SwingStyle {
     return SwingStyle.Contrapared;
   }
   if (isOverheadHeight(target.z)) {
-    return botOverheadStyle(player, target.y);
+    return botOverheadStyle(player, target);
   }
   if (target.bounces === 0) {
-    return botGanchoStyle(player, target.z, target.y) ?? SwingStyle.Volley;
+    return botVolleyStyle(player, target);
   }
   return SwingStyle.Ground;
 }

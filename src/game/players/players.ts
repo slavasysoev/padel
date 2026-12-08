@@ -119,6 +119,9 @@ export function makePlayer(
     // A human steps on their own only to a near ball after pressing hit, at their usual sideways speed.
     speed: controls ? human.speedX : difficulty.speed,
     aimError: difficulty.aimError,
+    misjudgment: difficulty.misjudgment,
+    shotHabits: {},
+    weaknesses: {},
     reactionDelay: difficulty.reactionDelay,
     diveChance: difficulty.diveChance,
     isDiver: false,
@@ -349,6 +352,11 @@ function trophySpotOf(player: Player): Position {
 /** Where the player stands in their pair side by side, in gaps from its middle. */
 function pairSideOf(player: Player): number {
   return partnerOf(player) ? player.indexInTeam - 1 / 2 : 0;
+}
+
+/** The player of the pair whose home is on the high-x or the low-x half; the first if neither. */
+export function playerOnSide(players: Player[], isHighX: boolean): Player {
+  return players.find((player) => player.homeX > centerX === isHighX) ?? players[0];
 }
 
 export function partnerOf(player: Player): Player | undefined {

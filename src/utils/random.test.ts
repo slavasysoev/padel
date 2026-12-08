@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   hashPick,
   hashRandom,
   integerHashRandom,
   pickByChance,
+  pickByWeight,
   randomPick,
   seededRandom,
 } from './random.js';
@@ -68,5 +69,19 @@ describe('random', () => {
     expect(pickByChance(choices, 'c', () => 0.2)).toBe('b');
     expect(pickByChance(choices, 'c', () => 0.49)).toBe('b');
     expect(pickByChance(choices, 'c', () => 0.5)).toBe('c');
+  });
+
+  it('pickByWeight picks each as often as its weight, never one of no weight', () => {
+    const items = ['a', 'b', 'c'] as const;
+    const weightOf = (item: string): number => ({ a: 1, b: 0, c: 3 })[item] ?? 0;
+    const pickAt = (roll: number): string => {
+      vi.spyOn(Math, 'random').mockReturnValue(roll);
+      return pickByWeight(items, weightOf);
+    };
+    expect(pickAt(0)).toBe('a');
+    expect(pickAt(0.24)).toBe('a');
+    expect(pickAt(0.25)).toBe('c');
+    expect(pickAt(0.999)).toBe('c');
+    vi.restoreAllMocks();
   });
 });

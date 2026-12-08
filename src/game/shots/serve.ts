@@ -1,4 +1,4 @@
-import { botBehavior, botTraits } from '../../config/bots.js';
+import { botBehavior, botTraits, serveRepetition, weakness } from '../../config/bots.js';
 import { centerX, courtWidth, netY, serviceDistance } from '../../config/court.js';
 import {
   highFive,
@@ -14,7 +14,7 @@ import { playSound } from '../../audio/effects.js';
 import type { Controls } from '../../input/controls.js';
 import { held, tapped } from '../../input/keyboard.js';
 import { clamp, degreesToRadians, radiansToDegrees } from '../../utils/math.js';
-import { pickByChance, randomPick } from '../../utils/random.js';
+import { pickByWeight } from '../../utils/random.js';
 import { advanceCharge, beginCharge, chargeFraction } from './charge.js';
 import { resetFormations } from '../players/formation.js';
 import {
@@ -28,7 +28,7 @@ import {
 } from '../geometry.js';
 import { resetAbilitiesForPoint } from '../abilities/abilities.js';
 import { replaceBrokenGlass } from '../ball/glass.js';
-import { resetForPoint, updatePlayer } from '../players/players.js';
+import { playerOnSide, resetForPoint, updatePlayer } from '../players/players.js';
 import { botPower, launchBall, type ShotPlan } from '../ball/power.js';
 import { registerHit } from '../rules/rally.js';
 import {
@@ -39,8 +39,19 @@ import {
   requireServer,
   teamPlayers,
 } from '../state.js';
+import { learnHabit } from '../players/shotChoice.js';
 import { distrustedOf, nervesScale } from '../players/trust.js';
-import { ImpactKind, Phase, ServeKind, SwingStyle, type Player, Team } from '../types.js';
+import { weaknessTo } from '../players/weaknesses.js';
+import {
+  type Challenge,
+  ExtraChallenge,
+  ImpactKind,
+  Phase,
+  ServeKind,
+  SwingStyle,
+  type Player,
+  Team,
+} from '../types.js';
 import type { Position } from '../../utils/geometry.js';
 
 const serveStyles: Record<ServeKind, SwingStyle> = {
@@ -48,6 +59,18 @@ const serveStyles: Record<ServeKind, SwingStyle> = {
   [ServeKind.Slice]: SwingStyle.ServeSlice,
   [ServeKind.Kick]: SwingStyle.ServeKick,
 };
+
+type ServeOption = { trait: Challenge };
+const serveKindOptions = [
+  { kind: ServeKind.Flat, trait: ExtraChallenge.ServeFlat },
+  { kind: ServeKind.Slice, trait: 'serveSlice' },
+  { kind: ServeKind.Kick, trait: 'serveKick' },
+] as const;
+const serveAimOptions = [
+  { offset: serve.botAims.serveCenter, trait: ExtraChallenge.ServeCenter },
+  { offset: serve.botAims.serveBody, trait: ExtraChallenge.ServeBody },
+  { offset: serve.botAims.serveWide, trait: ExtraChallenge.ServeWide },
+] as const;
 
 function homeY(team: Team, isDoubles: boolean): number {
   return yFromNet(team, isDoubles ? positions.homeFromNetDoubles : positions.homeFromNetSingles);
@@ -246,6 +269,7 @@ function startServe(): void {
   rallyState.serveRelease = null;
   rallyState.botServeDelay = botBehavior.serveDelay + Math.random() * botBehavior.serveDelayRandom;
   rallyState.serveAimAngle = angleTowardBox(server.x, server.y, 0);
+  rallyState.serveChallenges = [];
   rallyState.serveTurnElapsed = 0;
 }
 
@@ -360,21 +384,47 @@ export function servePlan(): ShotPlan {
   };
 }
 
-function botServeKind(server: Player): ServeKind {
-  const chances = botBehavior.serveChances[matchState.faults === 0 ? 'first' : 'second'];
-  const traits = botTraits[server.botStyle];
-  return pickByChance(
-    [
-      [ServeKind.Slice, chances.slice * traits.serveSlice],
-      [ServeKind.Kick, chances.kick * traits.serveKick],
-    ],
-    ServeKind.Flat,
+function isBoxOnHighX(): boolean {
+  return rallyState.serveBox.maxX > centerX;
+}
+
+function serveReceiver(server: Player): Player {
+  const receivers = teamPlayers(opponentOf(server.team));
+  return playerOnSide(receivers, isBoxOnHighX());
+}
+
+/** Picks one by its usual weight, more often what the receiver is weak to, less what the server repeats. */
+function pickServe<T extends ServeOption>(
+  server: Player,
+  options: readonly T[],
+  usualWeightOf: (option: T) => number,
+): T {
+  const receiver = serveReceiver(server);
+  const picked = pickByWeight(
+    options,
+    (option) =>
+      usualWeightOf(option) *
+      (1 + weaknessTo(receiver, option.trait) * weakness.serveScale) *
+      (1 - (server.shotHabits[option.trait] ?? 0) * serveRepetition),
   );
+  learnHabit(server, picked, options);
+  return picked;
 }
 
 function botServe(server: Player): void {
-  rallyState.serveKind = botServeKind(server);
-  rallyState.serveAimAngle = angleTowardBox(ball.x, ball.y, randomPick(serve.botAims));
+  const chances = botBehavior.serveChances[matchState.faults === 0 ? 'first' : 'second'];
+  const { serveSlice, serveKick } = botTraits[server.botStyle];
+  const liking = { flat: 1, slice: serveSlice, kick: serveKick };
+  const kind = pickServe(
+    server,
+    serveKindOptions,
+    (option) => chances[option.kind] * liking[option.kind],
+  );
+  const aim = pickServe(server, serveAimOptions, () => 1);
+  rallyState.serveKind = kind.kind;
+  rallyState.serveChallenges = [kind.trait, aim.trait];
+  const offsetX = isBoxOnHighX() ? aim.offset : -aim.offset;
+  rallyState.serveAimAngle = angleTowardBox(ball.x, ball.y, offsetX);
   const depth = serve.botDepthMin + Math.random() * serve.botDepthRandom;
   const error =
     (serve.botErrorBase + server.aimError * serve.botErrorPerSkill) * nervesScale(server);
@@ -401,6 +451,7 @@ function doServe(server: Player, power: number, error: number): void {
   server.swingHasHit = true;
   matchState.phase = Phase.Rally;
   registerHit(server.team, true, server);
+  rallyState.challenges = rallyState.serveChallenges;
   displayState.impacts.push({ kind: ImpactKind.Hit, x: ball.x, y: ball.y, z: ball.z });
   playSound(SoundName.Hit);
 }

@@ -50,7 +50,8 @@ export const serve = {
   aimMaxAngle: 90,
   /** Length of the dashed aim line on the floor, m. */
   aimLineLength: 5,
-  botAims: [-botAimOffset, 0, botAimOffset],
+  /** Where a bot aims, m from the middle of the box toward the side wall. */
+  botAims: { serveCenter: -botAimOffset, serveBody: 0, serveWide: botAimOffset },
   /** Depth the bot aims for. */
   botDepthMin: 4.6,
   botDepthRandom: 1.6,

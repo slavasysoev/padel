@@ -1,4 +1,4 @@
-import type { BotStyle } from '../config/bots.js';
+import type { BotStyle, BotTraits } from '../config/bots.js';
 import type { Controls } from '../input/controls.js';
 import type { Position } from '../utils/geometry.js';
 
@@ -159,6 +159,17 @@ export const ServeKind = {
 } as const;
 export type ServeKind = (typeof ServeKind)[keyof typeof ServeKind];
 
+/** The challenges that are not a shot of a bot's style (see `BotTraits`): a flat serve, a serve's aim, a ball off the glass. */
+export const ExtraChallenge = {
+  ServeFlat: 'serveFlat',
+  ServeCenter: 'serveCenter',
+  ServeBody: 'serveBody',
+  ServeWide: 'serveWide',
+  Glass: 'glass',
+} as const;
+/** What a ball puts the player meeting it to. */
+export type Challenge = keyof BotTraits | (typeof ExtraChallenge)[keyof typeof ExtraChallenge];
+
 /** What a replay records of a player: where they are, how they run and swing. */
 export type PlayerMotion = {
   x: number;
@@ -262,6 +273,12 @@ export type Player = PlayerMotion &
 
     speed: number;
     aimError: number;
+    /** How far off a bot is about what a shot is worth (see shotChoice.ts). */
+    misjudgment: number;
+    /** How often, 0 to 1, a bot has lately played each shot when it could. */
+    shotHabits: Partial<Record<Challenge, number>>;
+    /** How often, 0 to 1, the player has lately failed to return each ball (see weaknesses.ts). */
+    weaknesses: Partial<Record<Challenge, number>>;
     reactionDelay: number;
     /** A bot's chance to dive in a point, and whether it has it in mind in this one. */
     diveChance: number;

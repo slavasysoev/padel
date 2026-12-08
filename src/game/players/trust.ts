@@ -47,17 +47,17 @@ export function isAgainstAbility(player: Player): boolean {
   return isTimeSlowed || isHampered || isSpecialBall;
 }
 
-/**
- * Takes the penalty off the player's trust, less of it if they were up against an ability: the last
- * hitter, also if they were when they hit.
- */
+/** Whether the player is up against an ability; the last hitter, also if they were when they hit. */
+export function isHardFor(player: Player): boolean {
+  return (player === rallyState.lastHitter && rallyState.isHardReturn) || isAgainstAbility(player);
+}
+
+/** Takes the penalty off the player's trust, less of it if they were up against an ability. */
 function penalize(player: Player | null, penalty: number): void {
   if (!player) {
     return;
   }
-  const isHard =
-    (player === rallyState.lastHitter && rallyState.isHardReturn) || isAgainstAbility(player);
-  changeTrust(player, isHard ? penalty * trust.abilityScale : penalty);
+  changeTrust(player, isHardFor(player) ? penalty * trust.abilityScale : penalty);
 }
 
 function changeTrust(player: Player | null, change: number): void {

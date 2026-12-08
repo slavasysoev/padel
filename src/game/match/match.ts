@@ -1,6 +1,7 @@
 import { setGameSoundMuted } from '../../audio/context.js';
 import { arenaChoices, arenaGravity, Arena } from '../../config/arenas.js';
 import { kitColors, opponentAdjectives, opponentNouns } from '../../config/opponents.js';
+import { Tactic } from '../../config/bots.js';
 import { bannerDuration } from '../../config/render.js';
 import { randomPick } from '../../utils/random.js';
 import { teams } from '../geometry.js';
@@ -24,6 +25,8 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
 
   matchState.players = buildPlayers(mode, isDemo);
   matchState.opponents = pickOpponents(mode);
+  matchState.tactics = [Tactic.Usual, Tactic.Usual];
+  matchState.tacticBalances = [{}, {}];
   matchState.points = [0, 0];
   matchState.games = [0, 0];
   matchState.setScores = [];

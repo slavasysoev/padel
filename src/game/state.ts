@@ -1,4 +1,4 @@
-import { defaultDifficultyIndex } from '../config/bots.js';
+import { defaultDifficultyIndex, Tactic } from '../config/bots.js';
 import { Arena } from '../config/arenas.js';
 import { centerX, netY } from '../config/court.js';
 import { kitColors } from '../config/opponents.js';
@@ -10,6 +10,7 @@ import {
   GameMode,
   type Ball,
   type BounceMark,
+  type Challenge,
   type Impact,
   Phase,
   ServeKind,
@@ -58,6 +59,8 @@ export const matchState: {
   startTime: number;
   players: Player[];
   opponents: { name: string; shirt: string; shorts: string };
+  tactics: PerTeam<Tactic>;
+  tacticBalances: PerTeam<Partial<Record<Tactic, number>>>;
   servingTeam: Team;
   serverIndexByTeam: PerTeam<number>;
   faults: number;
@@ -83,6 +86,9 @@ export const matchState: {
   players: [],
   /** The bots' team: its name and kit, new for each match. */
   opponents: { name: '', shirt: kitColors[0], shorts: kitColors[0] },
+  /** What each team's bots play to, and the points won less lost with each tactic (see tactics.ts). */
+  tactics: [Tactic.Usual, Tactic.Usual],
+  tacticBalances: [{}, {}],
 
   servingTeam: Team.First,
   serverIndexByTeam: [0, 0],
@@ -120,6 +126,8 @@ export const rallyState: {
   formationByTeam: PerTeam<Formation>;
   isCallDecided: boolean;
   isHardReturn: boolean;
+  challenges: Challenge[];
+  answeredChallenges: Challenge[];
   receiver: Player | null;
   calledReceiver: Player | null;
   lastShotStyle: SwingStyle;
@@ -136,6 +144,7 @@ export const rallyState: {
   serveKind: ServeKind;
   botServeDelay: number;
   serveAimAngle: number;
+  serveChallenges: Challenge[];
   serveTurnElapsed: number;
   serveRelease: { power: number; error: number; elapsed: number } | null;
   serveBox: { minX: number; maxX: number };
@@ -162,6 +171,9 @@ export const rallyState: {
   isCallDecided: false,
   /** The last hit was played against an opponent's ability (see trust.ts). */
   isHardReturn: false,
+  /** What the last hit puts the opponents to, and what the ball it returned put its player to. */
+  challenges: [],
+  answeredChallenges: [],
   /** Whose ball it is since the last hit; null — nobody's: it can't be returned. */
   receiver: null,
   /** Whose ball it is by a human's call, whichever side it flies to; null — nobody called it. */
@@ -191,6 +203,8 @@ export const rallyState: {
   botServeDelay: 1,
   /** Serve aim, degrees from straight ahead; positive turns toward higher x. */
   serveAimAngle: 0,
+  /** What the serve a bot has picked puts the receiver to; a human's serve is not told apart. */
+  serveChallenges: [],
   /** How long left/right has been held turning the serve aim, s; 0 — not turning. */
   serveTurnElapsed: 0,
   /** Set once the server releases the charge: the ball drops, bounces and is struck. */

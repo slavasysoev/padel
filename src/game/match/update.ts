@@ -7,6 +7,7 @@ import { matchPointSlowMotion, rallyTimeout, timing } from '../../config/rules.j
 import { backKeys, lessonKeys, menuKeys, musicKeys, pauseKeys } from '../../input/controls.js';
 import { tapped } from '../../input/keyboard.js';
 import { timeScale, updateAbilities } from '../abilities/abilities.js';
+import { updateBotAbilities } from '../players/botAbilities.js';
 import { PointKind } from '../rules/stats.js';
 import { planReturn } from '../players/bots.js';
 import { separatePartners } from '../players/bump.js';
@@ -147,6 +148,7 @@ function updatePlay(deltaTime: number): void {
   }
 
   updateAbilities(deltaTime);
+  updateBotAbilities(deltaTime);
   planReturn();
   for (const player of matchState.players) {
     updatePlayer(player, deltaTime);

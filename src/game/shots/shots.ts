@@ -294,6 +294,13 @@ function humanPlan(player: Player, controls: Controls, from: Ball, isLob: boolea
   return rallyPlan(from, player, trajectory, aimX, humanAim.depth);
 }
 
+/** Gives a launched víbora the sidespin that kicks it aside off its first bounce. */
+export function kickOff(launched: Ball, trajectory: Trajectory): void {
+  if (trajectory === vibora.trajectory) {
+    launched.kick = Math.sign(launched.velocityX) * vibora.kick;
+  }
+}
+
 /**
  * Hits the ball along the plan with spread `error`. The power sets the launch speed,
  * so where the ball lands follows from the physics. A shot ability changes the hit (see
@@ -318,9 +325,7 @@ export function strike(
   );
   aimSwing(player, ball.x, ball.y, ball.z);
   launchBall(ball, stroke.plan, stroke.power, stroke.error);
-  if (plan.trajectory === vibora.trajectory) {
-    ball.kick = Math.sign(ball.velocityX) * vibora.kick;
-  }
+  kickOff(ball, plan.trajectory);
   registerHit(player.team, false, player);
   if (isOverheadStyle(style)) {
     spendStamina(player, stamina.overhead);

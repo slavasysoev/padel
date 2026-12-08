@@ -152,10 +152,9 @@ export const manaDrain = { amount: 20, defenseScale: 1.5 };
 export const timeSlow = { scale: 0.4, time: 4 };
 
 /**
- * The dash: the player shoots up to `distance` m toward the ball in `time` s. A bot dashes when
- * the spot it runs for is farther than `botMinDistance` m.
+ * The dash: the player shoots up to `distance` m toward the ball in `time` s.
  */
-export const dash = { distance: 3, time: 0.15, botMinDistance: 2 };
+export const dash = { distance: 3, time: 0.15 };
 
 /**
  * The shield over the player's court half, for `time` s or until it saves a ball: one that would
@@ -190,5 +189,5 @@ export const berserk = {
 /** How long a player's body shows the ability being used, s. */
 export const castTime = 0.5;
 
-/** A bot uses its ready ability when it makes sense, with this chance a second. */
-export const botAbilityChance = 0.8;
+/** A bot uses its ready ability when it makes sense, this many times a second on average: soon, not at once. */
+export const botAbilityChance = 8;

@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { formation } from '../../config/bots.js';
+import { centerX } from '../../config/court.js';
+import { drive, lobSpec, type Trajectory } from '../../config/shots.js';
+import { botPower, launchBall } from '../ball/power.js';
 import { resetFormations, updateFormations, waitingYOf } from './formation.js';
 import { buildPlayers } from '../match/roster.js';
+import { rallyPlan } from '../shots/shots.js';
 import { distanceToNet, yFromNet } from '../geometry.js';
-import { matchState, rallyState, teamPlayers } from '../state.js';
+import { ball, matchState, rallyState, teamPlayers } from '../state.js';
 import { Formation, GameMode, Phase, Team } from '../types.js';
 
 function placeTeam(team: Team, distance: number): void {
@@ -16,6 +20,8 @@ beforeEach(() => {
   matchState.players = buildPlayers(GameMode.DoublesWithBot, true);
   matchState.phase = Phase.Rally;
   resetFormations();
+  // A ball at rest is met nowhere: only where the players stand counts.
+  Object.assign(ball, { velocityX: 0, velocityY: 0, velocityZ: 0, isOut: false });
 });
 
 describe('a pair of bots', () => {
@@ -52,6 +58,29 @@ describe('a pair of bots', () => {
     matchState.phase = Phase.Serve;
     const bot = teamPlayers(Team.Second)[0];
     expect(waitingYOf(bot)).toBe(bot.homeY);
+  });
+});
+
+describe('a ball hit deep', () => {
+  /** The first team hits from its back to the opponents at the net. */
+  function hitDeep(trajectory: Trajectory): void {
+    placeTeam(Team.First, 8);
+    placeTeam(Team.Second, 3);
+    Object.assign(ball, { x: centerX, y: yFromNet(Team.First, 8), z: 0.8 });
+    const plan = rallyPlan(ball, teamPlayers(Team.First)[0], trajectory, centerX, 8);
+    launchBall(ball, plan, botPower(plan, 8, 0), 0);
+    Object.assign(rallyState, { lastHitTeam: Team.First, isServe: false });
+    updateFormations();
+  }
+
+  it('over the opponents at the net brings the pair there and sends them back', () => {
+    hitDeep(lobSpec);
+    expect(rallyState.formationByTeam).toEqual([Formation.Push, Formation.Drop]);
+  });
+
+  it('that they can volley changes nothing', () => {
+    hitDeep(drive.normal);
+    expect(rallyState.formationByTeam).toEqual([Formation.Drop, Formation.Push]);
   });
 });
 

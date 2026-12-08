@@ -8,7 +8,6 @@ import {
   abilityCost,
   anthem,
   berserk,
-  botAbilityChance,
   castTime,
   dash,
   freeze,
@@ -25,7 +24,7 @@ import { lobSpec } from '../../config/shots.js';
 import { SoundName } from '../../config/sounds.js';
 import { tapped } from '../../input/keyboard.js';
 import { randomPick } from '../../utils/random.js';
-import { distanceFrom, forwardOf, opponentOf, teams } from '../geometry.js';
+import { forwardOf, opponentOf, teams } from '../geometry.js';
 import { staminaSpeedScale } from '../players/stamina.js';
 import { partnerOf, shortOfNet } from '../players/players.js';
 import { botPower, launchBall } from '../ball/power.js';
@@ -184,7 +183,8 @@ export function updateAbilities(deltaTime: number): void {
       matchState.phase === Phase.Rally &&
       isAbilityReady(player) &&
       !isRooted(player) &&
-      wantsAbility(player, deltaTime)
+      player.controls &&
+      tapped(player.controls.ability)
     ) {
       useAbility(player);
     }
@@ -199,41 +199,6 @@ export function resetAbilitiesForPoint(): void {
   rallyState.shieldRemaining = [0, 0];
   rallyState.timeSlowRemaining = 0;
   rallyState.timeSlowCaster = null;
-}
-
-function wantsAbility(player: Player, deltaTime: number): boolean {
-  if (player.controls) {
-    return tapped(player.controls.ability);
-  }
-  return botWantsAbility(player) && Math.random() < botAbilityChance * deltaTime;
-}
-
-/**
- * When a bot sees sense in its ability: a shot, a time slow, a shield, long arms or the rage as
- * the ball comes to its team; a stomp, a freeze or a drain as it goes to the opponents; a dash
- * when the ball is far; the anthem when the partner's ability is not ready.
- */
-function botWantsAbility(player: Player): boolean {
-  const isBallComing = player.team !== rallyState.lastHitTeam;
-  const { ability } = player;
-  if (ability === Ability.Stomp || ability === Ability.Freeze) {
-    return !isBallComing;
-  }
-  if (ability === Ability.ManaDrain) {
-    return (
-      !isBallComing &&
-      teamPlayers(opponentOf(player.team)).some((opponent) => opponent.mana >= manaDrain.amount)
-    );
-  }
-  if (ability === Ability.Dash) {
-    const target = player.chaseTarget;
-    return target !== null && distanceFrom(player, target.x, target.y) > dash.botMinDistance;
-  }
-  if (ability === Ability.Anthem) {
-    const partner = partnerOf(player);
-    return partner?.armedShot === null && !isAbilityReady(partner);
-  }
-  return isBallComing;
 }
 
 /** What each ability does as it is used. */
@@ -254,7 +219,7 @@ const abilityActions: Record<Ability, (player: Player) => void> = {
   [Ability.Berserk]: enrage,
 };
 
-function useAbility(player: Player): void {
+export function useAbility(player: Player): void {
   player.mana -= abilityCostOf(player);
   player.abilityCooldownRemaining = abilityCooldownOf(player);
   player.castRemaining = castTime;
@@ -312,7 +277,7 @@ const defenseAbilities: Ability[] = [
 ];
 
 /** A player about to attack (a shot armed, or in a rage) shrugs off control: a stomp, a freeze. */
-function isFocused(player: Player): boolean {
+export function isFocused(player: Player): boolean {
   return player.armedShot !== null || player.berserkRemaining > 0;
 }
 

@@ -8,6 +8,7 @@ import { opponentOf } from '../geometry.js';
 import { celebratePoint, shout, winnerShout } from './rally.js';
 import { walkToServe } from '../shots/serve.js';
 import { recoverStamina } from '../players/stamina.js';
+import { changeTactic } from '../players/tactics.js';
 import { isGameWon, isSetWon, isTiebreak, setsWonBy } from './stakes.js';
 import { displayState, matchState, teamPlayers } from '../state.js';
 import { resolveAttempt } from '../match/training.js';
@@ -40,6 +41,7 @@ function awardPoint(winner: Team): void {
   if (isGameWon(points, winner)) {
     matchState.points = [0, 0];
     matchState.games[winner]++;
+    changeTactic(loser);
     const servingTeam = matchState.servingTeam;
     matchState.serverIndexByTeam[servingTeam]++;
     // The one who received first in a tiebreak serves first in the next set.

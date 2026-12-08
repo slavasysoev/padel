@@ -3,16 +3,50 @@
 import { formation } from '../../config/bots.js';
 import { clamp } from '../../utils/math.js';
 import { distanceToNet, opponentOf, teams, yFromNet } from '../geometry.js';
-import { matchState, rallyState, teamPlayers } from '../state.js';
-import { Formation, Phase, type Player, type Team } from '../types.js';
+import { ball, matchState, rallyState, teamPlayers } from '../state.js';
+import { Formation, Phase, type Intercept, type Player, type Team } from '../types.js';
+import { predictIntercepts, slackOf } from './interception.js';
 
-/** The pair presses when the opponents are all back, defends when one is at the net. */
-function formationOf(team: Team): Formation {
+/**
+ * Where the team just hit to is going to meet the ball: the first point one of its players gets to
+ * in time; undefined — there is none, or the ball is a fault.
+ */
+function predictMeeting(): Intercept | undefined {
+  const team = opponentOf(rallyState.lastHitTeam);
+  const intercepts = predictIntercepts({ ...ball }, team, {
+    lastHitTeam: rallyState.lastHitTeam,
+    bounces: 0,
+    isServe: rallyState.isServe,
+    isNetTouched: false,
+  });
+  return intercepts?.find((intercept) =>
+    teamPlayers(team).some((player) => slackOf(player, intercept, player.reactionDelay) <= 0),
+  );
+}
+
+/** How far from the net the team's player nearest to it stands. */
+function nearestToNet(team: Team): number {
+  return Math.min(...teamPlayers(team).map((player) => distanceToNet(player.y)));
+}
+
+/**
+ * The pair follows its own slow deep ball to the net, and drops back when lobbed there. Otherwise it
+ * presses when the opponents are all back, defends when one is at the net.
+ */
+function formationOf(team: Team, meeting: Intercept | undefined): Formation {
   if (teamPlayers(team).length < 2) {
     return Formation.Hold;
   }
-  const depths = teamPlayers(opponentOf(team)).map((opponent) => distanceToNet(opponent.y));
-  const nearest = Math.min(...depths);
+  if (meeting && distanceToNet(meeting.y) > formation.deepZone) {
+    const isHitter = team === rallyState.lastHitTeam;
+    if (isHitter && meeting.time >= formation.approachTime) {
+      return Formation.Push;
+    }
+    if (!isHitter && nearestToNet(team) < formation.netZone) {
+      return Formation.Drop;
+    }
+  }
+  const nearest = nearestToNet(opponentOf(team));
   if (nearest < formation.netZone) {
     return Formation.Drop;
   }
@@ -21,8 +55,9 @@ function formationOf(team: Team): Formation {
 
 /** Decided as the ball is hit: the pairs don't shuffle about while it flies. */
 export function updateFormations(): void {
+  const meeting = predictMeeting();
   for (const team of teams) {
-    rallyState.formationByTeam[team] = formationOf(team);
+    rallyState.formationByTeam[team] = formationOf(team, meeting);
   }
 }
 
