@@ -81,6 +81,8 @@ export type PhysicsEvent = {
   courtHalf: Team;
   /** Only for a wall event. */
   wallHit?: WallHit;
+  /** Only for a wall event: the ball struck the chain-link mesh, not the glass. */
+  isMesh?: boolean;
   /** Only for a net event: the ball's speed straight into the net, m/s. */
   netImpactSpeed?: number;
 };

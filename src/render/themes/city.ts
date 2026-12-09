@@ -4,7 +4,7 @@
 import { courtLength, courtWidth } from '../../config/court.js';
 import { cityColors, cityLight } from '../../config/city.js';
 import { colors } from '../../config/render.js';
-import { floodlightMasts, paving } from '../../config/venue.js';
+import { floodlightMasts, groundFarY, paving } from '../../config/venue.js';
 import { drawLine, drawRectangle, fillEllipse, fillPolygon } from '../../gfx/primitives.js';
 import { floorQuad, projectToScreen } from '../../gfx/projection.js';
 import { cornerShift, nearFloorEdge, pavingEdges } from '../court/background.js';
@@ -22,7 +22,7 @@ const roofNearMargin = 4;
 const roof = {
   left: -roofSideMargin,
   right: courtWidth + roofSideMargin,
-  far: -2,
+  far: groundFarY,
   near: courtLength + roofNearMargin,
   seamStep: 3,
   railHeight: 1.1,

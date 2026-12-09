@@ -24,7 +24,7 @@ import {
 import { isBesideCourt, teams } from '../game/geometry.js';
 import { Phase, type Player } from '../game/types.js';
 import { partnerOf } from '../game/players/players.js';
-import { redrawBackground } from './court/background.js';
+import { drawFarWall, redrawBackground } from './court/background.js';
 import { crowdFrames, standShareOf } from './crowd/crowdFrames.js';
 import { arrivalFrame, updateCrowdArrival } from './crowd/crowdArrival.js';
 import { updateCrowdLook } from './crowd/crowdLook.js';
@@ -164,7 +164,7 @@ function currentBackground(): HTMLCanvasElement {
 }
 
 /** Something drawn in depth order, `y` deep; the net, the players, the balls and the shields. */
-type DepthLayer = { y: number; isBesideCourt: boolean; draw: () => void };
+type DepthLayer = { y: number; isBehindWalls: boolean; draw: () => void };
 
 /** The ball in the server's hand, if it is there. */
 function heldBallOf(figures: readonly Figure[]): ServeBall | null {
@@ -188,11 +188,11 @@ function playerDepthOf(player: Player): number {
 }
 
 function depthLayers(figures: readonly Figure[], held: ServeBall | null): DepthLayer[] {
-  const layers: DepthLayer[] = [{ y: netY, isBesideCourt: false, draw: drawNet }];
+  const layers: DepthLayer[] = [{ y: netY, isBehindWalls: false, draw: drawNet }];
   matchState.players.forEach((player, index) => {
     layers.push({
       y: playerDepthOf(player),
-      isBesideCourt: isBesideCourt(player.x),
+      isBehindWalls: isBesideCourt(player.x),
       draw: () => {
         drawPlayer(player, figures[index]);
       },
@@ -200,7 +200,7 @@ function depthLayers(figures: readonly Figure[], held: ServeBall | null): DepthL
   });
   layers.push({
     y: held?.depth?.y ?? ball.y + ballDepthBias,
-    isBesideCourt: isBesideCourt(held?.depth?.x ?? ball.x),
+    isBehindWalls: isBesideCourt(held?.depth?.x ?? ball.x) || ball.y < 0,
     draw: () => {
       drawTrail();
       // The server takes the ball out after the intro and the high five.
@@ -213,7 +213,7 @@ function depthLayers(figures: readonly Figure[], held: ServeBall | null): DepthL
   if (decoy) {
     layers.push({
       y: decoy.y + ballDepthBias,
-      isBesideCourt: isBesideCourt(decoy.x),
+      isBehindWalls: isBesideCourt(decoy.x),
       draw: () => {
         drawBall(decoy);
       },
@@ -222,7 +222,7 @@ function depthLayers(figures: readonly Figure[], held: ServeBall | null): DepthL
   for (const team of teams) {
     layers.push({
       y: shieldY(team),
-      isBesideCourt: false,
+      isBehindWalls: false,
       draw: () => {
         drawShield(team);
       },
@@ -231,11 +231,11 @@ function depthLayers(figures: readonly Figure[], held: ServeBall | null): DepthL
   return layers;
 }
 
-/** The layers beside the court, or those in it: far ones first. */
-function drawLayers(layers: DepthLayer[], areBesideCourt: boolean): void {
+/** The layers behind the side and the far walls, or those in the court: far ones first. */
+function drawLayers(layers: DepthLayer[], areBehindWalls: boolean): void {
   layers.sort((first, second) => first.y - second.y);
   for (const layer of layers) {
-    if (layer.isBesideCourt === areBesideCourt) {
+    if (layer.isBehindWalls === areBehindWalls) {
       layer.draw();
     }
   }
@@ -254,8 +254,11 @@ function drawWorld(view: CameraView): void {
   const held = heldBallOf(figures);
   drawGroundLayer(figures, held);
   const layers = depthLayers(figures, held);
-  // Beside the court the side walls stand in front: what is there is drawn before them.
+  // The side and the far walls stand in front of what is behind them: it is drawn before them.
   drawLayers(layers, true);
+  if (ball.y < 0) {
+    drawFarWall(theme.walls);
+  }
   drawMesh(theme);
   drawGlass();
   drawReachRings();

@@ -24,7 +24,7 @@ import {
 } from '../../config/physics.js';
 import type { Point } from '../../utils/geometry.js';
 import { degreesToRadians } from '../../utils/math.js';
-import { stands } from '../../config/venue.js';
+import { groundFarY, stands } from '../../config/venue.js';
 import { hashRandom } from '../../utils/random.js';
 import { courtHalfOf, isBesideCourt, isInSideOpening } from '../geometry.js';
 import { CourtWall, PhysicsEventType, type Ball, type PhysicsEvent, type Team } from '../types.js';
@@ -70,6 +70,10 @@ export function stepBall(ball: Ball, deltaTime: number): readonly PhysicsEvent[]
   collideWithNet(ball, previousY);
   collideWithFloor(ball);
   if (ball.isOut) {
+    // Past the ends of the court there are no stands.
+    if (isBesideCourt(previousX) && ball.y >= 0 && ball.y <= courtLength) {
+      collideWithStands(ball, previousX);
+    }
     return events;
   }
   if (isBesideCourt(previousX)) {
@@ -117,8 +121,9 @@ function clipNetCord(ball: Ball, previousY: number): void {
   ball.y = netY + (isRollingOver ? -towardNet : towardNet) * netHit.pushOut;
 }
 
+/** Behind the far wall the ground ends, and the ball falls on. */
 function collideWithFloor(ball: Ball): void {
-  if (ball.z >= 0) {
+  if (ball.z >= 0 || ball.y < groundFarY) {
     return;
   }
   ball.z = 0;
@@ -167,7 +172,8 @@ function collideWithSideWalls(ball: Ball): void {
   }
   ball.x = ball.x < ballRadius ? ballRadius : courtWidth - ballRadius;
   const impactSpeed = Math.abs(ball.velocityX);
-  if (ball.y > sideGlassLength && ball.y < courtLength - sideGlassLength) {
+  const isMesh = ball.y > sideGlassLength && ball.y < courtLength - sideGlassLength;
+  if (isMesh) {
     bounceOffMesh(ball);
   } else {
     spinOffWall(ball, impactSpeed);
@@ -177,6 +183,7 @@ function collideWithSideWalls(ball: Ball): void {
     type: PhysicsEventType.Wall,
     courtHalf: courtHalfOf(ball.y),
     wallHit: { wall: ball.x < centerX ? CourtWall.Left : CourtWall.Right, impactSpeed },
+    isMesh,
   });
 }
 
@@ -200,23 +207,33 @@ function collideWithBackWalls(ball: Ball): void {
   });
 }
 
+/** The ball flying into the stands past the wall at `previousX`'s side drops in front of them; returns whether it has. */
+function collideWithStands(ball: Ball, previousX: number): boolean {
+  const outward = previousX < 0 ? -1 : 1;
+  const standsX = previousX < 0 ? -stands.firstOffset : courtWidth + stands.firstOffset;
+  if ((ball.x - standsX) * outward < 0 || ball.velocityX * outward <= 0) {
+    return false;
+  }
+  ball.x = standsX;
+  ball.velocityX = -ball.velocityX * standsRebound;
+  ball.velocityY *= standsRebound;
+  ball.isOut = true;
+  events.push({ type: PhysicsEventType.Stands, courtHalf: courtHalfOf(ball.y) });
+  return true;
+}
+
 /**
  * The ball beside the court, past the wall at `previousX`'s side, is out of play once it flies
  * into the stands or past the ends of the court, or strikes the outside of the wall: it bounces
  * off it. Over the wall or through the opening it flies back into the court.
  */
 function collideBesideCourt(ball: Ball, previousX: number): void {
+  if (collideWithStands(ball, previousX)) {
+    return;
+  }
   const wallX = previousX < 0 ? 0 : courtWidth;
   const outward = previousX < 0 ? -1 : 1;
   const fromWall = (ball.x - wallX) * outward;
-  if (fromWall >= stands.firstOffset) {
-    ball.x = wallX + outward * stands.firstOffset;
-    ball.velocityX = -ball.velocityX * standsRebound;
-    ball.velocityY *= standsRebound;
-    ball.isOut = true;
-    events.push({ type: PhysicsEventType.Stands, courtHalf: courtHalfOf(ball.y) });
-    return;
-  }
   const isPastEnds = ball.y < 0 || ball.y > courtLength;
   const isIntoWall =
     fromWall < ballRadius && ball.velocityX * outward < 0 && !isPastSideWalls(ball);
@@ -274,12 +291,13 @@ export function launchVelocity(
 
 /**
  * Where the ball hit by `hitter` first bounces; null if it leaves the court or hits a wall before that.
- * The hitter's own walls are allowed: the ball flies on off them.
+ * The hitter's own glass is allowed, not the mesh: the ball flies on off it.
  */
 export function predictBounce(ball: Ball, hitter: Team): Point | null {
   return firstBounce(
     ball,
-    (event) => event.type === PhysicsEventType.Wall && event.courtHalf !== hitter,
+    (event) =>
+      event.type === PhysicsEventType.Wall && (event.courtHalf !== hitter || event.isMesh === true),
   );
 }
 

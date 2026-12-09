@@ -84,6 +84,12 @@ export const backgroundSeed = 4242;
  */
 export const crowdArrival = { spread: 5, speed: 2.5, fps: 8 };
 
+/**
+ * Where the ground ends behind the far back wall, m along the court, at every venue: the hedge, the
+ * roof's or the deck's edge. The landscape beyond is a picture: what flies past falls out of sight.
+ */
+export const groundFarY = -2;
+
 /** Paved area around the court. */
 export const paving = {
   sideMargin: 1.3,

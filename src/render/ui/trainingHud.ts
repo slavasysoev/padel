@@ -12,7 +12,9 @@ export function drawTrainingHud(): void {
   const layout = trainingLayout;
   const title = `${trainingState.lessonIndex + 1}/${lessons.length} ${lesson.title}`;
   const keys = 'N - NEXT LESSON, B - BACK';
-  const widest = Math.max(...[title, lesson.hint, keys].map((text) => textWidth(text)));
+  const widest = Math.max(
+    ...[title, lesson.press, lesson.hint, keys].map((text) => textWidth(text)),
+  );
   const width = widest + layout.padding * 2;
   drawPanel(
     Math.round(middleX - width / 2),
@@ -23,7 +25,8 @@ export function drawTrainingHud(): void {
     colors.scoreBorder,
   );
   drawText(title, middleX, hudLayout.y + layout.titleY, colors.accent, 1, Align.Center);
-  drawText(lesson.hint, middleX, hudLayout.y + layout.hintY, colors.text, 1, Align.Center);
+  drawText(lesson.press, middleX, hudLayout.y + layout.pressY, colors.text, 1, Align.Center);
+  drawText(lesson.hint, middleX, hudLayout.y + layout.hintY, colors.textSoft, 1, Align.Center);
 
   const pipsWidth = lessonRepeats * (layout.pipSize + layout.pipGap) - layout.pipGap;
   for (let index = 0; index < lessonRepeats; index++) {

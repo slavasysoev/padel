@@ -33,8 +33,8 @@ export const stepWays = 8;
  * follow-throughs. Inspect — looking at the racket after a miss.
  * Duck — the hands over the head; track — the free hand pointing up at a lob, the racket ready
  * overhead; tweener… — the stroke between the legs; back sign… — the free hand signing to the server
- * behind the back; scoop… — the racket down to a ball on the floor and up with it; help down and
- * helped up — the free hand given to one on the floor, and taken; chest bump — the arms thrown back;
+ * behind the back; help down and helped up — the free hand given to one on the floor, and
+ * taken; chest bump — the arms thrown back;
  * hug — the arms round the partner; argue… — the arms out at the umpire, and down at the line; cap
  * touch — the free hand at the visor; racket wipe… — the racket rubbed on the shirt.
  * Umpire far and near — the umpire's arm out toward the team at that end, up for the far one.
@@ -168,8 +168,6 @@ export const SwingPose = {
   TweenerFollow: 'tweenerFollow',
   BackSign: 'backSign',
   BackSignOpen: 'backSignOpen',
-  Scoop: 'scoop',
-  ScoopUp: 'scoopUp',
   HelpDown: 'helpDown',
   HelpedUp: 'helpedUp',
   ChestBump: 'chestBump',

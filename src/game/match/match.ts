@@ -1,6 +1,6 @@
 import { setGameSoundMuted } from '../../audio/context.js';
 import { arenaChoices, arenaGravity, Arena } from '../../config/arenas.js';
-import { kitColors, opponentAdjectives, opponentNouns } from '../../config/opponents.js';
+import { kitColors, teamAdjectives, teamNouns } from '../../config/opponents.js';
 import { Tactic } from '../../config/bots.js';
 import { bannerDuration } from '../../config/render.js';
 import { randomPick } from '../../utils/random.js';
@@ -24,7 +24,16 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   setGameSoundMuted(isDemo);
 
   matchState.players = buildPlayers(mode, isDemo);
-  matchState.opponents = pickOpponents(mode);
+  matchState.ownName = pickTeamName(mode);
+  let opponentName = pickTeamName(mode);
+  while (opponentName === matchState.ownName) {
+    opponentName = pickTeamName(mode);
+  }
+  matchState.opponents = {
+    name: opponentName,
+    shirt: randomPick(kitColors),
+    shorts: randomPick(kitColors),
+  };
   matchState.tactics = [Tactic.Usual, Tactic.Usual];
   matchState.tacticBalances = [{}, {}];
   matchState.points = [0, 0];
@@ -39,7 +48,7 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   displayState.groanRemaining = 0;
   displayState.waveRemaining = 0;
   renewAllGlass();
-  displayState.banner = isDemo ? '' : serveBanner();
+  displayState.banner = isDemo ? '' : serveLabel(matchState.servingTeam);
   displayState.bannerRemaining = bannerDuration.matchStart;
   setupServe();
   if (mode === GameMode.Training) {
@@ -52,18 +61,15 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   }
 }
 
-/** In singles the name is of one animal. */
-function pickOpponents(mode: GameMode): typeof matchState.opponents {
+/** A team's name: an adjective and an animal; in singles the name is of one animal. */
+function pickTeamName(mode: GameMode): string {
   const plural = mode === GameMode.Singles || mode === GameMode.Training ? '' : 'S';
-  return {
-    name: `${randomPick(opponentAdjectives)} ${randomPick(opponentNouns)}${plural}`,
-    shirt: randomPick(kitColors),
-    shorts: randomPick(kitColors),
-  };
+  return `${randomPick(teamAdjectives)} ${randomPick(teamNouns)}${plural}`;
 }
 
-function serveBanner(): string {
-  return matchState.servingTeam === Team.First ? 'YOU SERVE' : 'OPPONENT SERVES';
+/** Who serves, in words. */
+export function serveLabel(team: Team): string {
+  return team === Team.First ? `${matchState.ownName} SERVES` : 'OPPONENT SERVES';
 }
 
 /** Demo mode behind the menu: bots play doubles. */

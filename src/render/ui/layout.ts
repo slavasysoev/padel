@@ -105,14 +105,15 @@ export const replayLayout = {
 };
 
 export const trainingLayout = {
-  height: 48,
+  height: 59,
   padding: 8,
   titleY: 5,
-  hintY: 16,
-  pipsY: 26,
+  pressY: 16,
+  hintY: 26,
+  pipsY: 37,
   pipSize: 6,
   pipGap: 3,
-  keysY: 37,
+  keysY: 48,
 };
 
 export const loadoutLayout = {

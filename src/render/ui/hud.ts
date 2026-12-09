@@ -21,6 +21,7 @@ import {
   rallyState,
   requireServer,
 } from '../../game/state.js';
+import { serveLabel } from '../../game/match/match.js';
 import { GameMode, Phase, type Player, Team } from '../../game/types.js';
 import { blinkFrame } from '../../utils/math.js';
 import { teamColor, teamDarkColor } from '../players/teamLook.js';
@@ -54,7 +55,7 @@ function teamName(team: Team): string {
   if (team === Team.Second) {
     return matchState.opponents.name;
   }
-  return matchState.mode === GameMode.DoublesTwoHumans ? 'PLAYERS' : 'YOU';
+  return matchState.ownName;
 }
 
 function drawSetPips(team: Team, x: number, y: number): void {
@@ -200,7 +201,7 @@ export function drawServeHint(): void {
       Align.Center,
     );
   } else {
-    drawText('OPPONENT SERVES', middleX, hintY, colors.textSoft, 1, Align.Center);
+    drawText(serveLabel(server.team), middleX, hintY, colors.textSoft, 1, Align.Center);
   }
   if (matchState.faults === 1) {
     const y = hintY - (server.controls ? 2 : 1) * lineHeight;

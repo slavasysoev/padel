@@ -2,11 +2,13 @@
 // it: a landing pad with a shuttle and a cargo ledge on the left, a garden under a dome on the
 // right, solar wings beyond them. Meters unless stated otherwise; the court is x 0..10, y 0..20.
 
+import { groundFarY } from './venue.js';
+
 /** The deck, a little past the stands, of square plates: beyond its edges there is only space. */
 export const stationDeck = {
   left: -7,
   right: 17,
-  far: -2,
+  far: groundFarY,
   near: 24,
   plate: 2,
   lighterChance: 0.3,

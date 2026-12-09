@@ -278,10 +278,5 @@ export const pairMoment = {
   joyDistance: 0.54,
   arriveSlack: 0.2,
 };
-/**
- * Before a new point the ball rolls to the server's place in `rollTime` s, `aside` m to the racket's
- * side of them; they scoop it up with the racket over to the free hand in `time` s.
- */
-export const ballPickup = { rollTime: 0.9, aside: 0.45, time: 0.5 };
 /** One who hit a ball called out argues with the umpire once in this many. */
 export const arguePeriod = 3;

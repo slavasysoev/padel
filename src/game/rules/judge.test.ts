@@ -174,6 +174,28 @@ describe('judgeBallEvent: wall', () => {
     );
     expect(judgement).toEqual({ kind: 'inPlay' });
   });
+
+  it.each([
+    ['the hitter own mesh before the bounce', Team.First, { bounces: 0 }],
+    ['the opponent mesh before the bounce', Team.Second, { bounces: 0 }],
+    ['a serve into the mesh after the bounce', Team.Second, { bounces: 1, isServe: true }],
+  ])('%s is a fault', (_, courtHalf, overrides) => {
+    const judgement = judgeBallEvent(
+      { ...event(PhysicsEventType.Wall, courtHalf), isMesh: true },
+      ballAt(0, netY),
+      situation(overrides),
+    );
+    expect(judgement).toEqual({ kind: 'fault', reason: 'OUT: MESH', signal: 'out' });
+  });
+
+  it('the opponent mesh after the bounce of a rally ball is in play', () => {
+    const judgement = judgeBallEvent(
+      { ...event(PhysicsEventType.Wall, Team.Second), isMesh: true },
+      ballAt(0, opponentHalfY),
+      situation(),
+    );
+    expect(judgement).toEqual({ kind: 'inPlay' });
+  });
 });
 
 describe('judgeBallEvent: out and net', () => {

@@ -32,14 +32,13 @@ import {
   playerMotion,
   handshakeRate,
 } from '../../config/render.js';
-import { clamp, linearInterpolation, fullTurn } from '../../utils/math.js';
+import { linearInterpolation, fullTurn } from '../../utils/math.js';
 import { gestures, gestureBlendOf, Ritual, ritualOf } from './reactions.js';
 import { bumpShout } from '../../game/players/bump.js';
 import { isHoldingBall } from './serveBall.js';
 import { stompWindUp, castPoses } from './castPoses.js';
 import { castTime } from '../../config/abilities.js';
 import {
-  ballPickup,
   missTime,
   intro,
   lowBallZ,
@@ -332,16 +331,6 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
   }
   if (player.swingRemaining > 0) {
     return strokePoseOf(player);
-  }
-  const pickup = player === rallyState.server ? rallyState.ballPickup : null;
-  if (pickup && pickup.elapsed !== null) {
-    const raised = clamp((2 * pickup.elapsed) / ballPickup.time - 1, 0, 1);
-    return {
-      swing: SwingPose.Scoop,
-      swingTo: SwingPose.ScoopUp,
-      swingBlend: blendStep(raised),
-      stance: raised < 1 / 2 ? Stance.DeepLunge : Stance.Crouch,
-    };
   }
   const isPlaying = matchState.phase === Phase.Rally || matchState.phase === Phase.Serve;
   const isStepping = gait.strideFrame !== null;

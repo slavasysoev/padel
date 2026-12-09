@@ -2,8 +2,9 @@
 // while the court quakes after a stomp, and frames the ball during a replay.
 import { cameraPan, cameraShake, replay } from '../config/camera.js';
 import { screenHeight, screenWidth } from '../config/render.js';
+import { groundFarY } from '../config/venue.js';
 import { frame } from '../gfx/frame.js';
-import { projectToScreen } from '../gfx/projection.js';
+import { isBehindGround, projectToScreen } from '../gfx/projection.js';
 import { ball, matchState, menuState, rallyState } from '../game/state.js';
 import { Ability, Phase } from '../game/types.js';
 import { clamp } from '../utils/math.js';
@@ -43,7 +44,9 @@ export function updateCamera(step: number): CameraView {
   if (lastPhase === Phase.Rally && matchState.phase === Phase.PointOver) {
     startShake(cameraShake.point.amplitude, cameraShake.point.duration);
   }
-  const [ballX, ballY] = projectToScreen(ball.x, ball.y, ball.z);
+  // A ball fallen behind the far edge of the ground is followed no lower than the edge.
+  const followed = isBehindGround(ball) ? { x: ball.x, y: groundFarY, z: 0 } : ball;
+  const [ballX, ballY] = projectToScreen(followed.x, followed.y, followed.z);
   if (matchState.phase === Phase.Replay && lastPhase !== Phase.Replay) {
     focus.x = ballX;
     focus.y = ballY - replay.focusLift;

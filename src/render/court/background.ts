@@ -219,7 +219,8 @@ function drawRail(from: Point, to: Point, palette: WallPalette): void {
   drawLine(from, to, palette.light);
 }
 
-function drawFarWall(palette: WallPalette): void {
+/** The posts and the top rail: baked, and drawn anew over a ball behind them. */
+export function drawFarWall(palette: WallPalette): void {
   for (let x = 0; x <= courtWidth; x += backPostStep) {
     drawLine(
       projectToScreen(x, 0, 0),

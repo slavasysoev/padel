@@ -1,0 +1,124 @@
+<!doctype html>
+<!-- Listens to the music as the game plays it: `npm start`, then /music-src/demo.html. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Padel music</title>
+    <style>
+      body {
+        font:
+          16px system-ui,
+          sans-serif;
+        background: #14161c;
+        color: #e8eaf0;
+        max-width: 680px;
+        margin: 40px auto;
+        padding: 0 16px;
+      }
+      .track {
+        background: #1e222b;
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin: 12px 0;
+      }
+      .track.playing {
+        outline: 2px solid #f5c542;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .name {
+        font-weight: 600;
+        flex: 1;
+      }
+      .note,
+      .time {
+        color: #9aa3b5;
+        font-size: 13px;
+        margin-top: 6px;
+      }
+      button {
+        font: inherit;
+        background: #f5c542;
+        color: #14161c;
+        border: 0;
+        border-radius: 6px;
+        padding: 6px 14px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Padel music</h1>
+    <p class="note">
+      The files of assets/music/, looped as in the game. After changing a song:
+      <code>npm run music</code>.
+    </p>
+    <div id="list"></div>
+    <script type="module">
+      import { loopingMusic, musicFile, MusicName, musicPlayback } from '/dist/config/music.js';
+
+      const audioContext = new AudioContext({ sampleRate: musicPlayback.sampleRate });
+      let playing = null;
+
+      function stop() {
+        if (playing) {
+          playing.source.stop();
+          playing.box.classList.remove('playing');
+          playing = null;
+        }
+      }
+
+      async function play(name, box, buffer) {
+        stop();
+        await audioContext.resume();
+        const source = audioContext.createBufferSource();
+        source.buffer = buffer;
+        source.loop = loopingMusic.includes(name);
+        if (source.loop) {
+          const margin = musicPlayback.loopMargin / buffer.sampleRate;
+          source.loopStart = margin;
+          source.loopEnd = buffer.duration - margin;
+        }
+        source.connect(audioContext.destination);
+        source.onended = () => playing?.source === source && stop();
+        source.start(0, source.loopStart);
+        playing = { source, box };
+        box.classList.add('playing');
+      }
+
+      const list = document.getElementById('list');
+      for (const name of Object.values(MusicName)) {
+        const [response, song] = await Promise.all([
+          fetch(`/${musicFile(name)}`),
+          fetch(`/music-src/${name}.music.js`).then((answer) => answer.text()),
+        ]);
+        const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
+        const isLooping = loopingMusic.includes(name);
+        const box = document.createElement('div');
+        box.className = 'track';
+        box.innerHTML = `<div class="row"><span class="name"></span><button>Play</button><button>Stop</button></div>
+          <div class="note"></div><div class="time"></div>`;
+        box.querySelector('.name').textContent = name;
+        // The comment the song opens with.
+        const lines = song.split('\n');
+        const comment = lines.slice(
+          0,
+          lines.findIndex((line) => !line.startsWith('//')),
+        );
+        box.querySelector('.note').textContent = comment
+          .map((line) => line.replace(/^\/\/\s*/, ''))
+          .join(' ');
+        const margins = isLooping ? (2 * musicPlayback.loopMargin) / buffer.sampleRate : 0;
+        box.querySelector('.time').textContent =
+          `${(buffer.duration - margins).toFixed(1)} s, ${isLooping ? 'loops' : 'plays once'}`;
+        const [playButton, stopButton] = box.querySelectorAll('button');
+        playButton.onclick = () => play(name, box, buffer);
+        stopButton.onclick = stop;
+        list.append(box);
+      }
+    </script>
+  </body>
+</html>

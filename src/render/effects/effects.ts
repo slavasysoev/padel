@@ -12,6 +12,7 @@ import {
   type BallTrail,
   type Burst,
 } from '../../config/render.js';
+import { groundFarY } from '../../config/venue.js';
 import { drawingContext } from '../../gfx/canvas.js';
 import { footDownFrames } from '../../gfx/character/types.js';
 import {
@@ -23,7 +24,7 @@ import {
   fillStar,
   fillScreen,
 } from '../../gfx/primitives.js';
-import { depthScale, projectToScreen } from '../../gfx/projection.js';
+import { depthScale, isBehindGround, projectToScreen } from '../../gfx/projection.js';
 import { ballSprites } from '../../gfx/sprites.js';
 import { ball, displayState, matchState, rallyState } from '../../game/state.js';
 import { alongWall, isBackWall, paneAt, type GlassPane } from '../../game/ball/glass.js';
@@ -406,7 +407,7 @@ function moveParticle(particle: Particle, step: number): void {
   particle.x += particle.velocityX * step;
   particle.y += particle.velocityY * step;
   particle.z += particle.velocityZ * step;
-  if (particle.z < 0) {
+  if (particle.z < 0 && particle.y >= groundFarY) {
     // Settled on the floor.
     particle.z = 0;
     particle.velocityX = 0;
@@ -431,6 +432,9 @@ function recordTrail(now: number): void {
 
 export function drawParticles(): void {
   for (const particle of particles) {
+    if (isBehindGround(particle)) {
+      continue;
+    }
     const [x, y] = projectToScreen(particle.x, particle.y, particle.z);
     const life = particle.remaining / particle.lifetime;
     drawingContext.globalAlpha = life;
@@ -608,6 +612,9 @@ export function drawTrail(): void {
   const palette = blazeColors();
   for (let index = 1; index < trail.length; index++) {
     const from = trail[index - 1];
+    if (isBehindGround(trail[index])) {
+      break;
+    }
     const freshness = 1 - (now - from.time) / trailDuration();
     const sprite = depthScale(from.y) > bigBallDepthScale ? ballSprites.big : ballSprites.small;
     // The sprite's outline is not part of the trail's width.

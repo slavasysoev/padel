@@ -22,8 +22,6 @@ export type ServeBall = {
 /** The server's feet on screen and the free hand from them. */
 export type Holder = { footX: number; footY: number; freeHand: HandSpot };
 
-/** A hand farther from the camera than this, sprite units, is behind the body, and the ball with it. */
-const hiddenHandDepth = -6;
 /** How much nearer or farther than the body the held ball is drawn, m. */
 const handDepth = 0.01;
 
@@ -32,11 +30,10 @@ export function isBallAway(): boolean {
   return matchState.phase === Phase.Intro || rallyState.highFive !== null;
 }
 
-/** Whether the ball is the player's to hold: going to serve (past the high five and the pickup), or serving. */
+/** Whether the ball is the player's to hold: going to serve (past the high five), or serving. */
 export function isHoldingBall(player: Player): boolean {
   const isBeforeServe = matchState.phase === Phase.Walk || matchState.phase === Phase.Serve;
-  const isInHand = !rallyState.highFive && !rallyState.ballPickup;
-  return isBeforeServe && isInHand && player === rallyState.server;
+  return isBeforeServe && !rallyState.highFive && player === rallyState.server;
 }
 
 /**
@@ -47,9 +44,10 @@ export function serveBallOf(server: Player, holder: Holder): ServeBall {
   const { footX, footY, freeHand } = holder;
   const handX = footX + freeHand.x;
   const handY = footY + freeHand.y;
+  // A hand on the far side of the body is between the camera and the ball.
   const depth = {
     x: server.x,
-    y: server.y + (freeHand.depth < hiddenHandDepth ? -handDepth : handDepth),
+    y: server.y + (freeHand.depth < 0 ? -handDepth : handDepth),
   };
   const release = matchState.phase === Phase.Serve ? rallyState.serveRelease : null;
   if (!release) {

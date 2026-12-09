@@ -77,6 +77,7 @@ export const matchState: {
   time: number;
   startTime: number;
   players: Player[];
+  ownName: string;
   opponents: { name: string; shirt: string; shorts: string };
   tactics: PerTeam<Tactic>;
   tacticBalances: PerTeam<Partial<Record<Tactic, number>>>;
@@ -103,6 +104,8 @@ export const matchState: {
   /** Game time the match started at, s. */
   startTime: 0,
   players: [],
+  /** Our team's name, new for each match. */
+  ownName: '',
   /** The bots' team: its name and kit, new for each match. */
   opponents: { name: '', shirt: kitColors[0], shorts: kitColors[0] },
   /** What each team's bots play to, and the points won less lost with each tactic (see tactics.ts). */
@@ -170,7 +173,6 @@ export const rallyState: {
   servePlaces: Map<Player, Position>;
   walkElapsed: number;
   highFive: { spots: Map<Player, Position>; clapElapsed: number | null } | null;
-  ballPickup: { from: Position; elapsed: number | null } | null;
 } = {
   lastHitTeam: Team.First,
   /** Who hit the ball last; null — no player did (a shield). */
@@ -239,11 +241,6 @@ export const rallyState: {
    * high-fiving, s (null — not there yet).
    */
   highFive: null,
-  /**
-   * The ball rolling to the server from where the last point left it, and for how long they have
-   * been picking it up, s (null — not yet); null — it is in their hand.
-   */
-  ballPickup: null,
 };
 
 /** Which training lesson is on, and how many of its strokes have passed. */

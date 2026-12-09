@@ -66,6 +66,10 @@ export function judgeBallEvent(
     return inPlay;
   }
   if (event.type === PhysicsEventType.Wall) {
+    // Before the bounce the ball can't hit any mesh; a serve can't even after it.
+    if (event.isMesh && (situation.bounces === 0 || situation.isServe)) {
+      return out('OUT: MESH');
+    }
     // Before the bounce the ball can't hit the opponent's glass; a serve can't hit any glass.
     if (
       situation.bounces === 0 &&

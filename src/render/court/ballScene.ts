@@ -6,7 +6,7 @@ import {
 } from '../../config/render.js';
 import { type Ball, Phase } from '../../game/types.js';
 import type { ServeBall } from '../players/serveBall.js';
-import { projectToScreen, depthScale } from '../../gfx/projection.js';
+import { projectToScreen, depthScale, isBehindGround } from '../../gfx/projection.js';
 import { shadowOnFloor } from './shadows.js';
 import { drawingContext } from '../../gfx/canvas.js';
 import {
@@ -22,6 +22,7 @@ import { ballRows } from './ballLook.js';
 import { servePlan } from '../../game/shots/serve.js';
 import { serve, humanAim } from '../../config/shots.js';
 import { netY } from '../../config/court.js';
+import { groundFarY } from '../../config/venue.js';
 import { forwardOf } from '../../game/geometry.js';
 
 const ballShadowRadius = 2;
@@ -48,12 +49,15 @@ const bubbleBelowBall = 3;
 
 const ballPalette = { o: colors.outline, y: colors.ball, s: colors.ballShade, w: colors.ballGlint };
 
-/** The ball's shadow falls as far from the spot under it as the ball is high. */
+/** The ball's shadow falls as far from the spot under it as the ball is high; past the ground there is none. */
 export function drawBallShadow(
   caster: ShadowCaster,
   drawn: Ball,
   heldBall: ServeBall | null = null,
 ): void {
+  if (drawn.y < groundFarY) {
+    return;
+  }
   let under = projectToScreen(drawn.x, drawn.y, 0);
   let ballY = projectToScreen(drawn.x, drawn.y, drawn.z)[1];
   if (heldBall) {
@@ -81,6 +85,9 @@ export function drawBallMark(): void {
 
 /** The ball, or the decoy flying with it. */
 export function drawBall(drawn: Ball = ball, heldBall: ServeBall | null = null): void {
+  if (isBehindGround(drawn)) {
+    return;
+  }
   const [x, y] = heldBall ? [heldBall.x, heldBall.y] : projectToScreen(drawn.x, drawn.y, drawn.z);
   const isNear = depthScale(drawn.y) > bigBallDepthScale;
   if (drawn.pace < 1) {

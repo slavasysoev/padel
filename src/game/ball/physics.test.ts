@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { courtLength, courtWidth, netHeight, netY, sideOpening } from '../../config/court.js';
 import { backWallRestitution, floor, netHit } from '../../config/physics.js';
-import { stands } from '../../config/venue.js';
+import { groundFarY, stands } from '../../config/venue.js';
 import { launchVelocity, predictBounce, stepBall } from './physics.js';
 import { CourtWall, PhysicsEventType, type Ball, Team } from '../types.js';
 
@@ -50,6 +50,17 @@ describe('stepBall: flight', () => {
 });
 
 describe('stepBall: floor', () => {
+  it('the ball bounces behind the far wall up to the edge of the ground, past it falls on', () => {
+    const falling = { z: 0.01, velocityZ: -5, isOut: true };
+    const onGround = makeBall({ ...falling, y: groundFarY + 0.5 });
+    stepBall(onGround, deltaTime);
+    expect(onGround.velocityZ).toBeGreaterThan(0);
+    const pastEdge = makeBall({ ...falling, y: groundFarY - 0.5 });
+    stepBall(pastEdge, deltaTime);
+    expect(pastEdge.z).toBeLessThan(0);
+    expect(pastEdge.velocityZ).toBeLessThan(0);
+  });
+
   it('a falling ball bounces up with lost speed and reports the court half', () => {
     const ball = makeBall({ z: 0.01, velocityZ: -5 });
     const events = stepBall(ball, deltaTime);
@@ -107,6 +118,13 @@ describe('stepBall: walls', () => {
     expect(mesh.velocityX).toBeLessThan(glass.velocityX);
   });
 
+  it('a wall event tells the mesh from the glass', () => {
+    const [glass] = stepBall(makeBall({ x: 0.06, y: 18, velocityX: -5 }), deltaTime);
+    expect(glass.isMesh).toBe(false);
+    const [mesh] = stepBall(makeBall({ x: 0.06, y: 12, velocityX: -5 }), deltaTime);
+    expect(mesh.isMesh).toBe(true);
+  });
+
   it('an out ball does not report further bounces', () => {
     const ball = makeBall({ z: 0.01, velocityZ: -5, isOut: true });
     expect(stepBall(ball, deltaTime)).toEqual([]);
@@ -159,6 +177,22 @@ describe('stepBall: beside the court', () => {
     expect(ball.isOut).toBe(true);
     expect(ball.x).toBe(-stands.firstOffset);
     expect(ball.velocityX).toBeGreaterThan(0);
+  });
+
+  it('a ball already out, through a broken pane, strikes the stands once', () => {
+    const start = { x: courtWidth + stands.firstOffset - 0.02, y: 18, velocityX: 5, isOut: true };
+    const ball = makeBall(start);
+    expect(stepBall(ball, deltaTime)).toEqual([
+      { type: PhysicsEventType.Stands, courtHalf: Team.First },
+    ]);
+    expect(stepBall(ball, deltaTime)).toEqual([]);
+    expect(ball.velocityX).toBeLessThan(0);
+  });
+
+  it('there are no stands past the ends of the court', () => {
+    const ball = makeBall({ x: -stands.firstOffset, y: -1, velocityX: -5, isOut: true });
+    expect(stepBall(ball, deltaTime)).toEqual([]);
+    expect(ball.velocityX).toBeLessThan(0);
   });
 
   it('past the end of the court the ball is out of play', () => {
@@ -218,6 +252,11 @@ describe('predictBounce', () => {
 
   it('a shot into the opponent glass has no valid bounce', () => {
     expect(predictBounce(makeBall({ velocityY: -30, velocityZ: 4 }), Team.First)).toBeNull();
+  });
+
+  it('a shot off the hitter own mesh has no valid bounce', () => {
+    const ball = makeBall({ x: 0.5, y: 14, velocityX: -8, velocityY: -12, velocityZ: 3 });
+    expect(predictBounce(ball, Team.First)).toBeNull();
   });
 
   it('a shot bouncing in the opponent half has a valid bounce there', () => {

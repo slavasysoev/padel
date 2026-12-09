@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { courtWidth } from '../../config/court.js';
-import { ballPickup, highFive, serveWalk } from '../../config/players.js';
-import { speedOf } from '../geometry.js';
+import { highFive, serveWalk } from '../../config/players.js';
+import { serve } from '../../config/shots.js';
+import { distanceFrom, speedOf } from '../geometry.js';
 import { buildPlayers } from '../match/roster.js';
 import { updateWalk, walkToServe } from './serve.js';
 import { ball, displayState, matchState, rallyState, teamPlayers } from '../state.js';
@@ -25,20 +26,14 @@ beforeEach(() => {
 });
 
 describe('the walk to the serve', () => {
-  it('the ball rolls to the server and is picked up, but for the second serve', () => {
-    matchState.faults = 0;
+  it('the ball is with the server from the start', () => {
     matchState.phase = Phase.PointOver;
-    Object.assign(ball, { x: 2, y: 4 });
+    Object.assign(ball, { x: 2, y: 4, z: 0 });
     walkToServe();
     updateWalk(frame, false);
-    expect(ball.z).toBe(0);
-    expect(rallyState.ballPickup).not.toBeNull();
-    walkToTheEnd();
-    expect(rallyState.ballPickup).toBeNull();
-    matchState.faults = 1;
-    walkToServe();
-    expect(rallyState.ballPickup).toBeNull();
-    matchState.faults = 0;
+    const { server } = rallyState;
+    expect(server && distanceFrom(server, ball.x, ball.y)).toBeLessThan(1);
+    expect(ball.z).toBe(serve.holdZ);
   });
 
   it('takes everyone to their places, from beside the court too', () => {
@@ -47,7 +42,7 @@ describe('the walk to the serve', () => {
       player.x = courtWidth + 1;
       player.y = place.y;
     }
-    expect(walkToTheEnd()).toBeLessThanOrEqual(serveWalk.maxTime + ballPickup.time + 2 * frame);
+    expect(walkToTheEnd()).toBeLessThanOrEqual(serveWalk.maxTime + 2 * frame);
     expect(matchState.phase).toBe(Phase.Serve);
     for (const [player, place] of rallyState.servePlaces) {
       expect(player.x).toBeCloseTo(place.x);

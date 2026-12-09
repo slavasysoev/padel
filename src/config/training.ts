@@ -10,6 +10,8 @@ export type Feed = { fromNet: number; z: number; angle: number; depth: number; a
 export type Lesson = {
   title: string;
   /** The keys that play the stroke. */
+  press: string;
+  /** When to play it, or what it does. */
   hint: string;
   /** The stroke that passes. */
   style: SwingStyle;
@@ -36,7 +38,8 @@ const flat = { isLob: false, arc: 0, isSlice: false };
 const feedSpot = { fromNet: 5, z: 1, aside: 0.6 };
 const feeds = {
   waist: { ...feedSpot, depth: 5, angle: 20 },
-  forVolley: { ...feedSpot, depth: 5, angle: 15 },
+  // Reaches the player below a smash's height, so a volley played early is still a volley.
+  forVolley: { ...feedSpot, z: 0.8, depth: 5, angle: 12 },
   high: { ...feedSpot, depth: 5, angle: 35 },
   highShort: { ...feedSpot, z: 2, depth: 3, angle: 15 },
   short: { ...feedSpot, depth: 4, angle: 20 },
@@ -49,7 +52,8 @@ const feeds = {
 export const lessons: readonly Lesson[] = [
   {
     title: 'SERVE',
-    hint: 'HOLD SPACE, RELEASE IN THE GREEN. A / D - AIM',
+    press: 'HOLD SPACE, RELEASE',
+    hint: 'RELEASE IN THE GREEN. A / D - AIM',
     style: 'serve',
     keys: flat,
     startFromNet: 7,
@@ -57,7 +61,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'DRIVE',
-    hint: 'WASD - RUN. HOLD SPACE, RELEASE AS THE BALL COMES',
+    press: 'WASD - RUN. HOLD SPACE, RELEASE',
+    hint: 'RELEASE AS THE BALL COMES',
     style: 'ground',
     keys: flat,
     startFromNet: 7,
@@ -65,7 +70,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'DIRECTION',
-    hint: 'HOLD A OR D WHILE HITTING',
+    press: 'HOLD A OR D + SPACE',
+    hint: 'SEND THE BALL TO A SIDE',
     style: 'ground',
     keys: flat,
     startFromNet: 7,
@@ -74,7 +80,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'VOLLEY',
-    hint: 'AT THE NET: HIT BEFORE THE BOUNCE',
+    press: 'HOLD SPACE, RELEASE',
+    hint: 'AT THE NET, BEFORE THE BOUNCE',
     style: 'volley',
     keys: flat,
     startFromNet: 3.5,
@@ -82,7 +89,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'LOB',
-    hint: 'LEFT SHIFT - HIGH OVER THE OPPONENT',
+    press: 'HOLD LEFT SHIFT, RELEASE',
+    hint: 'HIGH OVER THE OPPONENT',
     style: 'lob',
     keys: { isLob: true, arc: 0, isSlice: false },
     startFromNet: 7,
@@ -90,7 +98,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'SLICE',
-    hint: 'HOLD Q AND HIT',
+    press: 'HOLD Q + SPACE',
+    hint: 'BACKSPIN',
     style: 'slice',
     keys: { isLob: false, arc: 0, isSlice: true },
     startFromNet: 7,
@@ -98,7 +107,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'CHIQUITA',
-    hint: 'Q + S AND HIT - LOW AT THE FEET',
+    press: 'HOLD Q + S + SPACE',
+    hint: 'LOW AT THE FEET',
     style: 'chiquita',
     keys: { isLob: false, arc: -1, isSlice: true },
     startFromNet: 7,
@@ -106,7 +116,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'DEJADA',
-    hint: 'W + LEFT SHIFT - SOFT, JUST OVER THE NET',
+    press: 'HOLD W + LEFT SHIFT',
+    hint: 'SOFT, JUST OVER THE NET',
     style: 'dejada',
     keys: { isLob: true, arc: 1, isSlice: false },
     startFromNet: 6,
@@ -114,7 +125,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'SMASH',
-    hint: 'HIT A HIGH BALL BEFORE IT BOUNCES',
+    press: 'HOLD SPACE, RELEASE',
+    hint: 'HIGH BALL, BEFORE THE BOUNCE',
     style: 'smash',
     keys: flat,
     startFromNet: 4,
@@ -122,7 +134,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'BANDEJA',
-    hint: 'HIGH BALL: HOLD Q',
+    press: 'HOLD Q + SPACE',
+    hint: 'HIGH BALL',
     style: 'bandeja',
     keys: { isLob: false, arc: 0, isSlice: true },
     startFromNet: 4,
@@ -130,7 +143,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'VIBORA',
-    hint: 'HIGH BALL: HOLD Q + S',
+    press: 'HOLD Q + S + SPACE',
+    hint: 'HIGH BALL',
     style: 'vibora',
     keys: { isLob: false, arc: -1, isSlice: true },
     startFromNet: 4,
@@ -138,7 +152,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'RULO',
-    hint: 'HIGH BALL: HOLD W - TOPSPIN',
+    press: 'HOLD W + SPACE',
+    hint: 'HIGH BALL, TOPSPIN',
     style: 'rulo',
     keys: { isLob: false, arc: 1, isSlice: false },
     startFromNet: 4,
@@ -146,7 +161,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'POR CUATRO',
-    hint: 'HIGH AT THE NET: HOLD S - OUT OVER THE GLASS',
+    press: 'HOLD S + SPACE',
+    hint: 'HIGH AT THE NET - OUT OVER THE GLASS',
     style: 'porCuatro',
     keys: { isLob: false, arc: -1, isSlice: false },
     startFromNet: 2.2,
@@ -154,7 +170,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'GANCHO',
-    hint: 'SHOULDER HIGH AT THE NET: HOLD Q + S',
+    press: 'HOLD Q + S + SPACE',
+    hint: 'SHOULDER HIGH AT THE NET',
     style: 'gancho',
     keys: { isLob: false, arc: -1, isSlice: true },
     startFromNet: 3,
@@ -162,7 +179,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'BAJADA',
-    hint: 'LET IT COME OFF YOUR GLASS, THEN HIT',
+    press: 'HOLD SPACE, RELEASE',
+    hint: 'AFTER THE BALL COMES OFF YOUR GLASS',
     style: 'bajada',
     keys: flat,
     startFromNet: 7.5,
@@ -170,7 +188,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'CONTRAPARED',
-    hint: 'S + LEFT SHIFT - OFF YOUR OWN GLASS',
+    press: 'HOLD S + LEFT SHIFT',
+    hint: 'OFF YOUR OWN GLASS',
     style: 'contrapared',
     keys: { isLob: true, arc: -1, isSlice: false },
     startFromNet: 8,
@@ -178,7 +197,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'SLICE SERVE',
-    hint: 'HOLD Q AS YOU SERVE - IT STAYS LOW',
+    press: 'HOLD Q + SPACE',
+    hint: 'THE SERVE STAYS LOW',
     style: 'serveSlice',
     keys: { isLob: false, arc: 0, isSlice: true },
     startFromNet: 7,
@@ -186,7 +206,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'KICK SERVE',
-    hint: 'HOLD W AS YOU SERVE - IT JUMPS UP',
+    press: 'HOLD W + SPACE',
+    hint: 'THE SERVE JUMPS UP',
     style: 'serveKick',
     keys: { isLob: false, arc: 1, isSlice: false },
     startFromNet: 7,

@@ -871,20 +871,6 @@ export const handPoses: Record<SwingPose, HandPose> = {
     twist: 10,
     freeHand: { x: -6, y: 14.5, z: -7 },
   },
-  scoop: {
-    hand: { x: 10, y: 15, z: 3 },
-    heldDirection: { x: 0.4, y: -1, z: 0.1 },
-    face: { x: 0, y: 0, z: 1 },
-    twist: -10,
-    freeHand: { x: -8, y: 18, z: 2 },
-  },
-  scoopUp: {
-    hand: { x: 9, y: 18, z: 5 },
-    heldDirection: { x: 0.9, y: 0.2, z: 0.4 },
-    face: { x: 0, y: 1, z: 0 },
-    twist: -10,
-    freeHand: { x: -8, y: 19, z: 5 },
-  },
   helpDown: {
     hand: { x: 8, y: 16, z: 0 },
     heldDirection: { x: 0.2, y: -0.9, z: -0.2 },

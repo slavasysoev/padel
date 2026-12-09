@@ -1,6 +1,7 @@
 import { centerX, courtLength } from '../config/court.js';
 import { camera, screenWidth } from '../config/render.js';
-import type { Point } from '../utils/geometry.js';
+import { groundFarY } from '../config/venue.js';
+import type { Point, Position3D } from '../utils/geometry.js';
 import { clamp } from '../utils/math.js';
 
 const horizonY = camera.nearBaselineY - (camera.focalLength * camera.height) / camera.distance;
@@ -16,6 +17,11 @@ export function projectToScreen(x: number, y: number, z: number): Point {
     screenWidth / 2 + ((x - centerX) * camera.focalLength) / distance,
     horizonY + (camera.focalLength * (camera.height - z)) / distance,
   ];
+}
+
+/** Past the far edge of the ground and seen below it: the ground hides it. */
+export function isBehindGround({ x, y, z }: Position3D): boolean {
+  return y < groundFarY && projectToScreen(x, y, z)[1] > projectToScreen(x, groundFarY, 0)[1];
 }
 
 /** The depth, m, of the floor seen at `screenY`, pixels; of a level `z` m above it, if given. */

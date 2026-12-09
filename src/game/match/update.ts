@@ -14,6 +14,7 @@ import { separatePartners } from '../players/bump.js';
 import { updateDucks } from '../players/duck.js';
 import { updateGlass } from '../ball/glass.js';
 import { crowdMood } from './crowdMood.js';
+import { musicCue } from './musicCue.js';
 import { updateIntro } from './intro.js';
 import { startDemo } from './match.js';
 import { canContinue, openMenu, pauseToMenu, updateMenu } from './menu.js';
@@ -85,7 +86,7 @@ export function update(rawDeltaTime: number): void {
     }
   }
   updateCrowd(crowdMood(), rawDeltaTime);
-  updateMusic(menuState.isOpen);
+  updateMusic(musicCue());
   if (matchState.isPaused) {
     return;
   }

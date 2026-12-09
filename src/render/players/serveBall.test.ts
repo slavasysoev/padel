@@ -27,6 +27,15 @@ describe('the ball before the serve', () => {
     expect(serveBallOf(server(), holder)).toMatchObject({ x: 91, y: 183, floorY: 200 });
   });
 
+  it('is behind a hand on the far side of the body, in front of one on the near side', () => {
+    setupServe();
+    const { y } = server();
+    const depthAt = (depth: number): number | undefined =>
+      serveBallOf(server(), { ...holder, freeHand: { ...holder.freeHand, depth } }).depth?.y;
+    expect(depthAt(-3)).toBeLessThan(y);
+    expect(depthAt(3)).toBeGreaterThan(y);
+  });
+
   it('bounces between the hand and the floor while the server waits', () => {
     setupServe();
     ball.z = 0;
