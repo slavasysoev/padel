@@ -182,10 +182,8 @@ export function drawServeHint(): void {
   }
   const server = requireServer();
   if (server.controls) {
-    const playerPrefix =
-      matchState.mode === GameMode.DoublesTwoHumans ? `PLAYER ${server.humanNumber}: ` : '';
     drawText(
-      `${playerPrefix}${server.controls.hitLabel} - HOLD/RELEASE TO SERVE`,
+      `${server.controls.hitLabel} - HOLD/RELEASE TO SERVE`,
       middleX,
       hintY,
       colors.white,
@@ -239,7 +237,8 @@ function headlineColor(): string {
 }
 
 export function drawPointMessage(): void {
-  const isShown = matchState.phase === Phase.PointOver;
+  // The pause before a training feed has no message.
+  const isShown = matchState.phase === Phase.PointOver && displayState.pointHeadline.length > 0;
   const elapsed = elapsedSinceChange('pointMessage', String(isShown), matchState.time);
   if (!isShown) {
     return;
@@ -307,7 +306,7 @@ function drawMatchStats(top: number): void {
 
 function playerName(player: Player): string {
   if (player.humanNumber > 0) {
-    return matchState.mode === GameMode.DoublesTwoHumans ? `P${player.humanNumber}` : 'YOU';
+    return 'YOU';
   }
   if (player.team === Team.First) {
     return 'MATE';

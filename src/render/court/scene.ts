@@ -12,7 +12,6 @@ import {
   drawHumanMarker,
   drawChargeBar,
   markerGap,
-  playerNumberGap,
   drawShoutBubble,
 } from '../players/playerOverlay.js';
 import { bodyTints, bounceMarkLifetime, bounceMarkAlpha } from '../../config/render.js';
@@ -62,7 +61,7 @@ export function drawPlayer(player: Player, figure: Figure): void {
     drawChargeBar(player, footX, aboveBar);
   }
   if (player.shoutRemaining > 0) {
-    const markerHeight = player.humanNumber > 0 ? markerGap + playerNumberGap : 0;
+    const markerHeight = player.humanNumber > 0 ? markerGap : 0;
     drawShoutBubble(player.shout, footX, aboveBar - markerHeight);
   }
 }

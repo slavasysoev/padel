@@ -30,7 +30,7 @@ function abilitiesOf(humanNumber: number): Ability[] | undefined {
 }
 
 beforeEach(() => {
-  menuState.loadouts = [firstLoadout(), firstLoadout()];
+  menuState.loadout = firstLoadout();
   menuState.loadoutPick = null;
   openMenu();
 });
@@ -44,27 +44,15 @@ describe('choosing the abilities', () => {
     expect(abilitiesOf(1)).toEqual([Ability.CurveShot, Ability.SecondWind, Ability.Stomp]);
   });
 
-  it('is done by two humans in turn', () => {
-    choose(GameMode.DoublesTwoHumans);
-    press(menuKeys.right, menuKeys.confirm);
-    expect(menuState.isOpen).toBe(true);
-    press(menuKeys.up, menuKeys.left, menuKeys.confirm);
-    expect(menuState.isOpen).toBe(false);
-    expect(abilitiesOf(1)).toEqual([Ability.CurveShot, Ability.Shield, Ability.Stomp]);
-    expect(abilitiesOf(2)).toEqual([Ability.PowerShot, Ability.Shield, Ability.Anthem]);
-  });
-
-  it('goes back to the first human, then to the menu', () => {
-    choose(GameMode.DoublesTwoHumans);
-    press(menuKeys.confirm, backKeys);
-    expect(menuState.loadoutPick?.humanIndex).toBe(0);
+  it('goes back to the menu', () => {
+    choose(GameMode.Singles);
     press(backKeys);
     expect(menuState.loadoutPick).toBeNull();
     expect(matchState.isDemo).toBe(true);
   });
 
   it('replaces the anthem kept from doubles in singles', () => {
-    menuState.loadouts[0].control = Ability.Anthem;
+    menuState.loadout.control = Ability.Anthem;
     choose(GameMode.Singles);
     press(menuKeys.confirm);
     expect(abilitiesOf(1)?.[2]).toBe(Ability.Stomp);

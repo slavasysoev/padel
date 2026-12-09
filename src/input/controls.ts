@@ -24,63 +24,32 @@ export type Controls = {
   abilityLabels: string[];
 };
 
-export const controlsPlayerOne: Controls = {
-  up: ['KeyW'],
-  down: ['KeyS'],
-  left: ['KeyA'],
-  right: ['KeyD'],
-  hit: ['Space'],
-  lob: ['ShiftLeft'],
-  slice: ['KeyQ'],
-  abilities: [['Digit1'], ['Digit2'], ['Digit3']],
-  call: ['KeyF'],
-  hitOrLob: ['Space', 'ShiftLeft'],
-  hitLabel: 'SPACE',
-  serveKindsLabel: 'Q - SLICE, W - KICK',
-  abilityLabels: ['1', '2', '3'],
-};
-
-export const controlsPlayerTwo: Controls = {
+/** Arrows move; the second key of each pair is its twin on the right-hand side of the keyboard. */
+export const humanControls: Controls = {
   up: ['ArrowUp'],
   down: ['ArrowDown'],
   left: ['ArrowLeft'],
   right: ['ArrowRight'],
-  hit: ['Enter', 'NumpadEnter'],
-  lob: ['ShiftRight'],
-  slice: ['ControlRight'],
-  abilities: [['Digit8'], ['Digit9'], ['Digit0']],
-  call: ['Period'],
-  hitOrLob: ['Enter', 'NumpadEnter', 'ShiftRight'],
-  hitLabel: 'ENTER',
-  serveKindsLabel: 'RCTRL - SLICE, UP - KICK',
-  abilityLabels: ['8', '9', '0'],
-};
-
-/** A single player can use both control schemes. */
-export const controlsSolo: Controls = {
-  up: [...controlsPlayerOne.up, ...controlsPlayerTwo.up],
-  down: [...controlsPlayerOne.down, ...controlsPlayerTwo.down],
-  left: [...controlsPlayerOne.left, ...controlsPlayerTwo.left],
-  right: [...controlsPlayerOne.right, ...controlsPlayerTwo.right],
-  hit: [...controlsPlayerOne.hit, ...controlsPlayerTwo.hit],
-  lob: [...controlsPlayerOne.lob, ...controlsPlayerTwo.lob],
-  slice: [...controlsPlayerOne.slice, ...controlsPlayerTwo.slice],
-  abilities: controlsPlayerOne.abilities.map((keys, index) => [
-    ...keys,
-    ...controlsPlayerTwo.abilities[index],
-  ]),
-  call: [...controlsPlayerOne.call, ...controlsPlayerTwo.call],
-  hitOrLob: [...controlsPlayerOne.hitOrLob, ...controlsPlayerTwo.hitOrLob],
-  hitLabel: controlsPlayerOne.hitLabel,
-  serveKindsLabel: controlsPlayerOne.serveKindsLabel,
-  abilityLabels: controlsPlayerOne.abilityLabels,
+  hit: ['Space', 'Enter', 'NumpadEnter'],
+  lob: ['ShiftLeft', 'ShiftRight'],
+  slice: ['KeyQ', 'ControlRight'],
+  abilities: [
+    ['Digit1', 'Digit8'],
+    ['Digit2', 'Digit9'],
+    ['Digit3', 'Digit0'],
+  ],
+  call: ['KeyF', 'Period'],
+  hitOrLob: ['Space', 'Enter', 'NumpadEnter', 'ShiftLeft', 'ShiftRight'],
+  hitLabel: 'SPACE',
+  serveKindsLabel: 'Q - SLICE, UP - KICK',
+  abilityLabels: ['1', '2', '3'],
 };
 
 export const menuKeys = {
-  up: ['KeyW', 'ArrowUp'],
-  down: ['KeyS', 'ArrowDown'],
-  left: ['KeyA', 'ArrowLeft'],
-  right: ['KeyD', 'ArrowRight'],
+  up: ['ArrowUp'],
+  down: ['ArrowDown'],
+  left: ['ArrowLeft'],
+  right: ['ArrowRight'],
   confirm: ['Enter', 'Space', 'NumpadEnter'],
 };
 export const pauseKeys = ['KeyP'];

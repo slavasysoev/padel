@@ -29,8 +29,8 @@ export type Lesson = {
 export const feedSpeeds = { speedAtZero: 3, speedAtFull: 30 };
 /** Successful strokes that pass a lesson. */
 export const lessonRepeats = 3;
-/** Time to read the lesson's title, and to see how an attempt went, s. */
-export const trainingPause = { lesson: 2, attempt: 1.4 };
+/** Time to read the lesson's title, to see how an attempt went, and to get ready for the feed, s. */
+export const trainingPause = { lesson: 2, attempt: 1.4, feed: 0.8 };
 /** A ball this far from the middle of the court, m, has been aimed to a side. */
 export const trainingSideOffset = 1.5;
 
@@ -53,7 +53,7 @@ export const lessons: readonly Lesson[] = [
   {
     title: 'SERVE',
     press: 'HOLD SPACE, RELEASE',
-    hint: 'RELEASE IN THE GREEN. A / D - AIM',
+    hint: 'RELEASE IN THE GREEN. LEFT / RIGHT - AIM',
     style: 'serve',
     keys: flat,
     startFromNet: 7,
@@ -61,7 +61,7 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'DRIVE',
-    press: 'WASD - RUN. HOLD SPACE, RELEASE',
+    press: 'ARROWS - RUN. HOLD SPACE, RELEASE',
     hint: 'RELEASE AS THE BALL COMES',
     style: 'ground',
     keys: flat,
@@ -70,7 +70,7 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'DIRECTION',
-    press: 'HOLD A OR D + SPACE',
+    press: 'HOLD LEFT OR RIGHT + SPACE',
     hint: 'SEND THE BALL TO A SIDE',
     style: 'ground',
     keys: flat,
@@ -107,7 +107,7 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'CHIQUITA',
-    press: 'HOLD Q + S + SPACE',
+    press: 'HOLD Q + DOWN + SPACE',
     hint: 'LOW AT THE FEET',
     style: 'chiquita',
     keys: { isLob: false, arc: -1, isSlice: true },
@@ -116,7 +116,7 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'DEJADA',
-    press: 'HOLD W + LEFT SHIFT',
+    press: 'HOLD UP + LEFT SHIFT',
     hint: 'SOFT, JUST OVER THE NET',
     style: 'dejada',
     keys: { isLob: true, arc: 1, isSlice: false },
@@ -143,7 +143,7 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'VIBORA',
-    press: 'HOLD Q + S + SPACE',
+    press: 'HOLD Q + DOWN + SPACE',
     hint: 'HIGH BALL',
     style: 'vibora',
     keys: { isLob: false, arc: -1, isSlice: true },
@@ -152,7 +152,7 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'RULO',
-    press: 'HOLD W + SPACE',
+    press: 'HOLD UP + SPACE',
     hint: 'HIGH BALL, TOPSPIN',
     style: 'rulo',
     keys: { isLob: false, arc: 1, isSlice: false },
@@ -161,7 +161,7 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'POR CUATRO',
-    press: 'HOLD S + SPACE',
+    press: 'HOLD DOWN + SPACE',
     hint: 'HIGH AT THE NET - OUT OVER THE GLASS',
     style: 'porCuatro',
     keys: { isLob: false, arc: -1, isSlice: false },
@@ -170,7 +170,7 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'GANCHO',
-    press: 'HOLD Q + S + SPACE',
+    press: 'HOLD Q + DOWN + SPACE',
     hint: 'SHOULDER HIGH AT THE NET',
     style: 'gancho',
     keys: { isLob: false, arc: -1, isSlice: true },
@@ -188,7 +188,7 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'CONTRAPARED',
-    press: 'HOLD S + LEFT SHIFT',
+    press: 'HOLD DOWN + LEFT SHIFT',
     hint: 'OFF YOUR OWN GLASS',
     style: 'contrapared',
     keys: { isLob: true, arc: -1, isSlice: false },
@@ -206,7 +206,7 @@ export const lessons: readonly Lesson[] = [
   },
   {
     title: 'KICK SERVE',
-    press: 'HOLD W + SPACE',
+    press: 'HOLD UP + SPACE',
     hint: 'THE SERVE JUMPS UP',
     style: 'serveKick',
     keys: { isLob: false, arc: 1, isSlice: false },

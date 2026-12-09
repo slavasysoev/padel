@@ -1,6 +1,6 @@
-// The bots' team: its name is an adjective and an animal, its kit two colors.
+// Team names, an adjective and an animal, and kit colors for the bots.
 
-export const opponentAdjectives = [
+export const teamAdjectives = [
   'ANGRY',
   'BOUNCY',
   'BRAVE',
@@ -54,7 +54,7 @@ export const opponentAdjectives = [
 ];
 
 /** Singular; each takes a plain "S" in the plural. */
-export const opponentNouns = [
+export const teamNouns = [
   'ALPACA',
   'BADGER',
   'BEAVER',

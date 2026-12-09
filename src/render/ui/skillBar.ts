@@ -1,6 +1,6 @@
 // The humans' abilities at the bottom of the screen: an icon and a key each, over the mana left.
 import { manaSpec } from '../../config/abilities.js';
-import { colors, screenWidth } from '../../config/render.js';
+import { colors } from '../../config/render.js';
 import { Align, drawText, glyphHeight, textWidth } from '../../gfx/font.js';
 import { drawPanel, drawRectangle } from '../../gfx/primitives.js';
 import { cooldownShare, hasManaFor, isAbilityReady } from '../../game/abilities/abilities.js';
@@ -10,27 +10,15 @@ import { blinkFrame } from '../../utils/math.js';
 import { drawAbilitySlot } from './abilityLook.js';
 import { skillBarLayout, skillSlot } from './layout.js';
 
-/** In the bottom corners, clear of the court: the first human's left, the second's right. */
+/** In the bottom left corner, clear of the court. */
 export function drawSkillBars(): void {
   if (matchState.phase === Phase.GameOver) {
     return;
   }
-  const { width, sideMargin } = skillBarLayout;
-  const humans = matchState.players.filter(({ humanNumber }) => humanNumber > 0);
-  humans.forEach((player, index) => {
-    const x = index === 0 ? sideMargin : screenWidth - sideMargin - width;
-    drawSkillBar(player, x);
-    if (humans.length > 1) {
-      drawText(
-        `P${player.humanNumber}`,
-        x + width / 2,
-        skillBarLayout.y - skillBarLayout.nameGap - glyphHeight,
-        colors.white,
-        1,
-        Align.Center,
-      );
-    }
-  });
+  const human = matchState.players.find(({ humanNumber }) => humanNumber > 0);
+  if (human) {
+    drawSkillBar(human, skillBarLayout.sideMargin);
+  }
 }
 
 function drawSkillBar(player: Player, x: number): void {

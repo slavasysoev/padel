@@ -3,6 +3,7 @@
 import { playSound } from '../../audio/effects.js';
 import { centerX, netY } from '../../config/court.js';
 import { positions, swingRemainingAfterContact } from '../../config/players.js';
+import { serve } from '../../config/shots.js';
 import { SoundName } from '../../config/sounds.js';
 import {
   feedSpeeds,
@@ -19,9 +20,9 @@ import { renewAllGlass } from '../ball/glass.js';
 import { resetForPoint } from '../players/players.js';
 import { botPower, launchBall } from '../ball/power.js';
 import { registerHit } from '../rules/rally.js';
-import { setupServe } from '../shots/serve.js';
+import { placeServeBall, setupServe } from '../shots/serve.js';
 import { ball, displayState, matchState, rallyState, trainingState } from '../state.js';
-import { Phase, SwingStyle, type Ball, Team } from '../types.js';
+import { Phase, SwingStyle, type Ball, type PendingResult, Team } from '../types.js';
 
 export function currentLesson(): Lesson {
   return lessons[trainingState.lessonIndex];
@@ -41,9 +42,14 @@ export function changeLesson(step: number): void {
   }
 }
 
-function pause(headline: string, reason: string, duration: number): void {
+function pause(
+  headline: string,
+  reason: string,
+  duration: number,
+  pending: PendingResult = { kind: 'attempt' },
+): void {
   matchState.phase = Phase.PointOver;
-  matchState.pendingResult = { kind: 'attempt' };
+  matchState.pendingResult = pending;
   matchState.pointPauseRemaining = duration;
   displayState.pointHeadline = headline;
   displayState.pointReason = reason;
@@ -100,6 +106,15 @@ function startAttempt(): void {
     return;
   }
   placePlayers();
+  const [, bot] = matchState.players;
+  placeServeBall(bot, serve.holdZ);
+  ball.isOut = false;
+  // The player sees where they stand before the ball comes.
+  pause('', '', trainingPause.feed, { kind: 'feed', feed });
+}
+
+/** After the pause to get ready: the bot feeds the lesson's ball. */
+export function feedAttempt(feed: Feed): void {
   const [, bot] = matchState.players;
   feedBall(feed, ball);
   bot.swingRemaining = swingRemainingAfterContact;

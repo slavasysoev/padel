@@ -22,7 +22,7 @@ import {
   wallTouch,
 } from '../../config/players.js';
 import { aimAxes, type Controls } from '../../input/controls.js';
-import { tapped } from '../../input/keyboard.js';
+import { held, tapped } from '../../input/keyboard.js';
 import { clamp } from '../../utils/math.js';
 import { isRooted, noAbilityEffects, speedScaleOf } from '../abilities/abilities.js';
 import { randomLoadout, slotsOf } from '../abilities/loadout.js';
@@ -100,6 +100,8 @@ export function makePlayer(
     wallTouchRemaining: 0,
     wallTouched: CourtWall.Near,
     swingIsLob: false,
+    swingArc: 0,
+    swingIsSlice: false,
     swingStyle: SwingStyle.Ground,
     isBackhand: false,
     lungeX: 0,
@@ -199,7 +201,11 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   player.bodyHitRemaining = Math.max(0, player.bodyHitRemaining - deltaTime);
   player.netTouchRemaining = Math.max(0, player.netTouchRemaining - deltaTime);
   player.wallTouchRemaining = Math.max(0, player.wallTouchRemaining - deltaTime);
-  const canMove = matchState.phase !== Phase.Serve && !isRooted(player);
+  // Before a training feed everyone waits as placed, as before a serve.
+  const canMove =
+    matchState.phase !== Phase.Serve &&
+    matchState.pendingResult?.kind !== 'feed' &&
+    !isRooted(player);
   const afterPoint = celebrationOf();
   const isDashing = player.dashRemaining > 0;
   const isDiving = player.diveRemaining > 0;
@@ -406,6 +412,16 @@ function humanInput(player: Player, controls: Controls, deltaTime: number): Move
     player.power = chargeFraction(player);
     player.swingRemaining = swingTime;
     player.swingIsLob = player.chargeIsLob;
+    player.swingArc = aimAxes(controls).y;
+    player.swingIsSlice = held(controls.slice) > 0;
+    // DEBUG dejada
+    console.log('[release]', {
+      isLob: player.swingIsLob,
+      arc: player.swingArc,
+      isSlice: player.swingIsSlice,
+      up: held(controls.up),
+      down: held(controls.down),
+    });
     // Corrected at the hit, when the real contact point is known.
     const plan = chargingRallyPlan(player, controls);
     player.swingStyle = swingStyleOf(plan.trajectory, player.chaseTarget?.bounces === 0);

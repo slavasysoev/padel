@@ -13,11 +13,8 @@ import { drawLoadoutMenu } from './loadoutMenu.js';
 const cursorBlinkFps = 3;
 
 const help = [
-  'PLAYER 1: WASD, SPACE - HIT',
+  'ARROWS - MOVE, SPACE - HIT',
   'LEFT SHIFT - LOB, Q - SLICE',
-  'PLAYER 2: ARROWS, ENTER - HIT',
-  'RIGHT SHIFT - LOB, RCTRL - SLICE',
-  'A SINGLE PLAYER CAN USE BOTH',
   'LEFT/RIGHT WHEN HITTING - DIRECTION',
   'UP - HIGHER ARC, DOWN - FLATTER',
   'LOB+DOWN - OFF OWN GLASS, LOB+UP - DEJADA',
@@ -26,11 +23,9 @@ const help = [
   'SLICE+DOWN - CHIQUITA, HIGH - VIBORA',
   'HOLD HIT - POWER, GREEN - IN',
   'SERVE: SLICE - CUT, UP - KICK',
-  '123 / 890 - SKILLS, F / DOT - MIA/TUYA',
+  '123 - SKILLS, F - MIA/TUYA',
   'P - PAUSE, M - MUSIC, ESC - MENU',
 ];
-/** Help line highlighted in a different color. */
-const helpHighlightIndex = 4;
 
 function menuLabel(item: MenuItem): string {
   if (item.kind === 'mode' || item.kind === 'continue') {
@@ -100,7 +95,7 @@ export function drawMenu(): void {
     colors.scoreBorder,
   );
   help.forEach((line, index) => {
-    const color = index === helpHighlightIndex ? colors.textSoft : colors.textDim;
-    drawText(line, middleX, menuLayout.helpY + index * menuLayout.helpStep, color, 1, Align.Center);
+    const y = menuLayout.helpY + index * menuLayout.helpStep;
+    drawText(line, middleX, y, colors.textDim, 1, Align.Center);
   });
 }

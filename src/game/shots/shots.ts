@@ -284,13 +284,14 @@ export function rallyAimX(side: number, heldTime: number): number {
 }
 
 /** The shot a human plays from `from`: aimed by the side held while aiming, up/down pick the trajectory. */
-function humanPlan(player: Player, controls: Controls, from: Ball, isLob: boolean): ShotPlan {
-  const trajectory = shotTrajectory(
-    isLob,
-    aimAxes(controls).y,
-    held(controls.slice) > 0,
-    contactAt(from),
-  );
+function humanPlan(
+  player: Player,
+  from: Ball,
+  isLob: boolean,
+  arc: number,
+  isSlice: boolean,
+): ShotPlan {
+  const trajectory = shotTrajectory(isLob, arc, isSlice, contactAt(from));
   const aimX = rallyAimX(player.aimSide, player.aimHeldTime);
   return rallyPlan(from, player, trajectory, aimX, humanAim.depth);
 }
@@ -506,8 +507,17 @@ export function humanHit(player: Player): void {
     staminaErrorScale(player) *
     (1 + human.angleRisk * Math.abs(aimOffsetShare));
   const power = Math.max(0, player.power + normalNoise() * human.powerError * situation);
-  const plan = humanPlan(player, player.controls, ball, player.swingIsLob);
+  const plan = humanPlan(player, ball, player.swingIsLob, player.swingArc, player.swingIsSlice);
   strike(player, player.swingIsLob, plan, error, power);
+  // DEBUG dejada
+  console.log('[hit]', {
+    isLob: player.swingIsLob,
+    arc: player.swingArc,
+    isSlice: player.swingIsSlice,
+    style: rallyState.lastShotStyle,
+    z: plan.from.z,
+    isBesideCourt: isBesideCourt(plan.from.x),
+  });
 }
 
 /** How much harder the ball is to place now: a fast incoming ball, a volley, a long rally. */
@@ -550,5 +560,11 @@ function expectedContact(player: Player): Ball {
 
 /** The rally hit the player is charging, from where they will likely meet the ball. */
 export function chargingRallyPlan(player: Player, controls: Controls): ShotPlan {
-  return humanPlan(player, controls, expectedContact(player), player.chargeIsLob);
+  return humanPlan(
+    player,
+    expectedContact(player),
+    player.chargeIsLob,
+    aimAxes(controls).y,
+    held(controls.slice) > 0,
+  );
 }

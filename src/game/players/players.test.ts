@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties } from '../../config/bots.js';
 import { courtWidth, netY, sideOpening } from '../../config/court.js';
 import { besideCourtReach, wallMargin } from '../../config/players.js';
-import { controlsSolo } from '../../input/controls.js';
+import { humanControls } from '../../input/controls.js';
 import { clampToHalf, makePlayer, updatePlayer } from './players.js';
 import { matchState } from '../state.js';
 import { BotState, Phase, type Player, Team } from '../types.js';
@@ -91,7 +91,7 @@ describe('a human charging a hit close to the ball', () => {
 
   /** How far back the player has stepped on their own toward a ball to be met at height z. */
   function steppedBack(z: number): number {
-    const player = makePlayer(Team.First, 0, controlsSolo, 1, difficulties[0], false);
+    const player = makePlayer(Team.First, 0, humanControls, 1, difficulties[0], false);
     Object.assign(player, { x: 5, y: 14, isCharging: true });
     player.chaseTarget = { x: 5, y: 15, z, time: 0.5, bounces: 0, isContraparedBall: false };
     matchState.players = [player];

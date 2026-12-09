@@ -49,8 +49,8 @@ export const menuState: {
   setLengthIndex: number;
   difficultyIndex: number;
   arenaIndex: number;
-  loadouts: [Loadout, Loadout];
-  loadoutPick: { mode: GameMode; humanIndex: number; kindIndex: number } | null;
+  loadout: Loadout;
+  loadoutPick: { mode: GameMode; kindIndex: number } | null;
 } = {
   isOpen: true,
   selectedIndex: 0,
@@ -58,11 +58,11 @@ export const menuState: {
   difficultyIndex: defaultDifficultyIndex,
   /** Which of `arenaChoices`: 0 — a random arena for each match. */
   arenaIndex: 0,
-  /** The abilities each human takes to a match, kept for the next one. */
-  loadouts: [firstLoadout(), firstLoadout()],
+  /** The abilities the human takes to a match, kept for the next one. */
+  loadout: firstLoadout(),
   /**
-   * Choosing the abilities for a match of the mode: whose, and the cursor's row in `abilityKinds`;
-   * null — in the menu itself.
+   * Choosing the abilities for a match of the mode: the cursor's row in `abilityKinds`; null — in
+   * the menu itself.
    */
   loadoutPick: null,
 };

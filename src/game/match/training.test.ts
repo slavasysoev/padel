@@ -3,9 +3,9 @@ import { Arena, arenaChoices } from '../../config/arenas.js';
 import { centerX, netY } from '../../config/court.js';
 import { prediction } from '../../config/physics.js';
 import { hitMaxZ, human } from '../../config/players.js';
-import { humanAim } from '../../config/shots.js';
+import { humanAim, serve } from '../../config/shots.js';
 import { lessonRepeats, lessons, type Lesson } from '../../config/training.js';
-import { isBesideCourt, distanceToNet } from '../geometry.js';
+import { isBesideCourt, distanceToNet, handSignOf } from '../geometry.js';
 import { startMatch } from './match.js';
 import { stepBall } from '../ball/physics.js';
 import { launchBall, type ShotPlan } from '../ball/power.js';
@@ -14,6 +14,7 @@ import { resolvePending } from '../rules/scoring.js';
 import { rallyAimX, rallyPlan, shotTrajectory, swingStyleOf } from '../shots/shots.js';
 import { ball, matchState, menuState, rallyState, trainingState } from '../state.js';
 import { changeLesson, feedBall, finishAttempt, judgeAttempt } from './training.js';
+import { update } from './update.js';
 import { GameMode, Phase, PhysicsEventType, type Ball, Team } from '../types.js';
 
 /** The ball must stay where the stroke can be played at least this long, s. */
@@ -134,8 +135,32 @@ describe('the training', () => {
     expect(trainingState.successes).toBe(0);
   });
 
+  it('places the player and waits before the feed', () => {
+    changeLesson(1);
+    resolvePending();
+    const [player] = matchState.players;
+    expect(matchState.phase).toBe(Phase.PointOver);
+    expect(distanceToNet(player.y)).toBeCloseTo(lessons[1].startFromNet);
+    resolvePending();
+    expect(matchState.phase).toBe(Phase.Rally);
+  });
+
+  it('holds the ball still in the feeder hand before the feed, everyone waiting', () => {
+    changeLesson(1);
+    resolvePending();
+    const [player, bot] = matchState.players;
+    const held = { x: ball.x, y: ball.y, z: ball.z };
+    const placed = [player, bot].map(({ x, y }) => ({ x, y }));
+    update(0.1);
+    expect(ball).toMatchObject(held);
+    expect([player, bot].map(({ x, y }) => ({ x, y }))).toEqual(placed);
+    expect(ball.x).toBeCloseTo(bot.x + handSignOf(bot) * serve.holdSide);
+    expect(ball.z).toBe(serve.holdZ);
+  });
+
   it('counts a fed ball played out on the other side, and not the feed itself', () => {
     changeLesson(1);
+    resolvePending();
     resolvePending();
     expect(matchState.phase).toBe(Phase.Rally);
     // The feed bounces on the player's half: nothing is judged yet.

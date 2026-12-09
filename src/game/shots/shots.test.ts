@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { powerShot } from '../../config/abilities.js';
 import { difficulties } from '../../config/bots.js';
 import { backWallHeight, centerX, netY, sideWallHeight } from '../../config/court.js';
-import { controlsPlayerOne } from '../../input/controls.js';
+import { humanControls } from '../../input/controls.js';
 import { comfortZ, lowBallZ, lunge, sweetSpot, tweener } from '../../config/players.js';
 import {
   bajada,
@@ -30,6 +30,7 @@ import {
   chargingRallyPlan,
   chargingSwingStyle,
   hitStopOf,
+  humanHit,
   isContraparedBall,
   rallyAimX,
   shotTrajectory,
@@ -39,9 +40,11 @@ import {
 } from './shots.js';
 import { stepBall } from '../ball/physics.js';
 import { launchBall } from '../ball/power.js';
-import { ball } from '../state.js';
+import { startMatch } from '../match/match.js';
+import { ball, matchState, rallyState } from '../state.js';
 import {
   Ability,
+  GameMode,
   PhysicsEventType,
   SwingStyle,
   type Ball,
@@ -62,7 +65,7 @@ describe('chargingSwingStyle', () => {
     const player = playerAt(centerX, netY + 5);
     player.chargeIsLob = isLob;
     const target = { x: centerX, y: netY + 5, z, time: 1, bounces, isContraparedBall: false };
-    return chargingSwingStyle(player, controlsPlayerOne, target);
+    return chargingSwingStyle(player, humanControls, target);
   };
 
   it('with no keys held is by the height and the bounce of the ball', () => {
@@ -229,7 +232,7 @@ describe('isContraparedBall', () => {
 
   it('a human does not go by the flag: only a lob with down held is played off the glass', () => {
     const player = playerAt(5, 15);
-    player.controls = controlsPlayerOne;
+    player.controls = humanControls;
     expect(isContraparedBall(player, target)).toBe(false);
   });
 });
@@ -241,13 +244,13 @@ describe('chargingRallyPlan', () => {
 
   it('meets a low rising ball once it has climbed to a comfortable height', () => {
     ballAt(0.05, 4);
-    const plan = chargingRallyPlan(playerAt(5, 16), controlsPlayerOne);
+    const plan = chargingRallyPlan(playerAt(5, 16), humanControls);
     expect(plan.from.z).toBeGreaterThanOrEqual(comfortZ);
   });
 
   it('meets a low falling ball at once', () => {
     ballAt(0.3, -1);
-    const plan = chargingRallyPlan(playerAt(5, 16), controlsPlayerOne);
+    const plan = chargingRallyPlan(playerAt(5, 16), humanControls);
     expect(plan.from.z).toBeLessThan(comfortZ);
   });
 });
@@ -272,7 +275,7 @@ describe('updateRallyAim', () => {
     const player = playerAt(5, 16);
     player.aimSide = 1;
     player.aimHeldTime = 0.3;
-    updateRallyAim(player, controlsPlayerOne, 0.1);
+    updateRallyAim(player, humanControls, 0.1);
     expect(player.aimSide).toBe(1);
     expect(player.aimHeldTime).toBeCloseTo(0.3);
   });
@@ -346,6 +349,18 @@ describe('named shots in flight', () => {
     const { bounces } = fly(dejada, [5, 15, 0.8], 5, 0.2);
     expect(bounces[0].y).toBeLessThan(netY);
     expect(netY - bounces[0].y).toBeLessThan(4);
+  });
+});
+
+describe('humanHit', () => {
+  it('plays the stroke of the keys held as hit was released, though they are let go by the contact', () => {
+    startMatch(GameMode.Singles, false);
+    const [player] = matchState.players;
+    Object.assign(player, { swingIsLob: false, swingArc: -1, swingIsSlice: true });
+    Object.assign(ball, { x: player.x, y: player.y, z: 0.5, velocityX: 0, velocityY: 3 });
+    rallyState.bounces = 1;
+    humanHit(player);
+    expect(rallyState.lastShotStyle).toBe(SwingStyle.Chiquita);
   });
 });
 

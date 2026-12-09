@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties } from '../../config/bots.js';
 import { courtLength, courtWidth, netY } from '../../config/court.js';
 import { dive, netMargin, wallMargin } from '../../config/players.js';
-import { controlsPlayerOne } from '../../input/controls.js';
+import { humanControls } from '../../input/controls.js';
 import { fullTurn } from '../../utils/math.js';
 import { bodyOf, lyingOf } from './fall.js';
 import { makePlayer, updatePlayer } from './players.js';
@@ -13,7 +13,7 @@ const frame = 1 / 60;
 
 /** A near player dived from (x, y) toward `angle`, the dive and the slide over. */
 function fallen(x: number, y: number, angle: number): Player {
-  const player = makePlayer(Team.First, 0, controlsPlayerOne, 1, difficulties[0], false);
+  const player = makePlayer(Team.First, 0, humanControls, 1, difficulties[0], false);
   const way = { x: Math.sin(angle), y: -Math.cos(angle) };
   const speed = dive.distance / dive.time;
   Object.assign(player, {

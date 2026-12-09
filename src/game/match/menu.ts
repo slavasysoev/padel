@@ -20,7 +20,6 @@ export type MenuItem =
 export const menuItems: MenuItem[] = [
   { kind: 'mode', label: '1 VS 1', mode: GameMode.Singles },
   { kind: 'mode', label: '2 VS 2: YOU + BOT', mode: GameMode.DoublesWithBot },
-  { kind: 'mode', label: '2 VS 2: TWO PLAYERS', mode: GameMode.DoublesTwoHumans },
   { kind: 'mode', label: 'TRAINING', mode: GameMode.Training },
   { kind: 'setLength' },
   { kind: 'difficulty' },
@@ -67,7 +66,7 @@ function continueMatch(): void {
 
 /** Everyone has a partner in doubles; what the abilities cost and which there are depends on it. */
 export function isDoubles(mode: GameMode): boolean {
-  return mode === GameMode.DoublesWithBot || mode === GameMode.DoublesTwoHumans;
+  return mode === GameMode.DoublesWithBot;
 }
 
 /** A match begins with choosing the abilities; the training has none. */
@@ -76,11 +75,8 @@ function chooseMode(mode: GameMode): void {
     play(mode);
     return;
   }
-  menuState.loadouts = [
-    allowedLoadout(menuState.loadouts[0], isDoubles(mode)),
-    allowedLoadout(menuState.loadouts[1], isDoubles(mode)),
-  ];
-  menuState.loadoutPick = { mode, humanIndex: 0, kindIndex: 0 };
+  menuState.loadout = allowedLoadout(menuState.loadout, isDoubles(mode));
+  menuState.loadoutPick = { mode, kindIndex: 0 };
 }
 
 function play(mode: GameMode): void {
@@ -91,21 +87,17 @@ function play(mode: GameMode): void {
 
 export type LoadoutPick = NonNullable<typeof menuState.loadoutPick>;
 
-/** Up and down go over the kinds, left and right over the abilities of the kind; two humans choose in turn. */
+/** Up and down go over the kinds, left and right over the abilities of the kind. */
 function updateLoadoutPick(pick: LoadoutPick): void {
-  const { mode, humanIndex } = pick;
+  const { mode } = pick;
   if (tapped(backKeys)) {
     playUiSound(SoundName.Menu);
-    menuState.loadoutPick = humanIndex > 0 ? { mode, humanIndex: 0, kindIndex: 0 } : null;
+    menuState.loadoutPick = null;
     return;
   }
   if (tapped(menuKeys.confirm)) {
     playUiSound(SoundName.Menu);
-    if (mode === GameMode.DoublesTwoHumans && humanIndex === 0) {
-      menuState.loadoutPick = { mode, humanIndex: 1, kindIndex: 0 };
-    } else {
-      play(mode);
-    }
+    play(mode);
     return;
   }
   if (tapped(menuKeys.up)) {
@@ -118,7 +110,7 @@ function updateLoadoutPick(pick: LoadoutPick): void {
   if (goesLeft || tapped(menuKeys.right)) {
     const kind = abilityKinds[pick.kindIndex];
     const choices = abilityChoices(kind, isDoubles(mode));
-    const loadout = menuState.loadouts[humanIndex];
+    const loadout = menuState.loadout;
     const index = choices.indexOf(loadout[kind]);
     loadout[kind] = choices[cycleWithSound(index, choices.length, goesLeft ? -1 : 1)];
   }

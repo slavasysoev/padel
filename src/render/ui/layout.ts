@@ -46,9 +46,8 @@ export const skillBarLayout = {
   slotStep: skillSlotStep,
   manaY: skillManaY,
   manaHeight: 6,
-  /** From the screen's side; two players' names are above their bars. */
+  /** From the screen's side. */
   sideMargin: 10,
-  nameGap: 11,
   keyPadding: 1,
   blinkFps: 4,
 };

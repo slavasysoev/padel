@@ -158,7 +158,9 @@ function updatePlay(deltaTime: number): void {
   separatePartners(deltaTime);
   updateDucks();
 
-  for (let substep = 0; substep < physicsClock.substeps; substep++) {
+  // Before a training feed the ball waits in the feeder's hand.
+  const isBallHeld = matchState.pendingResult?.kind === 'feed';
+  for (let substep = 0; substep < physicsClock.substeps && !isBallHeld; substep++) {
     for (const event of stepBall(ball, deltaTime / physicsClock.substeps)) {
       onBallEvent(event);
     }

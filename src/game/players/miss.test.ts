@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties } from '../../config/bots.js';
 import { missTime, swingTime } from '../../config/players.js';
-import { controlsSolo } from '../../input/controls.js';
+import { humanControls } from '../../input/controls.js';
 import { makePlayer, updatePlayer } from './players.js';
 import { matchState } from '../state.js';
 import { Phase, type Player, Team } from '../types.js';
@@ -10,7 +10,7 @@ const frame = 1 / 60;
 
 /** A human's swing run to its end. */
 function swung(swingHasHit: boolean): Player {
-  const player = makePlayer(Team.First, 0, controlsSolo, 1, difficulties[0], false);
+  const player = makePlayer(Team.First, 0, humanControls, 1, difficulties[0], false);
   Object.assign(player, { x: 5, y: 15, swingRemaining: swingTime, swingHasHit });
   matchState.players = [player];
   while (player.swingRemaining > 0) {

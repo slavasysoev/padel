@@ -8,7 +8,7 @@ import {
   secondWind,
   silence,
 } from '../../config/abilities.js';
-import { controlsSolo } from '../../input/controls.js';
+import { humanControls } from '../../input/controls.js';
 import { tapped } from '../../input/keyboard.js';
 import { difficulties } from '../../config/bots.js';
 import { makePlayer, runSpeedOf, updatePlayer } from '../players/players.js';
@@ -33,7 +33,7 @@ let player: Player;
 let opponent: Player;
 
 beforeEach(() => {
-  player = makePlayer(Team.First, 0, controlsSolo, 1, difficulties[0], false);
+  player = makePlayer(Team.First, 0, humanControls, 1, difficulties[0], false);
   player.abilities = slotsOf({
     attack: Ability.FireBall,
     defense: Ability.LongArms,
@@ -79,7 +79,7 @@ describe('the abilities of a player', () => {
   });
 
   it.each([0, 1, 2])('are used each by its own key: %i', (index) => {
-    vi.mocked(tapped).mockImplementation((codes) => codes === controlsSolo.abilities[index]);
+    vi.mocked(tapped).mockImplementation((codes) => codes === humanControls.abilities[index]);
     updateAbilities(0);
     expect(player.abilities.map(({ cooldownRemaining }) => cooldownRemaining > 0)).toEqual(
       [0, 1, 2].map((other) => other === index),

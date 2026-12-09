@@ -11,7 +11,7 @@ import { recoverStamina } from '../players/stamina.js';
 import { changeTactic } from '../players/tactics.js';
 import { isGameWon, isSetWon, isTiebreak, setsWonBy } from './stakes.js';
 import { displayState, matchState, teamPlayers } from '../state.js';
-import { resolveAttempt } from '../match/training.js';
+import { feedAttempt, resolveAttempt } from '../match/training.js';
 import { Phase, Team } from '../types.js';
 
 /** Ends the pause after a rally: awards the point or gives a second serve; the players walk to it. */
@@ -22,6 +22,8 @@ export function resolvePending(): void {
     awardPoint(pending.winner);
   } else if (pending?.kind === 'attempt') {
     resolveAttempt();
+  } else if (pending?.kind === 'feed') {
+    feedAttempt(pending.feed);
   } else {
     walkToServe();
   }

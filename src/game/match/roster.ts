@@ -5,12 +5,7 @@ import {
   opponentStyles,
   partnerDifficultyIndex,
 } from '../../config/bots.js';
-import {
-  controlsPlayerOne,
-  controlsPlayerTwo,
-  controlsSolo,
-  type Controls,
-} from '../../input/controls.js';
+import { humanControls, type Controls } from '../../input/controls.js';
 import { randomPick } from '../../utils/random.js';
 import { teams } from '../geometry.js';
 import { makePlayer } from '../players/players.js';
@@ -46,18 +41,14 @@ const demoRoster: Roster = [
   [botSeat(SeatSkill.Partner), botSeat(SeatSkill.Partner)],
 ];
 
-const singlesRoster: Roster = [[humanSeat(controlsSolo, 1)], [botSeat(SeatSkill.Opponent)]];
+const singlesRoster: Roster = [[humanSeat(humanControls, 1)], [botSeat(SeatSkill.Opponent)]];
 
 const rosters: Record<GameMode, Roster> = {
   [GameMode.Singles]: singlesRoster,
   // The opponent only feeds the ball (see training.ts).
   [GameMode.Training]: singlesRoster,
   [GameMode.DoublesWithBot]: [
-    [humanSeat(controlsSolo, 1), botSeat(SeatSkill.Partner)],
-    [botSeat(SeatSkill.Opponent), botSeat(SeatSkill.Opponent)],
-  ],
-  [GameMode.DoublesTwoHumans]: [
-    [humanSeat(controlsPlayerOne, 1), humanSeat(controlsPlayerTwo, 2)],
+    [humanSeat(humanControls, 1), botSeat(SeatSkill.Partner)],
     [botSeat(SeatSkill.Opponent), botSeat(SeatSkill.Opponent)],
   ],
 };
@@ -79,7 +70,7 @@ export function buildPlayers(mode: GameMode, isDemo: boolean): Player[] {
         difficulties[difficultyIndex],
         roster[team].length > 1,
         seat.skill === SeatSkill.Opponent ? styles[indexInTeam] : BotStyle.Balanced,
-        seat.humanNumber > 0 ? menuState.loadouts[seat.humanNumber - 1] : undefined,
+        seat.humanNumber > 0 ? menuState.loadout : undefined,
       );
     }),
   );

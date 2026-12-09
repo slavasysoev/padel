@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties } from '../../config/bots.js';
-import { controlsPlayerOne } from '../../input/controls.js';
+import { humanControls } from '../../input/controls.js';
 import { dive } from '../../config/players.js';
 import { closestApproach, isDiveDue, startDive } from './dive.js';
 import { makePlayer, updatePlayer } from './players.js';
@@ -11,7 +11,7 @@ const frame = 1 / 60;
 
 /** A human at (5, 12) with a swing under way; the ball flies along x = 5 + `offset` toward it from afar. */
 function setup(offset: number, speed = 12): Player {
-  const player = makePlayer(Team.First, 0, controlsPlayerOne, 1, difficulties[0], false);
+  const player = makePlayer(Team.First, 0, humanControls, 1, difficulties[0], false);
   player.x = 5;
   player.y = 12;
   player.swingRemaining = 0.2;

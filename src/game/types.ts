@@ -1,4 +1,5 @@
 import type { BotStyle, BotTraits } from '../config/bots.js';
+import type { Feed } from '../config/training.js';
 import type { Controls } from '../input/controls.js';
 import type { Position } from '../utils/geometry.js';
 
@@ -17,8 +18,7 @@ export type Score = [number, number];
 export const GameMode = {
   Singles: 0,
   DoublesWithBot: 1,
-  DoublesTwoHumans: 2,
-  Training: 3,
+  Training: 2,
 } as const;
 export type GameMode = (typeof GameMode)[keyof typeof GameMode];
 
@@ -285,6 +285,9 @@ export type Player = PlayerMotion &
     playsHighX: boolean;
 
     swingIsLob: boolean;
+    /** A human's keys as hit was released, played at the contact: up (1) or down (−1), slice. */
+    swingArc: number;
+    swingIsSlice: boolean;
     /** Power of the current/last hit, 0..1. */
     power: number;
     /** Hit is charging (key held). */
@@ -365,10 +368,15 @@ export type UmpireSignal = (typeof UmpireSignal)[keyof typeof UmpireSignal];
 
 /**
  * What happens when the pause after a rally ends. let — the serve touched the net and landed in:
- * serve again without a fault. attempt — in training, the next try (see training.ts).
+ * serve again without a fault. attempt — in training, the next try; feed — the ball is fed to it
+ * (see training.ts).
  */
 export type PendingResult =
-  { kind: 'point'; winner: Team } | { kind: 'secondServe' } | { kind: 'let' } | { kind: 'attempt' };
+  | { kind: 'point'; winner: Team }
+  | { kind: 'secondServe' }
+  | { kind: 'let' }
+  | { kind: 'attempt' }
+  | { kind: 'feed'; feed: Feed };
 
 /**
  * What the ball struck: a racket (with a shot ability, an ability shot), the floor, a wall or the

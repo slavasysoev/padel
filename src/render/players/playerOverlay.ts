@@ -1,4 +1,4 @@
-import { type Player, GameMode } from '../../game/types.js';
+import type { Player } from '../../game/types.js';
 import { drawRectangle, drawBitmap, drawCross } from '../../gfx/primitives.js';
 import { colors, effects } from '../../config/render.js';
 import { manaSpec } from '../../config/abilities.js';
@@ -14,7 +14,6 @@ import { markerSprite } from '../../gfx/sprites.js';
 const markerBobFps = 4;
 /** Gaps above the head: the human marker, the player number, the charge bar, the shout bubble. */
 export const markerGap = 7;
-export const playerNumberGap = 10;
 const shoutBubble = { gap: 3, padding: 2 };
 const chargeBarGap = 6;
 const chargeBarWidth = 16;
@@ -135,14 +134,4 @@ export function drawHumanMarker(player: Player, footX: number, top: number): voi
   const color = colors.humanMarker[player.humanNumber - 1];
   const bob = blinkFrame(matchState.time, markerBobFps);
   drawBitmap(markerSprite, color, footX - 2, top - markerGap + bob);
-  if (matchState.mode === GameMode.DoublesTwoHumans) {
-    drawText(
-      String(player.humanNumber),
-      footX,
-      top - markerGap - playerNumberGap + bob,
-      color,
-      1,
-      Align.Center,
-    );
-  }
 }

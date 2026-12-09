@@ -6,16 +6,21 @@ import { drawPanel, fillScreen } from '../../gfx/primitives.js';
 import { abilityChoices, abilityKinds } from '../../game/abilities/loadout.js';
 import { isDoubles, type LoadoutPick } from '../../game/match/menu.js';
 import { menuState } from '../../game/state.js';
-import { type AbilityKind, GameMode } from '../../game/types.js';
+import type { AbilityKind } from '../../game/types.js';
 import { abilityDescriptions, abilityNames, drawAbilitySlot } from './abilityLook.js';
 import { loadoutLayout, middleX } from './layout.js';
 
-export function drawLoadoutMenu({ mode, humanIndex, kindIndex }: LoadoutPick): void {
+export function drawLoadoutMenu({ mode, kindIndex }: LoadoutPick): void {
   const layout = loadoutLayout;
   fillScreen(colors.menuOverlay);
-  const title =
-    mode === GameMode.DoublesTwoHumans ? `PLAYER ${humanIndex + 1}: SKILLS` : 'CHOOSE YOUR SKILLS';
-  drawText(title, middleX, layout.titleY, colors.accent, layout.titleScale, Align.Center);
+  drawText(
+    'CHOOSE YOUR SKILLS',
+    middleX,
+    layout.titleY,
+    colors.accent,
+    layout.titleScale,
+    Align.Center,
+  );
   drawText('ONE OF EACH KIND', middleX, layout.subtitleY, colors.textSoft, 1, Align.Center);
 
   abilityKinds.forEach((kind, index) => {
@@ -23,7 +28,7 @@ export function drawLoadoutMenu({ mode, humanIndex, kindIndex }: LoadoutPick): v
   });
 
   function drawKindRow(kind: AbilityKind, y: number, isCurrent: boolean): void {
-    const picked = menuState.loadouts[humanIndex][kind];
+    const picked = menuState.loadout[kind];
     const x = middleX - layout.width / 2;
     const format = isDoubles(mode) ? 'doubles' : 'singles';
     const border = isCurrent ? colors.accent : colors.scoreBorder;

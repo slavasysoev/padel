@@ -339,8 +339,8 @@ export function serveTurnSpeed(heldTime: number): number {
   return serve.aimTurnSpeedStart + (serve.aimTurnSpeed - serve.aimTurnSpeedStart) * share;
 }
 
-/** The ball beside the server at height z, not flying. */
-function placeServeBall(server: Player, z: number): void {
+/** The ball beside the server (or a training feeder) at height z, not flying. */
+export function placeServeBall(server: Player, z: number): void {
   ball.x = server.x + handSignOf(server) * serve.holdSide;
   ball.y = server.y + forwardOf(server.team) * serve.holdFront;
   ball.z = z;
