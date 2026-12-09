@@ -135,7 +135,7 @@ export function drawRallyAims(): void {
   for (const player of matchState.players) {
     if (player.controls && isAimingShot(player)) {
       const [x, y] = projectToScreen(
-        rallyAimX(player.aimSide, player.aimHeldTime),
+        rallyAimX(player.aimSide),
         netY + forwardOf(player.team) * humanAim.depth,
         0,
       );

@@ -313,24 +313,27 @@ function updateHumanServe(server: Player, controls: Controls, deltaTime: number)
     -serve.aimMaxAngle,
     Math.min(serve.aimMaxAngle, rallyState.serveAimAngle + step),
   );
-  rallyState.serveKind = humanServeKind(controls);
   if (!server.isCharging) {
-    if (rallyState.serveElapsed > timing.serveInputDelay && tapped(controls.hitOrLob)) {
-      beginCharge(server, false);
+    if (rallyState.serveElapsed > timing.serveInputDelay && tapped(controls.strokes)) {
+      rallyState.serveKind = humanServeKind(controls);
+      beginCharge(server, false, false);
     }
-  } else if (advanceCharge(server, controls.hitOrLob, deltaTime)) {
+  } else if (advanceCharge(server, controls.strokes, deltaTime)) {
     // Release on key release or at full charge.
     server.isCharging = false;
     releaseServe(chargeFraction(server), serve.humanError);
   }
 }
 
-/** Slice held — a sliced serve; up — a kicked one. */
+/** The serve of the stroke key pressed: the slice key — a sliced serve; the lob key — a kicked one. */
 export function humanServeKind(controls: Controls): ServeKind {
-  if (held(controls.slice)) {
+  if (tapped(controls.hit)) {
+    return ServeKind.Flat;
+  }
+  if (tapped(controls.slice)) {
     return ServeKind.Slice;
   }
-  return held(controls.up) ? ServeKind.Kick : ServeKind.Flat;
+  return tapped(controls.lob) ? ServeKind.Kick : ServeKind.Flat;
 }
 
 /** Serve aim turn speed, deg/s, once left/right has been held `heldTime` s: a tap nudges, a hold sweeps. */

@@ -1,6 +1,6 @@
 // Rendering performance: plays the demo in headless Chrome and prints the frame times and a CPU
 // profile — the functions that take the most time, and who calls fillRect and drawImage.
-// Run by `npm run perf` (builds first): each venue in turn, or only THEME=club, station or
+// Run by `npm run perf`, on the Vite dev server: each venue in turn, or only THEME=club, station or
 // city. The demo shows the menu over the match.
 // THROTTLE=4 slows the CPU down that many times (a weak laptop); WARMUP=32000 waits that many ms
 // before measuring (the club's night is 31–48 s into its cycle); DURATION is how long to
@@ -27,9 +27,11 @@ const callerDepth = 3;
 const root = resolve(import.meta.dirname, '..');
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-const server = spawn('node', [join(root, 'scripts/serve.mjs')], {
-  env: { ...process.env, PORT: String(port) },
-});
+const server = spawn(
+  process.execPath,
+  [join(root, 'node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort'],
+  { cwd: root },
+);
 /** Chrome and the server must not outlive the script, even when it exits on the game's failure. */
 const children = new Set([server]);
 process.on('exit', () => {

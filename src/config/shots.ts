@@ -79,7 +79,7 @@ export const drive = {
   normal: { angle: 16, speedAtZero: 9.3, speedAtFull: 25, spin: 0.3, weight: 1 },
   high: { angle: 24, speedAtZero: 6.1, speedAtFull: 21.6, spin: 0.2, weight: 1 },
 };
-/** A drive or lob hit with the slice key held: backspin; a sliced drive is also slower. */
+/** A drive hit with the slice key, or a lob with up held: backspin; a sliced drive is also slower. */
 export const slice = { spin: -0.7, driveSpeedScale: 0.88 };
 function sliced(trajectory: Trajectory): Trajectory {
   return {
@@ -128,9 +128,13 @@ export const gancho = {
   minZ: 0.9,
   netDistance: 4,
 };
-/** Lob with up held: a soft ball just past the net that dies on the bounce. */
+/**
+ * Slice with down held closer than `dejadaNetDistance` m to the net: a soft ball just past the net
+ * that dies on the bounce.
+ */
 export const dejada = { angle: 30, speedAtZero: 7, speedAtFull: 13, spin: -1, weight: 1 };
-/** Drive with down and slice held: a slow low ball with topspin dipping at the net players' feet. */
+export const dejadaNetDistance = 5;
+/** Slice with down held further back: a slow low ball with topspin dipping at the net players' feet. */
 export const chiquita = { angle: 18, speedAtZero: 8, speedAtFull: 18, spin: 0.8, weight: 1 };
 /** A drive at a ball come off the own back glass at least `minZ` high: hit down hard with topspin. */
 export const bajada = {
@@ -144,7 +148,7 @@ export const contrapared = {
   aimDepth: -25,
 };
 export const lobSpec = { angle: 45, speedAtZero: 6.6, speedAtFull: 18, spin: 0.1, weight: 1 };
-/** A lob with slice held. */
+/** A lob with up held. */
 export const slicedLob = { ...lobSpec, spin: slice.spin };
 /** A lob from beside the court: steep, to clear the side wall on its way back in. */
 export const outsideLob = { angle: 65, speedAtZero: 8, speedAtFull: 20, spin: 0.1, weight: 1 };
@@ -186,12 +190,10 @@ export const shotNoise = { speedMultiplier: 0.04, liftMultiplier: 0.3 };
 
 /**
  * Where the human aims: with no left/right held during the charge and the swing — the center
- * line; a tap of left/right — minOffset aside of it, holding it fullOffsetTime s — maxOffset; m.
+ * line; otherwise `offset` m aside of it, toward the side last held.
  */
 export const humanAim = {
-  minOffset: 1.5,
-  maxOffset: 6,
-  fullOffsetTime: 0.3,
+  offset: 4.5,
   /** Depth of the aim point: it sets only the direction, power and trajectory set the length. */
   depth: 6,
 };

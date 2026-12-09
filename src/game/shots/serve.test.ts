@@ -1,12 +1,21 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Arena, arenaChoices } from '../../config/arenas.js';
 import { serviceDistance } from '../../config/court.js';
 import { prediction } from '../../config/physics.js';
+import { humanControls } from '../../input/controls.js';
+import { endFrame, initKeyboard } from '../../input/keyboard.js';
 import { serve } from '../../config/shots.js';
 import { startMatch } from '../match/match.js';
 import { stepBall } from '../ball/physics.js';
 import { inCourtPowerRange, launchBall } from '../ball/power.js';
-import { droppedBallZ, servePlan, serveTurnSpeed, setupServe, updateServe } from './serve.js';
+import {
+  droppedBallZ,
+  humanServeKind,
+  servePlan,
+  serveTurnSpeed,
+  setupServe,
+  updateServe,
+} from './serve.js';
 import { matchState, menuState, rallyState } from '../state.js';
 import { GameMode, PhysicsEventType, type Player, ServeKind } from '../types.js';
 
@@ -107,5 +116,31 @@ describe('the serve of a bot', () => {
   it('is more often the one the receiver fails to return', () => {
     startMatch(GameMode.DoublesWithBot, true);
     expect(kickShare({ serveKick: 1 })).toBeGreaterThan(kickShare({ serveFlat: 1 }) + 0.2);
+  });
+});
+
+describe('humanServeKind', () => {
+  let listening: AbortController;
+
+  beforeEach(() => {
+    vi.stubGlobal('window', new EventTarget());
+    listening = new AbortController();
+    initKeyboard(vi.fn(), listening.signal);
+  });
+
+  afterEach(() => {
+    endFrame();
+    window.dispatchEvent(new Event('blur'));
+    listening.abort();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['KeyZ', ServeKind.Flat],
+    ['KeyX', ServeKind.Slice],
+    ['KeyC', ServeKind.Kick],
+  ])('picks the serve by the stroke key pressed: %s', (code, kind) => {
+    window.dispatchEvent(Object.assign(new Event('keydown'), { code, repeat: false }));
+    expect(humanServeKind(humanControls)).toBe(kind);
   });
 });

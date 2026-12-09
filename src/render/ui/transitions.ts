@@ -44,7 +44,7 @@ function easeOut(share: number): number {
 }
 
 /** Height of each of the two bars of the curtain that opens from the middle; 0 — open. */
-export function curtainBarHeight(elapsed: number): number {
-  const share = Math.min(1, elapsed / motion.curtainTime);
+export function curtainBarHeight(elapsed: number, duration = motion.curtainTime): number {
+  const share = Math.min(1, elapsed / duration);
   return Math.round((frame.height / 2) * (1 - easeOut(share)));
 }

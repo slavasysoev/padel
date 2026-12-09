@@ -1,6 +1,6 @@
 import { difficulties } from '../../config/bots.js';
 import { ceremony } from '../../config/players.js';
-import { colors, screenWidth } from '../../config/render.js';
+import { colors, motion, screenWidth } from '../../config/render.js';
 import {
   deucePoints,
   pointLabels,
@@ -19,7 +19,9 @@ import {
   matchState,
   menuState,
   rallyState,
+  isTraining,
   requireServer,
+  trainingState,
 } from '../../game/state.js';
 import { serveLabel } from '../../game/match/match.js';
 import { GameMode, Phase, type Player, Team } from '../../game/types.js';
@@ -238,7 +240,8 @@ function headlineColor(): string {
 
 export function drawPointMessage(): void {
   // The pause before a training feed has no message.
-  const isShown = matchState.phase === Phase.PointOver && displayState.pointHeadline.length > 0;
+  const isPause = matchState.phase === Phase.PointOver || matchState.phase === Phase.TrainingPause;
+  const isShown = isPause && displayState.pointHeadline.length > 0;
   const elapsed = elapsedSinceChange('pointMessage', String(isShown), matchState.time);
   if (!isShown) {
     return;
@@ -411,15 +414,32 @@ export function drawGameOver(): void {
   }
 }
 
-/** Two bars open from the middle of the screen on a new match and a new set. */
+/**
+ * Two bars open from the middle of the screen on a new match, a new set and a new training attempt;
+ * they close on the attempt once its ball has settled.
+ */
 export function drawCurtain(): void {
-  const set = `${matchState.startTime}:${matchState.setScores.length}`;
-  const barHeight = curtainBarHeight(elapsedSinceChange('curtain', set, matchState.time));
+  const opening = `${matchState.startTime}:${matchState.setScores.length}:${trainingState.attemptsOver}`;
+  const duration = isTraining() ? motion.trainingCurtainTime : motion.curtainTime;
+  const barHeight = Math.max(
+    curtainBarHeight(elapsedSinceChange('curtain', opening, matchState.time), duration),
+    closingCurtainHeight(),
+  );
   if (barHeight === 0) {
     return;
   }
   drawRectangle(frame.left, frame.top, frame.width, barHeight, colors.outline);
   drawRectangle(frame.left, frame.bottom - barHeight, frame.width, barHeight, colors.outline);
+}
+
+/** The bars closing over the last moments of a training attempt's landing. */
+function closingCurtainHeight(): number {
+  const remaining = matchState.pointPauseRemaining;
+  const isClosing =
+    matchState.phase === Phase.TrainingPause &&
+    matchState.pendingResult?.kind === 'landing' &&
+    remaining < motion.trainingCurtainTime;
+  return isClosing ? curtainBarHeight(remaining, motion.trainingCurtainTime) : 0;
 }
 
 export function drawPause(): void {

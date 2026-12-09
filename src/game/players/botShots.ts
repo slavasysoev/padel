@@ -29,7 +29,8 @@ const groundOptions: ShotOption[] = [
   { isLob: false, arc: -1, isSlice: false, depths: driveDepths, trait: 'flatDrive' },
   { isLob: false, arc: 0, isSlice: true, depths: driveDepths, trait: 'slice' },
   { isLob: false, arc: -1, isSlice: true, depths: [chiquitaDepth], trait: 'chiquita' },
-  { isLob: true, arc: 1, isSlice: false, depths: [dejadaDepth], trait: 'dejada' },
+  // The same keys as a chiquita: a dejada near the net.
+  { isLob: false, arc: -1, isSlice: true, depths: [dejadaDepth], trait: 'dejada' },
   { isLob: true, arc: 0, isSlice: false, depths: lobDepths, trait: 'lob' },
 ];
 /** Off the own glass. */

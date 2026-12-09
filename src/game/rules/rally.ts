@@ -3,6 +3,8 @@ import { crowdReactToNet, crowdReactToPoint } from '../../audio/crowd.js';
 import { playSound } from '../../audio/effects.js';
 import { netHeight, netY } from '../../config/court.js';
 import { crowd } from '../../config/crowd.js';
+import { ballRadius } from '../../config/physics.js';
+import { directionTo } from '../../utils/geometry.js';
 import { bodyHit, celebration, flinch, shoutTime, wallTouch } from '../../config/players.js';
 import { bounceMarkLifetime } from '../../config/render.js';
 import { matchPointSlowMotion, servesPerPoint, timing } from '../../config/rules.js';
@@ -310,21 +312,43 @@ export function touchWall(player: Player, wall: CourtWall, speed: number): void 
   playSound(pane ? SoundName.Wall : SoundName.Mesh);
 }
 
-/** The ball touched a player's body: their team loses the point. */
+/** The ball bounces off the player's body instead of flying through it. */
+function bounceOffBody(player: Player): void {
+  const away = directionTo(player, ball);
+  const approach = ball.velocityX * away.x + ball.velocityY * away.y;
+  if (approach < 0) {
+    const push = approach * (1 + bodyHit.restitution);
+    ball.velocityX -= push * away.x;
+    ball.velocityY -= push * away.y;
+  }
+  ball.x = player.x + away.x * (bodyHit.radius + ballRadius);
+  ball.y = player.y + away.y * (bodyHit.radius + ballRadius);
+}
+
+/**
+ * The ball touched a player's body: it bounces off, and in a rally their team loses the point.
+ * The training bot is no fault to hit: the shot is judged there and then, as if it had landed.
+ */
 export function checkBodyHits(): void {
-  if (matchState.phase !== Phase.Rally || ball.isOut) {
+  if (ball.isOut) {
     return;
   }
   for (const player of matchState.players) {
-    if (isTraining() && !player.controls) {
-      continue;
-    }
     const isHitterSafe =
       player.team === rallyState.lastHitTeam && timeSinceLastHit() < bodyHit.hitterGrace;
-    if (!isHitterSafe && ball.z < bodyHit.height && distanceToBall(player) < bodyHit.radius) {
-      player.bodyHitRemaining = flinch.bodyHitTime;
-      endPoint(opponentOf(player.team), 'HIT BY BALL', PointKind.Error, player);
+    if (isHitterSafe || ball.z >= bodyHit.height || distanceToBall(player) >= bodyHit.radius) {
+      continue;
+    }
+    bounceOffBody(player);
+    if (matchState.phase !== Phase.Rally) {
       return;
     }
+    if (isTraining() && !player.controls) {
+      judgeAttempt();
+      return;
+    }
+    player.bodyHitRemaining = flinch.bodyHitTime;
+    endPoint(opponentOf(player.team), 'HIT BY BALL', PointKind.Error, player);
+    return;
   }
 }

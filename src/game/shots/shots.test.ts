@@ -10,6 +10,7 @@ import {
   chiquita,
   contrapared,
   dejada,
+  dejadaNetDistance,
   drive,
   gancho,
   heavyHitStop,
@@ -90,10 +91,10 @@ describe('shotTrajectory', () => {
   const atNet: Contact = { z: 1.05, netDistance: 2, isOffBackGlass: false, isBesideCourt: false };
   const offGlass: Contact = { z: 1, netDistance: 9, isOffBackGlass: true, isBesideCourt: false };
 
-  it('plays a lob, a contrapared with down and a dejada with up', () => {
+  it('plays a lob, a contrapared with down and a sliced lob with up', () => {
     expect(shotTrajectory(true, 0, false, baseline)).toBe(lobSpec);
     expect(shotTrajectory(true, -1, false, baseline)).toBe(contrapared.trajectory);
-    expect(shotTrajectory(true, 1, false, baseline)).toBe(dejada);
+    expect(shotTrajectory(true, 1, false, baseline)).toBe(slicedLob);
   });
 
   it('plays an outside lob from beside the court', () => {
@@ -116,10 +117,12 @@ describe('shotTrajectory', () => {
     expect(shotTrajectory(false, -1, true, overhead)).toBe(vibora.trajectory);
   });
 
-  it('plays a gancho at the net with down and slice, a chiquita elsewhere', () => {
+  it('plays down and slice as a gancho at the net, a dejada near it, a chiquita further back', () => {
     expect(shotTrajectory(false, -1, true, atNet)).toBe(gancho.trajectory);
-    expect(shotTrajectory(false, -1, true, { ...atNet, netDistance: 6 })).toBe(chiquita);
-    expect(shotTrajectory(false, -1, true, { ...atNet, z: 0.8 })).toBe(chiquita);
+    expect(shotTrajectory(false, -1, true, { ...atNet, z: 0.8 })).toBe(dejada);
+    expect(shotTrajectory(false, -1, true, { ...atNet, netDistance: dejadaNetDistance })).toBe(
+      chiquita,
+    );
     expect(shotTrajectory(false, 0, false, atNet)).toBe(drive.normal);
   });
 
@@ -257,27 +260,21 @@ describe('chargingRallyPlan', () => {
 
 describe('rallyAimX', () => {
   it('aims at the center line with no side held', () => {
-    expect(rallyAimX(0, 0)).toBe(centerX);
-    expect(rallyAimX(0, 1)).toBe(centerX);
+    expect(rallyAimX(0)).toBe(centerX);
   });
 
-  it('aims further aside the longer the side is held, up to maxOffset', () => {
-    expect(rallyAimX(-1, 0)).toBeCloseTo(centerX - humanAim.minOffset);
-    expect(rallyAimX(1, humanAim.fullOffsetTime / 2)).toBeCloseTo(
-      centerX + (humanAim.minOffset + humanAim.maxOffset) / 2,
-    );
-    expect(rallyAimX(1, humanAim.fullOffsetTime * 2)).toBeCloseTo(centerX + humanAim.maxOffset);
+  it('aims the offset toward the side held', () => {
+    expect(rallyAimX(-1)).toBeCloseTo(centerX - humanAim.offset);
+    expect(rallyAimX(1)).toBeCloseTo(centerX + humanAim.offset);
   });
 });
 
 describe('updateRallyAim', () => {
-  it('keeps the side and its time when no side is held', () => {
+  it('keeps the side when no side is held', () => {
     const player = playerAt(5, 16);
     player.aimSide = 1;
-    player.aimHeldTime = 0.3;
-    updateRallyAim(player, humanControls, 0.1);
+    updateRallyAim(player, humanControls);
     expect(player.aimSide).toBe(1);
-    expect(player.aimHeldTime).toBeCloseTo(0.3);
   });
 });
 

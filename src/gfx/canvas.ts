@@ -9,7 +9,8 @@ export const opaque = 255;
 /** Current drawing context. All primitives draw here. */
 export let drawingContext: CanvasRenderingContext2D;
 
-export function initCanvas(id: string): HTMLCanvasElement {
+/** `signal` removes the resize listener: a hot update sets the canvas up anew. */
+export function initCanvas(id: string, signal: AbortSignal): HTMLCanvasElement {
   const canvas = document.getElementById(id);
   if (!(canvas instanceof HTMLCanvasElement)) {
     throw new Error(`canvas #${id} not found`);
@@ -21,7 +22,7 @@ export function initCanvas(id: string): HTMLCanvasElement {
     canvas.style.width = `${frame.width * scale}px`;
     canvas.style.height = `${frame.height * scale}px`;
   };
-  window.addEventListener('resize', fit);
+  window.addEventListener('resize', fit, { signal });
   fit();
   return canvas;
 }

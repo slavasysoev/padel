@@ -6,8 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "watch": "tsc -p tsconfig.build.json -w",
-    "serve": "node scripts/serve.mjs",
-    "start": "tsc -p tsconfig.build.json && node scripts/serve.mjs",
+    "start": "vite",
     "lint": "prettier --check . && eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -15,7 +14,7 @@
     "test": "vitest run",
     "music": "tsc -p tsconfig.build.json && node scripts/music.mjs",
     "balance": "tsc -p tsconfig.build.json && node scripts/balance.mjs",
-    "perf": "tsc -p tsconfig.build.json && node scripts/perf.mjs"
+    "perf": "node scripts/perf.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -26,6 +25,7 @@
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "private": true

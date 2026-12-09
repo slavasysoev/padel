@@ -23,6 +23,7 @@ import {
   chiquita,
   contrapared,
   dejada,
+  dejadaNetDistance,
   drive,
   gancho,
   heavyHitStop,
@@ -41,8 +42,7 @@ import {
 } from '../../config/shots.js';
 import { SoundName } from '../../config/sounds.js';
 import { playSound } from '../../audio/effects.js';
-import { aimAxes, type Controls } from '../../input/controls.js';
-import { held } from '../../input/keyboard.js';
+import { aimAxes, arcKeys, type Controls } from '../../input/controls.js';
 import { clamp } from '../../utils/math.js';
 import { normalNoise } from '../../utils/random.js';
 import { isRooted, reachOf } from '../abilities/abilities.js';
@@ -132,10 +132,10 @@ export type Contact = {
 /**
  * Trajectory of a shot hit at `contact`. `arc` is up/down held: 1, 0, −1.
  * A lob from beside the court is an outside lob; otherwise with down held it goes off the hitter's
- * own glass, with up held is a dejada. A high ball is hit overhead (see overheadTrajectory); a
+ * own glass, with up held it is sliced. A high ball is hit overhead (see overheadTrajectory); a
  * lower one at the net with down and slice is a gancho.
- * A high ball come off the own back glass is hit down as a bajada. Down with slice is a chiquita;
- * otherwise `arc` picks a high, normal or flat drive.
+ * A high ball come off the own back glass is hit down as a bajada. Down with slice is a dejada near
+ * the net, a chiquita further back; otherwise `arc` picks a high, normal or flat drive.
  */
 export function shotTrajectory(
   isLob: boolean,
@@ -149,11 +149,8 @@ export function shotTrajectory(
   if (isLob && arc < 0) {
     return contrapared.trajectory;
   }
-  if (isLob && arc > 0) {
-    return dejada;
-  }
   if (isLob) {
-    return isSlice ? slicedLob : lobSpec;
+    return arc > 0 ? slicedLob : lobSpec;
   }
   if (isOverheadHeight(contact.z)) {
     return overheadTrajectory(arc, isSlice, contact.netDistance);
@@ -166,7 +163,7 @@ export function shotTrajectory(
     return bajada.trajectory;
   }
   if (isDownSlice) {
-    return chiquita;
+    return contact.netDistance < dejadaNetDistance ? dejada : chiquita;
   }
   const drives = isSlice ? slicedDrive : drive;
   if (arc > 0) {
@@ -244,7 +241,7 @@ export function isContraparedBall(player: Player, target: Intercept): boolean {
   if (!player.controls) {
     return target.isContraparedBall;
   }
-  return player.chargeIsLob && aimAxes(player.controls).y < 0 && !isBesideCourt(target.x);
+  return player.chargeIsLob && arcKeys(player.controls) < 0 && !isBesideCourt(target.x);
 }
 
 /** The swing a charging human is going to play at `target`, by the keys held now. */
@@ -253,9 +250,12 @@ export function chargingSwingStyle(
   controls: Controls,
   target: Intercept,
 ): SwingStyle {
-  const arc = aimAxes(controls).y;
-  const isSlice = held(controls.slice) > 0;
-  const trajectory = shotTrajectory(player.chargeIsLob, arc, isSlice, contactAt(target));
+  const trajectory = shotTrajectory(
+    player.chargeIsLob,
+    arcKeys(controls),
+    player.chargeIsSlice,
+    contactAt(target),
+  );
   return swingStyleOf(trajectory, target.bounces === 0);
 }
 
@@ -264,23 +264,17 @@ export function isAimingShot(player: Player): boolean {
   return player.isCharging || (player.swingRemaining > 0 && !player.swingHasHit);
 }
 
-/** The side last held while aiming; holding it on sharpens the angle, switching sides starts over. */
-export function updateRallyAim(player: Player, controls: Controls, deltaTime: number): void {
+/** The side last held while aiming: the shot goes there. */
+export function updateRallyAim(player: Player, controls: Controls): void {
   const side = aimAxes(controls).x;
-  if (side === 0) {
-    return;
-  }
-  if (side !== player.aimSide) {
+  if (side !== 0) {
     player.aimSide = side;
-    player.aimHeldTime = 0;
   }
-  player.aimHeldTime += deltaTime;
 }
 
-/** Where along x a human aims: the center line, or toward `side`, the further the longer it was held. */
-export function rallyAimX(side: number, heldTime: number): number {
-  const share = Math.min(1, heldTime / humanAim.fullOffsetTime);
-  return centerX + side * (humanAim.minOffset + (humanAim.maxOffset - humanAim.minOffset) * share);
+/** Where along x a human aims: the center line, or `humanAim.offset` toward `side`. */
+export function rallyAimX(side: number): number {
+  return centerX + side * humanAim.offset;
 }
 
 /** The shot a human plays from `from`: aimed by the side held while aiming, up/down pick the trajectory. */
@@ -292,7 +286,7 @@ function humanPlan(
   isSlice: boolean,
 ): ShotPlan {
   const trajectory = shotTrajectory(isLob, arc, isSlice, contactAt(from));
-  const aimX = rallyAimX(player.aimSide, player.aimHeldTime);
+  const aimX = rallyAimX(player.aimSide);
   return rallyPlan(from, player, trajectory, aimX, humanAim.depth);
 }
 
@@ -498,26 +492,15 @@ export function humanHit(player: Player): void {
     return;
   }
   const situation = situationErrorScale();
-  const aimOffsetShare =
-    (rallyAimX(player.aimSide, player.aimHeldTime) - centerX) / humanAim.maxOffset;
-  player.aimHabit += (aimOffsetShare - player.aimHabit) * habit.learnRate;
+  player.aimHabit += (player.aimSide - player.aimHabit) * habit.learnRate;
   const error =
     (human.aimError + Math.abs(distanceToBall(player) - sweetSpot) * human.offCenterError) *
     situation *
     staminaErrorScale(player) *
-    (1 + human.angleRisk * Math.abs(aimOffsetShare));
+    (1 + human.angleRisk * Math.abs(player.aimSide));
   const power = Math.max(0, player.power + normalNoise() * human.powerError * situation);
   const plan = humanPlan(player, ball, player.swingIsLob, player.swingArc, player.swingIsSlice);
   strike(player, player.swingIsLob, plan, error, power);
-  // DEBUG dejada
-  console.log('[hit]', {
-    isLob: player.swingIsLob,
-    arc: player.swingArc,
-    isSlice: player.swingIsSlice,
-    style: rallyState.lastShotStyle,
-    z: plan.from.z,
-    isBesideCourt: isBesideCourt(plan.from.x),
-  });
 }
 
 /** How much harder the ball is to place now: a fast incoming ball, a volley, a long rally. */
@@ -564,7 +547,7 @@ export function chargingRallyPlan(player: Player, controls: Controls): ShotPlan 
     player,
     expectedContact(player),
     player.chargeIsLob,
-    aimAxes(controls).y,
-    held(controls.slice) > 0,
+    arcKeys(controls),
+    player.chargeIsSlice,
   );
 }

@@ -254,9 +254,15 @@ export const bounceMarkLifetime = 1.4;
 
 /**
  * A changed number hops `popHeight` pixels over `popTime` s; a banner slides in over `slideTime` s;
- * the curtain opens over `curtainTime` s.
+ * the curtain opens over `curtainTime` s; in training it closes and opens over `trainingCurtainTime` s.
  */
-export const motion = { popTime: 0.3, popHeight: 3, slideTime: 0.2, curtainTime: 0.45 };
+export const motion = {
+  popTime: 0.3,
+  popHeight: 3,
+  slideTime: 0.2,
+  curtainTime: 0.45,
+  trainingCurtainTime: 0.2,
+};
 
 /** How long the on-screen banners stay, s. */
 export const bannerDuration = { matchStart: 1.6, gameWon: 1.8, setWon: 2.4 };

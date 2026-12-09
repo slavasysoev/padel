@@ -81,7 +81,8 @@ export const bump = {
   contactZ: 1.1,
 };
 /** The ball touching a player's body loses them the point. The hitting team is safe for `hitterGrace` s after the hit. */
-export const bodyHit = { radius: 0.25, height: 1.1, hitterGrace: 0.25 };
+/** `restitution`: the share of its speed the ball keeps off the body. */
+export const bodyHit = { radius: 0.25, height: 1.1, hitterGrace: 0.25, restitution: 0.5 };
 /** Closer than this, a ball flying into a player is played at once, not to be hit by it, m. */
 export const selfDefenseDistance = 0.4;
 /** Time to charge a hit to full power, s. Holding the key builds power; releasing it hits. */
@@ -98,10 +99,15 @@ export const human = {
   offCenterError: 0.45,
   /** Spread of the hit power (0..1 scale) times the situation multiplier: the shot falls short or long. */
   powerError: 0.18,
-  /** Aiming at humanAim.maxOffset from the center multiplies the spread by 1 + angleRisk. */
-  angleRisk: 3,
+  /** Aiming to a side multiplies the spread by 1 + angleRisk. */
+  angleRisk: 2.25,
   /** After pressing hit the player steps to the ball on their own only from this close to it, m. */
   assistRadius: 1.5,
+  /**
+   * Up or down let go this long before the stroke key is released still count for the shot, s: keys
+   * let go together part a moment apart.
+   */
+  keyGrace: 0.15,
 };
 
 /**

@@ -2,6 +2,7 @@ import { updateCrowd } from '../../audio/crowd.js';
 import { toggleMusic, updateMusic } from '../../audio/music.js';
 import { replay } from '../../config/camera.js';
 import { physicsClock } from '../../config/physics.js';
+import { motion } from '../../config/render.js';
 import { ceremony } from '../../config/players.js';
 import { matchPointSlowMotion, rallyTimeout, timing } from '../../config/rules.js';
 import { backKeys, lessonKeys, menuKeys, musicKeys, pauseKeys } from '../../input/controls.js';
@@ -42,7 +43,7 @@ import {
   rallyState,
   timeSinceLastHit,
 } from '../state.js';
-import { changeLesson } from './training.js';
+import { changeLesson, isBallSettled } from './training.js';
 import { Phase } from '../types.js';
 
 export function update(rawDeltaTime: number): void {
@@ -139,6 +140,8 @@ export function update(rawDeltaTime: number): void {
     }
   } else if (matchState.phase === Phase.Rally || matchState.phase === Phase.PointOver) {
     updatePlay(deltaTime);
+  } else if (matchState.phase === Phase.TrainingPause) {
+    updateTrainingPause(deltaTime);
   } else {
     updateGameOver(deltaTime);
   }
@@ -158,17 +161,15 @@ function updatePlay(deltaTime: number): void {
   separatePartners(deltaTime);
   updateDucks();
 
-  // Before a training feed the ball waits in the feeder's hand.
-  const isBallHeld = matchState.pendingResult?.kind === 'feed';
-  for (let substep = 0; substep < physicsClock.substeps && !isBallHeld; substep++) {
+  for (let substep = 0; substep < physicsClock.substeps; substep++) {
     for (const event of stepBall(ball, deltaTime / physicsClock.substeps)) {
       onBallEvent(event);
     }
     updateDecoy(deltaTime / physicsClock.substeps);
     if (matchState.phase === Phase.Rally) {
       checkHits();
-      checkBodyHits();
     }
+    checkBodyHits();
   }
 
   // The replay shows the rally and a moment after the point, not the whole pause. A demo (also the
@@ -191,6 +192,34 @@ function updatePlay(deltaTime: number): void {
         resolvePending();
       }
     }
+  }
+}
+
+/**
+ * Between training attempts: the players settle, and the judged ball rolls on until it settles
+ * too; then the curtain closes.
+ */
+function updateTrainingPause(deltaTime: number): void {
+  for (const player of matchState.players) {
+    updatePlayer(player, deltaTime);
+  }
+  if (matchState.pendingResult?.kind === 'landing') {
+    for (let substep = 0; substep < physicsClock.substeps; substep++) {
+      for (const event of stepBall(ball, deltaTime / physicsClock.substeps)) {
+        onBallEvent(event);
+      }
+      checkBodyHits();
+    }
+    if (isBallSettled()) {
+      matchState.pointPauseRemaining = Math.min(
+        matchState.pointPauseRemaining,
+        motion.trainingCurtainTime,
+      );
+    }
+  }
+  matchState.pointPauseRemaining -= deltaTime;
+  if (matchState.pointPauseRemaining <= 0) {
+    resolvePending();
   }
 }
 

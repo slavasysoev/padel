@@ -9,6 +9,7 @@ import {
   feedSpeeds,
   lessonRepeats,
   lessons,
+  settledBallSpeed,
   trainingPause,
   trainingSideOffset,
   type Feed,
@@ -48,8 +49,9 @@ function pause(
   duration: number,
   pending: PendingResult = { kind: 'attempt' },
 ): void {
-  matchState.phase = Phase.PointOver;
+  matchState.phase = Phase.TrainingPause;
   matchState.pendingResult = pending;
+  displayState.marks = [];
   matchState.pointPauseRemaining = duration;
   displayState.pointHeadline = headline;
   displayState.pointReason = reason;
@@ -148,7 +150,7 @@ export function judgeAttempt(): void {
   if (played !== lesson.style) {
     finishAttempt(`THAT WAS ${styleLabel(played)}`);
   } else if (lesson.needsSide && Math.abs(ball.x - centerX) < trainingSideOffset) {
-    finishAttempt('AIM TO A SIDE');
+    finishAttempt('AIM TO THE LEFT OR RIGHT SIDE');
   } else {
     trainingState.successes++;
     finishAttempt(null);
@@ -158,7 +160,24 @@ export function judgeAttempt(): void {
 /** `mistake` — what went wrong; null — the attempt passed. */
 export function finishAttempt(mistake: string | null): void {
   playSound(mistake === null ? SoundName.Win : SoundName.Lose);
-  pause(mistake === null ? 'GOOD!' : 'TRY AGAIN', mistake ?? '', trainingPause.attempt);
+  pause(mistake === null ? 'GOOD!' : 'TRY AGAIN', mistake ?? '', trainingPause.landing, {
+    kind: 'landing',
+  });
+}
+
+/** The judged ball has settled and the curtain closed on the attempt: the next one. */
+export function endLanding(): void {
+  trainingState.attemptsOver++;
+  resolveAttempt();
+}
+
+/** The ball lies on the floor, (nearly) still. */
+export function isBallSettled(): boolean {
+  return (
+    ball.z === 0 &&
+    ball.velocityZ === 0 &&
+    Math.hypot(ball.velocityX, ball.velocityY) < settledBallSpeed
+  );
 }
 
 function styleLabel(style: SwingStyle): string {

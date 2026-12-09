@@ -285,18 +285,19 @@ export type Player = PlayerMotion &
     playsHighX: boolean;
 
     swingIsLob: boolean;
-    /** A human's keys as hit was released, played at the contact: up (1) or down (−1), slice. */
+    /** A human's stroke as hit was released, played at the contact: up (1) or down (−1), slice. */
     swingArc: number;
     swingIsSlice: boolean;
     /** Power of the current/last hit, 0..1. */
     power: number;
     /** Hit is charging (key held). */
     isCharging: boolean;
+    /** The stroke key that started the charge: lob (`chargeIsLob`), slice (`chargeIsSlice`), otherwise a drive. */
     chargeIsLob: boolean;
+    chargeIsSlice: boolean;
     chargeElapsed: number;
-    /** A human's rally aim: the side (−1, 0, 1) last held since pressing hit, and for how long, s. */
+    /** A human's rally aim: the side (−1, 0, 1) last held since pressing hit. */
     aimSide: number;
-    aimHeldTime: number;
     /** The current swing has already hit the ball. */
     swingHasHit: boolean;
     /** What the player shouts, shown above the head while `shoutRemaining` > 0, s. */
@@ -346,7 +347,8 @@ export type Formation = (typeof Formation)[keyof typeof Formation];
 /**
  * Intro — before a demo match the players come in, shake hands and warm up (see intro.ts).
  * Replay — the end of a long rally in slow motion, before the point is awarded. Walk — the players
- * go to their places for the next serve.
+ * go to their places for the next serve. TrainingPause — between training attempts: the judged
+ * ball rolls on until it settles, otherwise no ball but the feeder's held one before a feed.
  */
 export const Phase = {
   Intro: 'intro',
@@ -354,6 +356,7 @@ export const Phase = {
   Serve: 'serve',
   Rally: 'rally',
   PointOver: 'pointOver',
+  TrainingPause: 'trainingPause',
   Replay: 'replay',
   GameOver: 'gameOver',
 } as const;
@@ -368,14 +371,15 @@ export type UmpireSignal = (typeof UmpireSignal)[keyof typeof UmpireSignal];
 
 /**
  * What happens when the pause after a rally ends. let — the serve touched the net and landed in:
- * serve again without a fault. attempt — in training, the next try; feed — the ball is fed to it
- * (see training.ts).
+ * serve again without a fault. attempt — in training, the next try; landing — the judged ball
+ * settles, then the next try; feed — the ball is fed to it (see training.ts).
  */
 export type PendingResult =
   | { kind: 'point'; winner: Team }
   | { kind: 'secondServe' }
   | { kind: 'let' }
   | { kind: 'attempt' }
+  | { kind: 'landing' }
   | { kind: 'feed'; feed: Feed };
 
 /**

@@ -254,7 +254,7 @@ describe('the call of a human', () => {
 describe('the aim habit', () => {
   it('moves toward the side a human hits to', () => {
     Object.assign(ball, { x: human.x, y: human.y, z: 1, velocityX: 0, velocityY: 3, isOut: false });
-    Object.assign(human, { swingRemaining: 0.2, swingHasHit: false, aimSide: 1, aimHeldTime: 1 });
+    Object.assign(human, { swingRemaining: 0.2, swingHasHit: false, aimSide: 1 });
     rallyState.bounces = 1;
     checkHits();
     expect(human.aimHabit).toBeCloseTo(habit.learnRate);

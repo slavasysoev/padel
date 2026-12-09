@@ -25,9 +25,14 @@ export type Holder = { footX: number; footY: number; freeHand: HandSpot };
 /** How much nearer or farther than the body the held ball is drawn, m. */
 const handDepth = 0.01;
 
-/** No ball to be seen: the intro before the match, or the high five before it is taken out. */
+/**
+ * No ball to be seen: the intro before the match, the high five before it is taken out, or a
+ * training pause for a new lesson.
+ */
 export function isBallAway(): boolean {
-  return matchState.phase === Phase.Intro || rallyState.highFive !== null;
+  const isTrainingBallAway =
+    matchState.phase === Phase.TrainingPause && matchState.pendingResult?.kind === 'attempt';
+  return matchState.phase === Phase.Intro || rallyState.highFive !== null || isTrainingBallAway;
 }
 
 /** Whether the ball is the player's to hold: going to serve (past the high five), or serving. */

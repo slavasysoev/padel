@@ -4,7 +4,8 @@ import { centerX, netY } from '../../config/court.js';
 import { prediction } from '../../config/physics.js';
 import { hitMaxZ, human } from '../../config/players.js';
 import { humanAim, serve } from '../../config/shots.js';
-import { lessonRepeats, lessons, type Lesson } from '../../config/training.js';
+import { lessonRepeats, lessons, trainingPause, type Lesson } from '../../config/training.js';
+import { motion } from '../../config/render.js';
 import { isBesideCourt, distanceToNet, handSignOf } from '../geometry.js';
 import { startMatch } from './match.js';
 import { stepBall } from '../ball/physics.js';
@@ -13,7 +14,7 @@ import { onBallEvent } from '../rules/rally.js';
 import { resolvePending } from '../rules/scoring.js';
 import { rallyAimX, rallyPlan, shotTrajectory, swingStyleOf } from '../shots/shots.js';
 import { ball, matchState, menuState, rallyState, trainingState } from '../state.js';
-import { changeLesson, feedBall, finishAttempt, judgeAttempt } from './training.js';
+import { changeLesson, feedBall, finishAttempt, isBallSettled, judgeAttempt } from './training.js';
 import { update } from './update.js';
 import { GameMode, Phase, PhysicsEventType, type Ball, Team } from '../types.js';
 
@@ -80,7 +81,7 @@ function strokeWindow(lesson: Lesson): number {
     if (swingStyleOf(trajectory, bounces === 0) !== lesson.style) {
       continue;
     }
-    const aimX = lesson.needsSide ? rallyAimX(1, 1) : centerX;
+    const aimX = lesson.needsSide ? rallyAimX(1) : centerX;
     if (canLandIn(rallyPlan({ ...probe }, player, trajectory, aimX, humanAim.depth))) {
       window += prediction.stepTime;
     }
@@ -139,7 +140,7 @@ describe('the training', () => {
     changeLesson(1);
     resolvePending();
     const [player] = matchState.players;
-    expect(matchState.phase).toBe(Phase.PointOver);
+    expect(matchState.phase).toBe(Phase.TrainingPause);
     expect(distanceToNet(player.y)).toBeCloseTo(lessons[1].startFromNet);
     resolvePending();
     expect(matchState.phase).toBe(Phase.Rally);
@@ -156,6 +157,32 @@ describe('the training', () => {
     expect([player, bot].map(({ x, y }) => ({ x, y }))).toEqual(placed);
     expect(ball.x).toBeCloseTo(bot.x + handSignOf(bot) * serve.holdSide);
     expect(ball.z).toBe(serve.holdZ);
+  });
+
+  it('lets the judged ball bounce until it settles, then starts the next attempt', () => {
+    changeLesson(1);
+    resolvePending();
+    resolvePending();
+    Object.assign(ball, { z: 0.5, velocityX: 0, velocityY: 3, velocityZ: 2 });
+    rallyState.lastShotStyle = lessons[1].style;
+    judgeAttempt();
+    const landed = { y: ball.y };
+    const attemptsOver = trainingState.attemptsOver;
+    update(0.1);
+    expect(matchState.pendingResult?.kind).toBe('landing');
+    expect(ball.y).not.toBe(landed.y);
+    let time = 0;
+    while (matchState.pendingResult?.kind === 'landing' && !isBallSettled()) {
+      update(0.05);
+      time += 0.05;
+    }
+    // Settled before the longest wait, then the curtain closes.
+    expect(time).toBeLessThan(trainingPause.landing);
+    for (let closed = 0; closed <= motion.trainingCurtainTime; closed += 0.05) {
+      update(0.05);
+    }
+    expect(matchState.pendingResult?.kind).toBe('feed');
+    expect(trainingState.attemptsOver).toBe(attemptsOver + 1);
   });
 
   it('counts a fed ball played out on the other side, and not the feed itself', () => {

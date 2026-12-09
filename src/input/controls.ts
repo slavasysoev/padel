@@ -1,4 +1,5 @@
-import { held } from './keyboard.js';
+import { human } from '../config/players.js';
+import { held, heldRecently } from './keyboard.js';
 import type { Position } from '../utils/geometry.js';
 
 export type Controls = {
@@ -6,16 +7,16 @@ export type Controls = {
   down: string[];
   left: string[];
   right: string[];
+  /** The key pressed picks the stroke: a drive (a smash overhead), a slice (a bandeja), a lob. */
   hit: string[];
-  lob: string[];
-  /** Held at the hit: backspin; a smash becomes a bandeja. */
   slice: string[];
+  lob: string[];
   /** The keys of each of the player's super abilities. */
   abilities: string[][];
   /** Takes the ball flying to the bot partner, or leaves them one's own. */
   call: string[];
-  /** Both hit keys at once: starts and releases a serve. */
-  hitOrLob: string[];
+  /** Any stroke key: starts and releases a serve. */
+  strokes: string[];
   /** Name of the hit key for hints. */
   hitLabel: string;
   /** The keys that pick the kind of serve, for hints. */
@@ -24,24 +25,27 @@ export type Controls = {
   abilityLabels: string[];
 };
 
-/** Arrows move; the second key of each pair is its twin on the right-hand side of the keyboard. */
+/**
+ * Arrows move, Z, X and C play the strokes as in the classic tennis games; the second key of each
+ * pair is its twin on the right-hand side of the keyboard.
+ */
 export const humanControls: Controls = {
   up: ['ArrowUp'],
   down: ['ArrowDown'],
   left: ['ArrowLeft'],
   right: ['ArrowRight'],
-  hit: ['Space', 'Enter', 'NumpadEnter'],
-  lob: ['ShiftLeft', 'ShiftRight'],
-  slice: ['KeyQ', 'ControlRight'],
+  hit: ['KeyZ', 'Space'],
+  slice: ['KeyX'],
+  lob: ['KeyC'],
   abilities: [
     ['Digit1', 'Digit8'],
     ['Digit2', 'Digit9'],
     ['Digit3', 'Digit0'],
   ],
   call: ['KeyF', 'Period'],
-  hitOrLob: ['Space', 'Enter', 'NumpadEnter', 'ShiftLeft', 'ShiftRight'],
-  hitLabel: 'SPACE',
-  serveKindsLabel: 'Q - SLICE, UP - KICK',
+  strokes: ['KeyZ', 'Space', 'KeyX', 'KeyC'],
+  hitLabel: 'Z / X / C',
+  serveKindsLabel: 'Z - FLAT, X - SLICE, C - KICK',
   abilityLabels: ['1', '2', '3'],
 };
 
@@ -63,4 +67,17 @@ export function aimAxes(controls: Controls): Position {
     x: held(controls.right) - held(controls.left),
     y: held(controls.up) - held(controls.down),
   };
+}
+
+/** Up (1) or down (−1) held for the stroke, counting a key just let go (see `human.keyGrace`). */
+export function arcKeys(controls: Controls): number {
+  return heldRecently(controls.up, human.keyGrace) - heldRecently(controls.down, human.keyGrace);
+}
+
+/** The keys that charge the player's stroke: the one pressed to start it. */
+export function chargeKeys(controls: Controls, isLob: boolean, isSlice: boolean): string[] {
+  if (isLob) {
+    return controls.lob;
+  }
+  return isSlice ? controls.slice : controls.hit;
 }

@@ -21,8 +21,8 @@ import {
   wallMargin,
   wallTouch,
 } from '../../config/players.js';
-import { aimAxes, type Controls } from '../../input/controls.js';
-import { held, tapped } from '../../input/keyboard.js';
+import { aimAxes, arcKeys, chargeKeys, type Controls } from '../../input/controls.js';
+import { tapped } from '../../input/keyboard.js';
 import { clamp } from '../../utils/math.js';
 import { isRooted, noAbilityEffects, speedScaleOf } from '../abilities/abilities.js';
 import { randomLoadout, slotsOf } from '../abilities/loadout.js';
@@ -112,9 +112,9 @@ export function makePlayer(
     power: 0.5,
     isCharging: false,
     chargeIsLob: false,
+    chargeIsSlice: false,
     chargeElapsed: 0,
     aimSide: 0,
-    aimHeldTime: 0,
     swingHasHit: false,
     stridesRun: 0,
     isMoving: false,
@@ -399,29 +399,22 @@ export function netOpponentOf(player: Player): Player {
 }
 
 function humanInput(player: Player, controls: Controls, deltaTime: number): Move {
-  if (!player.isCharging && player.swingRemaining <= 0 && tapped(controls.hitOrLob)) {
-    beginCharge(player, !tapped(controls.hit));
+  if (!player.isCharging && player.swingRemaining <= 0 && tapped(controls.strokes)) {
+    // With several stroke keys pressed at once a drive wins over a slice, a slice over a lob.
+    const isDrive = tapped(controls.hit);
+    beginCharge(player, !isDrive && !tapped(controls.slice), !isDrive && tapped(controls.slice));
     player.aimSide = 0;
-    player.aimHeldTime = 0;
   } else if (
     player.isCharging &&
-    advanceCharge(player, player.chargeIsLob ? controls.lob : controls.hit, deltaTime)
+    advanceCharge(player, chargeKeys(controls, player.chargeIsLob, player.chargeIsSlice), deltaTime)
   ) {
     // Hit on key release or at full charge.
     player.isCharging = false;
     player.power = chargeFraction(player);
     player.swingRemaining = swingTime;
     player.swingIsLob = player.chargeIsLob;
-    player.swingArc = aimAxes(controls).y;
-    player.swingIsSlice = held(controls.slice) > 0;
-    // DEBUG dejada
-    console.log('[release]', {
-      isLob: player.swingIsLob,
-      arc: player.swingArc,
-      isSlice: player.swingIsSlice,
-      up: held(controls.up),
-      down: held(controls.down),
-    });
+    player.swingArc = arcKeys(controls);
+    player.swingIsSlice = player.chargeIsSlice;
     // Corrected at the hit, when the real contact point is known.
     const plan = chargingRallyPlan(player, controls);
     player.swingStyle = swingStyleOf(plan.trajectory, player.chaseTarget?.bounces === 0);
@@ -431,7 +424,7 @@ function humanInput(player: Player, controls: Controls, deltaTime: number): Move
   // From pressing hit until the contact the arrows only aim the shot: the player steps to a near
   // ball on their own, a far one they should have run to before pressing hit.
   if (isAimingShot(player)) {
-    updateRallyAim(player, controls, deltaTime);
+    updateRallyAim(player, controls);
     const target = player.chaseTarget;
     // To a high ball there is no help: stepping back under it is up to the human.
     const isAssisted = target !== null && !isOverheadHeight(target.z);

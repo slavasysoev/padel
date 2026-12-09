@@ -1,4 +1,5 @@
 const degreesPerHalfTurn = 180;
+export const millisecondsPerSecond = 1000;
 /** A full circle, radians. */
 export const fullTurn = 2 * Math.PI;
 
