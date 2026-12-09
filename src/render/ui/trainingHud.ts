@@ -7,11 +7,23 @@ import { trainingState } from '../../game/state.js';
 import { currentLesson } from '../../game/match/training.js';
 import { hudLayout, middleX, trainingLayout } from './layout.js';
 
+/** The keys that change the lesson: only those that lead somewhere. */
+function lessonKeysHint(): string {
+  const hints = [];
+  if (trainingState.lessonIndex < lessons.length - 1) {
+    hints.push('N - NEXT LESSON');
+  }
+  if (trainingState.lessonIndex > 0) {
+    hints.push('B - BACK');
+  }
+  return hints.join(', ');
+}
+
 export function drawTrainingHud(): void {
   const lesson = currentLesson();
   const layout = trainingLayout;
   const title = `${trainingState.lessonIndex + 1}/${lessons.length} ${lesson.title}`;
-  const keys = 'N - NEXT LESSON, B - BACK';
+  const keys = lessonKeysHint();
   const widest = Math.max(
     ...[title, lesson.press, lesson.hint, keys].map((text) => textWidth(text)),
   );

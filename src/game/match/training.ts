@@ -22,7 +22,7 @@ import { resetForPoint } from '../players/players.js';
 import { botPower, launchBall } from '../ball/power.js';
 import { registerHit } from '../rules/rally.js';
 import { placeServeBall, setupServe } from '../shots/serve.js';
-import { ball, displayState, matchState, rallyState, trainingState } from '../state.js';
+import { ball, displayState, isTraining, matchState, rallyState, trainingState } from '../state.js';
 import { Phase, SwingStyle, type Ball, type PendingResult, Team } from '../types.js';
 
 export function currentLesson(): Lesson {
@@ -66,6 +66,11 @@ function announceLesson(): void {
   placePlayers();
   const number = trainingState.lessonIndex + 1;
   pause(`LESSON ${number}`, currentLesson().title, trainingPause.lesson);
+}
+
+/** The last lesson is passed: its closing screen never ends. */
+export function isTrainingComplete(): boolean {
+  return isTraining() && matchState.pointPauseRemaining === Infinity;
 }
 
 /** After the pause: the next attempt, or the next lesson once this one is passed. */

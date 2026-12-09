@@ -49,8 +49,8 @@ const feeds = {
   highShort: { ...feedSpot, z: 2, depth: 3, angle: 15 },
   short: { ...feedSpot, depth: 2.5, angle: 25 },
   deep: { ...feedSpot, depth: 9, angle: 25 },
-  // Dropped from high up: it comes to the shoulder right at the net.
-  floated: { ...feedSpot, fromNet: 3, z: 2, depth: 1.5, angle: 35 },
+  // Dropped short from high up: it bounces up to the waist beside the player.
+  floated: { ...feedSpot, fromNet: 3, z: 2.4, depth: 1, angle: 15 },
   nearGlass: { ...feedSpot, depth: 7, angle: 20 },
 };
 
@@ -176,16 +176,16 @@ export const lessons: readonly Lesson[] = [
   {
     title: 'GANCHO',
     press: 'HOLD DOWN + X',
-    hint: 'SHOULDER HIGH AT THE NET',
+    hint: 'WAIST HIGH AT THE NET',
     style: 'gancho',
     keys: { isLob: false, arc: -1, isSlice: true },
-    startFromNet: 3,
+    startFromNet: 3.5,
     feed: feeds.floated,
   },
   {
     title: 'BAJADA',
     press: 'HOLD Z, RELEASE',
-    hint: 'AFTER THE BALL COMES OFF YOUR GLASS',
+    hint: 'LET IT BOUNCE OFF THE GLASS, THEN Z',
     style: 'bajada',
     keys: flat,
     startFromNet: 7.5,

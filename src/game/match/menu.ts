@@ -8,6 +8,7 @@ import { tapped } from '../../input/keyboard.js';
 import { abilityChoices, abilityKinds, allowedLoadout } from '../abilities/loadout.js';
 import { startDemo, startMatch } from './match.js';
 import { matchState, menuState } from '../state.js';
+import { isTrainingComplete } from './training.js';
 import { GameMode, Phase } from '../types.js';
 
 export type MenuItem =
@@ -30,7 +31,7 @@ const continueItem: MenuItem = { kind: 'continue', label: 'CONTINUE' };
 
 /** A match is running and not over: the menu offers to go back to it. */
 export function canContinue(): boolean {
-  return !matchState.isDemo && matchState.phase !== Phase.GameOver;
+  return !matchState.isDemo && matchState.phase !== Phase.GameOver && !isTrainingComplete();
 }
 
 export function activeMenuItems(): MenuItem[] {

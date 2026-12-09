@@ -8,13 +8,21 @@ import { lessonRepeats, lessons, trainingPause, type Lesson } from '../../config
 import { motion } from '../../config/render.js';
 import { isBesideCourt, distanceToNet, handSignOf } from '../geometry.js';
 import { startMatch } from './match.js';
+import { canContinue } from './menu.js';
 import { stepBall } from '../ball/physics.js';
 import { launchBall, type ShotPlan } from '../ball/power.js';
 import { onBallEvent } from '../rules/rally.js';
 import { resolvePending } from '../rules/scoring.js';
 import { rallyAimX, rallyPlan, shotTrajectory, swingStyleOf } from '../shots/shots.js';
 import { ball, matchState, menuState, rallyState, trainingState } from '../state.js';
-import { changeLesson, feedBall, finishAttempt, isBallSettled, judgeAttempt } from './training.js';
+import {
+  changeLesson,
+  feedBall,
+  finishAttempt,
+  isBallSettled,
+  judgeAttempt,
+  resolveAttempt,
+} from './training.js';
 import { update } from './update.js';
 import { GameMode, Phase, PhysicsEventType, type Ball, Team } from '../types.js';
 
@@ -124,6 +132,15 @@ describe('the training', () => {
     expect(trainingState.lessonIndex).toBe(1);
     expect(trainingState.successes).toBe(0);
     expect(matchState.points).toEqual([0, 0]);
+  });
+
+  it('offers no way to continue once the last lesson is passed', () => {
+    changeLesson(lessons.length - 1);
+    resolvePending();
+    expect(canContinue()).toBe(true);
+    trainingState.successes = lessonRepeats;
+    resolveAttempt();
+    expect(canContinue()).toBe(false);
   });
 
   it('does not count a wrong stroke or a fault', () => {

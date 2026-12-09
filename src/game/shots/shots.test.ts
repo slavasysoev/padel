@@ -119,7 +119,7 @@ describe('shotTrajectory', () => {
 
   it('plays down and slice as a gancho at the net, a dejada near it, a chiquita further back', () => {
     expect(shotTrajectory(false, -1, true, atNet)).toBe(gancho.trajectory);
-    expect(shotTrajectory(false, -1, true, { ...atNet, z: 0.8 })).toBe(dejada);
+    expect(shotTrajectory(false, -1, true, { ...atNet, z: 0.5 })).toBe(dejada);
     expect(shotTrajectory(false, -1, true, { ...atNet, netDistance: dejadaNetDistance })).toBe(
       chiquita,
     );

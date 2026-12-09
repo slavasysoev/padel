@@ -125,7 +125,7 @@ export const vibora = {
 /** A víbora hit at the net off a ball lower than a smash, from `minZ` within `netDistance` m of the net. */
 export const gancho = {
   trajectory: { angle: 5, speedAtZero: 9, speedAtFull: 24, spin: -0.8, weight: 1 },
-  minZ: 0.9,
+  minZ: 0.6,
   netDistance: 4,
 };
 /**
@@ -138,7 +138,7 @@ export const dejadaNetDistance = 5;
 export const chiquita = { angle: 18, speedAtZero: 8, speedAtFull: 18, spin: 0.8, weight: 1 };
 /** A drive at a ball come off the own back glass at least `minZ` high: hit down hard with topspin. */
 export const bajada = {
-  trajectory: { angle: 4, speedAtZero: 12, speedAtFull: 30, spin: 0.6, weight: 1 },
+  trajectory: { angle: 7, speedAtZero: 20, speedAtFull: 30, spin: 0.6, weight: 1 },
   minZ: 0.8,
 };
 /** Lob with down held: off the hitter's own back glass and over the net. */
