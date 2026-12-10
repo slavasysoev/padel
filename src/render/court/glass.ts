@@ -3,10 +3,12 @@
 // is kept in a layer, redrawn when a pane changes.
 import { cameraPan } from '../../config/camera.js';
 import { courtLength, courtWidth } from '../../config/court.js';
+import { glassLook } from '../../config/materials.js';
 import { glass } from '../../config/physics.js';
-import { colors, effects, screenHeight, screenWidth } from '../../config/render.js';
+import { colors, effects } from '../../config/render.js';
 import { glare } from '../../config/venue.js';
-import { contextOf, createCanvas, drawingContext, drawInto } from '../../gfx/canvas.js';
+import { createKeyedLayer, drawingContext, opaque } from '../../gfx/canvas.js';
+import { bakePixels, boundsOf } from '../../gfx/paint.js';
 import { drawLine, fillPolygon } from '../../gfx/primitives.js';
 import { projectToScreen } from '../../gfx/projection.js';
 import {
@@ -18,35 +20,58 @@ import {
 } from '../../game/ball/glass.js';
 import { matchState } from '../../game/state.js';
 import { CourtWall } from '../../game/types.js';
+import { channelsOf } from '../../utils/color.js';
 import type { Point } from '../../utils/geometry.js';
-import { clamp, fullTurn } from '../../utils/math.js';
+import { clamp, fullTurn, linearInterpolation, modulo } from '../../utils/math.js';
 import { hashRandom } from '../../utils/random.js';
+import { bayerThreshold } from './lighting.js';
 
 /** The tremble's vertical part runs at this share of its frequency and amplitude. */
 const trembleVerticalShare = 0.5;
 
 const layerPanes = glassPanes.filter((pane) => pane.wall !== CourtWall.Near);
-/** `layerPanes` drawn with the camera pan margin, and how they looked then. */
-let glassLayer: { canvas: HTMLCanvasElement; key: string } | null = null;
+/** `layerPanes` drawn with the camera pan margin, anew when they look different. */
+const drawGlassLayer = createKeyedLayer(cameraPan.marginX, cameraPan.marginY);
 
-/** The far and the side glass: after the background, before everything on the court. */
-export function drawGlass(): void {
-  const { marginX, marginY } = cameraPan;
-  if (!glassLayer) {
-    const canvas = createCanvas(screenWidth + 2 * marginX, screenHeight + 2 * marginY);
-    contextOf(canvas).translate(marginX, marginY);
-    glassLayer = { canvas, key: '' };
+/**
+ * The far and the side glass: after the background, before everything on the court. The detailed
+ * one mirrors the sky and has a glint running along the far wall.
+ */
+export function drawGlass(isDetailed: boolean): void {
+  drawGlassLayer([isDetailed, ...layerPanes.map(paneKey)].join('|'), () => {
+    drawPanes(isDetailed);
+  });
+  if (isDetailed) {
+    drawGlint();
   }
-  const { canvas } = glassLayer;
-  const key = layerPanes.map(paneKey).join('|');
-  if (glassLayer.key !== key) {
-    glassLayer.key = key;
-    drawInto(contextOf(canvas), () => {
-      drawingContext.clearRect(-marginX, -marginY, canvas.width, canvas.height);
-      drawPanes();
-    });
+}
+
+/** A slanting band of light running along the whole far wall now and then. */
+function drawGlint(): void {
+  const { period, time, width, lean, alpha, color } = glassLook.glint;
+  const share = modulo(matchState.time, period) / time;
+  if (share >= 1) {
+    return;
   }
-  drawingContext.drawImage(canvas, -marginX, -marginY);
+  const left = share * (courtWidth + width + lean) - width - lean;
+  drawingContext.globalAlpha = alpha;
+  for (const pane of layerPanes) {
+    if (pane.wall !== CourtWall.Far || pane.isBroken) {
+      continue;
+    }
+    const point = (x: number, z: number): Point =>
+      wallPoint(pane.wall, clamp(x, pane.from, pane.to), z, trembleShift(pane));
+    fillPolygon(
+      [
+        point(left, 0),
+        point(left + width, 0),
+        point(left + width + lean, pane.height),
+        point(left + lean, pane.height),
+      ],
+      color,
+    );
+  }
+  drawingContext.globalAlpha = 1;
 }
 
 /** Changes whenever the pane looks different. */
@@ -55,7 +80,7 @@ function paneKey(pane: GlassPane): string {
   return [pane.isBroken, ...trembleShift(pane), ...cracks].join(',');
 }
 
-function drawPanes(): void {
+function drawPanes(isDetailed: boolean): void {
   for (const pane of layerPanes) {
     const shift = trembleShift(pane);
     const point = (along: number, z: number): Point => wallPoint(pane.wall, along, z, shift);
@@ -63,20 +88,78 @@ function drawPanes(): void {
       drawBrokenEdges(pane, point);
       continue;
     }
-    fillPolygon(
-      [
-        point(pane.from, 0),
-        point(pane.to, 0),
-        point(pane.to, pane.height),
-        point(pane.from, pane.height),
-      ],
-      colors.glass,
-    );
+    const outline = [
+      point(pane.from, 0),
+      point(pane.to, 0),
+      point(pane.to, pane.height),
+      point(pane.from, pane.height),
+    ];
+    fillPolygon(outline, colors.glass);
+    if (isDetailed) {
+      drawReflection(pane);
+    }
     if (pane.wall === CourtWall.Far) {
       drawGlare(pane, point);
     }
     drawCracks(pane, point);
   }
+}
+
+/** Each pane's reflection, painted once: unshaken, with where it goes. */
+const reflections = new WeakMap<GlassPane, { canvas: HTMLCanvasElement; at: Point }>();
+
+/** The sky mirrored in the pane, its streaks and the dust at its foot. */
+function drawReflection(pane: GlassPane): void {
+  let reflection = reflections.get(pane);
+  if (!reflection) {
+    reflection = paintReflection(pane);
+    reflections.set(pane, reflection);
+  }
+  const [shiftX, shiftY] = trembleShift(pane);
+  const [left, top] = reflection.at;
+  drawingContext.drawImage(reflection.canvas, left + shiftX, top + shiftY);
+}
+
+function paintReflection(pane: GlassPane): { canvas: HTMLCanvasElement; at: Point } {
+  const point = (along: number, z: number): Point => wallPoint(pane.wall, along, z, [0, 0]);
+  const corners = [
+    point(pane.from, 0),
+    point(pane.to, 0),
+    point(pane.to, pane.height),
+    point(pane.from, pane.height),
+  ];
+  const bounds = boundsOf(corners);
+  // The pane's foot and head at each column, between its two upright edges.
+  const [footFrom, footTo, headTo, headFrom] = corners;
+  const edgeAt = (from: Point, to: Point, x: number): number => {
+    const share = clamp((x - from[0]) / (to[0] - from[0] || 1), 0, 1);
+    return linearInterpolation(from[1], to[1], share);
+  };
+  const isSide = !isBackWall(pane.wall);
+  const sky = channelsOf(glassLook.sky);
+  const grime = channelsOf(glassLook.grime);
+  const canvas = bakePixels(bounds, (x, y) => {
+    const foot = edgeAt(footFrom, footTo, x + 1 / 2);
+    const head = edgeAt(headFrom, headTo, x + 1 / 2);
+    if (y + 1 / 2 > foot || y + 1 / 2 < head) {
+      return null;
+    }
+    const up = ((foot - y) / (foot - head)) * pane.height;
+    const isGrime = up < glassLook.grimeHeight && bayerThreshold(x, y) > up / glassLook.grimeHeight;
+    const color = isGrime ? grime : sky;
+    const alpha = isGrime ? glassLook.grimeAlpha : skyAlphaAt(x, y, up / pane.height, isSide);
+    return [...color, Math.round(alpha * opaque)];
+  });
+  return { canvas, at: [bounds.left, bounds.top] };
+}
+
+/** How strongly the sky shows at the pixel, `up` 0..1 of the pane's height. */
+function skyAlphaAt(x: number, y: number, up: number, isSide: boolean): number {
+  const { bottomAlpha, topAlpha, sideBoost, streakPeriod, streakSlant, streaks } = glassLook;
+  const place = modulo(x + y * streakSlant, streakPeriod);
+  const streak = streaks.find(({ from, to }) => place >= from && place < to);
+  const mirrored = linearInterpolation(bottomAlpha, topAlpha, up) * (isSide ? sideBoost : 1);
+  return mirrored + (streak?.alpha ?? 0);
 }
 
 /**

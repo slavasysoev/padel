@@ -228,32 +228,6 @@ export function drawCross(x: number, y: number, color: string): void {
   drawRectangle(x, y - 1, 1, crossSize, color);
 }
 
-/**
- * A star of `spikes` spikes turned by `turn` radians, filled as triangles from the center (its
- * polygon is not convex): the tip of spike `spike` is `lengthOf(spike)` pixels out, the corners
- * between the tips `inner` pixels.
- */
-export function fillStar(
-  center: Point,
-  spikes: number,
-  inner: number,
-  turn: number,
-  color: string,
-  lengthOf: (spike: number) => number,
-): void {
-  const halfStep = Math.PI / spikes;
-  const pointAt = (angle: number, distance: number): Point => [
-    center[0] + Math.cos(angle + turn) * distance,
-    center[1] + Math.sin(angle + turn) * distance,
-  ];
-  for (let spike = 0; spike < spikes; spike++) {
-    const angle = (spike / spikes) * fullTurn;
-    const tip = pointAt(angle, lengthOf(spike));
-    fillPolygon([center, pointAt(angle - halfStep, inner), tip], color);
-    fillPolygon([center, tip, pointAt(angle + halfStep, inner)], color);
-  }
-}
-
 /** The whole frame in one color, whatever the transform; for flashes and tints. */
 export function fillScreen(color: string, alpha = 1): void {
   drawingContext.save();

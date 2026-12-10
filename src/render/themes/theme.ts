@@ -11,6 +11,8 @@ export type Theme = {
   lightCycle: LightCycle;
   stands: StandPalette;
   walls: WallPalette;
+  /** The court's turf and glass are textured and its walls cast shadows. */
+  isDetailed: boolean;
   /** Baked once behind the court: the landscape and the ground around the court. */
   drawBackdrop: () => void;
   /** Baked once over the court's walls: tall things standing beside the court. */
@@ -19,8 +21,8 @@ export type Theme = {
   drawForeground: () => void;
   /** What moves at the venue `elapsed` s into the match, drawn live over the baked world. */
   drawMotion?: (elapsed: number) => void;
-  /** The venue's own lamps `elapsed` s into the match, drawn over the lit scene. */
-  drawLamps?: (elapsed: number) => void;
+  /** What the light does not dim — lamps, sparks, motes — `elapsed` s into the match. */
+  drawAboveLight?: (elapsed: number) => void;
   /** The sky behind the world `elapsed` s into the match; panX is the camera's pan, pixels. */
   skyImage: (elapsed: number, panX: number) => HTMLCanvasElement;
 };

@@ -4,17 +4,12 @@ import { clubPaths, clubTrees, treeKinds, type TreeKind } from '../../config/clu
 import { colors } from '../../config/render.js';
 import { contextOf, createCanvas, drawingContext, drawInto } from '../../gfx/canvas.js';
 import { onFrameResize } from '../../gfx/frame.js';
-import {
-  drawFoliage,
-  drawRectangle,
-  fillEllipse,
-  fillPolygon,
-  type Blob,
-} from '../../gfx/primitives.js';
+import { drawRectangle, fillEllipse, fillPolygon, type Blob } from '../../gfx/primitives.js';
 import { projectToScreen } from '../../gfx/projection.js';
 import { linearInterpolation } from '../../utils/math.js';
 import { hashPick, integerHashRandom } from '../../utils/random.js';
 import { backdropEdges, nearFloorEdge } from '../court/background.js';
+import { drawLeaves } from './leaves.js';
 
 /** Independent draws for the same tree or leaf. */
 const salts = { grows: 0, x: 1, y: 2, height: 3, kind: 4, palette: 5, leafX: 6, leafY: 7 };
@@ -113,7 +108,7 @@ function drawTreeSprite(
           y: Math.round(foot - blob.y * height),
           radius: Math.max(2, Math.round(blob.radius * height)),
         }));
-        drawFoliage(blobs, palette);
+        drawLeaves(blobs, palette[2]);
       } else {
         for (const { bottom, top, halfWidth } of kind.tiers) {
           const base = foot - bottom * height;

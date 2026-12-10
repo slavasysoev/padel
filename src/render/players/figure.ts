@@ -28,6 +28,7 @@ import {
   fallMotion,
   shiverFps,
   colors,
+  effects,
 } from '../../config/render.js';
 import { projectToScreen, limitedDepthScale } from '../../gfx/projection.js';
 import { celebrationOf, displayState, matchState, ball } from '../../game/state.js';
@@ -49,6 +50,8 @@ import { fallLiftOf, headingDownOf, lieDownWayOf, lyingDownOf, tumbleOf } from '
 import { isDown } from '../../game/players/fall.js';
 import { isAtMoment } from '../../game/players/pairMoments.js';
 import { drawingContext, createCanvas, contextOf } from '../../gfx/canvas.js';
+import { hashPick } from '../../utils/random.js';
+import { valueNoise } from '../../utils/noise.js';
 
 const scaleStep = 10;
 
@@ -229,4 +232,43 @@ export function silhouetteOf(
     byColor.set(sprite, silhouette);
   }
   return silhouette;
+}
+
+/** The size of a clump of frost, pixels of the sprite. */
+const frostClump = 3;
+/** sprite → the sprite iced over. */
+const frosted = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+/** The ice crystals laid over any body: painted once. */
+let frostTexture: HTMLCanvasElement | null = null;
+
+/** Clumps of crystals over a sprite's size, more of them lower down. */
+function paintFrost(width: number, height: number): HTMLCanvasElement {
+  const texture = createCanvas(width, height);
+  const context = contextOf(texture);
+  const { colors: ice } = effects.frostPatch;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (valueNoise(x / frostClump, y / frostClump) < (y / height) ** 2) {
+        context.fillStyle = hashPick(ice, x, y);
+        context.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+  return texture;
+}
+
+/** The sprite with ice crystals on it, thicker toward the feet; cached per sprite. */
+export function frostedOf(sprite: HTMLCanvasElement): HTMLCanvasElement {
+  let iced = frosted.get(sprite);
+  if (!iced) {
+    frostTexture ??= paintFrost(sprite.width, sprite.height);
+    iced = createCanvas(sprite.width, sprite.height);
+    const context = contextOf(iced);
+    context.drawImage(sprite, 0, 0);
+    // Only on the body.
+    context.globalCompositeOperation = 'source-atop';
+    context.drawImage(frostTexture, 0, 0);
+    frosted.set(sprite, iced);
+  }
+  return iced;
 }

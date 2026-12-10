@@ -1,7 +1,7 @@
 import { centerX, courtLength } from '../config/court.js';
 import { camera, screenWidth } from '../config/render.js';
 import { groundFarY } from '../config/venue.js';
-import type { Point, Position3D } from '../utils/geometry.js';
+import type { Point, Position, Position3D } from '../utils/geometry.js';
 import { clamp } from '../utils/math.js';
 
 const horizonY = camera.nearBaselineY - (camera.focalLength * camera.height) / camera.distance;
@@ -28,6 +28,25 @@ export function isBehindGround({ x, y, z }: Position3D): boolean {
 export function floorDepthAt(screenY: number, z = 0): number {
   const distance = (camera.focalLength * (camera.height - z)) / (screenY - horizonY);
   return camera.distance + courtLength - distance;
+}
+
+/** The point of the floor seen at the pixel, meters: `projectToScreen` turned back. */
+export function floorPointAt(screenX: number, screenY: number): Position {
+  const y = floorDepthAt(screenY);
+  const x = centerX + ((screenX - screenWidth / 2) * distanceFromCamera(y)) / camera.focalLength;
+  return { x, y };
+}
+
+/** The screen ellipse of a circle of `radius` m lying on the floor around the point. */
+export function floorEllipseAt(
+  at: Position,
+  radius: number,
+): { x: number; y: number; radiusX: number; radiusY: number } {
+  const [x, y] = projectToScreen(at.x, at.y, 0);
+  const radiusX = projectToScreen(at.x + radius, at.y, 0)[0] - x;
+  const nearY = projectToScreen(at.x, at.y + radius, 0)[1];
+  const farY = projectToScreen(at.x, at.y - radius, 0)[1];
+  return { x, y, radiusX, radiusY: (nearY - farY) / 2 };
 }
 
 /** How much smaller things are drawn at depth y than at the near back line (1 there). */

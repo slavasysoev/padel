@@ -371,7 +371,7 @@ function blowOpponentsAway(player: Player): void {
   playSound(SoundName.Gust);
 }
 
-/** The ability's star and sparkles on a player it is used against. */
+/** The ability's flash and sparks on a player it is used against. */
 function showCastOn({ x, y }: Player, ability: Ability): void {
   displayState.impacts.push({ kind: ImpactKind.Cast, x, y, z: 0, ability });
 }

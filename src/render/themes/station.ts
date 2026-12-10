@@ -1,11 +1,14 @@
 // The space station: the court stands on a platform in open space, a ringed planet beyond; modules
 // are joined to its sides. Lamp pylons stand where the club has its masts, a dish antenna where it
 // has its tree, cargo crates in the corners.
+import { cameraPan } from '../../config/camera.js';
 import { courtWidth } from '../../config/court.js';
 import { colors } from '../../config/render.js';
 import { stationColors, stationLight } from '../../config/station.js';
 import { stationBeacons, stationDeck } from '../../config/stationModules.js';
 import { floodlightMasts, paving } from '../../config/venue.js';
+import { drawFrameLayer, renderFrameLayer } from '../../gfx/canvas.js';
+import { onFrameResize } from '../../gfx/frame.js';
 import {
   drawCross,
   drawLine,
@@ -14,18 +17,19 @@ import {
   fillPolygon,
 } from '../../gfx/primitives.js';
 import { floorQuad, frontPanel, projectToScreen } from '../../gfx/projection.js';
+import type { Point } from '../../utils/geometry.js';
 import { isBeaconOn } from '../../utils/math.js';
 import { hashPick, integerHashRandom, randomPick, seededRandom } from '../../utils/random.js';
 import { cornerShift, pavingEdges } from '../court/background.js';
 import { drawLampBank } from '../court/lighting.js';
+import { drawPuff } from '../effects/glow.js';
+import { drawWeldingSparks, paintMetal } from './stationDeckLook.js';
 import { drawModuleLamps, drawModules } from './stationModules.js';
 import { stationSkyImage } from './stationSky.js';
 import type { Theme } from './theme.js';
 
-/** Rows of deck plates have hashes this far apart. */
-const plateRowStride = 1009;
 /** Independent draws for the same place on the deck. */
-const salts = { plate: 0, window: 1, windowColor: 2 };
+const salts = { window: 1, windowColor: 2 };
 const crateSeed = 43;
 
 /** Antenna masts on the far edge of the deck, with a beacon on top, pixels. */
@@ -81,6 +85,14 @@ const crateTopHeight = 3;
 const crateShadeWidth = 4;
 const crateBandHeight = 4;
 
+/** The glow around a lamp or a window, pixels. */
+const glow = { radius: 7, radiusY: 4, alpha: 0.4 };
+/** The glows, baked once for the frame's size. */
+let glowLayer: HTMLCanvasElement | null = null;
+onFrameResize(() => {
+  glowLayer = null;
+});
+
 export const stationTheme: Theme = {
   lightCycle: stationLight,
   stands: {
@@ -91,6 +103,7 @@ export const stationTheme: Theme = {
     end: stationColors.standEnd,
   },
   walls: { frame: colors.wallFrame, light: colors.wallFrameLight },
+  isDetailed: true,
   drawBackdrop: () => {
     drawModules();
     drawDeck();
@@ -102,8 +115,12 @@ export const stationTheme: Theme = {
     drawDish();
   },
   drawForeground: drawCrates,
-  drawLamps: (elapsed) => {
+  drawAboveLight: (elapsed) => {
+    const { marginX, marginY } = cameraPan;
+    glowLayer ??= renderFrameLayer(drawDeckGlow, marginX, marginY);
+    drawFrameLayer(glowLayer, marginX, marginY);
     drawModuleLamps(elapsed);
+    drawWeldingSparks(elapsed);
     drawBeacons(elapsed);
   },
   skyImage: stationSkyImage,
@@ -130,15 +147,7 @@ function drawBeacons(elapsed: number): void {
 /** Metal plates with seams and bolts between them, the railing round them and the side below. */
 function drawDeck(): void {
   const { left, right, far, near, plate, railHeight } = stationDeck;
-  fillPolygon(floorQuad(left, far, right, near), stationColors.deck);
-  for (let x = left; x < right; x += plate) {
-    for (let y = far; y < near; y += plate) {
-      const hash = Math.round(x / plate) + Math.round(y / plate) * plateRowStride;
-      if (integerHashRandom(hash, salts.plate) < stationDeck.lighterChance) {
-        fillPolygon(floorQuad(x, y, x + plate, y + plate), stationColors.deckPlate);
-      }
-    }
-  }
+  paintMetal({ left, far, right, near }, stationColors.deck, plate);
   for (let x = left; x <= right; x += plate) {
     drawLine(projectToScreen(x, far, 0), projectToScreen(x, near, 0), stationColors.deckSeam);
   }
@@ -166,14 +175,38 @@ function drawDeck(): void {
     for (const z of [0, railHeight]) {
       drawLine(projectToScreen(x, far, z), projectToScreen(x, near, z), stationColors.rail);
     }
-    for (let y = far; y <= near; y += stationDeck.lightStep) {
-      const [lightX, lightY] = projectToScreen(x, y, railHeight);
-      drawRectangle(lightX - 1, lightY - 1, 2, 2, stationColors.guideLight);
-    }
   }
   for (const z of [0, railHeight]) {
     drawLine(projectToScreen(left, far, z), projectToScreen(right, far, z), stationColors.rail);
   }
+  for (const [lightX, lightY] of railLights()) {
+    drawRectangle(lightX - 1, lightY - 1, 2, 2, stationColors.guideLight);
+  }
+}
+
+/** The lights on the side rails, screen pixels. */
+function railLights(): Point[] {
+  const { left, right, far, near, railHeight, lightStep } = stationDeck;
+  const lights: Point[] = [];
+  for (const x of [left, right]) {
+    for (let y = far; y <= near; y += lightStep) {
+      lights.push(projectToScreen(x, y, railHeight));
+    }
+  }
+  return lights;
+}
+
+/** The lit windows in the side under the near edge: from and to, m along it. */
+function litWindows(): { from: number; to: number; color: string }[] {
+  const { left, right, window: pane } = stationDeck;
+  const panes = Math.round((right - left) / pane.step);
+  return Array.from({ length: panes }, (_, index) => index)
+    .filter((index) => integerHashRandom(index, salts.window) < pane.litChance)
+    .map((index) => {
+      const from = left + index * pane.step + (pane.step - pane.width) / 2;
+      const color = hashPick(stationColors.windows, index, salts.windowColor);
+      return { from, to: from + pane.width, color };
+    });
 }
 
 /** The side under the near edge, seen in a tall window: beams, and windows between them. */
@@ -184,13 +217,8 @@ function drawDeckFront(): void {
   for (let x = left; x <= right; x += beamStep) {
     drawLine(projectToScreen(x, near, 0), projectToScreen(x, near, -thickness), palette.beam, 2);
   }
-  const panes = Math.round((right - left) / pane.step);
-  for (let index = 0; index < panes; index++) {
-    if (integerHashRandom(index, salts.window) < pane.litChance) {
-      const paneLeft = left + index * pane.step + (pane.step - pane.width) / 2;
-      const color = hashPick(stationColors.windows, index, salts.windowColor);
-      fillPolygon(frontPanel(paneLeft, paneLeft + pane.width, near, pane.bottom, pane.top), color);
-    }
+  for (const { from, to, color } of litWindows()) {
+    fillPolygon(frontPanel(from, to, near, pane.bottom, pane.top), color);
   }
   drawLine(projectToScreen(left, near, 0), projectToScreen(right, near, 0), palette.edge, 2);
 }
@@ -199,7 +227,11 @@ function drawDeckFront(): void {
 function drawPad(): void {
   const { left: outerLeft, right: outerRight, far: farY, near } = pavingEdges();
   const nearY = Math.min(near, stationDeck.near);
-  fillPolygon(floorQuad(outerLeft, farY, outerRight, nearY), stationColors.pad);
+  paintMetal(
+    { left: outerLeft, far: farY, right: outerRight, near: nearY },
+    stationColors.pad,
+    paving.jointStep,
+  );
   for (let y = paving.jointStart; y < nearY - 1; y += paving.jointStep) {
     drawLine(projectToScreen(outerLeft, y, 0), projectToScreen(0, y, 0), stationColors.padSeam);
     drawLine(
@@ -218,11 +250,33 @@ function drawPad(): void {
     fillPolygon(strip, gap);
     fillPolygon(strip, stripe, (x, y) => Math.floor((x + y) / hazardStripe) % 2 === 0);
   }
-  for (let y = farY + guideLightStep; y < nearY; y += guideLightStep) {
-    for (const x of [outerLeft - hazardWidth / 2, outerRight + hazardWidth / 2]) {
-      const [screenX, screenY] = projectToScreen(x, y, 0);
-      drawRectangle(screenX, screenY, 2, 1, stationColors.guideLight);
+  for (const [x, y] of padLights()) {
+    drawRectangle(x, y, 2, 1, stationColors.guideLight);
+  }
+}
+
+/** The guide lights along the landing pad's sides, screen pixels. */
+function padLights(): Point[] {
+  const { left, right, far, near } = pavingEdges();
+  const lights: Point[] = [];
+  for (let y = far + guideLightStep; y < Math.min(near, stationDeck.near); y += guideLightStep) {
+    for (const x of [left - hazardWidth / 2, right + hazardWidth / 2]) {
+      lights.push(projectToScreen(x, y, 0));
     }
+  }
+  return lights;
+}
+
+/** The soft light around the deck's lamps and lit windows. */
+function drawDeckGlow(): void {
+  const { radius, radiusY, alpha } = glow;
+  for (const [x, y] of [...railLights(), ...padLights()]) {
+    drawPuff(x, y, radius, stationColors.guideLight, alpha, radiusY);
+  }
+  const { near, window: pane } = stationDeck;
+  for (const { from, to, color } of litWindows()) {
+    const [x, y] = projectToScreen((from + to) / 2, near, (pane.bottom + pane.top) / 2);
+    drawPuff(x, y, radius, color, alpha, radiusY);
   }
 }
 

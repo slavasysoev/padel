@@ -299,3 +299,37 @@ export const birds = {
   flaps: 2.6,
   color: '#34506e',
 };
+
+/**
+ * Pollen: `count` motes drifting right and up at their own speeds within a band `reach` pixels
+ * wide from each side of the frame, between `top` and `bottom`, swaying and glinting.
+ */
+export const pollen = {
+  count: 48,
+  reach: 170,
+  top: 110,
+  bottom: 330,
+  drift: { min: 3, max: 9 },
+  rise: 2,
+  sway: 4,
+  swaySpeed: 0.7,
+  alpha: 1,
+  color: '#fff6c8',
+};
+
+/** Leaves let go of the big tree's crown and fall `time` s to the ground, swinging as they go. */
+export const fallingLeaves = {
+  count: 11,
+  time: 6,
+  fromX: 500,
+  toX: 640,
+  fromY: 50,
+  toY: 165,
+  drift: -45,
+  swing: 7,
+  swingSpeed: 2.6,
+  /** Their last share of the way they fade out. */
+  fade: 0.2,
+  size: { long: 3, short: 2 },
+  colors: ['#b8d848', '#f0c838', '#e8902c'],
+};

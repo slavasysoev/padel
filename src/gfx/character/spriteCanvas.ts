@@ -1,5 +1,6 @@
 import type { Position } from '../../utils/geometry.js';
-import { channelsOf } from '../../utils/color.js';
+import { channelsOf, mixColors } from '../../utils/color.js';
+import { outlineShare, rim } from '../../config/palettes.js';
 import { opaque, pixelBytes } from '../canvas.js';
 import { spriteGrid } from './types.js';
 import { linearInterpolation } from '../../utils/math.js';
@@ -26,6 +27,24 @@ function bytesOf(color: string): Uint8ClampedArray {
 
 function isInGrid(x: number, y: number): boolean {
   return x >= 0 && y >= 0 && x < spriteGrid.width && y < spriteGrid.height;
+}
+
+/** color → toward → the mix: a sprite has few colors, so each mix is made once. */
+const mixes = new Map<string, string>();
+
+function tinted(color: string, toward: string, share: number): string {
+  const key = `${color}${toward}${share}`;
+  let mix = mixes.get(key);
+  if (!mix) {
+    mix = mixColors(color, toward, share);
+    mixes.set(key, mix);
+  }
+  return mix;
+}
+
+/** The color of a body at its edge facing the light. */
+export function litEdge(color: string): string {
+  return tinted(color, rim.light, rim.share);
 }
 
 /** Pixel grid of colors (null — transparent) with shape helpers in sprite units. */
@@ -155,22 +174,30 @@ export class SpriteCanvas {
     }
   }
 
-  /** Every empty pixel next to a filled one becomes the outline. */
+  /**
+   * Every empty pixel next to a filled one becomes the outline, tinted by what it borders: darker
+   * below and to the right of the body than above and to the left of it, where the light comes
+   * from. The body's edge that faces the light is lit too.
+   */
   outline(color: string): void {
     const filled = this.pixels.slice();
-    const isFilled = (x: number, y: number): boolean =>
-      x >= 0 &&
-      y >= 0 &&
-      x < spriteGrid.width &&
-      y < spriteGrid.height &&
-      filled[y * spriteGrid.width + x] !== null;
+    const colorAt = (x: number, y: number): string | null =>
+      isInGrid(x, y) ? filled[y * spriteGrid.width + x] : null;
     for (let y = 0; y < spriteGrid.height; y++) {
       for (let x = 0; x < spriteGrid.width; x++) {
-        if (
-          !isFilled(x, y) &&
-          (isFilled(x - 1, y) || isFilled(x + 1, y) || isFilled(x, y - 1) || isFilled(x, y + 1))
-        ) {
-          this.pixels[y * spriteGrid.width + x] = color;
+        const index = y * spriteGrid.width + x;
+        const own = filled[index];
+        if (own) {
+          if (!colorAt(x - 1, y) || !colorAt(x, y - 1)) {
+            this.pixels[index] = litEdge(own);
+          }
+          continue;
+        }
+        const aboveOrLeft = colorAt(x - 1, y) ?? colorAt(x, y - 1);
+        const bordered = aboveOrLeft ?? colorAt(x + 1, y) ?? colorAt(x, y + 1);
+        if (bordered) {
+          const share = aboveOrLeft ? outlineShare.shaded : outlineShare.lit;
+          this.pixels[index] = tinted(bordered, color, share);
         }
       }
     }

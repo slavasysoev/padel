@@ -98,8 +98,6 @@ export const paving = {
   nearMargin: 3,
   jointStart: 1,
   jointStep: 2.5,
-  /** Joints run from the outer edge to this distance from the side wall. */
-  jointInnerGap: 0.2,
 };
 
 /**
@@ -157,7 +155,7 @@ export const bench = {
 
 /** Court surface: darker bands across it and speckles. */
 export const courtTexture = { bandStep: 4, bandWidth: 2, speckles: 2600 };
-export const grassTexture = { speckles: 4000, tufts: 260 };
+export const grassTexture = { tufts: 260 };
 
 /** Walls: glare stripes on the far glass and frame posts. */
 export const glare = {

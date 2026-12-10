@@ -1,5 +1,6 @@
 import { type Player, Phase } from '../../game/types.js';
-import { type Figure, drawFigureImage, silhouetteOf } from '../players/figure.js';
+import { type Figure, drawFigureImage, frostedOf, silhouetteOf } from '../players/figure.js';
+import { frostShareOf } from '../effects/abilityBlasts.js';
 import { drawingContext } from '../../gfx/canvas.js';
 import { isCeremony, isAtTrophy, isTrophyHolder } from '../players/playerPose.js';
 import { matchState, isTraining, displayState, ball, rallyState } from '../../game/state.js';
@@ -23,6 +24,7 @@ import { drawBallShadow, drawBallMark, drawServeAim, drawRallyAims } from './bal
 import { light } from './lighting.js';
 import { drawNetShadow } from './net.js';
 import { drawPlayerShadow } from './shadows.js';
+import { drawWallShadows } from './wallShadows.js';
 
 const bounceMarkHalfWidth = 2;
 
@@ -31,6 +33,10 @@ export function drawPlayer(player: Player, figure: Figure): void {
   drawingContext.save();
   drawingContext.translate(footX, footY);
   drawFigureImage(figure, figure.sprite);
+  const frost = frostShareOf(player);
+  if (frost > 0) {
+    drawFrost(figure, frost);
+  }
   const tint = bodyTintOf(player);
   if (tint) {
     drawingContext.globalAlpha = tint.alpha;
@@ -66,6 +72,18 @@ export function drawPlayer(player: Player, figure: Figure): void {
   }
 }
 
+/** The ice creeps up the body from the feet to `share` of its height. */
+function drawFrost(figure: Figure, share: number): void {
+  const height = Math.ceil(figure.height * share);
+  const { width } = figure.sprite;
+  drawingContext.save();
+  drawingContext.beginPath();
+  drawingContext.rect(-width, -figure.lift - height, 2 * width, height);
+  drawingContext.clip();
+  drawFigureImage(figure, frostedOf(figure.sprite));
+  drawingContext.restore();
+}
+
 /** A frozen body is icy blue; one in a rage pulses red. */
 function bodyTintOf(player: Player): { color: string; alpha: number } | null {
   if (player.slowRemaining > 0) {
@@ -80,7 +98,11 @@ function bodyTintOf(player: Player): { color: string; alpha: number } | null {
 }
 
 /** Shadows, bounce marks and the aims — everything lying on the floor. */
-export function drawGroundLayer(figures: readonly Figure[], heldBall: ServeBall | null): void {
+export function drawGroundLayer(
+  figures: readonly Figure[],
+  heldBall: ServeBall | null,
+  castsWallShadows: boolean,
+): void {
   for (const mark of displayState.marks) {
     const [x, y] = projectToScreen(mark.x, mark.y, 0);
     const alpha = (mark.remaining / bounceMarkLifetime) * bounceMarkAlpha;
@@ -93,6 +115,9 @@ export function drawGroundLayer(figures: readonly Figure[], heldBall: ServeBall 
     );
   }
 
+  if (castsWallShadows) {
+    drawWallShadows(light.shadows);
+  }
   for (const caster of light.shadows) {
     drawNetShadow(caster);
     for (const figure of figures) {

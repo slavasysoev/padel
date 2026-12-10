@@ -1,5 +1,6 @@
 // The space station: a court on the deck of a station in open space, a ringed planet beyond.
 // Screen pixels unless stated otherwise.
+import { fullTurn } from '../utils/math.js';
 import type { LightCycle } from './render.js';
 
 export const stationColors = {
@@ -36,20 +37,6 @@ export const stationColors = {
   standDark: '#323846',
   standShadow: '#1e222c',
   standEnd: '#282e3a',
-};
-
-/** The station's light never changes: lamps always on, the far sun casting faint shadows. */
-const stationKeyframe = {
-  tint: '#9caae0',
-  sun: { right: 0.9, down: 0.2, alpha: 0.22 },
-  floodlights: 0.85,
-};
-export const stationLight: LightCycle = {
-  period: 60,
-  keyframes: [
-    { at: 0, ...stationKeyframe },
-    { at: 1, ...stationKeyframe },
-  ],
 };
 
 /**
@@ -208,4 +195,20 @@ export const spaceship = {
   trail: { length: 18, row: 2, color: '#6ac8ff', alpha: 0.8 },
   blinkFps: 1.5,
   parallax: 0.15,
+};
+
+/**
+ * The station's lamps are always on, only the shadows of the planet's star move: they turn once
+ * with it, falling away from the side it shines from, up to `reach` of a height to a side.
+ */
+const starShadows = { reach: 1.2, down: 0.2, alpha: 0.32, keyframes: 48 };
+export const stationLight: LightCycle = {
+  period: planet.lightPeriod,
+  keyframes: Array.from({ length: starShadows.keyframes + 1 }, (_, index) => {
+    const at = index / starShadows.keyframes;
+    const angle = planet.lightAngle + fullTurn * at;
+    const { reach, down, alpha } = starShadows;
+    const sun = { right: -reach * Math.cos(angle), down, alpha };
+    return { at, tint: '#9caae0', sun, floodlights: 0.85 };
+  }),
 };

@@ -118,3 +118,8 @@ export const umpirePalette: CharacterPalette = {
   headband: null,
   racketStrings: '#ffffff',
 };
+
+/** How much of the outline's color is in a sprite's outline, on the side of the light and on the other. */
+export const outlineShare = { lit: 0.55, shaded: 0.78 };
+/** The edge of a body facing the light: this much warm light on it. */
+export const rim = { light: '#fff2d0', share: 0.28 };

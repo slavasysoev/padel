@@ -67,6 +67,32 @@ export function renderOffscreen(draw: () => void, marginX = 0, marginY = 0): HTM
 }
 
 /**
+ * A layer of screen size plus the margins, drawn anew only when `key` changes: call the result every
+ * frame to put the layer in its place.
+ */
+export function createKeyedLayer(
+  marginX: number,
+  marginY: number,
+): (key: string, draw: () => void) => void {
+  let context: CanvasRenderingContext2D | null = null;
+  let drawnKey = '';
+  return (key, draw) => {
+    if (!context) {
+      context = contextOf(createCanvas(screenWidth + 2 * marginX, screenHeight + 2 * marginY));
+      context.translate(marginX, marginY);
+      drawnKey = '';
+    }
+    const { canvas } = context;
+    if (key !== drawnKey) {
+      drawnKey = key;
+      context.clearRect(-marginX, -marginY, canvas.width, canvas.height);
+      drawInto(context, draw);
+    }
+    drawingContext.drawImage(canvas, -marginX, -marginY);
+  };
+}
+
+/**
  * Clears the canvas and makes it as large as the frame plus `marginX`/`marginY` on each side;
  * screen coordinates stay the same.
  */

@@ -6,8 +6,6 @@ import {
   drawingContext,
   renderFrameLayer,
   drawFrameLayer,
-  createCanvas,
-  contextOf,
 } from '../../gfx/canvas.js';
 import { frontPanel, projectToScreen } from '../../gfx/projection.js';
 import { courtWidth, netY, netHeight, courtLength, backWallHeight } from '../../config/court.js';
@@ -15,7 +13,7 @@ import { fillPolygon, drawLine, drawRectangle } from '../../gfx/primitives.js';
 import { colors, type ShadowCaster } from '../../config/render.js';
 import { isNetMoving, netDropAt, netCrumpleAt } from './sway.js';
 import { clamp } from '../../utils/math.js';
-import { shadowOnFloor } from './shadows.js';
+import { meshShadowFill, shadowOnFloor } from './shadows.js';
 
 const netPostHeight = 1.0;
 /** Net post in pixels: outlined, 2 wide inside. */
@@ -149,26 +147,6 @@ export function drawForeground(theme: Theme): void {
   drawFrameLayer(foregroundLayer, marginX, marginY);
 }
 
-/** Side of the checker tile that dots the net's shadow like its mesh. */
-const meshTileSize = 2;
-let netShadowPattern: CanvasPattern | null = null;
-
-/** Every other pixel in the shadow color: one fill instead of a pixel at a time. */
-function netShadowFill(): CanvasPattern {
-  if (!netShadowPattern) {
-    const tile = createCanvas(meshTileSize, meshTileSize);
-    const context = contextOf(tile);
-    context.fillStyle = colors.shadowSolid;
-    context.fillRect(0, 0, 1, 1);
-    context.fillRect(1, 1, 1, 1);
-    netShadowPattern = drawingContext.createPattern(tile, 'repeat');
-    if (!netShadowPattern) {
-      throw new Error('canvas pattern is not available');
-    }
-  }
-  return netShadowPattern;
-}
-
 /** The net's shadow: its mesh dotted on the floor, the tape a solid line. */
 export function drawNetShadow(caster: ShadowCaster): void {
   const [topLeft, topRight, bottomRight, bottomLeft] = frontPanel(
@@ -181,7 +159,7 @@ export function drawNetShadow(caster: ShadowCaster): void {
   const tapeLeft = shadowOnFloor(bottomLeft, bottomLeft[1] - topLeft[1], caster);
   const tapeRight = shadowOnFloor(bottomRight, bottomRight[1] - topRight[1], caster);
   drawingContext.globalAlpha = caster.alpha;
-  fillPolygon([bottomLeft, bottomRight, tapeRight, tapeLeft], netShadowFill());
+  fillPolygon([bottomLeft, bottomRight, tapeRight, tapeLeft], meshShadowFill());
   drawLine(tapeLeft, tapeRight, colors.shadowSolid);
   drawingContext.globalAlpha = 1;
 }

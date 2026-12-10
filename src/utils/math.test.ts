@@ -4,6 +4,7 @@ import {
   clamp,
   degreesToRadians,
   isBeaconOn,
+  itemAt,
   linearInterpolation,
   modulo,
   radiansToDegrees,
@@ -26,6 +27,13 @@ describe('math', () => {
     expect(clamp(-1, 0, 10)).toBe(0);
     expect(clamp(5, 0, 10)).toBe(5);
     expect(clamp(11, 0, 10)).toBe(10);
+  });
+
+  it('itemAt picks the item that far along the list', () => {
+    const items = ['a', 'b', 'c', 'd'];
+    expect(itemAt(items, 0)).toBe('a');
+    expect(itemAt(items, 0.5)).toBe('c');
+    expect(itemAt(items, 1)).toBe('d');
   });
 
   it('modulo stays from 0 up to the divisor for negative values too', () => {

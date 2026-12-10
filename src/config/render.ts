@@ -71,15 +71,11 @@ export const colors = {
   flowerGlint: '#ffffff',
 
   farHills: '#93bfd0',
-  farHillsSpeckle: '#86b3c6',
   nearHills: '#6aa58a',
-  nearHillsSpeckle: '#5e9880',
   grass: '#4fa84a',
   grassDark: '#3f923f',
-  grassLight: '#68bd56',
   grassTuft: '#8ed46a',
   paving: '#d3cab5',
-  pavingSpeckle: '#c1b79f',
   pavingJoint: '#b8ad94',
 
   court: '#2f78c4',
@@ -201,10 +197,6 @@ export const colors = {
   stunStarGlint: '#ffffff',
   trophy: '#f2c230',
   trophyGlint: '#fff4c0',
-  /** A shield's curtain of light across the back of its court half, its stripes and its top edge. */
-  shieldCurtain: 'rgba(90,210,255,0.14)',
-  shieldStripe: 'rgba(150,235,255,0.4)',
-  shieldEdge: 'rgba(210,250,255,0.95)',
   /** The ring on the floor as far as long arms reach. */
   reachRing: 'rgba(120,255,140,0.7)',
   /** The screen in a time slow. */
@@ -230,16 +222,24 @@ export const bodyTints = {
 export const afterimage = { interval: 0.03, lifetime: 0.25, alpha: 0.5 };
 
 /**
- * A shield's curtain: `height` m tall, `fromBaseline` m in front of the back glass, its top edge
- * `edgeWidth` pixels thick; its stripes, `stripeStep` m apart, rise at `stripeSpeed` m/s. It
- * blinks at `blinkFps` in its last `blinkFrom` s.
+ * A shield's curtain: a lattice of `color` light at `alpha`, `height` m tall, `fromBaseline` m in
+ * front of the back glass, its cells `cell` pixels across and its top edge `edgeWidth` pixels
+ * thick. It rises over `riseTime` s, a line scans up it at `scanSpeed` m/s, a ring runs
+ * `rippleRadius` pixels over `rippleTime` s where it saves a ball, and it blinks at `blinkFps` in
+ * its last `blinkFrom` s.
  */
 export const shieldCurtain = {
   height: 2.2,
   fromBaseline: 0.4,
+  color: '#5ad2ff',
+  alpha: 0.3,
+  edgeColor: '#d2faff',
+  cell: 11,
   edgeWidth: 2,
-  stripeStep: 0.5,
-  stripeSpeed: 0.6,
+  riseTime: 0.3,
+  scanSpeed: 1.4,
+  rippleTime: 0.6,
+  rippleRadius: 40,
   blinkFrom: 1.5,
   blinkFps: 8,
 };
@@ -269,8 +269,7 @@ export const bannerDuration = { matchStart: 1.6, gameWon: 1.8, setWon: 2.4 };
 
 /**
  * A spray of particles: how many, launch speed (m/s, in any horizontal direction),
- * upward speed (m/s), gravity (m/s²), lifetime (s), colors to pick from, and whether they are
- * drawn as small crosses (sparkles) instead of dots.
+ * upward speed (m/s), gravity (m/s²), lifetime (s), colors and how they are drawn.
  */
 export type Burst = {
   count: number;
@@ -279,13 +278,31 @@ export type Burst = {
   gravity: number;
   lifetime: number;
   colors: readonly string[];
-  isSparkle: boolean;
+  look: ParticleLook;
 };
 
+/**
+ * A dot or a crumb of rubble takes one of the colors for good; a sparkle too, drawn as a small
+ * cross. A spark (a streak along its flight), a flame and a puff of smoke run through the colors
+ * as they age, the first color while young. Sparks, flames and sparkles shine by their own light:
+ * the night does not dim them.
+ */
+export const ParticleLook = {
+  Dot: 'dot',
+  Sparkle: 'sparkle',
+  Spark: 'spark',
+  Flame: 'flame',
+  Smoke: 'smoke',
+  Debris: 'debris',
+} as const;
+export type ParticleLook = (typeof ParticleLook)[keyof typeof ParticleLook];
+
 const dustColors = ['rgba(230,240,255,0.7)', 'rgba(200,220,240,0.6)'];
-const fireColors = ['#ffe040', '#ff8a2a', '#ff3a6a'];
-/** The colors of a power shot: its sparkles, starburst and blazing trail. */
-const powerColors = ['#ffffff', ...fireColors, '#d050ff', '#40e0ff'];
+const fireColors = ['#fff2a0', '#ffd040', '#ff9a2a', '#e8502a', '#a8302e'];
+const smokeColors = ['#8a8690', '#6e6a76', '#55525e', '#403e4a'];
+const sandColors = ['#f2ead8', '#d8ccb0', '#b4a684'];
+/** The colors of a power shot: its sparks, blaze and trail. */
+const powerColors = ['#ffffff', '#fff6c0', '#ffd860', '#ff9a3a', '#ff4a6a', '#a040e0'];
 const iceColors = ['#ffffff', '#d8f4ff', '#7cc8ff'];
 const manaColors = ['#3a9cff', '#7cd0ff', '#d8f4ff'];
 const goldColors = ['#ffffff', '#ffe680', '#ffc23a'];
@@ -304,10 +321,10 @@ export const abilityColors = {
 
 /** One stream of particles off a ball in flight; see `effects.ballTrails`. */
 export type BallTrail = { burst: Burst; rate: number; sway?: number };
-/** The size of a cast's ring and star, and the flight of its sparkles. */
+/** The size of a cast's ring and flash, and the flight of its sparkles. */
 type CastSpec = {
   ringRadius: number;
-  starRadius: number;
+  flashRadius: number;
   speed: number;
   rise: number;
   gravity: number;
@@ -316,7 +333,7 @@ type CastSpec = {
 export type CastEffect = {
   colors: readonly string[];
   ringRadius: number;
-  starRadius: number;
+  flashRadius: number;
   burst: Burst;
 };
 
@@ -328,21 +345,21 @@ const flowBurst: Burst = {
   gravity: 0,
   lifetime: 0.3,
   colors: [],
-  isSparkle: false,
+  look: ParticleLook.Dot,
 };
 
-/** A cast: its star's `colors`, ring and star size, and a burst of sparkles in the colors. */
-function cast(starColors: readonly string[], spec: CastSpec): CastEffect {
-  const { ringRadius, starRadius, ...flight } = spec;
+/** A cast: its flash's `colors`, ring and flash size, and a burst of sparks in the colors. */
+function cast(castColors: readonly string[], spec: CastSpec): CastEffect {
+  const { ringRadius, flashRadius, ...flight } = spec;
   const burst = {
     ...flowBurst,
     ...flight,
     count: 20,
     lifetime: 0.7,
-    colors: starColors,
-    isSparkle: true,
+    colors: castColors,
+    look: ParticleLook.Spark,
   };
-  return { colors: starColors, ringRadius, starRadius, burst };
+  return { colors: castColors, ringRadius, flashRadius, burst };
 }
 
 /**
@@ -447,29 +464,74 @@ export const lieDownTime = 0.35;
 const ballTrails: Partial<Record<string, readonly BallTrail[]>> = {
   powerShot: [
     {
-      burst: { ...flowBurst, speed: 0.5, lifetime: 0.3, colors: powerColors, isSparkle: true },
-      rate: 40,
+      burst: {
+        ...flowBurst,
+        speed: 1.2,
+        lifetime: 0.3,
+        colors: powerColors,
+        look: ParticleLook.Spark,
+      },
+      rate: 30,
     },
   ],
   curveShot: [
     {
-      burst: { ...flowBurst, lifetime: 0.35, colors: abilityColors.curve, isSparkle: true },
-      rate: 50,
+      burst: {
+        ...flowBurst,
+        lifetime: 0.35,
+        colors: abilityColors.curve,
+        look: ParticleLook.Sparkle,
+      },
+      rate: 60,
       sway: 3,
     },
   ],
   heavyShot: [
-    { burst: { ...flowBurst, gravity: 6, lifetime: 0.5, colors: abilityColors.heavy }, rate: 40 },
+    {
+      burst: { ...flowBurst, lifetime: 0.7, colors: smokeColors, look: ParticleLook.Smoke },
+      rate: 30,
+    },
+    {
+      burst: { ...flowBurst, gravity: 6, lifetime: 0.5, colors: abilityColors.heavy },
+      rate: 40,
+    },
   ],
   fireBall: [
-    { burst: { ...flowBurst, rise: 0.6, gravity: -1, colors: fireColors }, rate: 80 },
     {
-      burst: { ...flowBurst, speed: 0.4, gravity: 8, lifetime: 0.6, colors: fireColors },
-      rate: 30,
+      burst: {
+        ...flowBurst,
+        speed: 0.6,
+        rise: 1,
+        gravity: -1.8,
+        lifetime: 0.45,
+        colors: fireColors,
+        look: ParticleLook.Flame,
+      },
+      rate: 150,
+    },
+    {
+      burst: {
+        ...flowBurst,
+        rise: 0.5,
+        gravity: -0.4,
+        lifetime: 1,
+        colors: smokeColors,
+        look: ParticleLook.Smoke,
+      },
+      rate: 20,
     },
   ],
   berserk: [
-    { burst: { ...flowBurst, rise: 0.5, gravity: -1, colors: abilityColors.rage }, rate: 50 },
+    {
+      burst: {
+        ...flowBurst,
+        rise: 0.8,
+        gravity: -1.5,
+        colors: abilityColors.rage,
+        look: ParticleLook.Flame,
+      },
+      rate: 70,
+    },
   ],
 };
 
@@ -477,21 +539,21 @@ export const effects = {
   /** Sparks off the racket. */
   hit: {
     count: 5,
-    speed: 3,
+    speed: 4,
     rise: 2,
     gravity: 12,
     lifetime: 0.22,
     colors: ['#ffffff', '#fff4a0', '#f2c230'],
-    isSparkle: false,
+    look: ParticleLook.Spark,
   },
   smash: {
     count: 12,
-    speed: 5,
+    speed: 6,
     rise: 3,
     gravity: 12,
     lifetime: 0.35,
     colors: ['#ffffff', '#fff4a0', '#f2c230', '#ff9a6a'],
-    isSparkle: false,
+    look: ParticleLook.Spark,
   },
   /** Glints off the glass; they also fly away from the wall into the court. */
   wall: {
@@ -501,7 +563,7 @@ export const effects = {
     gravity: 8,
     lifetime: 0.45,
     colors: ['#ffffff', '#dff4ff', '#a8dcf6'],
-    isSparkle: false,
+    look: ParticleLook.Sparkle,
   },
   /** Speed of the glints away from the glass, m/s. */
   wallPush: 2.5,
@@ -513,7 +575,7 @@ export const effects = {
     gravity: 1,
     lifetime: 0.4,
     colors: ['rgba(230,240,255,0.7)', 'rgba(200,220,240,0.6)'],
-    isSparkle: false,
+    look: ParticleLook.Dot,
   },
   step: {
     count: 2,
@@ -522,7 +584,7 @@ export const effects = {
     gravity: 0.5,
     lifetime: 0.3,
     colors: ['rgba(230,240,255,0.5)'],
-    isSparkle: false,
+    look: ParticleLook.Dot,
   },
   /** Dust kicked up by a hard stop: faster than `skidMinSpeed` m/s, `skidRate` bursts a second. */
   skidMinSpeed: 4.5,
@@ -534,7 +596,7 @@ export const effects = {
     gravity: 0.5,
     lifetime: 0.4,
     colors: dustColors,
-    isSparkle: false,
+    look: ParticleLook.Dot,
   },
   landing: {
     count: 7,
@@ -543,9 +605,9 @@ export const effects = {
     gravity: 0.5,
     lifetime: 0.45,
     colors: ['rgba(230,240,255,0.7)', 'rgba(200,220,240,0.6)'],
-    isSparkle: false,
+    look: ParticleLook.Dot,
   },
-  /** The power shot: a rainbow of arcade sparkles off the racket. */
+  /** The power shot: a spray of hot sparks off the racket. */
   powerShot: {
     count: 48,
     speed: 9,
@@ -553,7 +615,7 @@ export const effects = {
     gravity: 9,
     lifetime: 0.8,
     colors: powerColors,
-    isSparkle: true,
+    look: ParticleLook.Spark,
   },
   /** Embers floating up around a player with a power shot armed, `powerAuraRate` a second. */
   powerAura: {
@@ -563,18 +625,18 @@ export const effects = {
     gravity: -1,
     lifetime: 0.5,
     colors: fireColors,
-    isSparkle: false,
+    look: ParticleLook.Flame,
   },
   powerAuraRate: 30,
   /** Rubble and dust thrown up by the stomp's landing. */
   stomp: {
-    count: 40,
+    count: 16,
     speed: 4,
     rise: 3,
-    gravity: 10,
-    lifetime: 0.8,
-    colors: [...dustColors, '#9a8a74', '#c8b8a0'],
-    isSparkle: false,
+    gravity: 14,
+    lifetime: 1.4,
+    colors: ['#9fc4e8', '#2f78c4', '#1c4a80'],
+    look: ParticleLook.Debris,
   },
   /**
    * Shards of a broken pane: from all over it, pushed off the wall at up to `glassShardsPush`
@@ -587,7 +649,7 @@ export const effects = {
     gravity: 9,
     lifetime: 1.4,
     colors: ['#ffffff', '#dff4ff', '#a8dcf6', '#7ab8d8'],
-    isSparkle: true,
+    look: ParticleLook.Sparkle,
   },
   glassShardsPush: 3,
   glassShardsInward: 0.3,
@@ -628,7 +690,7 @@ export const effects = {
     gravity: 5,
     lifetime: 0.25,
     colors: ['#ffffff', '#fff4a0'],
-    isSparkle: true,
+    look: ParticleLook.Sparkle,
   },
   bump: {
     count: 8,
@@ -637,7 +699,7 @@ export const effects = {
     gravity: 6,
     lifetime: 0.3,
     colors: ['#ffffff', '#fff4a0', '#f2c230'],
-    isSparkle: true,
+    look: ParticleLook.Sparkle,
   },
   /**
    * Cracks from a hit: `rays` jagged rays of `segments` segments each, up to `radius` m long
@@ -665,41 +727,28 @@ export const effects = {
   powerTrailAlpha: 0.95,
   powerColors,
   /**
-   * The power shot's comic-book burst, over `duration` s (it holds through the hit stop): a
-   * jagged star of `spikes` spikes `radius` pixels long, each up to `spikeJitter` of it longer
-   * or shorter, the inner corners at `innerShare` of it; it pops in `pop` larger and fades out
-   * from `fadeFrom` of the time. Dark speed lines shoot from `speedLines.from` pixels across the
-   * screen until `speedLines.until` of the time; halftone dots fill the ring between `dots.from`
-   * and `dots.to` pixels, every `dots.step` pixels, thinning outward.
+   * The power shot's blaze, over `duration` s: a glow `glow` pixels across and `rays` rays of light up
+   * to `rayLength` pixels long; the air bends in a ring growing to `wave.radius` pixels, magnified
+   * `wave.strength`.
    */
   powerBurst: {
     duration: 0.5,
-    spikes: 16,
-    radius: 50,
-    innerShare: 0.5,
-    spikeJitter: 0.35,
-    outline: 3,
-    pop: 0.25,
-    fadeFrom: 0.55,
-    /** The star's layers from the outside in, by share of its size. */
-    layers: [
-      { share: 1, colors: ['#ff7a1a', '#ff4a2a'] },
-      { share: 0.72, colors: ['#ffc23a', '#ffd84a'] },
-      { share: 0.4, colors: ['#fff6d8', '#ffffff'] },
-    ],
-    outlineColor: '#1a1020',
-    speedLines: { count: 36, from: 62, length: 420, width: 5, until: 0.6, color: '#1a1020' },
-    dots: {
-      from: 56,
-      to: 120,
-      step: 5,
-      colors: { cool: '#1fb8d0', warm: '#ff5a2a', middle: '#ffd23a' },
-    },
+    glow: 40,
+    rays: 12,
+    rayLength: 60,
+    wave: { radius: 90, strength: 0.08 },
+    colors: powerColors,
   },
-  /** The screen flashes white at `alpha` as a power shot is hit, fading over `duration` s. */
-  flash: { alpha: 0.45, duration: 0.09 },
-  /** The stomp's shockwave: a ring on the floor growing to `radius` m over `duration` s. */
-  shockwave: { duration: 0.55, radius: 5, colors: ['#fff4d0', '#c8b8a0'] },
+  /**
+   * The screen flashes at `alpha` as a power shot is hit, fading over `duration` s; for the first
+   * `impactFrames` frames it is stark black and white.
+   */
+  flash: { alpha: 0.3, duration: 0.12, color: '#ffecc8', impactFrames: 4 },
+  /**
+   * The stomp's shockwave: a ring on the floor growing to `radius` m over `duration` s, the floor
+   * under it magnified `strength`.
+   */
+  shockwave: { duration: 0.55, radius: 5, colors: ['#fff4d0', '#c8b8a0'], strength: 0.05 },
   /**
    * Stars circling over a stunned player's head: how many, how fast (turns a second), and the
    * half-axes of their circle, pixels.
@@ -713,7 +762,7 @@ export const effects = {
     gravity: 9,
     lifetime: 0.5,
     colors: powerColors,
-    isSparkle: true,
+    look: ParticleLook.Spark,
   },
   /**
    * The aura of a player with a shot armed, in a rage, or with long arms, in its colors:
@@ -722,36 +771,113 @@ export const effects = {
   abilityAuraRate: 20,
   /** A puff where the decoy vanishes. */
   decoyPop: {
-    count: 14,
+    count: 10,
     speed: 1.2,
     rise: 1,
     gravity: 0,
     lifetime: 0.4,
     colors: abilityColors.decoy,
-    isSparkle: false,
+    look: ParticleLook.Smoke,
   },
   ballTrails,
   swayRate: 30,
   /** The fake ball of a decoy shimmers as it flies. */
-  decoyTrail: { burst: { ...flowBurst, colors: abilityColors.decoy, isSparkle: true }, rate: 40 },
+  decoyTrail: {
+    burst: { ...flowBurst, colors: abilityColors.decoy, look: ParticleLook.Sparkle },
+    rate: 40,
+  },
   /** Embers thrown up by a fire ball's bounce, and the scorch it leaves on the floor. */
   embers: {
-    count: 8,
-    speed: 1.5,
-    rise: 2.5,
+    count: 24,
+    speed: 3.5,
+    rise: 3.5,
     gravity: 8,
     lifetime: 0.6,
     colors: fireColors,
-    isSparkle: false,
+    look: ParticleLook.Spark,
   },
+  /** The flash of flame and the smoke where a fire ball bounces. */
+  fireBounce: {
+    count: 16,
+    speed: 1.2,
+    rise: 1.2,
+    gravity: -1.5,
+    lifetime: 0.5,
+    colors: fireColors,
+    look: ParticleLook.Flame,
+  },
+  fireSmoke: {
+    count: 6,
+    speed: 0.4,
+    rise: 0.8,
+    gravity: -0.3,
+    lifetime: 1.4,
+    colors: smokeColors,
+    look: ParticleLook.Smoke,
+  },
+  /** Smoke rising off a scorch for its first `smoulderTime` s, `smoulderRate` puffs a second. */
+  smoulder: {
+    count: 1,
+    speed: 0.15,
+    rise: 0.6,
+    gravity: -0.3,
+    lifetime: 1.4,
+    colors: smokeColors,
+    look: ParticleLook.Smoke,
+  },
+  smoulderTime: 2.5,
+  smoulderRate: 7,
+  /** The ring of dust a stomp raises, flying out along the floor. */
+  stompDust: {
+    count: 34,
+    speed: 4.5,
+    rise: 0.4,
+    gravity: 0,
+    lifetime: 0.8,
+    colors: sandColors,
+    look: ParticleLook.Smoke,
+  },
+  /** Cold mist creeping around a frozen player, `mistRate` puffs a second. */
+  mist: {
+    count: 1,
+    speed: 0.6,
+    rise: 0,
+    gravity: 0,
+    lifetime: 1.4,
+    colors: ['#e4f6ff', '#a8dcff'],
+    look: ParticleLook.Smoke,
+  },
+  mistRate: 7,
+  /**
+   * A fire ball's mark: a burnt patch `radius` m across, split by `cracks` glowing cracks that cool
+   * over `coolTime` s; the patch fades over the last `fadeTime` s of its `lifetime`.
+   */
   scorch: {
-    lifetime: 2,
-    radius: 0.28,
-    glowRadius: 0.12,
-    color: '#2a1a14',
-    alpha: 0.55,
-    glow: '#ff6a2a',
+    lifetime: 5,
+    radius: 0.5,
+    cracks: 7,
+    coolTime: 2.5,
+    fadeTime: 1.5,
+    color: '#1c1210',
+    alpha: 0.7,
+    glow: fireColors,
   },
+  /**
+   * The cracks of a stomp: `rays` jagged rays up to `radius` m long, turning up to `bend` radians
+   * every `segment` m; they close up from their ends over the last `fadeTime` s of the `lifetime`.
+   */
+  stompCracks: {
+    rays: 9,
+    radius: 2.6,
+    segment: 0.2,
+    bend: 0.7,
+    lifetime: 3,
+    fadeTime: 1.2,
+    color: '#0e1228',
+    edge: '#8cc0f0',
+  },
+  /** Ice on the floor under a frozen player, `radius` m across, spreading over `growTime` s. */
+  frostPatch: { radius: 1, growTime: 0.35, colors: ['#ffffff', '#d8f4ff', '#8cc8f0'], alpha: 0.7 },
   /** A curve shot's kick off the floor: sparkles flung `curveKickPush` m/s the way it kicks. */
   curveKick: {
     count: 14,
@@ -760,157 +886,151 @@ export const effects = {
     gravity: 4,
     lifetime: 0.5,
     colors: abilityColors.curve,
-    isSparkle: true,
+    look: ParticleLook.Sparkle,
   },
   curveKickPush: 3,
   /** A heavy shot dying on its bounce: a thud of dust and rubble. */
   heavyDrop: {
-    count: 22,
+    count: 14,
     speed: 2.2,
     rise: 1.2,
-    gravity: 3,
+    gravity: 0.5,
     lifetime: 0.7,
-    colors: [...dustColors, ...abilityColors.heavy],
-    isSparkle: false,
+    colors: sandColors,
+    look: ParticleLook.Smoke,
   },
   /**
    * What an ability lets off as it is used (keyed by it), for `castDuration` s: a ring on the floor
-   * growing to `ringRadius` m, a comic star `starRadius` pixels across at the chest and a burst of
-   * particles; the star's core, middle and rim are the `colors`.
+   * growing to `ringRadius` m, a flash of light `flashRadius` pixels across at the chest and a burst of
+   * particles; the flash's core, light and rays are the `colors`.
    */
   castDuration: 0.5,
   cast: {
     powerShot: cast(['#ffffff', '#ffc23a', '#ff7a1a'], {
       ringRadius: 2,
-      starRadius: 22,
+      flashRadius: 22,
       speed: 3,
       rise: 3,
       gravity: -1,
     }),
     stomp: cast(['#fff4d0', '#c8b8a0', '#8a7a64'], {
       ringRadius: 3,
-      starRadius: 20,
+      flashRadius: 20,
       speed: 3,
       rise: 2,
       gravity: 8,
     }),
     curveShot: cast(abilityColors.curve, {
       ringRadius: 1.5,
-      starRadius: 18,
+      flashRadius: 18,
       speed: 2,
       rise: 2,
       gravity: 0,
     }),
     heavyShot: cast(abilityColors.heavy, {
       ringRadius: 2,
-      starRadius: 20,
+      flashRadius: 20,
       speed: 2.5,
       rise: 1,
       gravity: 6,
     }),
-    fireBall: cast(fireColors, { ringRadius: 2, starRadius: 24, speed: 2, rise: 4, gravity: -3 }),
+    fireBall: cast(fireColors, { ringRadius: 2, flashRadius: 24, speed: 2, rise: 4, gravity: -3 }),
     decoy: cast(abilityColors.decoy, {
       ringRadius: 1.5,
-      starRadius: 16,
+      flashRadius: 16,
       speed: 2,
       rise: 1,
       gravity: 0,
     }),
-    freeze: cast(iceColors, { ringRadius: 3, starRadius: 22, speed: 2, rise: 3, gravity: 2 }),
+    freeze: cast(iceColors, { ringRadius: 3, flashRadius: 22, speed: 2, rise: 3, gravity: 2 }),
     manaDrain: cast(manaColors, {
       ringRadius: 2,
-      starRadius: 18,
+      flashRadius: 18,
       speed: 1.5,
       rise: 2,
       gravity: -1,
     }),
     timeSlow: cast(['#ffffff', '#c8b0ff', '#7a5ae0'], {
       ringRadius: 5,
-      starRadius: 16,
+      flashRadius: 16,
       speed: 4,
       rise: 0.5,
       gravity: 0,
     }),
     dash: cast(['#ffffff', '#d0e0ff', '#8aa0d0'], {
       ringRadius: 1.5,
-      starRadius: 14,
+      flashRadius: 14,
       speed: 3,
       rise: 0.5,
       gravity: 2,
     }),
     shield: cast(['#ffffff', '#aaf0ff', '#6ad8ff'], {
       ringRadius: 4,
-      starRadius: 20,
+      flashRadius: 20,
       speed: 3,
       rise: 2,
       gravity: 0,
     }),
     longArms: cast(abilityColors.reach, {
       ringRadius: 2.5,
-      starRadius: 16,
+      flashRadius: 16,
       speed: 2,
       rise: 2,
       gravity: -1,
     }),
     anthem: cast(goldColors, {
       ringRadius: 3,
-      starRadius: 24,
+      flashRadius: 24,
       speed: 1.5,
       rise: 3.5,
       gravity: -0.5,
     }),
     bubble: cast(['#ffffff', '#b8f0ff', '#58b0e8'], {
       ringRadius: 2,
-      starRadius: 14,
+      flashRadius: 14,
       speed: 1,
       rise: 2,
       gravity: -1,
     }),
     secondWind: cast(['#f8ffd0', '#a0f070', '#48a838'], {
       ringRadius: 1.5,
-      starRadius: 18,
+      flashRadius: 18,
       speed: 2,
       rise: 3,
       gravity: -1,
     }),
     silence: cast(['#f0d8ff', '#a878d8', '#583890'], {
       ringRadius: 2,
-      starRadius: 18,
+      flashRadius: 18,
       speed: 1,
       rise: 1,
       gravity: 2,
     }),
     gust: cast(['#ffffff', '#c8e8e0', '#78a8a8'], {
       ringRadius: 3,
-      starRadius: 16,
+      flashRadius: 16,
       speed: 5,
       rise: 1,
       gravity: 0,
     }),
     berserk: cast(abilityColors.rage, {
       ringRadius: 3,
-      starRadius: 26,
+      flashRadius: 26,
       speed: 3,
       rise: 3,
       gravity: -1,
     }),
   },
   /**
-   * The comic stars of the abilities: `spikes` spikes, the inner corners at `innerShare` of the
-   * radius, outlined `outline` pixels; they pop `pop` larger and spin `turnRate` radians a second.
-   * A hit with a shot ability makes one of `hit.radius` pixels, `hit.perRage` more for a berserk's
-   * at full rage, lasting `hit.duration` s, and no sooner than `hit.minGap` s after the last.
+   * The flashes of the abilities: a glow and `rays` rays of light, spinning `turnRate` radians a
+   * second. A hit with a shot ability makes one of `hit.radius` pixels, `hit.perRage` more for a
+   * berserk's at full rage, lasting `hit.duration` s, and no sooner than `hit.minGap` s after the
+   * last.
    */
-  abilityStar: {
-    spikes: 10,
-    innerShare: 0.45,
-    outline: 2,
-    outlineColor: '#1a1020',
-    pop: 0.3,
-    turnRate: 0.6,
+  abilityFlash: {
+    rays: 8,
+    turnRate: 0.8,
     chestHeight: 1,
-    /** The middle layer and the core, as a share of the radius. */
-    layers: { middle: 0.72, core: 0.4 },
     hit: { radius: 14, perRage: 14, duration: 0.3, minGap: 0.6 },
   },
   /** Ice bursting out around a frozen player. */
@@ -921,7 +1041,7 @@ export const effects = {
     gravity: 4,
     lifetime: 0.7,
     colors: iceColors,
-    isSparkle: true,
+    look: ParticleLook.Spark,
   },
   /** Snow falling around a frozen player from up to `frostHeight` m, `frostRate` flakes a second. */
   frost: {
@@ -931,7 +1051,7 @@ export const effects = {
     gravity: 1,
     lifetime: 0.7,
     colors: iceColors,
-    isSparkle: false,
+    look: ParticleLook.Sparkle,
   },
   frostHeight: 2,
   frostRate: 16,
@@ -943,7 +1063,7 @@ export const effects = {
     gravity: 0,
     lifetime: 0.6,
     colors: manaColors,
-    isSparkle: true,
+    look: ParticleLook.Sparkle,
   },
   /** The shield ringing as it lobs the ball back. */
   shieldSave: {
@@ -953,17 +1073,17 @@ export const effects = {
     gravity: 6,
     lifetime: 0.6,
     colors: ['#ffffff', '#aaf0ff', '#6ad8ff'],
-    isSparkle: true,
+    look: ParticleLook.Spark,
   },
   /** Dust kicked up by a dash. */
   dash: {
-    count: 10,
+    count: 6,
     speed: 1.5,
     rise: 0.6,
-    gravity: 2,
+    gravity: 0,
     lifetime: 0.35,
-    colors: dustColors,
-    isSparkle: false,
+    colors: sandColors,
+    look: ParticleLook.Smoke,
   },
   /** Gold sparkles rising around the singer and the partner. */
   anthem: {
@@ -973,7 +1093,7 @@ export const effects = {
     gravity: -0.5,
     lifetime: 1,
     colors: goldColors,
-    isSparkle: true,
+    look: ParticleLook.Sparkle,
   },
 };
 

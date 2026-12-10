@@ -38,6 +38,7 @@ import { seededRandom } from '../../utils/random.js';
 import type { CrowdLook, CrowdMode } from '../crowd/spectators.js';
 import { drawSegmentCrowd, drawStandsLayer } from '../crowd/stands.js';
 import type { Theme, WallPalette } from '../themes/theme.js';
+import { drawTurf } from './surface.js';
 
 const marginX = cameraPan.marginX;
 const marginY = cameraPan.marginY;
@@ -167,7 +168,11 @@ export function redrawBackground(
 /** The theme's backdrop, the court with its lines and walls, and what stands beside it. */
 function drawLandscape(theme: Theme): void {
   theme.drawBackdrop();
-  drawCourtSurface();
+  if (theme.isDetailed) {
+    drawTurf();
+  } else {
+    drawCourtSurface();
+  }
   drawLines();
   drawFarWall(theme.walls);
   drawSideWalls(theme.walls);

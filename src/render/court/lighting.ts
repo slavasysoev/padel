@@ -20,7 +20,7 @@ import {
 } from '../../gfx/canvas.js';
 import { frame } from '../../gfx/frame.js';
 import { drawRectangle } from '../../gfx/primitives.js';
-import { projectToScreen } from '../../gfx/projection.js';
+import { floorEllipseAt } from '../../gfx/projection.js';
 import { matchState } from '../../game/state.js';
 import { channelsOf, mixColors } from '../../utils/color.js';
 import { clamp, linearInterpolation, modulo } from '../../utils/math.js';
@@ -206,14 +206,9 @@ export function bakeEllipseGlow(
 function buildPoolLayer(): HTMLCanvasElement {
   const { marginX, marginY } = cameraPan;
   const radius = floodlightLook.poolRadius;
-  const pools = floodlightLook.pools.map(({ x, y }) => {
-    const [centerX, centerY] = projectToScreen(x, y, 0);
-    return {
-      centerX: centerX + marginX,
-      centerY: centerY + marginY,
-      radiusX: projectToScreen(x + radius, y, 0)[0] - centerX,
-      radiusY: (projectToScreen(x, y + radius, 0)[1] - projectToScreen(x, y - radius, 0)[1]) / 2,
-    };
+  const pools = floodlightLook.pools.map((pool) => {
+    const { x, y, radiusX, radiusY } = floorEllipseAt(pool, radius);
+    return { centerX: x + marginX, centerY: y + marginY, radiusX, radiusY };
   });
   return bakeGlow(
     screenWidth + 2 * marginX,

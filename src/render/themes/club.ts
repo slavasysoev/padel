@@ -1,39 +1,39 @@
 // The outdoor club: hills, trees and a lawn around a paved court, floodlight masts, a big tree and
 // flowering bushes; the day turns to night over the match.
 import { cameraPan } from '../../config/camera.js';
-import { courtWidth } from '../../config/court.js';
+import { haze, hillside, lawn, slabs } from '../../config/materials.js';
 import { colors, dayCycle, screenHeight, screenWidth } from '../../config/render.js';
-import { backgroundSeed, floodlightMasts, grassTexture, paving } from '../../config/venue.js';
+import { backgroundSeed, floodlightMasts, grassTexture } from '../../config/venue.js';
 import {
-  drawFoliage,
   drawLine,
   drawRectangle,
   fillEllipse,
   fillPolygon,
   type Blob,
 } from '../../gfx/primitives.js';
-import { floorQuad, projectToScreen } from '../../gfx/projection.js';
+import { paintFloor, paintPixels } from '../../gfx/paint.js';
+import { floorPointAt } from '../../gfx/projection.js';
 import { modulo } from '../../utils/math.js';
-import { seededRandom } from '../../utils/random.js';
+import { mixChannels } from '../../utils/color.js';
+import { hashRandom, seededRandom } from '../../utils/random.js';
 import { backdropEdges, cornerShift, pavingEdges } from '../court/background.js';
 import { drawLampBank } from '../court/lighting.js';
+import { patchShift, rampOf, toneAt } from '../materials.js';
+import { drawLeaves } from './leaves.js';
+import { drawClubAir } from './clubAir.js';
 import { drawGrounds, drawGroundsLamps, drawGroundsMotion } from './clubGrounds.js';
 import { clubSkyImage } from './clubSky.js';
 import { drawTreesBehindHedge } from './clubTrees.js';
 import { tileSeedSteps } from './skyBands.js';
 import type { Theme } from './theme.js';
 
-/** Rolling hills: base height plus two sine waves; speckles every few columns. */
+/** Rolling hills: base height plus two sine waves. */
 const farHills = {
   baseY: 62,
   waves: [
     { amplitude: 9, frequency: 0.011, phase: 1 },
     { amplitude: 5, frequency: 0.033, phase: 0 },
   ],
-  speckleEvery: 3,
-  speckleOffset: 0,
-  speckleDepth: 3,
-  speckleSpread: 7,
 };
 const nearHills = {
   baseY: 74,
@@ -41,24 +41,21 @@ const nearHills = {
     { amplitude: 6, frequency: 0.019, phase: 3 },
     { amplitude: 3, frequency: 0.051, phase: 0 },
   ],
-  speckleEvery: 4,
-  speckleOffset: 1,
-  speckleDepth: 2,
-  speckleSpread: 5,
 };
+/** The color of the air before what stands far: the sky at the horizon. */
+const air = colors.sky[colors.sky.length - 1];
 const treeLine = { minStep: 12, maxStep: 20, minY: 74, maxY: 80, minRadius: 8, maxRadius: 13 };
 const grassTop = 86;
 const tuftTop = 92;
 /**
  * The landscape is scattered tile by tile, each tile with its own seed: a frame of another size
- * shows more or less of the same one. `grassTexture` covers a tile, pixels: the lawn of the screen.
+ * shows more or less of the same one. `grassTexture` counts the tufts of a tile: the lawn of the screen.
  */
 const landscapeTile = {
   width: screenWidth + 2 * cameraPan.marginX,
   height: screenHeight + cameraPan.marginY - grassTop,
 };
 const hedge = { step: 7, y: 82, jitter: 1, minRadius: 6, maxRadius: 8, baseY: 88, baseHeight: 2 };
-const pavingSpeckle = { stepX: 7, stepY: 13, period: 17 };
 
 /** Big tree on the right, screen pixels. */
 const bigTree = {
@@ -108,6 +105,7 @@ export const clubTheme: Theme = {
     end: colors.woodEnd,
   },
   walls: { frame: colors.wallFrame, light: colors.wallFrameLight },
+  isDetailed: true,
   drawBackdrop,
   drawBesideCourt: () => {
     drawFloodlightMasts();
@@ -115,7 +113,10 @@ export const clubTheme: Theme = {
   },
   drawForeground,
   drawMotion: drawGroundsMotion,
-  drawLamps: drawGroundsLamps,
+  drawAboveLight: (elapsed) => {
+    drawGroundsLamps();
+    drawClubAir(elapsed);
+  },
   skyImage: clubSkyImage,
 };
 
@@ -147,11 +148,11 @@ function integerBetween(random: () => number, min: number, max: number): number 
 }
 
 function drawBackdrop(): void {
-  const { left, right, bottom } = backdropEdges();
+  const { left, right } = backdropEdges();
   const tiles = landscapeTiles();
   const topTiles = tiles.filter(({ top }) => top === grassTop);
 
-  drawHills(farHills, colors.farHills, colors.farHillsSpeckle);
+  drawHills(farHills, colors.farHills);
   const trees: Blob[] = [];
   for (const { left: tileLeft, random } of topTiles) {
     const end = tileLeft + landscapeTile.width + treeLine.maxStep;
@@ -164,12 +165,12 @@ function drawBackdrop(): void {
       x += integerBetween(random, treeLine.minStep, treeLine.maxStep);
     }
   }
-  drawHills(nearHills, colors.nearHills, colors.nearHillsSpeckle);
+  drawHills(nearHills, colors.nearHills);
   drawTreesBehindHedge();
-  drawFoliage(trees, colors.farTrees);
+  drawLeaves(trees, colors.tree[1], { color: air, share: haze.farTrees });
 
-  drawRectangle(left, grassTop, right - left, bottom - grassTop, colors.grass);
-  tiles.forEach(drawGrass);
+  drawLawn();
+  tiles.forEach(drawTufts);
   const bushes: Blob[] = [];
   for (const { left: tileLeft, random } of topTiles) {
     const end = tileLeft + landscapeTile.width + hedge.step;
@@ -181,20 +182,37 @@ function drawBackdrop(): void {
       });
     }
   }
-  drawFoliage(bushes, colors.hedge);
+  drawLeaves(bushes, colors.hedge[2], { color: air, share: haze.hedge });
   drawRectangle(left, hedge.baseY, right - left, hedge.baseHeight, colors.hedge[0]);
 
   drawGrounds();
   drawPaving();
 }
 
-function drawGrass({ left, top, random }: Tile): void {
+/** The lawn from the hedge down: mown stripes running away from the viewer, patches and blades. */
+function drawLawn(): void {
+  const { left, right, bottom } = backdropEdges();
+  const grass = rampOf(colors.grass);
+  const area = { left, top: grassTop, width: right - left, height: bottom - grassTop };
+  paintPixels(area, (x, y) => {
+    const point = floorPointAt(x + 1 / 2, y + 1 / 2);
+    const isLitStripe = modulo(Math.floor(point.x / lawn.stripeWidth), 2) === 0;
+    const patch = patchShift(point.x, point.y, lawn);
+    // A blade is two pixels tall; neighboring columns start theirs a row apart.
+    const blade = hashRandom(x, (y + (x & 1)) >> 1);
+    let shift = (isLitStripe ? lawn.stripe : -lawn.stripe) + patch;
+    if (blade < lawn.shadedShare) {
+      shift -= 1;
+    } else if (blade > 1 - lawn.litShare) {
+      shift += 1;
+    }
+    return toneAt(grass, shift, x, y);
+  });
+}
+
+function drawTufts({ left, top, random }: Tile): void {
   const right = left + landscapeTile.width;
   const bottom = top + landscapeTile.height;
-  for (let speckle = 0; speckle < grassTexture.speckles; speckle++) {
-    const color = random() < 1 / 2 ? colors.grassDark : colors.grassLight;
-    drawRectangle(between(random, left, right), between(random, top, bottom), 1, 1, color);
-  }
   for (let tuft = 0; tuft < grassTexture.tufts; tuft++) {
     const x = Math.round(between(random, left, right));
     const y = Math.round(between(random, Math.max(top, tuftTop), bottom));
@@ -205,46 +223,44 @@ function drawGrass({ left, top, random }: Tile): void {
   }
 }
 
-function drawHills(hills: typeof farHills, color: string, speckleColor: string): void {
-  const { left, right, bottom } = backdropEdges();
-  for (let x = left; x < right; x++) {
-    let y = hills.baseY;
-    for (const wave of hills.waves) {
-      y += wave.amplitude * Math.sin(x * wave.frequency + wave.phase);
+function drawHills(hills: typeof farHills, color: string): void {
+  const { left, right } = backdropEdges();
+  const ramp = rampOf(color);
+  const crestAt = (x: number): number =>
+    Math.round(
+      hills.waves.reduce(
+        (y, wave) => y + wave.amplitude * Math.sin(x * wave.frequency + wave.phase),
+        hills.baseY,
+      ),
+    );
+  const top = hills.baseY - hills.waves.reduce((sum, wave) => sum + wave.amplitude, 0);
+  paintPixels({ left, top, width: right - left, height: grassTop - top }, (x, y) => {
+    const below = y - crestAt(x);
+    if (below < 0) {
+      return null;
     }
-    y = Math.round(y);
-    drawRectangle(x, y, 1, bottom - y, color);
-    if (modulo(x, hills.speckleEvery) === hills.speckleOffset) {
-      const depth = hills.speckleDepth + modulo(x, hills.speckleSpread);
-      drawRectangle(x, y + depth, 1, 1, speckleColor);
-    }
-  }
+    const patch = patchShift(x, 2 * y, hillside);
+    const tone = toneAt(ramp, below === 0 ? hillside.crest : patch, x, y);
+    return mixChannels(tone, air, haze.hills + below * hillside.fade);
+  });
 }
 
+/** Slabs around the court, each a shade of its own, with the joints between. */
 function drawPaving(): void {
-  const { left: outerLeft, right: outerRight, far: farY, near: nearY } = pavingEdges();
-  const area = floorQuad(outerLeft, farY, outerRight, nearY);
-  fillPolygon(area, colors.paving);
-  fillPolygon(
-    area,
-    colors.pavingSpeckle,
-    (x, y) => (x * pavingSpeckle.stepX + y * pavingSpeckle.stepY) % pavingSpeckle.period === 0,
-  );
-  for (let y = paving.jointStart; y < nearY - 1; y += paving.jointStep) {
-    drawLine(
-      projectToScreen(outerLeft, y, 0),
-      projectToScreen(-paving.jointInnerGap, y, 0),
-      colors.pavingJoint,
-    );
-    drawLine(
-      projectToScreen(courtWidth + paving.jointInnerGap, y, 0),
-      projectToScreen(outerRight, y, 0),
-      colors.pavingJoint,
-    );
-  }
-  for (const x of [outerLeft, outerRight]) {
-    drawLine(projectToScreen(x, farY, 0), projectToScreen(x, nearY, 0), colors.pavingJoint);
-  }
+  const { left, right, far, near } = pavingEdges();
+  const ramp = rampOf(colors.paving);
+  const slabOf = (x: number, y: number): [number, number] => {
+    const point = floorPointAt(x, y);
+    return [Math.floor(point.x / slabs.slabSize), Math.floor(point.y / slabs.slabSize)];
+  };
+  paintFloor(left, far, right, near, (_, x, y) => {
+    const [column, row] = slabOf(x + 1 / 2, y + 1 / 2);
+    const isJoint =
+      slabOf(x - 1 / 2, y + 1 / 2)[0] !== column || slabOf(x + 1 / 2, y - 1 / 2)[1] !== row;
+    const shade = (hashRandom(column, row) - 1 / 2) * slabs.shade;
+    const grain = (hashRandom(x, y) - 1 / 2) * slabs.grain;
+    return toneAt(ramp, isJoint ? -slabs.joint : shade + grain, x, y);
+  });
 }
 
 function drawBigTree(): void {
@@ -297,7 +313,7 @@ function drawBigTree(): void {
     });
   }
   blobs.sort((first, second) => first.y - second.y);
-  drawFoliage(blobs, colors.tree);
+  drawLeaves(blobs, colors.tree[2]);
 }
 
 /** The masts with their lamp banks. */
@@ -317,7 +333,7 @@ function drawForeground(): void {
     return bushes.map(({ x, y, radius }) => ({ x: x + shiftX, y: y + shiftY, radius }));
   });
   for (const bushes of corners) {
-    drawFoliage(bushes, colors.hedge);
+    drawLeaves(bushes, colors.hedge[2]);
   }
   for (const bushes of corners) {
     for (const bush of bushes) {

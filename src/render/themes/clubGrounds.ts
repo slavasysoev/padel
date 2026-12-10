@@ -21,7 +21,6 @@ import { courtTexture, meshPeriod } from '../../config/venue.js';
 import { drawFrameLayer, drawingContext, renderFrameLayer } from '../../gfx/canvas.js';
 import { onFrameResize } from '../../gfx/frame.js';
 import {
-  drawFoliage,
   drawLine,
   drawOutline,
   drawRectangle,
@@ -37,6 +36,7 @@ import { integerHashRandom } from '../../utils/random.js';
 import { nearFloorEdge } from '../court/background.js';
 import { bakeEllipseGlow, light } from '../court/lighting.js';
 import { drawLawnTrees, drawTreeShadows } from './clubTrees.js';
+import { drawLeaves } from './leaves.js';
 
 /** Independent draws for the same bush or flower. */
 const salts = { x: 0, y: 1, radius: 2, flowerX: 3, flowerY: 4 };
@@ -331,7 +331,7 @@ function drawFlowerBed(
       bushes.push({ x: screenX, y: screenY, radius: Math.round(edgeX - screenX) });
     }
   }
-  drawFoliage(bushes, colors.hedge);
+  drawLeaves(bushes, colors.hedge[2]);
   bushes.forEach((bush, bushIndex) => {
     for (let index = 0; index < flowersPerBush; index++) {
       const hash = (bedIndex * bedStride + bushIndex) * flowerStride + index;

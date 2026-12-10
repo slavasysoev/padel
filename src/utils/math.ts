@@ -19,6 +19,11 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+/** The item `share` 0..1 of the way along the list; 1 and beyond give the last one. */
+export function itemAt<T>(items: readonly T[], share: number): T {
+  return items[clamp(Math.floor(share * items.length), 0, items.length - 1)];
+}
+
 /** The remainder of the division, from 0 up to `divisor` for negative values too. */
 export function modulo(value: number, divisor: number): number {
   return ((value % divisor) + divisor) % divisor;

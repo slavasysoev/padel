@@ -3,6 +3,8 @@ import { playerPalettes } from '../../config/palettes.js';
 import { racketReachZ } from '../../config/players.js';
 import { camera } from '../../config/render.js';
 import { serve, smashSpec } from '../../config/shots.js';
+import { channelsOf } from '../../utils/color.js';
+import { litEdge } from './spriteCanvas.js';
 import { characterBytes } from './sprite.js';
 import {
   FreeArm,
@@ -148,10 +150,15 @@ describe('the head following something', () => {
 });
 
 describe('the shoes', () => {
-  const marks = new Map([
-    ['255,0,255', '#'],
-    ['0,255,255', '='],
-  ]);
+  // Each color as it is, and lit at the body's edge.
+  const marks = new Map(
+    [
+      ['#ff00ff', '#'],
+      ['#00ffff', '='],
+    ].flatMap(([color, mark]) =>
+      [color, litEdge(color)].map((seen) => [channelsOf(seen).join(','), mark] as const),
+    ),
+  );
   /** The rows with the shoes: # — the upper, = — the sole. */
   function shoesOf(heading: number): string {
     const bytes = characterBytes(

@@ -11,7 +11,6 @@ export const stationDeck = {
   far: groundFarY,
   near: 24,
   plate: 2,
-  lighterChance: 0.3,
   railHeight: 0.5,
   /** Its side under the near edge: beams every `beamStep` m, between them windows. */
   thickness: 2.6,
@@ -200,3 +199,40 @@ export const cargoDrone = {
 
 /** Red lights on the antennas blink: on for `onShare` of every `period` s, each a bit later. */
 export const stationBeacons = { period: 2.4, onShare: 0.45, stagger: 0.8 };
+
+/**
+ * Metal: each plate a shade of its own, a share of them lighter, brushed in streaks `brush`
+ * pixels long, with a sheen slanting across it. The planet beyond the far right warms the deck:
+ * fully past `warmX.to` m at the far edge, fading `warmDepth` m toward the viewer.
+ */
+export const metal = {
+  shade: 0.5,
+  lighterShare: 0.3,
+  lighter: 0.9,
+  brush: 5,
+  grain: 0.8,
+  sheen: 1.1,
+  warm: '#a8643c',
+  warmShare: 0.3,
+  warmX: { from: -4, to: 14 },
+  warmDepth: 14,
+};
+
+/**
+ * Sparks of welding by the shuttle: a burst every `period` s lasting `time` s, `count` sparks
+ * thrown from the spot, falling under `gravity` pixels/s²; the arc flickers `flicker` times a second.
+ */
+export const welding = {
+  along: -1.2,
+  height: 0.7,
+  period: 4.5,
+  time: 1.6,
+  count: 14,
+  life: 0.5,
+  speed: 34,
+  gravity: 90,
+  streak: 0.04,
+  flicker: 14,
+  colors: ['#ffffff', '#ffe890', '#ff9a30'],
+  arc: '#bfeaff',
+};

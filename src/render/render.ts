@@ -30,10 +30,9 @@ import { arrivalFrame, updateCrowdArrival } from './crowd/crowdArrival.js';
 import { updateCrowdLook } from './crowd/crowdLook.js';
 import { replayCrop, updateCamera, type CameraView } from './camera.js';
 import {
+  drawEffectsAboveLight,
   drawFlash,
-  drawParticles,
   drawShockwaves,
-  drawStarbursts,
   drawTrail,
   updateEffects,
 } from './effects/effects.js';
@@ -57,7 +56,8 @@ import { drawForeground, drawNet } from './court/net.js';
 import { drawGroundLayer, drawPlayer } from './court/scene.js';
 import { figureOf, type Figure } from './players/figure.js';
 import { isBallAway, serveBallOf, type ServeBall } from './players/serveBall.js';
-import { drawAbilityFloor, drawAbilityStars } from './effects/abilityBlasts.js';
+import { drawAbilityFloor } from './effects/abilityBlasts.js';
+import { drawLitParticles } from './effects/particles.js';
 import {
   drawAfterimages,
   drawReachRings,
@@ -252,7 +252,7 @@ function drawWorld(view: CameraView): void {
   drawStruckSpectator();
   const figures = matchState.players.map(figureOf);
   const held = heldBallOf(figures);
-  drawGroundLayer(figures, held);
+  drawGroundLayer(figures, held, theme.isDetailed);
   const layers = depthLayers(figures, held);
   // The side and the far walls stand in front of what is behind them: it is drawn before them.
   drawLayers(layers, true);
@@ -260,24 +260,23 @@ function drawWorld(view: CameraView): void {
     drawFarWall(theme.walls);
   }
   drawMesh(theme);
-  drawGlass();
+  drawGlass(theme.isDetailed);
   drawReachRings();
   drawShockwaves();
   drawAbilityFloor();
   recordAfterimages(figures);
   drawAfterimages();
   drawLayers(layers, false);
-  drawParticles();
+  drawLitParticles();
   drawStruckShout();
 
   drawForeground(theme);
   drawNearGlassCracks();
   drawLighting(view);
-  theme.drawLamps?.(elapsed);
-  // The power shot's burst is not dimmed by the light: it blazes even at night.
+  theme.drawAboveLight?.(elapsed);
+  // What shines is not dimmed by the light: it blazes even at night.
   setFrameTransform(view.x, view.y);
-  drawStarbursts();
-  drawAbilityStars();
+  drawEffectsAboveLight();
   setFrameTransform();
 
   // The sky goes behind the world, untouched by the light: the theme colors it for the time.
