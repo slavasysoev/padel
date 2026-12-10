@@ -2,18 +2,20 @@ import { arenaChoices } from '../../config/arenas.js';
 import { difficulties } from '../../config/bots.js';
 import { setLengths } from '../../config/rules.js';
 import { SoundName } from '../../config/sounds.js';
+import { trainingChapters } from '../../config/training.js';
 import { playUiSound } from '../../audio/effects.js';
 import { backKeys, menuKeys } from '../../input/controls.js';
 import { tapped } from '../../input/keyboard.js';
 import { abilityChoices, abilityKinds, allowedLoadout } from '../abilities/loadout.js';
 import { startDemo, startMatch } from './match.js';
-import { matchState, menuState } from '../state.js';
+import { matchState, menuState, trainingState } from '../state.js';
 import { isTrainingComplete } from './training.js';
 import { GameMode, Phase } from '../types.js';
 
 export type MenuItem =
   | { kind: 'continue'; label: string }
   | { kind: 'mode'; label: string; mode: GameMode }
+  | { kind: 'training' }
   | { kind: 'setLength' }
   | { kind: 'difficulty' }
   | { kind: 'arena' };
@@ -21,7 +23,7 @@ export type MenuItem =
 export const menuItems: MenuItem[] = [
   { kind: 'mode', label: '1 VS 1', mode: GameMode.Singles },
   { kind: 'mode', label: '2 VS 2: YOU + BOT', mode: GameMode.DoublesWithBot },
-  { kind: 'mode', label: 'TRAINING', mode: GameMode.Training },
+  { kind: 'training' },
   { kind: 'setLength' },
   { kind: 'difficulty' },
   { kind: 'arena' },
@@ -70,12 +72,8 @@ export function isDoubles(mode: GameMode): boolean {
   return mode === GameMode.DoublesWithBot;
 }
 
-/** A match begins with choosing the abilities; the training has none. */
+/** A match begins with choosing the abilities; the training gives them by the lesson instead. */
 function chooseMode(mode: GameMode): void {
-  if (mode === GameMode.Training) {
-    play(mode);
-    return;
-  }
   menuState.loadout = allowedLoadout(menuState.loadout, isDoubles(mode));
   menuState.loadoutPick = { mode, kindIndex: 0 };
 }
@@ -153,6 +151,17 @@ export function updateMenu(): void {
   } else if (item.kind === 'arena') {
     if (changesValue) {
       menuState.arenaIndex = cycleWithSound(menuState.arenaIndex, arenaChoices.length, step);
+    }
+  } else if (item.kind === 'training') {
+    if (tapped(menuKeys.confirm)) {
+      playUiSound(SoundName.Menu);
+      play(GameMode.Training);
+    } else if (changesValue) {
+      trainingState.chapterIndex = cycleWithSound(
+        trainingState.chapterIndex,
+        trainingChapters.length,
+        step,
+      );
     }
   } else if (item.kind === 'continue') {
     if (tapped(menuKeys.confirm)) {

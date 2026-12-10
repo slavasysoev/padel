@@ -243,8 +243,8 @@ export const rallyState: {
   highFive: null,
 };
 
-/** Which training lesson is on, how many of its strokes have passed, and attempts played out. */
-export const trainingState = { lessonIndex: 0, successes: 0, attemptsOver: 0 };
+/** Which training chapter and lesson are on, how many strokes have passed, and attempts played out. */
+export const trainingState = { chapterIndex: 0, lessonIndex: 0, successes: 0, attemptsOver: 0 };
 
 /** The player's part in a moment with the partner, and where they go for it: null — nowhere fixed. */
 export type PairMoment = { reaction: Reaction; partner: Player; spot: Position | null };

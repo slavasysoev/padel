@@ -15,8 +15,9 @@ import {
   drawSprite,
   drawLine,
   drawCross,
+  drawFloorRing,
 } from '../../gfx/primitives.js';
-import { matchState, ball, rallyState } from '../../game/state.js';
+import { matchState, ball, rallyState, isTraining } from '../../game/state.js';
 import { canHit, isAimingShot, rallyAimX } from '../../game/shots/shots.js';
 import { ballRows } from './ballLook.js';
 import { servePlan } from '../../game/shots/serve.js';
@@ -24,12 +25,15 @@ import { serve, humanAim } from '../../config/shots.js';
 import { netY } from '../../config/court.js';
 import { groundFarY } from '../../config/venue.js';
 import { forwardOf } from '../../game/geometry.js';
+import { currentTarget, targetSpot } from '../../game/match/training.js';
 
 const ballShadowRadius = 2;
 /** Half the width of the cross under the ball, pixels. */
 const ballMarkArm = 2;
 /** Serve aim line dashes, pixels. */
 const aimDash = { drawn: 3, skipped: 2 };
+/** Dots of the training target's outer ring, and of the inner one at half its radius. */
+const targetRingPoints = 48;
 
 /** The bubble around a slowed ball; how far it hangs below the ball, pixels. */
 const bubbleRows = [
@@ -125,6 +129,17 @@ export function drawServeAim(): void {
     1,
     aimDash,
   );
+}
+
+/** The training lesson's target on the opponent's floor: a missed one stays beside the bounce mark. */
+export function drawTrainingTarget(): void {
+  const target = isTraining() ? currentTarget() : null;
+  if (!target) {
+    return;
+  }
+  const { x, y } = targetSpot(target);
+  drawFloorRing(x, y, target.radius, targetRingPoints, [colors.accent], 2);
+  drawFloorRing(x, y, target.radius / 2, targetRingPoints / 2, [colors.accent]);
 }
 
 /** A cross on the opponents' floor where each human aiming a rally shot is aiming. */

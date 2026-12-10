@@ -201,10 +201,11 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   player.bodyHitRemaining = Math.max(0, player.bodyHitRemaining - deltaTime);
   player.netTouchRemaining = Math.max(0, player.netTouchRemaining - deltaTime);
   player.wallTouchRemaining = Math.max(0, player.wallTouchRemaining - deltaTime);
-  // Before a training feed everyone waits as placed, as before a serve.
+  // Before a training feed everyone waits as placed, as before a serve; in a series they run on.
+  const pending = matchState.pendingResult;
   const canMove =
     matchState.phase !== Phase.Serve &&
-    matchState.pendingResult?.kind !== 'feed' &&
+    !(pending?.kind === 'feed' && pending.isPlaced) &&
     !isRooted(player);
   const afterPoint = celebrationOf();
   const isDashing = player.dashRemaining > 0;

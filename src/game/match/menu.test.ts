@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { backKeys, menuKeys } from '../../input/controls.js';
 import { tapped } from '../../input/keyboard.js';
 import { firstLoadout } from '../abilities/loadout.js';
-import { matchState, menuState } from '../state.js';
+import { matchState, menuState, trainingState } from '../state.js';
 import { Ability, GameMode } from '../types.js';
 import { menuItems, openMenu, updateMenu } from './menu.js';
 
@@ -58,9 +58,13 @@ describe('choosing the abilities', () => {
     expect(abilitiesOf(1)?.[2]).toBe(Ability.Stomp);
   });
 
-  it('is skipped for the training, which has no abilities', () => {
-    choose(GameMode.Training);
+  it('is skipped for the training, which starts in the chapter chosen', () => {
+    trainingState.chapterIndex = 0;
+    menuState.selectedIndex = menuItems.findIndex((item) => item.kind === 'training');
+    press(menuKeys.right, menuKeys.confirm);
     expect(menuState.isOpen).toBe(false);
+    expect(matchState.mode).toBe(GameMode.Training);
+    expect(trainingState.chapterIndex).toBe(1);
     expect(abilitiesOf(1)).toEqual([]);
   });
 });

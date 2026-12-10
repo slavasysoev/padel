@@ -372,7 +372,8 @@ export type UmpireSignal = (typeof UmpireSignal)[keyof typeof UmpireSignal];
 /**
  * What happens when the pause after a rally ends. let — the serve touched the net and landed in:
  * serve again without a fault. attempt — in training, the next try; landing — the judged ball
- * settles, then the next try; feed — the ball is fed to it (see training.ts).
+ * settles, then the next try; feed — the ball is fed to it, the players waiting if placed for it
+ * (see training.ts).
  */
 export type PendingResult =
   | { kind: 'point'; winner: Team }
@@ -380,7 +381,7 @@ export type PendingResult =
   | { kind: 'let' }
   | { kind: 'attempt' }
   | { kind: 'landing' }
-  | { kind: 'feed'; feed: Feed };
+  | { kind: 'feed'; feed: Feed; isPlaced: boolean };
 
 /**
  * What the ball struck: a racket (with a shot ability, an ability shot), the floor, a wall or the

@@ -24,6 +24,7 @@ import {
 import { isBesideCourt, teams } from '../game/geometry.js';
 import { Phase, type Player } from '../game/types.js';
 import { partnerOf } from '../game/players/players.js';
+import { currentLesson } from '../game/match/training.js';
 import { drawFarWall, redrawBackground } from './court/background.js';
 import { crowdFrames, standShareOf } from './crowd/crowdFrames.js';
 import { arrivalFrame, updateCrowdArrival } from './crowd/crowdArrival.js';
@@ -346,6 +347,9 @@ export function render(): void {
   }
   if (isTraining()) {
     drawTrainingHud();
+    if (currentLesson().ability) {
+      drawSkillBars();
+    }
   } else {
     drawHud();
     drawSkillBars();

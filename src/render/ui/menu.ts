@@ -2,10 +2,11 @@ import { arenaChoices } from '../../config/arenas.js';
 import { difficulties } from '../../config/bots.js';
 import { colors } from '../../config/render.js';
 import { setLengths } from '../../config/rules.js';
+import { trainingChapters } from '../../config/training.js';
 import { Align, drawText, textWidth } from '../../gfx/font.js';
 import { drawPanel, fillScreen } from '../../gfx/primitives.js';
 import { activeMenuItems, type MenuItem } from '../../game/match/menu.js';
-import { matchState, menuState } from '../../game/state.js';
+import { matchState, menuState, trainingState } from '../../game/state.js';
 import { blinkFrame } from '../../utils/math.js';
 import { menuLayout, middleX } from './layout.js';
 import { drawLoadoutMenu } from './loadoutMenu.js';
@@ -31,6 +32,9 @@ const help = [
 function menuLabel(item: MenuItem): string {
   if (item.kind === 'mode' || item.kind === 'continue') {
     return item.label;
+  }
+  if (item.kind === 'training') {
+    return `TRAINING: ${trainingChapters[trainingState.chapterIndex].title}`;
   }
   if (item.kind === 'setLength') {
     return `SET: TO ${setLengths[menuState.setLengthIndex]} GAMES`;
@@ -66,17 +70,18 @@ export function drawMenu(): void {
     if (isSetting) {
       settingsStarted = true;
     }
+    const hasChoice = isSetting || item.kind === 'training';
     const y =
       menuLayout.itemsY +
       index * menuLayout.itemStep +
       (settingsStarted ? menuLayout.settingsGap : 0);
     const isSelected = index === menuState.selectedIndex;
     let label = menuLabel(item);
-    if (isSelected && isSetting) {
+    if (isSelected && hasChoice) {
       label = '< ' + label + ' >';
     }
     drawText(label, middleX, y, isSelected ? colors.accent : colors.text, 1, Align.Center);
-    if (isSelected && !isSetting) {
+    if (isSelected && !hasChoice) {
       const blink = blinkFrame(matchState.time, cursorBlinkFps);
       drawText(
         '>',

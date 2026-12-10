@@ -34,7 +34,7 @@ export const humanControls: Controls = {
   down: ['ArrowDown'],
   left: ['ArrowLeft'],
   right: ['ArrowRight'],
-  hit: ['KeyZ', 'Space'],
+  hit: ['KeyZ'],
   slice: ['KeyX'],
   lob: ['KeyC'],
   abilities: [
@@ -43,7 +43,7 @@ export const humanControls: Controls = {
     ['Digit3', 'Digit0'],
   ],
   call: ['KeyF', 'Period'],
-  strokes: ['KeyZ', 'Space', 'KeyX', 'KeyC'],
+  strokes: ['KeyZ', 'KeyX', 'KeyC'],
   hitLabel: 'Z / X / C',
   serveKindsLabel: 'Z - FLAT, X - SLICE, C - KICK',
   abilityLabels: ['1', '2', '3'],

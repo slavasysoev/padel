@@ -20,7 +20,13 @@ import { fullTurn } from '../../utils/math.js';
 import { type ServeBall, isBallAway } from '../players/serveBall.js';
 import { projectToScreen } from '../../gfx/projection.js';
 import { drawRectangle } from '../../gfx/primitives.js';
-import { drawBallShadow, drawBallMark, drawServeAim, drawRallyAims } from './ballScene.js';
+import {
+  drawBallShadow,
+  drawBallMark,
+  drawServeAim,
+  drawRallyAims,
+  drawTrainingTarget,
+} from './ballScene.js';
 import { light } from './lighting.js';
 import { drawNetShadow } from './net.js';
 import { drawPlayerShadow } from './shadows.js';
@@ -52,7 +58,7 @@ export function drawPlayer(player: Player, figure: Figure): void {
     }
     return;
   }
-  // The training has neither abilities nor fatigue.
+  // The training refills the mana for each attempt, and nobody tires.
   if (!isTraining()) {
     drawManaBar(player, footX, top);
   }
@@ -134,4 +140,5 @@ export function drawGroundLayer(
 
   drawServeAim();
   drawRallyAims();
+  drawTrainingTarget();
 }

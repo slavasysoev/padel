@@ -4,7 +4,16 @@ import { centerX, netY } from '../../config/court.js';
 import { prediction } from '../../config/physics.js';
 import { hitMaxZ, human } from '../../config/players.js';
 import { humanAim, serve } from '../../config/shots.js';
-import { lessonRepeats, lessons, trainingPause, type Lesson } from '../../config/training.js';
+import {
+  lessonRepeats,
+  trainingChapters,
+  feedSpread,
+  trainingPause,
+  type Feed,
+  type Lesson,
+  type Target,
+} from '../../config/training.js';
+import { manaSpec } from '../../config/abilities.js';
 import { motion } from '../../config/render.js';
 import { isBesideCourt, distanceToNet, handSignOf } from '../geometry.js';
 import { startMatch } from './match.js';
@@ -17,23 +26,60 @@ import { rallyAimX, rallyPlan, shotTrajectory, swingStyleOf } from '../shots/sho
 import { ball, matchState, menuState, rallyState, trainingState } from '../state.js';
 import {
   changeLesson,
+  currentLesson,
+  currentTarget,
   feedBall,
   finishAttempt,
   isBallSettled,
   judgeAttempt,
   resolveAttempt,
+  strayFeed,
+  targetSpot,
+  type Stray,
 } from './training.js';
 import { update } from './update.js';
-import { GameMode, Phase, PhysicsEventType, type Ball, Team } from '../types.js';
+import { Ability, GameMode, Phase, PhysicsEventType, type Ball, Team } from '../types.js';
+
+const lessons = trainingChapters[0].lessons;
 
 /** The ball must stay where the stroke can be played at least this long, s. */
 const minWindow = 0.1;
 /** How far from the body the racket still meets the ball, m. */
 const reach = 1;
 const powerSteps = 40;
+/** The feed unstrayed and strayed every farthest way. */
+const strays: Stray[] = [{ aside: 0, depth: 0, angle: 0 }];
+for (const aside of [-1, 1]) {
+  for (const depth of [-1, 1]) {
+    for (const angle of [-1, 1]) {
+      strays.push({ aside, depth, angle });
+    }
+  }
+}
 
-/** Whether some power sends the shot onto the opponent's floor, not into their glass or the net. */
-function canLandIn(plan: ShotPlan): boolean {
+/** How far the feeder stands at least from the straight way to a target, m. */
+const feederClearance = 1;
+
+/** The distance from the point to the segment from `start` to `end`, m. */
+function distanceToSegment(
+  point: { x: number; y: number },
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+): number {
+  const deltaX = end.x - start.x;
+  const deltaY = end.y - start.y;
+  const along =
+    ((point.x - start.x) * deltaX + (point.y - start.y) * deltaY) / (deltaX ** 2 + deltaY ** 2);
+  const share = Math.min(1, Math.max(0, along));
+  return Math.hypot(point.x - (start.x + deltaX * share), point.y - (start.y + deltaY * share));
+}
+
+/**
+ * Whether some power sends the shot onto the opponent's floor, not into their glass or the net, and
+ * into the target if there is one.
+ */
+function canLandIn(plan: ShotPlan, target: Target | null): boolean {
+  const spot = target && { ...targetSpot(target), radius: target.radius };
   for (let step = 0; step <= powerSteps; step++) {
     const probe = { ...plan.from };
     launchBall(probe, plan, step / powerSteps, 0);
@@ -41,7 +87,8 @@ function canLandIn(plan: ShotPlan): boolean {
       const events = stepBall(probe, prediction.stepTime);
       const floor = events.find((event) => event.type === PhysicsEventType.Floor);
       if (floor) {
-        if (floor.courtHalf === Team.Second) {
+        const isOnTarget = !spot || Math.hypot(probe.x - spot.x, probe.y - spot.y) <= spot.radius;
+        if (floor.courtHalf === Team.Second && isOnTarget) {
           return true;
         }
         break;
@@ -54,18 +101,19 @@ function canLandIn(plan: ShotPlan): boolean {
   return false;
 }
 
-/** For how long of the fed ball's flight the lesson's keys play its stroke into the court, s. */
-function strokeWindow(lesson: Lesson): number {
+/**
+ * For how long of the fed ball's flight the lesson's keys play its stroke into the court (into the
+ * target, if there is one), s.
+ */
+function strokeWindow(lesson: Lesson, feed: Feed, target: Target | null): number {
   const [player] = matchState.players;
   const start = { x: player.x, y: player.y };
   const probe: Ball = { ...ball };
-  if (!lesson.feed) {
-    return 0;
-  }
-  feedBall(lesson.feed, probe);
+  feedBall(feed, probe);
   let bounces = 0;
   let isOffBackGlass = false;
-  let window = 0;
+  // Counted in steps: a sum of step times drifts below a whole number of them.
+  let windowSteps = 0;
   for (let step = 1; step < prediction.interceptSteps && bounces < 2; step++) {
     for (const event of stepBall(probe, prediction.stepTime)) {
       if (event.type === PhysicsEventType.Floor) {
@@ -86,31 +134,57 @@ function strokeWindow(lesson: Lesson): number {
       isOffBackGlass,
       isBesideCourt: isBesideCourt(probe.x),
     });
-    if (swingStyleOf(trajectory, bounces === 0) !== lesson.style) {
+    if (lesson.style !== null && swingStyleOf(trajectory, bounces === 0) !== lesson.style) {
       continue;
     }
-    const aimX = lesson.needsSide ? rallyAimX(1) : centerX;
-    if (canLandIn(rallyPlan({ ...probe }, player, trajectory, aimX, humanAim.depth))) {
-      window += prediction.stepTime;
+    let aimX = lesson.needsSide ? rallyAimX(1) : centerX;
+    if (target) {
+      aimX = rallyAimX(Math.sign(target.aside));
+    }
+    if (canLandIn(rallyPlan({ ...probe }, player, trajectory, aimX, humanAim.depth), target)) {
+      windowSteps++;
     }
   }
-  return window;
+  return windowSteps * prediction.stepTime;
+}
+
+function startChapter(chapterIndex: number): void {
+  trainingState.chapterIndex = chapterIndex;
+  startMatch(GameMode.Training, false);
 }
 
 beforeEach(() => {
   menuState.arenaIndex = arenaChoices.indexOf(Arena.Club);
-  startMatch(GameMode.Training, false);
+  startChapter(0);
 });
 
-describe('every lesson fed a ball', () => {
-  lessons.forEach((lesson, index) => {
-    if (!lesson.feed) {
-      return;
-    }
-    it(`${lesson.title} can be passed with its keys`, () => {
-      changeLesson(index);
-      resolvePending();
-      expect(strokeWindow(lesson)).toBeGreaterThanOrEqual(minWindow);
+describe('every ball of every lesson', () => {
+  trainingChapters.forEach(({ title, lessons: chapterLessons }, chapterIndex) => {
+    chapterLessons.forEach((lesson, index) => {
+      const { feeds, targets } = lesson;
+      if (!feeds) {
+        return;
+      }
+      // The feeds and the targets take turns together.
+      const turns = Math.max(feeds.length, targets?.length ?? 0);
+      for (let turn = 0; turn < turns; turn++) {
+        const feed = feeds[turn % feeds.length];
+        const target = targets ? targets[turn % targets.length] : null;
+        it(`${title} ${lesson.title} ${turn + 1} can be passed with its keys`, () => {
+          startChapter(chapterIndex);
+          changeLesson(index);
+          resolvePending();
+          for (const stray of strays) {
+            const window = strokeWindow(lesson, strayFeed(feed, stray), target);
+            expect(window, JSON.stringify(stray)).toBeGreaterThanOrEqual(minWindow);
+          }
+          if (target) {
+            const [player, feeder] = matchState.players;
+            const way = distanceToSegment(feeder, player, targetSpot(target));
+            expect(way).toBeGreaterThan(feederClearance);
+          }
+        });
+      }
     });
   });
 });
@@ -118,7 +192,7 @@ describe('every lesson fed a ball', () => {
 describe('the training', () => {
   const pass = (): void => {
     matchState.phase = Phase.Rally;
-    rallyState.lastShotStyle = lessons[trainingState.lessonIndex].style;
+    rallyState.lastShotStyle = lessons[trainingState.lessonIndex].style ?? 'ground';
     ball.x = 1;
     judgeAttempt();
     resolvePending();
@@ -181,7 +255,7 @@ describe('the training', () => {
     resolvePending();
     resolvePending();
     Object.assign(ball, { z: 0.5, velocityX: 0, velocityY: 3, velocityZ: 2 });
-    rallyState.lastShotStyle = lessons[1].style;
+    rallyState.lastShotStyle = lessons[1].style ?? 'ground';
     judgeAttempt();
     const landed = { y: ball.y };
     const attemptsOver = trainingState.attemptsOver;
@@ -214,5 +288,99 @@ describe('the training', () => {
       }
     }
     expect(matchState.phase).toBe(Phase.Rally);
+  });
+});
+
+describe('the movement and skill lessons', () => {
+  const movement = trainingChapters.findIndex(({ title }) => title === 'MOVEMENT');
+  const skills = trainingChapters.findIndex(({ title }) => title === 'SKILLS');
+
+  /** The fed ball, then the player's ball landing in on the other side. */
+  const playIn = (): void => {
+    resolvePending();
+    expect(matchState.phase).toBe(Phase.Rally);
+    judgeAttempt();
+  };
+
+  it('feeds one of the balls, strayed no farther than the spread', () => {
+    startChapter(movement);
+    const feeds = trainingChapters[movement].lessons[0].feeds ?? [];
+    resolvePending();
+    const pending = matchState.pendingResult;
+    const fed = pending?.kind === 'feed' ? pending.feed : null;
+    const isNear = (feed: Feed): boolean =>
+      fed !== null &&
+      Math.abs(fed.aside - feed.aside) <= feedSpread.aside &&
+      Math.abs(fed.depth - feed.depth) <= feedSpread.depth &&
+      Math.abs(fed.angle - feed.angle) <= feedSpread.angle;
+    expect(feeds.some(isNear)).toBe(true);
+  });
+
+  it('feeds a series ball after ball, the player running on, and starts it over after a miss', () => {
+    startChapter(movement);
+    const seriesIndex = trainingChapters[movement].lessons.findIndex(({ isSeries }) => isSeries);
+    changeLesson(seriesIndex);
+    resolvePending();
+    playIn();
+    expect(matchState.pendingResult).toMatchObject({ kind: 'feed', isPlaced: false });
+    const [player] = matchState.players;
+    player.x = 2;
+    resolvePending();
+    expect(player.x).toBe(2);
+    finishAttempt('OUT');
+    expect(trainingState.successes).toBe(0);
+    resolvePending();
+    expect(matchState.pendingResult).toMatchObject({ kind: 'feed', isPlaced: true });
+  });
+
+  it('passes a series once all its balls are returned in a row', () => {
+    startChapter(movement);
+    const lessonsOfChapter = trainingChapters[movement].lessons;
+    changeLesson(lessonsOfChapter.length - 1);
+    const { feeds, isSeries } = currentLesson();
+    expect(isSeries).toBe(true);
+    resolvePending();
+    feeds?.forEach(playIn);
+    resolvePending();
+    expect(canContinue()).toBe(false);
+  });
+
+  it('gives the ability ready for each attempt, passing only a stroke played after it', () => {
+    startChapter(skills);
+    expect(currentLesson().ability).toBe(Ability.PowerShot);
+    resolvePending();
+    const [player] = matchState.players;
+    playIn();
+    expect(trainingState.successes).toBe(0);
+    player.mana = 0;
+    resolvePending();
+    expect(player.abilities).toEqual([{ ability: Ability.PowerShot, cooldownRemaining: 0 }]);
+    expect(player.mana).toBe(manaSpec.max);
+    rallyState.abilitiesUsed.set(player, new Set([Ability.PowerShot]));
+    playIn();
+    expect(trainingState.successes).toBe(1);
+  });
+});
+
+describe('the target lessons', () => {
+  it('pass only a ball landing in the target', () => {
+    startChapter(trainingChapters.findIndex(({ title }) => title === 'TARGETS'));
+    resolvePending();
+    const target = currentTarget();
+    if (!target) {
+      throw new Error('the lesson has no target');
+    }
+    const spot = targetSpot(target);
+    rallyState.lastShotStyle = currentLesson().style ?? 'ground';
+    resolvePending();
+    Object.assign(ball, { x: spot.x + target.radius * 2, y: spot.y });
+    judgeAttempt();
+    expect(trainingState.successes).toBe(0);
+    resolvePending();
+    resolvePending();
+    rallyState.lastShotStyle = currentLesson().style ?? 'ground';
+    Object.assign(ball, spot);
+    judgeAttempt();
+    expect(trainingState.successes).toBe(1);
   });
 });
