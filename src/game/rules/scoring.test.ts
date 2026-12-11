@@ -74,6 +74,12 @@ describe('games', () => {
     expect(matchState.points).toEqual([deucePoints, deucePoints + 1]);
   });
 
+  it('equal points before deuce stay as they are', () => {
+    winPoint(Team.First);
+    winPoint(Team.Second);
+    expect(matchState.points).toEqual([1, 1]);
+  });
+
   it('losing the advantage goes back to deuce', () => {
     reachDeuce();
     winPoint(Team.Second);

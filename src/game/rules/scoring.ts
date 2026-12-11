@@ -37,7 +37,7 @@ function awardPoint(winner: Team): void {
   const wasTiebreak = isTiebreak(matchState.games);
   recoverStamina(stamina.pointRecovery);
   points[winner]++;
-  if (!wasTiebreak && points[winner] === points[loser]) {
+  if (!wasTiebreak && points[winner] > deucePoints && points[winner] === points[loser]) {
     // Advantage lost: back to deuce, so the score never runs past "AD".
     points[winner] = deucePoints;
     points[loser] = deucePoints;
