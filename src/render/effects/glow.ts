@@ -1,6 +1,6 @@
 // Light and bent air for the effects: dithered glows painted over the scene, blazes of rays and
 // the rings of a shockwave. All in screen pixels, but the floor's pool of light.
-import type { SeeThrough } from '../../config/palette.js';
+import type { DitheredColor } from '../../config/palette.js';
 import { drawingContext } from '../../gfx/canvas.js';
 import { bakeEllipseGlow, fadedBy, keyOf } from '../../gfx/dither.js';
 import { inLight } from '../../gfx/shade.js';
@@ -29,7 +29,7 @@ const rayDash = { drawn: 3, skipped: 1 };
 
 const sprites = new Map<string, HTMLCanvasElement>();
 
-function glowSprite(radiusX: number, radiusY: number, paint: SeeThrough): HTMLCanvasElement {
+function glowSprite(radiusX: number, radiusY: number, paint: DitheredColor): HTMLCanvasElement {
   const key = `${radiusX} ${radiusY} ${keyOf(paint)}`;
   let sprite = sprites.get(key);
   if (!sprite) {
@@ -44,7 +44,7 @@ export function drawPuff(
   x: number,
   y: number,
   radiusX: number,
-  paint: SeeThrough,
+  paint: DitheredColor,
   radiusY = radiusX,
 ): void {
   const across = Math.max(1, Math.round(radiusX));

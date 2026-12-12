@@ -12,12 +12,12 @@ export type Ramp = (typeof ramps)[number];
 export const palette = parseGimpPalette(source) as Record<Ramp, string[]>;
 
 /**
- * A color covering `alpha` 0..1 of the pixels, in the order of the Bayer pattern: seen through
- * without mixing.
+ * A color covering `alpha` 0..1 of the pixels, in the order of the Bayer pattern: dithered
+ * instead of mixed with what is under it.
  */
-export type SeeThrough = { color: string; alpha: number };
-/** What a shape is filled with: a color, or a color seen through. */
-export type Paint = string | SeeThrough;
+export type DitheredColor = { color: string; alpha: number };
+/** What a shape is filled with: a color, or a dithered color. */
+export type Paint = string | DitheredColor;
 
 /** Where a color of the palette lies: its ramp's colors, dark to light, and its step on it. */
 export type RampPlace = { colors: readonly string[]; step: number };
