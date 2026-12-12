@@ -2,7 +2,7 @@
 
 Bots of one skill play one-set matches, each with a random ability of every kind (attack, defense,
 control) on one mana, as in a real match; headless (`src/game/match/balance.ts`);
-`scripts/balance.mjs` spreads them over the cores and prints the win rates.
+`scripts/balance.ts` spreads them over the cores and prints the win rates.
 
 ## Run
 
@@ -10,7 +10,7 @@ control) on one mana, as in a real match; headless (`src/game/match/balance.ts`)
 npm run balance
 ```
 
-Builds `dist/` first, takes about 10 minutes. Exits with 1 when unbalanced, so it can gate a change.
+Takes about 10 minutes. Exits with 1 when unbalanced, so it can gate a change.
 
 Only some abilities, much faster — while tuning them: `npm run balance -- shield freeze`. A change
 moves the others too, so finish with a full run. The progress line shows the named abilities' rates

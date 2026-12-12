@@ -1,43 +1,49 @@
 // Ability balance: bots play many matches, each with an ability of every kind dealt at random, as in
-// a real match; prints each ability's win rate. Run by `npm run balance` (builds first).
+// a real match; prints each ability's win rate. Run by `npm run balance`.
 // An ability is balanced with a win rate within 50% ± `tolerance`; exits with 1 if any is not.
 // `npm run balance -- shield freeze` checks only those abilities.
 // How to read and tune: docs/balance.md.
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { abilityKinds, isOfKind, randomLoadout } from '../src/game/abilities/loadout.js';
+import { playBotSet } from '../src/game/match/balance.js';
+import { Ability, type Team } from '../src/game/types.js';
+
+type Match = { format: 'singles' | 'doubles' | 'baseline'; abilities: Ability[][] };
+type Result = Match & { winner: Team };
 
 /** Rounds of each ability against the same loadout without it, in singles: does it help at all? */
 const baselineRounds = Number(process.env.BASELINE_ROUNDS ?? 50);
 const tolerance = 0.05;
 
 if (!isMainThread) {
-  const { playBotSet } = await import('../dist/game/match/balance.js');
-  parentPort.on('message', (match) => {
-    parentPort.postMessage({ ...match, winner: playBotSet(match.abilities) });
+  parentPort?.on('message', (match: Match) => {
+    const result: Result = { ...match, winner: playBotSet(match.abilities) };
+    parentPort?.postMessage(result);
   });
 } else {
-  const { Ability } = await import('../dist/game/types.js');
-  const { abilityKinds, isOfKind, randomLoadout } =
-    await import('../dist/game/abilities/loadout.js');
   const abilities = abilityKinds.flatMap((kind) =>
     Object.values(Ability).filter((ability) => isOfKind(ability, kind)),
   );
   const named = process.argv.slice(2);
-  const checked = named.length ? named : abilities;
-  for (const ability of checked) {
-    if (!abilities.includes(ability)) {
-      throw new Error(`Unknown ability ${ability}; known: ${abilities.join(', ')}`);
+  const abilityNamed = (name: string): Ability => {
+    const found = abilities.find((ability) => ability === name);
+    if (!found) {
+      throw new Error(`Unknown ability ${name}; known: ${abilities.join(', ')}`);
     }
-  }
+    return found;
+  };
+  const checked = named.length ? named.map(abilityNamed) : abilities;
   // The anthem needs a partner.
   const singlesChecked = checked.filter((ability) => ability !== Ability.Anthem);
   // Every match tells of a checked ability, so a few abilities need fewer matches.
-  const matchesOf = (count, most) => Number(count ?? Math.min(most, 500 * checked.length));
+  const matchesOf = (count: string | undefined, most: number) =>
+    Number(count ?? Math.min(most, 500 * checked.length));
   const singlesMatches = singlesChecked.length ? matchesOf(process.env.SINGLES_MATCHES, 2400) : 0;
   const doublesMatches = matchesOf(process.env.DOUBLES_MATCHES, 1600);
 
   /** Random abilities of every kind for each player, a checked one on one side only. */
-  const deal = (playerCount) => {
+  const deal = (playerCount: number) => {
     for (;;) {
       const dealt = Array.from({ length: playerCount }, () =>
         Object.values(randomLoadout(playerCount > 2)),
@@ -48,7 +54,7 @@ if (!isMainThread) {
     }
   };
 
-  const matches = [];
+  const matches: Match[] = [];
   for (let index = 0; index < singlesMatches; index++) {
     matches.push({ format: 'singles', abilities: deal(2) });
   }
@@ -67,7 +73,9 @@ if (!isMainThread) {
   }
 
   // Shuffled, so the rates of both formats show from the start: a broken run can be stopped early.
-  const results = await playAll(shuffled(matches), (played) => interimRates(named, played));
+  const results = await playAll(shuffled(matches), (played) =>
+    interimRates(named.length ? checked : [], played),
+  );
   const unbalanced =
     printWinRates('SINGLES', checked, ofFormat('singles', results)) +
     printWinRates('DOUBLES', checked, ofFormat('doubles', results));
@@ -77,7 +85,7 @@ if (!isMainThread) {
   process.exitCode = unbalanced ? 1 : 0;
 }
 
-function shuffled(items) {
+function shuffled<T>(items: T[]): T[] {
   const copy = [...items];
   for (let index = copy.length - 1; index > 0; index--) {
     const other = Math.floor(Math.random() * (index + 1));
@@ -90,8 +98,8 @@ function shuffled(items) {
  * Plays the matches over the cores, each worker taking the next one when free; shows the progress,
  * followed by what `describe` tells of the results so far.
  */
-function playAll(matches, describe) {
-  const results = [];
+function playAll(matches: Match[], describe: (results: Result[]) => string): Promise<Result[]> {
+  const results: Result[] = [];
   let next = 0;
   return new Promise((resolve, reject) => {
     let running = availableParallelism();
@@ -105,7 +113,7 @@ function playAll(matches, describe) {
         }
       };
       worker.on('online', giveNext);
-      worker.on('message', (result) => {
+      worker.on('message', (result: Result) => {
         results.push(result);
         // \x1b[K clears what is left of a longer line.
         process.stderr.write(`\r${results.length}/${matches.length}${describe(results)}\x1b[K`);
@@ -123,13 +131,13 @@ function playAll(matches, describe) {
   });
 }
 
-function ofFormat(format, results) {
+function ofFormat(format: Match['format'], results: Result[]): Result[] {
   return results.filter((result) => result.format === format);
 }
 
 /** The abilities' win rates so far, for the progress line. */
-function interimRates(abilities, results) {
-  const formats = [
+function interimRates(abilities: Ability[], results: Result[]): string {
+  const formats: [string, Result[]][] = [
     ['1v1', ofFormat('singles', results)],
     ['2v2', ofFormat('doubles', results)],
   ];
@@ -145,7 +153,7 @@ function interimRates(abilities, results) {
 }
 
 /** The win rate and its noise: 95% of the runs land this close to the true rate. */
-function rateText({ played, won }) {
+function rateText({ played, won }: { played: number; won: number }): string {
   return `${percent(won / played)} ±${percent(1 / Math.sqrt(played))}`;
 }
 
@@ -153,7 +161,7 @@ function rateText({ played, won }) {
  * The only team that has the ability; null — both do or neither: the match tells nothing of it. The
  * first half of the players is team 0.
  */
-function teamWith(ability, dealt) {
+function teamWith(ability: Ability, dealt: Ability[][]): Team | null {
   const half = dealt.length / 2;
   const isInFirst = dealt.slice(0, half).some((abilities) => abilities.includes(ability));
   const isInSecond = dealt.slice(half).some((abilities) => abilities.includes(ability));
@@ -164,7 +172,7 @@ function teamWith(ability, dealt) {
 }
 
 /** How many matches the ability played on one side only, and won, in the results. */
-function tally(ability, results) {
+function tally(ability: Ability, results: Result[]): { played: number; won: number } {
   let played = 0;
   let won = 0;
   for (const { abilities, winner } of results) {
@@ -178,7 +186,7 @@ function tally(ability, results) {
 }
 
 /** Prints each ability's win rate; returns how many are out of 50% ± `tolerance`. */
-function printWinRates(title, abilities, results) {
+function printWinRates(title: string, abilities: Ability[], results: Result[]): number {
   if (results.length === 0) {
     return 0;
   }
@@ -190,13 +198,18 @@ function printWinRates(title, abilities, results) {
       continue;
     }
     const rate = won / played;
-    const flag = rate > 0.5 + tolerance ? 'STRONG' : rate < 0.5 - tolerance ? 'WEAK' : '';
+    let flag = '';
+    if (rate > 0.5 + tolerance) {
+      flag = 'STRONG';
+    } else if (rate < 0.5 - tolerance) {
+      flag = 'WEAK';
+    }
     console.log(`${ability.padEnd(10)} ${rateText({ played, won })}  (${played})  ${flag}`);
     unbalanced += flag ? 1 : 0;
   }
   return unbalanced;
 }
 
-function percent(rate) {
+function percent(rate: number): string {
   return `${Math.round(rate * 100)}%`;
 }

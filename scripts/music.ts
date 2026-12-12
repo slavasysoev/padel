@@ -6,7 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { loopingMusic, MusicName } from '../src/config/music.js';
 
 const chromePath = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const port = 5198;
@@ -18,13 +18,18 @@ const walzerPath = resolve(process.env.WALZER ?? join(root, '../walzer'));
 const wavFolder = 'dist/music';
 /** A looping song is rendered this many rounds over; the last one is kept. */
 const loopRounds = 2;
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+type Song = [name: MusicName, isLooping: boolean];
+/** Sends a DevTools protocol command; resolves with its result. */
+type Send = (method: string, params?: object) => Promise<unknown>;
+type Target = { type: string; webSocketDebuggerUrl: string };
+
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
  * Renders a song to a WAV file. A looping song is rendered twice over without a tail, so that the
  * second round, which carries the echoes of the first, joins its own start seamlessly.
  */
-function renderSong(name, isLooping) {
+function renderSong(name: MusicName, isLooping: boolean): void {
   const song = join(root, 'music-src', `${name}.music.js`);
   const tsx = join(walzerPath, 'node_modules/tsx/dist/cli.mjs');
   const args = [tsx, 'scripts/render.ts', song, '--wasm', '--intensity=1'];
@@ -40,15 +45,18 @@ function renderSong(name, isLooping) {
 }
 
 /** Runs in the page: the songs as [path, base64 of an AAC stream]; a looping one keeps its second round. */ async function encodeSongs(
-  audioBitrate,
-  songs,
-  folder,
-  rounds,
-) {
-  const { musicFile, musicPlayback } = await import('/dist/config/music.js');
+  audioBitrate: number,
+  songs: Song[],
+  folder: string,
+  rounds: number,
+): Promise<[string, string][]> {
+  const musicUrl = '/dist/config/music.js';
+  const { musicFile, musicPlayback } = (await import(
+    musicUrl
+  )) as typeof import('../src/config/music.js');
   const aacPacketFrames = 1024;
   const decoder = new OfflineAudioContext(1, 1, musicPlayback.sampleRate);
-  const encode = async ([name, isLooping]) => {
+  const encode = async ([name, isLooping]: Song): Promise<[string, string]> => {
     const response = await fetch(`/${folder}/${name}.wav`);
     const buffer = await decoder.decodeAudioData(await response.arrayBuffer());
     const { numberOfChannels, sampleRate } = buffer;
@@ -63,7 +71,7 @@ function renderSong(name, isLooping) {
     // The encoder blurs the first frames of a stream, so a loop is framed by its own end and start.
     const margin = musicPlayback.loopMargin;
     const length = isLooping ? loopLength + 2 * margin : buffer.length;
-    const samplesOf = (channel) => {
+    const samplesOf = (channel: number) => {
       const all = buffer.getChannelData(channel);
       if (!isLooping) {
         return all;
@@ -75,8 +83,8 @@ function renderSong(name, isLooping) {
       framed.set(loop.subarray(0, margin), margin + loopLength);
       return framed;
     };
-    const chunks = [];
-    let failure = null;
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    let failure: unknown = null;
     const encoder = new AudioEncoder({
       output: (chunk) => {
         const bytes = new Uint8Array(chunk.byteLength);
@@ -110,9 +118,9 @@ function renderSong(name, isLooping) {
     if (failure) {
       throw failure;
     }
-    const url = await new Promise((done) => {
+    const url = await new Promise<string>((done) => {
       const reader = new FileReader();
-      reader.onload = () => done(reader.result);
+      reader.onload = () => done(String(reader.result));
       reader.readAsDataURL(new Blob(chunks));
     });
     return [musicFile(name), url.slice(url.indexOf(',') + 1)];
@@ -120,16 +128,13 @@ function renderSong(name, isLooping) {
   return Promise.all(songs.map(encode));
 }
 
-const { MusicName, loopingMusic } = await import(
-  pathToFileURL(join(root, 'dist/config/music.js')).href
-);
-const songs = Object.values(MusicName).map((name) => [name, loopingMusic.includes(name)]);
+const songs: Song[] = Object.values(MusicName).map((name) => [name, loopingMusic.includes(name)]);
 mkdirSync(join(root, wavFolder), { recursive: true });
 for (const [name, isLooping] of songs) {
   renderSong(name, isLooping);
 }
 
-const server = spawn('node', [join(root, 'scripts/serve.mjs')], {
+const server = spawn(process.execPath, ['--import', 'tsx', join(root, 'scripts/serve.ts')], {
   env: { ...process.env, PORT: String(port) },
 });
 const chrome = spawn(chromePath, [
@@ -148,11 +153,15 @@ const send = await connect();
 // Any address of the server will do, as long as the game does not run there.
 await send('Page.navigate', { url: `http://localhost:${port}/blank` });
 await sleep(500);
-const { result, exceptionDetails } = await send('Runtime.evaluate', {
-  expression: `(${encodeSongs})(${bitrate}, ${JSON.stringify(songs)}, "${wavFolder}", ${loopRounds})`,
+const { result, exceptionDetails } = (await send('Runtime.evaluate', {
+  // tsx wraps named functions in `__name`, which the page does not have.
+  expression: `const __name = (target) => target; (${encodeSongs})(${bitrate}, ${JSON.stringify(songs)}, "${wavFolder}", ${loopRounds})`,
   awaitPromise: true,
   returnByValue: true,
-});
+})) as {
+  result: { value: [string, string][] };
+  exceptionDetails?: { exception?: { description: string }; text: string };
+};
 if (exceptionDetails) {
   console.error(exceptionDetails.exception?.description ?? exceptionDetails.text);
   process.exit(1);
@@ -166,27 +175,30 @@ for (const [path, base64] of result.value) {
 process.exit(0);
 
 /** Connects to the page over the DevTools protocol; returns a function sending commands. */
-async function connect() {
-  let page;
+async function connect(): Promise<Send> {
+  let page: Target | undefined;
   while (!page) {
     await sleep(200);
     try {
-      const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json();
+      const targets = (await (
+        await fetch(`http://127.0.0.1:${debugPort}/json`)
+      ).json()) as Target[];
       page = targets.find((target) => target.type === 'page');
+      // eslint-disable-next-line no-restricted-syntax -- retried until Chrome is up
     } catch {
       // Chrome is still starting.
     }
   }
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((done) => (socket.onopen = done));
-  const pending = new Map();
+  const pending = new Map<number, (result: unknown) => void>();
   socket.onmessage = (event) => {
-    const message = JSON.parse(event.data);
+    const message = JSON.parse(String(event.data));
     pending.get(message.id)?.(message.result ?? message.error);
   };
   let lastId = 0;
-  return (method, params = {}) =>
-    new Promise((done) => {
+  return (method: string, params: object = {}) =>
+    new Promise<unknown>((done) => {
       const id = ++lastId;
       pending.set(id, done);
       socket.send(JSON.stringify({ id, method, params }));

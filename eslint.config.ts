@@ -1,10 +1,11 @@
 import js from '@eslint/js';
+import type { Linter, Rule } from 'eslint';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
 // Rules that gate on the type checker. Only src/ is part of the TypeScript project.
-const typeCheckedRules = {
+const typeCheckedRules: Linter.RulesRecord = {
   '@typescript-eslint/consistent-return': 'error',
   '@typescript-eslint/no-shadow': 'error',
   '@typescript-eslint/no-unsafe-type-assertion': 'error',
@@ -58,23 +59,20 @@ const typeCheckedRules = {
 };
 
 // A ternary is a one-liner: anything longer reads better as if/else.
-const local = {
-  rules: {
-    'single-line-ternary': {
-      meta: { messages: { multiline: 'Keep a ternary on one line or use if/else' } },
-      create: (context) => ({
-        ConditionalExpression(node) {
-          if (node.loc.start.line !== node.loc.end.line) {
-            context.report({ node, messageId: 'multiline' });
-          }
-        },
-      }),
+const singleLineTernary: Rule.RuleModule = {
+  meta: { messages: { multiline: 'Keep a ternary on one line or use if/else' } },
+  create: (context) => ({
+    ConditionalExpression(node) {
+      if (node.loc && node.loc.start.line !== node.loc.end.line) {
+        context.report({ node, messageId: 'multiline' });
+      }
     },
-  },
+  }),
 };
+const local = { rules: { 'single-line-ternary': singleLineTernary } };
 
 // Project-wide rules, applied to all TypeScript files.
-const baseRules = {
+const baseRules: Linter.RulesRecord = {
   'local/single-line-ternary': 'error',
   'no-nested-ternary': 'error',
   'one-var': ['error', 'never'],
@@ -145,10 +143,11 @@ export default tseslint.config(
     rules: baseRules,
   },
   {
-    files: ['scripts/**/*.mjs', '*.js'],
+    files: ['scripts/**/*.ts', '*.config.ts'],
     languageOptions: {
       globals: globals.node,
     },
+    rules: { 'no-console': 'off' },
   },
   // Must stay last: turns off stylistic rules that conflict with Prettier.
   prettier,
