@@ -33,7 +33,8 @@ import { Reaction } from '../../game/players/reactions.js';
 import { isDown } from '../../game/players/fall.js';
 import { partnerOf } from '../../game/players/players.js';
 import { isAtMoment } from '../../game/players/pairMoments.js';
-import { gestures, Ritual, ritualOf } from './reactions.js';
+import { gestures } from './gestures.js';
+import { Ritual, ritualOf } from './reactions.js';
 import { isHoldingBall } from './serveBall.js';
 import { isTweenerSwing } from './strokes.js';
 import {

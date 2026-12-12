@@ -8,8 +8,8 @@ import {
 } from './spriteCanvas.js';
 import type { View, Projected } from './view.js';
 import type { CharacterPalette } from '../../config/palettes.js';
-import { type Limb, type Skeleton, raisedFist } from './skeleton.js';
-import { body } from './proportions.js';
+import type { Limb, Skeleton } from './skeleton.js';
+import { poses } from './poses.js';
 import type { Position } from '../../utils/geometry.js';
 import {
   add,
@@ -80,8 +80,8 @@ export function drawLeg(
   if (isShaded) {
     color = shade;
   }
-  sprite.stroke(hip, knee, color, body.legThickness);
-  sprite.stroke(knee, ankle, color, body.legThickness);
+  sprite.stroke(hip, knee, color, poses.body.legThickness);
+  sprite.stroke(knee, ankle, color, poses.body.legThickness);
   if (!isShaded && !isFallen) {
     const edge = (spot: Position): Position => ({ x: spot.x + 1, y: spot.y });
     sprite.stroke(edge(hip), edge(knee), shade, 1);
@@ -89,7 +89,7 @@ export function drawLeg(
   }
   const sockTop = add(leg.end, scaled(normalized(subtract(leg.joint, leg.end)), sock.height));
   const sockColor = hasTrousers ? color : palette.socks;
-  sprite.stroke(ankle, view.project(sockTop), sockColor, body.legThickness);
+  sprite.stroke(ankle, view.project(sockTop), sockColor, poses.body.legThickness);
   drawShoe(sprite, view, palette, add(leg.end, view.rotate(point(side * shoe.outward, 0, 0))));
 }
 
@@ -108,7 +108,7 @@ function drawShoe(
   ) {
     for (let along = shoe.heel + sampleStep / 2; along < shoe.toe; along += sampleStep) {
       for (let height = sampleStep / 2; height < shoe.height; height += sampleStep) {
-        const offset = view.rotate(point(across, height - body.ankleHeight, along));
+        const offset = view.rotate(point(across, height - poses.body.ankleHeight, along));
         const color = height < shoe.soleHeight ? palette.shoesShade : palette.shoes;
         sprite.plotNearest(view.project(add(ankle, offset)), depths, color);
       }
@@ -128,8 +128,8 @@ export function drawTorso(
   }
   const { drop, lean, hipTurn, shoulderTurn } = skeleton;
   const hips = (height: number): Section => view.section(point(0, height - drop, 0), hipTurn);
-  const shorts = hips(body.shortsBottom);
-  sprite.band(hips(body.shortsTop), shorts, (u) =>
+  const shorts = hips(poses.body.shortsBottom);
+  sprite.band(hips(poses.body.shortsTop), shorts, (u) =>
     u > torsoShading.shortsShadeU ? palette.shortsShade : palette.shorts,
   );
   if (Math.abs(Math.sin(view.angle + hipTurn)) < detailFacing * 2) {
@@ -139,8 +139,8 @@ export function drawTorso(
     );
   }
   sprite.band(
-    view.section(point(0, body.shirtTop - drop, lean), shoulderTurn),
-    hips(body.shirtBottom),
+    view.section(point(0, poses.body.shirtTop - drop, lean), shoulderTurn),
+    hips(poses.body.shirtBottom),
     (u) => {
       if (u < torsoShading.shirtLightU) {
         return palette.shirtLight;
@@ -157,24 +157,24 @@ export function drawTorso(
   };
   const chestFacing = -Math.cos(view.angle + shoulderTurn);
   if (chestFacing > detailFacing) {
-    const neckline = detailSpot(body.shirtTop, 0, body.halfDepth);
+    const neckline = detailSpot(poses.body.shirtTop, 0, poses.body.halfDepth);
     sprite.box(placed(frontNeckline, neckline), palette.skin);
     sprite.box(placed(frontNecklineTip, neckline), palette.skin);
-    const logo = detailSpot(frontLogo.height, frontLogo.across, body.halfDepth);
+    const logo = detailSpot(frontLogo.height, frontLogo.across, poses.body.halfDepth);
     sprite.box(placed(frontLogo.shape, logo), palette.shirtLight);
   } else if (chestFacing < -detailFacing) {
     sprite.box(
-      placed(backCollar, detailSpot(body.shirtTop, 0, -body.halfDepth)),
+      placed(backCollar, detailSpot(poses.body.shirtTop, 0, -poses.body.halfDepth)),
       palette.shirtShade,
     );
-    const stripe = detailSpot(backStripe.height, 0, -body.halfDepth);
+    const stripe = detailSpot(backStripe.height, 0, -poses.body.halfDepth);
     sprite.box(placed(backStripe.shape, stripe), palette.shirtLight);
   }
 }
 
 /** The middle of the fallen torso, in body space. */
 export function fallenTorsoCenter(skeleton: Skeleton): Vector {
-  const middle = (body.shortsBottom + body.shirtTop) / 2;
+  const middle = (poses.body.shortsBottom + poses.body.shirtTop) / 2;
   return skeleton.fall.place(point(0, middle, 0));
 }
 
@@ -194,14 +194,14 @@ function drawFallenTorso(
     const end = view.project(add(center, fall.rotate(axis)));
     return { x: end.x - centerSpot.x, y: end.y - centerSpot.y };
   };
-  for (let height = body.shortsBottom; height <= body.shirtTop; height += sampleStep) {
+  for (let height = poses.body.shortsBottom; height <= poses.body.shirtTop; height += sampleStep) {
     const center = fall.place(point(0, height, 0));
     const centerSpot = view.project(center);
     slices.push({
       center: centerSpot,
-      across: offsetOf(center, point(body.halfWidth * view.girth, 0, 0), centerSpot),
-      deep: offsetOf(center, point(0, 0, body.halfDepth), centerSpot),
-      color: height < body.shirtBottom ? palette.shorts : palette.shirt,
+      across: offsetOf(center, point(poses.body.halfWidth * view.girth, 0, 0), centerSpot),
+      deep: offsetOf(center, point(0, 0, poses.body.halfDepth), centerSpot),
+      color: height < poses.body.shirtBottom ? palette.shorts : palette.shirt,
     });
   }
   slices.sort((first, second) => first.center.depth - second.center.depth);
@@ -311,7 +311,7 @@ export function armParts(
     {
       depth: (shoulder.depth + elbow.depth) / 2,
       draw: () => {
-        sprite.stroke(shoulder, elbow, skin, body.armThickness);
+        sprite.stroke(shoulder, elbow, skin, poses.body.armThickness);
         sprite.stroke(
           view.project(add(arm.root, view.rotate(point(0, sleeve.above, 0)))),
           view.project(mix(arm.root, arm.joint, sleeve.share)),
@@ -323,9 +323,9 @@ export function armParts(
     {
       depth: (elbow.depth + hand.depth) / 2,
       draw: () => {
-        sprite.stroke(elbow, hand, skin, body.armThickness);
+        sprite.stroke(elbow, hand, skin, poses.body.armThickness);
         if (hasFist) {
-          const size = raisedFist.size;
+          const size = poses.motion.raisedFist.size;
           sprite.box(
             { x: hand.x - size / 2, y: hand.y - size / 2, width: size, height: size },
             skin,

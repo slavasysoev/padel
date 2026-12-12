@@ -13,5 +13,5 @@
     "sourceMap": true,
     "outDir": "dist"
   },
-  "include": ["src", "eslint.config.ts", "vite.config.ts"]
+  "include": ["src", "support", "eslint.config.ts", "vite.config.ts"]
 }

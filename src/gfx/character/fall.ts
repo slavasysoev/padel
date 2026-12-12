@@ -1,21 +1,6 @@
 import { type Vector, headingAngle, point, add, subtract, scaled, cross, dot } from './vector.js';
 import type { Tumble } from './types.js';
-import { body } from './proportions.js';
-
-/**
- * A body falling over turns about the hips, and sinks by `sink` as it comes to lie; the feet are
- * drawn up toward `tuck` (relative to standing) behind it as they kick up. A hand bracing on the
- * floor is up to `braceReach` from the shoulder, `palmHeight` above the floor.
- */
-export const fallLook = {
-  sink: 7,
-  braceReach: 10,
-  palmHeight: 1,
-  tuck: [
-    { x: 0.5, y: 4, z: -3 },
-    { x: 0.5, y: 4, z: -5 },
-  ],
-};
+import { poses } from './poses.js';
 
 /** The body turned about the hips toward a horizontal direction, as far as `share` of a quarter turn. */
 export class Fall {
@@ -46,9 +31,9 @@ export class Fall {
 
   /** A point of the upright body, where it is once fallen. */
   place(vector: Vector): Vector {
-    const pivot = point(0, body.hipHeight, 0);
+    const pivot = point(0, poses.body.hipHeight, 0);
     const swung = add(pivot, this.rotate(subtract(vector, pivot)));
-    return point(swung.x, swung.y - fallLook.sink * this.sine, swung.z);
+    return point(swung.x, swung.y - poses.fall.sink * this.sine, swung.z);
   }
 
   private turnedBy(vector: Vector, sine: number): Vector {

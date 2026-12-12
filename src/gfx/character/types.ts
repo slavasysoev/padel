@@ -1,3 +1,5 @@
+import type { Vector } from './vector.js';
+
 /** Sprite canvas size; the feet are at (originX, originY). */
 export const spriteGrid = { width: 72, height: 64, originX: 36, originY: 52 };
 /** Top of the head (headband included) at scale 1, sprite units above the feet. */
@@ -335,3 +337,120 @@ export type CharacterPose = Motion &
 export const strideCycle = { frames: 8 };
 /** Frames of the stride cycle where a foot lands. */
 export const footDownFrames = [0, strideCycle.frames / 2];
+
+/**
+ * A stroke's moment for a right-handed player, in body space with the knees straight: the
+ * racket hand, which way what it holds points from it, which way the strings face, the turn of the
+ * shoulders (degrees clockwise seen from above: a forehand coils with a positive turn), and the
+ * free hand if the stroke moves it.
+ */
+export type HandPose = {
+  hand: Vector;
+  heldDirection: Vector;
+  face: Vector;
+  twist: number;
+  freeHand?: Vector;
+};
+
+/**
+ * Knees bent: the hips drop by `drop` and move `hipsForward`, the feet spread apart by `spread`
+ * and both move `reach` forward; in a lunge the foot opposite the racket steps forward by `step`.
+ * The foot on the racket's side is off the floor by `raise`.
+ */
+export type StanceShape = {
+  drop: number;
+  hipsForward: number;
+  spread: number;
+  reach: number;
+  step: number;
+  raise?: number;
+};
+
+export type SteppingStride = Exclude<Stride, typeof Stride.Skid>;
+
+/**
+ * The body. Legs: hips `hipHalfWidth` from the middle, thigh and shin bones, the ankle above the
+ * floor. The torso is an oval `halfWidth` across and `halfDepth` deep, the shorts and the shirt
+ * between the given heights. Arms: shoulders `shoulderHalfWidth` from the middle.
+ */
+export type BodyProportions = {
+  hipHeight: number;
+  hipHalfWidth: number;
+  thigh: number;
+  shin: number;
+  ankleHeight: number;
+  legThickness: number;
+  halfWidth: number;
+  halfDepth: number;
+  shortsBottom: number;
+  shortsTop: number;
+  shirtBottom: number;
+  shirtTop: number;
+  shoulderHeight: number;
+  shoulderHalfWidth: number;
+  upperArm: number;
+  forearm: number;
+  armThickness: number;
+  neck: { bottom: number; top: number; thickness: number };
+  headHeight: number;
+};
+
+/** How the body moves, sprite units. */
+export type MotionLook = {
+  /** The hips turn this share of the shoulders' turn in a stroke. */
+  hipTurnShare: number;
+  /** How far the shoulders and the head lean. */
+  leanShift: { shoulders: number; head: number };
+  /** Which way the knees and the elbows bend, for the side 1; the free elbow's way pumping. */
+  kneePole: Vector;
+  elbowPole: Vector;
+  pumpingElbowPole: Vector;
+  /** Sitting, the hips move forward so that the thighs stick out from under the belly; the feet spread. */
+  sitting: { hipsForward: number; spread: number };
+  /**
+   * Each foot is on the floor for `stance` of the cycle, pushing back from `reach` in front of the
+   * hip to `reach` behind it, then swings forward lifted up to `lift`; the body drops by `bob`
+   * over the bent leg.
+   */
+  strides: Record<SteppingStride, { stance: number; reach: number; lift: number; bob: number }>;
+  /** Stepping backward the steps are this share as long. */
+  backwardReach: number;
+  /** Skidding, one foot is `lead` out the way the body goes, the other `trail` behind, the body `drop` lower. */
+  skid: { lead: number; trail: number; drop: number; sideways: number };
+  /** The middle of a foot's time on the floor, as shares of it: the body is low over the bent leg. */
+  midStance: { center: number; halfLength: number };
+  /** A shuffle opens the feet `spread` each way, the body dropping by `drop`, and closes them with a hop of `hop`. */
+  shuffle: { spread: number; drop: number; hop: number };
+  /**
+   * The free arm running: the hand `drop` below the shoulder and `inward` of it, swinging `swing`
+   * forward and back, rising by `rise` as it comes forward.
+   */
+  runningArm: { drop: number; inward: number; swing: number; rise: number };
+  /**
+   * The free hand's offset from the shoulder, for the side −1: hanging, stretched out to its side,
+   * across the body, and out for balance in a skid.
+   */
+  freeHands: { hang: Vector; aside: Vector; across: Vector; skid: Vector };
+  raisedFist: { offset: Vector; size: number };
+  /** In the ready position the free hand holds the racket's throat, this far up from the hand. */
+  throatReach: number;
+};
+
+/**
+ * A body falling over turns about the hips, and sinks by `sink` as it comes to lie; the feet are
+ * drawn up toward `tuck` (relative to standing) behind it as they kick up. A hand bracing on the
+ * floor is up to `braceReach` from the shoulder, `palmHeight` above the floor.
+ */
+export type FallLook = { sink: number; braceReach: number; palmHeight: number; tuck: Vector[] };
+
+/**
+ * How the bodies are built and move, written by the pose editor (support/poseEditor.html). The
+ * sitting stance is worked out from the legs.
+ */
+export type Poses = {
+  body: BodyProportions;
+  hands: Record<SwingPose, HandPose>;
+  stances: Record<Exclude<Stance, typeof Stance.Sit>, StanceShape>;
+  motion: MotionLook;
+  fall: FallLook;
+};

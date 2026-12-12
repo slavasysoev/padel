@@ -3,7 +3,7 @@ import { degreesToRadians } from '../../utils/math.js';
 import type { Fall } from './fall.js';
 import { type Vector, point } from './vector.js';
 import type { Section } from './spriteCanvas.js';
-import { body } from './proportions.js';
+import { poses } from './poses.js';
 
 /** A point drawn in the sprite, and how much nearer the camera it is than the body's center. */
 export type Projected = Position & { depth: number };
@@ -53,7 +53,8 @@ export class View {
     return {
       ...this.project(center),
       halfWidth:
-        this.girth * Math.hypot(body.halfWidth * Math.cos(angle), body.halfDepth * Math.sin(angle)),
+        this.girth *
+        Math.hypot(poses.body.halfWidth * Math.cos(angle), poses.body.halfDepth * Math.sin(angle)),
     };
   }
 

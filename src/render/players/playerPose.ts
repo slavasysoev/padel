@@ -33,7 +33,8 @@ import {
   handshakeRate,
 } from '../../config/render.js';
 import { linearInterpolation, fullTurn } from '../../utils/math.js';
-import { gestures, gestureBlendOf, Ritual, ritualOf } from './reactions.js';
+import { gestures } from './gestures.js';
+import { gestureBlendOf, Ritual, ritualOf } from './reactions.js';
 import { bumpShout } from '../../game/players/bump.js';
 import { isHoldingBall } from './serveBall.js';
 import { stompWindUp, castPoses } from './castPoses.js';

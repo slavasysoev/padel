@@ -1,8 +1,8 @@
 import { HairStyle, type HatStyle, Mood, type CharacterPose, type Appearance } from './types.js';
 import { type Vector, point, add } from './vector.js';
 import { type Shape, type SpriteCanvas, sampleStep, type Part, placed } from './spriteCanvas.js';
-import { type Skeleton, leanShift } from './skeleton.js';
-import { body } from './proportions.js';
+import type { Skeleton } from './skeleton.js';
+import { poses } from './poses.js';
 import type { View } from './view.js';
 import type { CharacterPalette } from '../../config/palettes.js';
 import type { Position } from '../../utils/geometry.js';
@@ -117,7 +117,7 @@ const hungHeadDrop = 1;
 export function headCenterOf(pose: CharacterPose, skeleton: Skeleton): Vector {
   const hung = pose.mood === Mood.Sad ? hungHeadDrop : 0;
   const lean = skeleton.fall.isFallen ? 0 : pose.lean;
-  return point(0, body.headHeight - skeleton.drop - hung, lean * leanShift.head);
+  return point(0, poses.body.headHeight - skeleton.drop - hung, lean * poses.motion.leanShift.head);
 }
 
 /**
@@ -137,10 +137,10 @@ export function drawHead(
   const { fall } = skeleton;
   const headCenter = fall.place(headLocal);
   sprite.stroke(
-    view.project(fall.place(point(0, body.neck.bottom - skeleton.drop, skeleton.lean))),
-    view.project(fall.place(point(0, body.neck.top - skeleton.drop, headLocal.z))),
+    view.project(fall.place(point(0, poses.body.neck.bottom - skeleton.drop, skeleton.lean))),
+    view.project(fall.place(point(0, poses.body.neck.top - skeleton.drop, headLocal.z))),
     palette.skinShade,
-    body.neck.thickness,
+    poses.body.neck.thickness,
   );
   const { hat } = appearance;
   if (hat) {

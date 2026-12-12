@@ -21,7 +21,7 @@ import { clamp, linearInterpolation } from '../../utils/math.js';
 import { headingAlong, wrapHeading } from './heading.js';
 import type { PlayerLook } from './playerMotion.js';
 import { blendStep, held, reactionShownOf } from './playerPose.js';
-import { gestures } from './reactions.js';
+import { gestures } from './gestures.js';
 
 const halfTurn = headingSteps / 2;
 

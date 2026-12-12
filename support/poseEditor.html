@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Padel: редактор поз</title>
+    <style>
+      /* The game's menu: night navy panels, a gold edge on what is chosen. The stage is the court. */
+      :root {
+        --night: #0e1325;
+        --panel: #151c34;
+        --raised: #1e2747;
+        --edge: #2d3963;
+        --gold: #f2c75c;
+        --text: #e4e8f3;
+        --muted: #8a94b8;
+        --turf: #3b6a4b;
+        --turf-deep: #2f5a3e;
+        --line: rgba(246, 246, 238, 0.6);
+        --error: #ff7a6b;
+        --keys: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+        /* Sprite pixels: 6 screen pixels in the preview; the soles stand on the 56th row. */
+        --zoom: 6px;
+        --feet: calc(55 * var(--zoom));
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: grid;
+        grid-template:
+          'bar bar bar' auto
+          'catalog stage panels' 1fr
+          / 324px 608px minmax(360px, 1fr);
+        background: var(--night);
+        color: var(--text);
+        font:
+          13px/1.4 system-ui,
+          'Segoe UI',
+          sans-serif;
+        overflow: hidden;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 1px;
+      }
+      button {
+        padding: 4px 10px;
+        cursor: pointer;
+        border: 1px solid var(--edge);
+        background: var(--raised);
+        border-radius: 4px;
+      }
+      button:hover {
+        border-color: var(--muted);
+      }
+      button.on {
+        border-color: var(--gold);
+        color: var(--gold);
+        background: var(--panel);
+      }
+      select {
+        padding: 3px 6px;
+        border: 1px solid var(--edge);
+        background: var(--night);
+        border-radius: 4px;
+      }
+
+      /* ——— Bar ——— */
+      #toolbar {
+        grid-area: bar;
+        display: flex;
+        gap: 20px;
+        align-items: center;
+        padding: 10px 16px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--edge);
+        white-space: nowrap;
+      }
+      #toolbar h1 {
+        margin: 0 8px 0 0;
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--gold);
+      }
+      #toolbar .group {
+        display: flex;
+        gap: 0;
+        align-items: center;
+        color: var(--muted);
+      }
+      #toolbar .group button {
+        margin-left: -1px;
+        border-radius: 0;
+      }
+      #toolbar .group button:first-of-type {
+        margin-left: 8px;
+        border-radius: 4px 0 0 4px;
+      }
+      #toolbar .group button:last-of-type {
+        border-radius: 0 4px 4px 0;
+      }
+      #toolbar .group button.on {
+        position: relative;
+      }
+      #status {
+        margin-left: auto;
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #status.dirty {
+        color: var(--gold);
+      }
+      #status.error {
+        color: var(--error);
+      }
+      #save {
+        background: var(--gold);
+        border-color: var(--gold);
+        color: var(--night);
+        font-weight: 600;
+      }
+
+      /* ——— Catalog ——— */
+      #catalog {
+        grid-area: catalog;
+        overflow-y: auto;
+        padding: 0 12px 24px;
+        border-right: 1px solid var(--edge);
+        background: var(--panel);
+      }
+      #catalog h2 {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        margin: 0 -12px 8px;
+        padding: 12px 12px 6px;
+        background: var(--panel);
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, 144px);
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .cell {
+        background: var(--turf-deep);
+        border: 1px solid transparent;
+        border-radius: 4px;
+        overflow: hidden;
+        cursor: pointer;
+      }
+      .cell canvas {
+        display: block;
+      }
+      .cell:hover {
+        border-color: var(--muted);
+      }
+      .cell.selected {
+        border-color: var(--gold);
+        box-shadow: 0 0 0 1px var(--gold);
+      }
+      .cell .label {
+        padding: 3px 6px 5px;
+        font-size: 11px;
+        line-height: 1.25;
+        background: var(--night);
+        color: var(--muted);
+        min-height: 34px;
+      }
+      .cell.selected .label {
+        color: var(--gold);
+      }
+
+      /* ——— Stage: the court ——— */
+      #stage {
+        grid-area: stage;
+        overflow-y: auto;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      #court {
+        display: flex;
+        justify-content: center;
+        border-radius: 6px;
+        /* The court line under the soles; one square per sprite pixel, to count them. */
+        background:
+          linear-gradient(var(--line), var(--line)) 0 var(--feet) / 100% var(--zoom) no-repeat,
+          repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.09) 0 1px, transparent 1px var(--zoom)),
+          repeating-linear-gradient(rgba(0, 0, 0, 0.09) 0 1px, transparent 1px var(--zoom)),
+          var(--turf);
+      }
+      #preview {
+        display: block;
+        cursor: crosshair;
+      }
+      #strip {
+        display: block;
+        border-radius: 6px;
+        background: var(--turf-deep);
+        cursor: pointer;
+      }
+      #hint {
+        color: var(--muted);
+        max-width: 576px;
+      }
+      #hint p {
+        margin: 0 0 6px;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        margin: 0 0 8px;
+        padding: 0;
+        list-style: none;
+        color: var(--text);
+      }
+      .legend li::before {
+        content: '';
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        margin-right: 6px;
+        border-radius: 50%;
+        border: 1px solid #000;
+        background: var(--dot);
+        vertical-align: -1px;
+      }
+      .keys {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+      }
+      kbd {
+        padding: 0 4px;
+        border: 1px solid var(--edge);
+        border-bottom-width: 2px;
+        border-radius: 3px;
+        font: 11px var(--keys);
+        color: var(--text);
+      }
+
+      /* ——— Inspector ——— */
+      #panels {
+        grid-area: panels;
+        overflow-y: auto;
+        padding: 16px 20px 32px;
+        border-left: 1px solid var(--edge);
+      }
+      #panels > h3:first-child {
+        margin: 0 0 10px;
+        font-size: 22px;
+        line-height: 1.2;
+        font-weight: 700;
+        color: var(--gold);
+      }
+      #panels h3,
+      #panels summary {
+        margin: 16px 0 8px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid var(--edge);
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text);
+      }
+      #panels summary {
+        cursor: pointer;
+        list-style: none;
+      }
+      #panels summary::before {
+        content: '▸';
+        display: inline-block;
+        width: 16px;
+        color: var(--muted);
+      }
+      #panels details[open] > summary::before {
+        content: '▾';
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .fields {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        align-items: center;
+      }
+      .object {
+        flex-basis: 100%;
+        display: grid;
+        grid-template-columns: 136px 1fr;
+        align-items: start;
+        padding: 4px 0;
+        border-top: 1px solid rgba(45, 57, 99, 0.5);
+      }
+      .object .object {
+        grid-template-columns: 64px 1fr;
+      }
+      .object > .name {
+        padding-top: 3px;
+        font: 12px var(--keys);
+        color: #9fc4ff;
+        overflow-wrap: anywhere;
+      }
+      .object > .name button {
+        padding: 0 5px;
+        margin-left: 2px;
+        color: var(--muted);
+      }
+      .field {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .field .name {
+        font: 12px var(--keys);
+        color: var(--muted);
+        user-select: none;
+      }
+      .field:has(input[type='number']) .name {
+        cursor: ew-resize;
+        border-bottom: 1px dotted var(--edge);
+      }
+      .field:has(input[type='number']) .name:hover {
+        color: var(--text);
+      }
+      .field input[type='number'] {
+        width: 54px;
+        padding: 2px 5px;
+        border: 1px solid var(--edge);
+        border-radius: 3px;
+        background: var(--night);
+        font-variant-numeric: tabular-nums;
+        -moz-appearance: textfield;
+      }
+      .field input::-webkit-inner-spin-button {
+        display: none;
+      }
+      .field input[type='checkbox'] {
+        accent-color: var(--gold);
+      }
+      .fields > button {
+        padding: 2px 8px;
+        border-style: dashed;
+        background: none;
+        color: var(--muted);
+      }
+      .note {
+        color: var(--muted);
+      }
+      .note a {
+        color: var(--gold);
+      }
+
+      @media (max-width: 1320px) {
+        body {
+          height: auto;
+          overflow: auto;
+          grid-template:
+            'bar bar' auto
+            'stage panels' auto
+            'catalog catalog' auto
+            / 608px 1fr;
+        }
+        #catalog {
+          border-right: 0;
+          border-top: 1px solid var(--edge);
+        }
+        .grid {
+          grid-template-columns: repeat(auto-fill, 144px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="toolbar"><h1>Редактор поз</h1></div>
+    <div id="stage">
+      <div id="court"><canvas id="preview"></canvas></div>
+      <canvas id="strip"></canvas>
+      <div id="hint">
+        <p>Выбери позу рук справа: анимация встанет на неё, и появятся ручки.</p>
+        <ul class="legend">
+          <li style="--dot: #ff4d4d">рука с ракеткой</li>
+          <li style="--dot: #ffd75e">направление ракетки</li>
+          <li style="--dot: #5ee7ff">куда смотрят струны</li>
+          <li style="--dot: #4d7dff">свободная рука</li>
+        </ul>
+        <p>
+          Колесо над рукой — ближе или дальше от камеры. Подписи полей можно тянуть мышью. Клик по
+          фигурке внизу — повернуть так же.
+        </p>
+        <p class="keys">
+          <span><kbd>Ctrl Z</kbd> отменить</span>
+          <span><kbd>Ctrl S</kbd> сохранить</span>
+          <span><kbd>Пробел</kbd> пауза</span>
+          <span><kbd>←</kbd> <kbd>→</kbd> поворот</span>
+        </p>
+      </div>
+    </div>
+    <aside id="panels">
+      <p class="note">
+        Редактор не запустился. Он работает только через dev-сервер Vite: запусти
+        <code>npm start</code> и открой
+        <a href="http://localhost:5173/support/poseEditor.html"
+          >http://localhost:5173/support/poseEditor.html</a
+        >. Встроенный сервер WebStorm («Open in Browser», порт 63342) не компилирует TypeScript.
+      </p>
+    </aside>
+    <nav id="catalog"></nav>
+    <script type="module" src="./poseEditor.ts"></script>
+  </body>
+</html>

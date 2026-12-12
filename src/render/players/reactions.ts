@@ -1,7 +1,6 @@
 // How the players' reactions to a point look, and what they do between points.
-import { FreeArm, Stance, SwingPose } from '../../gfx/character/types.js';
+import type { FreeArm, Stance, SwingPose } from '../../gfx/character/types.js';
 import { rituals } from '../../config/render.js';
-import type { Reaction } from '../../game/players/reactions.js';
 import { fullTurn } from '../../utils/math.js';
 
 /**
@@ -19,70 +18,6 @@ export type Gesture = {
   facesCamera: boolean;
   hasHops: boolean;
   isLying: boolean;
-};
-
-function gesture(swing: SwingPose, look: Partial<Gesture> = {}): Gesture {
-  return {
-    swing,
-    swingTo: swing,
-    stance: Stance.Stand,
-    freeArm: FreeArm.Hang,
-    rate: 0,
-    isOnce: false,
-    lean: 0,
-    facesCamera: false,
-    hasHops: false,
-    isLying: false,
-    ...look,
-  };
-}
-
-export const gestures: Record<Reaction, Gesture> = {
-  raise: gesture(SwingPose.Raise, { freeArm: FreeArm.Up, hasHops: true }),
-  cheer: gesture(SwingPose.Cheer, { hasHops: true }),
-  fistPump: gesture(SwingPose.FistLow, {
-    swingTo: SwingPose.FistHigh,
-    stance: Stance.Crouch,
-    rate: 3,
-  }),
-  chestThump: gesture(SwingPose.ChestOut, {
-    swingTo: SwingPose.Chest,
-    rate: 3,
-    facesCamera: true,
-  }),
-  pointAtPartner: gesture(SwingPose.Point),
-  bow: gesture(SwingPose.Shrug, { stance: Stance.Crouch, lean: 1, facesCamera: true }),
-  kneeSlide: gesture(SwingPose.Cheer, { stance: Stance.Kneel, lean: -1 }),
-  despair: gesture(SwingPose.Despair),
-  shrug: gesture(SwingPose.Shrug),
-  facepalm: gesture(SwingPose.Droop, {
-    swingTo: SwingPose.Facepalm,
-    rate: 4,
-    isOnce: true,
-    facesCamera: true,
-  }),
-  racketSlam: gesture(SwingPose.OverBack, {
-    swingTo: SwingPose.Slam,
-    stance: Stance.Crouch,
-    rate: 3,
-    isOnce: true,
-    facesCamera: true,
-  }),
-  handsOnHips: gesture(SwingPose.Hips, { facesCamera: true }),
-  handsOnKnees: gesture(SwingPose.Knees, {
-    swingTo: SwingPose.KneesDeep,
-    stance: Stance.Crouch,
-    rate: 1.5,
-    lean: 1,
-  }),
-  kneel: gesture(SwingPose.Despair, { stance: Stance.Kneel, facesCamera: true }),
-  sit: gesture(SwingPose.Slump, { stance: Stance.Floor, lean: -1, facesCamera: true }),
-  lieDown: gesture(SwingPose.Sprawl, { facesCamera: true, isLying: true }),
-  console: gesture(SwingPose.Pat, { swingTo: SwingPose.PatDown, rate: 3 }),
-  argue: gesture(SwingPose.ArgueOut, { swingTo: SwingPose.ArgueLine, rate: 1.5 }),
-  helpUp: gesture(SwingPose.HelpDown, { stance: Stance.Crouch, lean: 1 }),
-  chestBump: gesture(SwingPose.ChestBump, { hasHops: true }),
-  hug: gesture(SwingPose.Hug),
 };
 
 /** How far the arms are from `swing` to `swingTo`, 0..1, `elapsed` s into the gesture. */
