@@ -520,7 +520,7 @@ export function drawTrail(): void {
       break;
     }
     const freshness = 1 - (now - from.time) / trailDuration();
-    const sprite = depthScale(from.y) > bigBallDepthScale ? ballSprites.big : ballSprites.small;
+    const sprite = depthScale(from.y) > bigBallDepthScale ? ballSprites().big : ballSprites().small;
     // The sprite's outline is not part of the trail's width.
     const thickness = Math.max(1, Math.round((sprite.length - 2) * freshness));
     const shift = Math.floor(thickness / 2);

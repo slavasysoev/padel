@@ -1,4 +1,4 @@
-// What moves on the station's modules, the artist's pictures in assets/station having the rest: the
+// What moves on the station's modules, the artist's pictures in assets/spaceStation having the rest: the
 // lights running along the landing pad's edge and the cargo drone flying between the two lifts.
 import { centerX } from '../../config/court.js';
 import { colors } from '../../config/render.js';

@@ -13,12 +13,12 @@ import {
 import { floodlightMasts } from '../../config/venue.js';
 import { contextOf, createCanvas, drawingContext } from '../../gfx/canvas.js';
 import { frame } from '../../gfx/frame.js';
-import { bakeEllipseGlow, bakeGlow, bayerThreshold, seenThrough } from '../../gfx/dither.js';
+import { bakeEllipseGlow, bakeGlow, seenThrough } from '../../gfx/dither.js';
 import { drawRectangle } from '../../gfx/primitives.js';
 import { floorEllipseAt } from '../../gfx/projection.js';
 import { matchState } from '../../game/state.js';
 import { brightnessOf } from '../../utils/color.js';
-import { clamp, linearInterpolation } from '../../utils/math.js';
+import { linearInterpolation } from '../../utils/math.js';
 
 /** Shadows fainter than this are not drawn. */
 const minShadowAlpha = 0.01;
@@ -157,17 +157,6 @@ export function drawLamps(): void {
       });
     }
   }
-}
-
-/** The color of `palette` for a brightness of `share` 0..1 at the pixel, dithered into its neighbor. */
-export function ditheredPick(
-  palette: readonly string[],
-  share: number,
-  x: number,
-  y: number,
-): string {
-  const step = Math.floor(share * (palette.length - 1) + bayerThreshold(x, y));
-  return palette[clamp(step, 0, palette.length - 1)];
 }
 
 /** The pools of light on the floor, ellipses flattened by the view, fading to their edges. */

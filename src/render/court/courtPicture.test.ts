@@ -19,7 +19,7 @@ const slack = 1;
 const samples = [0.2, 0.4, 0.6, 0.8];
 
 async function layersOf(venue: string): Promise<Map<string, LayerImage>> {
-  const bytes = readFileSync(new URL(`../../../assets/${venue}.ase`, import.meta.url));
+  const bytes = readFileSync(new URL(`../../../assets/${venue}/${venue}.ase`, import.meta.url));
   return readAseLayers(new Uint8Array(bytes));
 }
 

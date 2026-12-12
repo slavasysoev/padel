@@ -1,7 +1,7 @@
 // The outdoor club: hills, trees and a lawn around a paved court, floodlight masts, a big tree and
 // flowering bushes; the day turns to night over the match. What stands still is the artist's
-// assets/club.ase; what moves and what is lit at night is drawn here.
-import clubUrl from '../../../assets/club.ase?url';
+// assets/club/club.ase; what moves and what is lit at night is drawn here.
+import clubUrl from '../../../assets/club/club.ase?url';
 import { colors, dayCycle, screenWidth } from '../../config/render.js';
 import { seenThrough } from '../../gfx/dither.js';
 import { aseLayers } from '../../gfx/pictures.js';

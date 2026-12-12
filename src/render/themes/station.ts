@@ -1,8 +1,8 @@
 // The space station: the court stands on a platform in open space, a ringed planet beyond; modules
 // are joined to its sides. Lamp pylons stand where the club has its masts, a dish antenna where it
-// has its tree, cargo crates in the corners. What stands still is the artist's assets/station.ase;
+// has its tree, cargo crates in the corners. What stands still is the artist's assets/spaceStation/spaceStation.ase;
 // what moves and blinks is drawn here.
-import stationUrl from '../../../assets/station.ase?url';
+import stationUrl from '../../../assets/spaceStation/spaceStation.ase?url';
 import { colors, screenWidth } from '../../config/render.js';
 import { stationColors, stationLight } from '../../config/station.js';
 import { stationBeacons, stationDeck } from '../../config/stationModules.js';

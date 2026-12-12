@@ -1,8 +1,9 @@
 // How the abilities are shown on the skill bar, in the menu and in the results.
-import uiUrl from '../../../assets/ui.ase?url';
+import abilitiesUrl from '../../../assets/abilities.ase?url';
 import { colors } from '../../config/render.js';
 import {
   alphaByte,
+  contextOf,
   createCanvas,
   drawingContext,
   pixelBytes,
@@ -57,12 +58,56 @@ export const abilityDescriptions: Record<Ability, string> = {
   [Ability.Gust]: 'BLOWS THE OPPONENTS AWAY FROM THE BALL',
 };
 
-/** The icons, drawn by the artist in assets/ui.ase: a layer each, named after the ability. */
-const layer = aseLayers(uiUrl);
-// Each is asked for now: the file fills only the layers asked for before it has loaded.
-Object.values(Ability).forEach((ability) => layer(ability));
-/** The icons in the dim colors, each made the first time it is drawn: after the icons have loaded. */
-const dimIcons = new Map<Ability, HTMLCanvasElement>();
+/** The icons, drawn by the artist in assets/abilities.ase: a sheet of them, a row for each kind. */
+const iconSheet = aseLayers(abilitiesUrl)('abilityIcons');
+/** An icon's size and the step from one cell of the sheet to the next, pixels. */
+const iconSize = 20;
+const iconStep = 22;
+/** Each icon's cell in the sheet. */
+const iconCells: Record<Ability, { column: number; row: number }> = {
+  [Ability.PowerShot]: { column: 0, row: 0 },
+  [Ability.CurveShot]: { column: 1, row: 0 },
+  [Ability.HeavyShot]: { column: 2, row: 0 },
+  [Ability.FireBall]: { column: 3, row: 0 },
+  [Ability.Decoy]: { column: 4, row: 0 },
+  [Ability.Berserk]: { column: 5, row: 0 },
+  [Ability.Shield]: { column: 0, row: 1 },
+  [Ability.LongArms]: { column: 1, row: 1 },
+  [Ability.Dash]: { column: 2, row: 1 },
+  [Ability.TimeSlow]: { column: 3, row: 1 },
+  [Ability.Bubble]: { column: 4, row: 1 },
+  [Ability.SecondWind]: { column: 5, row: 1 },
+  [Ability.Stomp]: { column: 0, row: 2 },
+  [Ability.Freeze]: { column: 1, row: 2 },
+  [Ability.ManaDrain]: { column: 2, row: 2 },
+  [Ability.Silence]: { column: 3, row: 2 },
+  [Ability.Gust]: { column: 4, row: 2 },
+  [Ability.Anthem]: { column: 5, row: 2 },
+};
+/** Each icon cut from the sheet, and in the dim colors: made the first time it is drawn, loaded. */
+const icons = new Map<Ability, { bright: HTMLCanvasElement; dim: HTMLCanvasElement }>();
+
+function iconsOf(ability: Ability): { bright: HTMLCanvasElement; dim: HTMLCanvasElement } {
+  let found = icons.get(ability);
+  if (!found) {
+    const { column, row } = iconCells[ability];
+    const bright = createCanvas(iconSize, iconSize);
+    contextOf(bright).drawImage(
+      iconSheet,
+      column * iconStep,
+      row * iconStep,
+      iconSize,
+      iconSize,
+      0,
+      0,
+      iconSize,
+      iconSize,
+    );
+    found = { bright, dim: dimmedOf(bright) };
+    icons.set(ability, found);
+  }
+  return found;
+}
 
 /** The dim color of the icon's color `rank` of `count`, brightest first. */
 function dimColorOf(rank: number, count: number): string {
@@ -108,21 +153,10 @@ export function drawAbilitySlot(
   isDim: boolean,
 ): void {
   drawPanel(x, y, skillSlot.size, skillSlot.size, colors.scoreBackground, border);
-  let icon = layer(ability);
-  if (isDim) {
-    let dimIcon = dimIcons.get(ability);
-    if (!dimIcon) {
-      dimIcon = dimmedOf(icon);
-      dimIcons.set(ability, dimIcon);
-    }
-    icon = dimIcon;
-  }
-  const { iconPadding, pixelSize } = skillSlot;
+  const { bright, dim } = iconsOf(ability);
   drawingContext.drawImage(
-    icon,
-    x + iconPadding,
-    y + iconPadding,
-    icon.width * pixelSize,
-    icon.height * pixelSize,
+    isDim ? dim : bright,
+    x + skillSlot.iconPadding,
+    y + skillSlot.iconPadding,
   );
 }

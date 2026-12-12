@@ -19,6 +19,7 @@ import {
 import { matchState, ball, rallyState, isTraining } from '../../game/state.js';
 import { canHit, isAimingShot, rallyAimX } from '../../game/shots/shots.js';
 import { ballRows } from './ballLook.js';
+import { ballPalette } from '../../gfx/sprites.js';
 import { servePlan } from '../../game/shots/serve.js';
 import { serve, humanAim } from '../../config/shots.js';
 import { netY } from '../../config/court.js';
@@ -49,8 +50,6 @@ const bubbleRows = [
   '...ooooo...',
 ];
 const bubbleBelowBall = 3;
-
-const ballPalette = { o: colors.outline, y: colors.ball, s: colors.ballShade, w: colors.ballGlint };
 
 /** The ball's shadow falls as far from the spot under it as the ball is high; past the ground there is none. */
 export function drawBallShadow(

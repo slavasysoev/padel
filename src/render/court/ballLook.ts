@@ -68,7 +68,8 @@ function glintAt(rows: readonly string[], step: number): string[] {
   });
 }
 
-const spunSprites = glintCells.map((_, step) => glintAt(ballSprites.big, step));
+/** The near ball with its glint at each cell: made the first time the ball spins. */
+let spunSprites: string[][] | null = null;
 
 /** Which way the glint circles the ball: with the spin's sign, turned about when it flies left. */
 export function glintStep(ball: Ball, time: number): number | null {
@@ -89,12 +90,13 @@ export function ballRows(
   time: number,
   isMain: boolean,
 ): readonly string[] {
-  let rows: readonly string[] = isNear ? ballSprites.big : ballSprites.small;
+  let rows: readonly string[] = isNear ? ballSprites().big : ballSprites().small;
   if (!isMain) {
     return rows;
   }
   const step = isNear ? glintStep(drawn, time) : null;
   if (step !== null) {
+    spunSprites ??= glintCells.map((_, cell) => glintAt(ballSprites().big, cell));
     rows = spunSprites[step];
   }
   if (squash && time - squash.startTime < ballLook.squashTime) {

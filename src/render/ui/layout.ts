@@ -34,8 +34,8 @@ export const hudLayout = {
   stakeBlinkFps: 3,
 };
 
-/** A framed icon of an ability, its pixels `pixelSize` wide. */
-export const skillSlot = { size: 26, iconPadding: 3, pixelSize: 2 };
+/** A framed icon of an ability. */
+export const skillSlot = { size: 26, iconPadding: 3 };
 /** Gaps between the slots, from them to the mana bar, and from its top to the screen's bottom. */
 const skillGaps = { slots: 5, mana: 3, bottom: 10 };
 const skillSlotStep = skillSlot.size + skillGaps.slots;

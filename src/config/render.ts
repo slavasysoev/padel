@@ -150,9 +150,6 @@ export const colors = {
     [palette.blue[4], palette.gray[9], palette.blue[4]],
     [palette.blue[3], palette.gray[9]],
   ],
-  chairFrame: palette.gray[8],
-  chairRung: palette.gray[6],
-  chairSeat: palette.gray[9],
   bags: [
     { main: palette.red[4], shade: palette.red[3] },
     { main: palette.blue[3], shade: palette.blue[2] },

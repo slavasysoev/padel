@@ -1,5 +1,6 @@
 // Wooden stands along the side walls with benches and spectators facing the court, the umpire
 // and the players' bench.
+import chairUrl from '../../../assets/umpireChair.ase?url';
 import { courtWidth, netY } from '../../config/court.js';
 import { umpirePalette } from '../../config/palettes.js';
 import { colors, playerScale } from '../../config/render.js';
@@ -8,8 +9,11 @@ import { Held, Mood, playerAppearance, Stance, SwingPose } from '../../gfx/chara
 import { seatHeight } from '../../gfx/character/skeleton.js';
 import { celebrationOf, displayState, matchState } from '../../game/state.js';
 import { Phase, UmpireSignal, Team, WallSide } from '../../game/types.js';
-import { drawLine, drawRectangle, fillEllipse, fillPolygon } from '../../gfx/primitives.js';
+import { drawingContext } from '../../gfx/canvas.js';
+import { aseLayers } from '../../gfx/pictures.js';
+import { drawLine, drawRectangle, fillPolygon } from '../../gfx/primitives.js';
 import { limitedDepthScale, projectToScreen } from '../../gfx/projection.js';
+import { imageInLight } from '../../gfx/shade.js';
 import { packSheet, sheetOf, type SheetSprite, type SpriteSheet } from '../../gfx/spriteSheet.js';
 import type { Point } from '../../utils/geometry.js';
 import { paintCrowd, seatCrowd, summonCrowd, visitorsOf } from './crowdArrival.js';
@@ -27,25 +31,10 @@ import {
   type Spectator,
 } from './spectators.js';
 
-/** Umpire chair, pixels from the chair's foot point. */
-const chair = {
-  legSpread: 8,
-  legNarrowing: 0.7,
-  height: 40,
-  legThickness: 2,
-  rungStep: 8,
-  rungHalfWidth: 7,
-  seatHalfWidth: 10,
-  seatHeight: 42,
-  seatThickness: 4,
-  seatEdge: 39,
-  backX: 7,
-  backTop: 54,
-  backWidth: 3,
-  backHeight: 13,
-  shadowRadiusX: 12,
-  shadowRadiusY: 2,
-};
+/** The umpire's chair, drawn by the artist in assets/umpireChair.ase, with its shadow. */
+const chairPicture = aseLayers(chairUrl)('umpireChair');
+/** Where its foot point and its seat are in the picture, pixels. */
+const chair = { footX: 12, footY: 54, seatHeight: 42 };
 
 /** Bag: handle sizes, pixels. */
 const bagHandle = { halfWidth: 4, height: 3, glintInset: 2 };
@@ -356,40 +345,11 @@ function drawStandEnd(side: WallSide, y: number, palette: StandPalette): void {
 
 function drawUmpireChair(): void {
   const [x, y] = umpireChairSpot();
-  for (const direction of [-1, 1]) {
-    drawLine(
-      [x + direction * chair.legSpread, y],
-      [x + direction * chair.legSpread * chair.legNarrowing, y - chair.height],
-      colors.chairFrame,
-      chair.legThickness,
-    );
-  }
-  for (let height = chair.rungStep; height < chair.height; height += chair.rungStep) {
-    drawRectangle(
-      x - chair.rungHalfWidth,
-      y - height,
-      chair.rungHalfWidth * 2,
-      1,
-      colors.chairRung,
-    );
-  }
-  const seatWidth = chair.seatHalfWidth * 2;
-  drawRectangle(
-    x - chair.seatHalfWidth,
-    y - chair.seatHeight,
-    seatWidth,
-    chair.seatThickness,
-    colors.chairSeat,
+  drawingContext.drawImage(
+    imageInLight(chairPicture),
+    Math.round(x) - chair.footX,
+    Math.round(y) - chair.footY,
   );
-  drawRectangle(x - chair.seatHalfWidth, y - chair.seatEdge, seatWidth, 1, colors.chairRung);
-  drawRectangle(
-    x + chair.backX,
-    y - chair.backTop,
-    chair.backWidth,
-    chair.backHeight,
-    colors.chairSeat,
-  );
-  fillEllipse(x, y + 1, chair.shadowRadiusX, chair.shadowRadiusY, colors.shadow);
 }
 
 /**

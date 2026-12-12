@@ -152,58 +152,40 @@ export const nebulae = {
   parallax: 0.08,
 };
 
+// The moon, the rocks and the ship are the artist's: each a layer of
+// assets/spaceStation/spaceStationMovable.ase, drawn where it is at the start with the camera not panned.
+// Here is how they move.
+
 /**
- * Rocks drifting across the sky, lit from the top left: each a few lumps around `radius`, the
- * palette shadow, middle, light, highlight; they move at `speed` pixels/s and by `parallax` of
- * the camera pan.
+ * Rocks drifting across the sky, each the layer rock1, rock2…: they move at `speed` pixels/s and
+ * by `parallax` of the camera pan.
  */
 export const asteroids = {
   rocks: [
-    { x: 60, y: 22, radius: 8, speed: 1.2 },
-    { x: 230, y: 12, radius: 4, speed: 2 },
-    { x: 330, y: 52, radius: 6, speed: 1.6 },
-    { x: 620, y: 14, radius: 10, speed: 0.9 },
-    { x: 400, y: 4, radius: 3, speed: 2.4 },
+    { speed: 1.2 },
+    { speed: 2 },
+    { speed: 1.6 },
+    { speed: 0.9 },
+    { speed: 2.4 },
     // Below the deck's far edge: beside the station and under it.
-    { x: -60, y: 232, radius: 9, speed: 1.4 },
-    { x: 700, y: 208, radius: 5, speed: 2 },
-    { x: -130, y: 330, radius: 5, speed: 1.8 },
-    { x: 760, y: 322, radius: 12, speed: 0.8 },
-    { x: 240, y: 490, radius: 8, speed: 1.2 },
+    { speed: 1.4 },
+    { speed: 2 },
+    { speed: 1.8 },
+    { speed: 0.8 },
   ],
   /** A rock is repeated across the sky this far apart, however wide the frame is. */
   span: 800,
-  lumps: 3,
-  palette: [palette.red[0], palette.brown[0], palette.orange[2], palette.brown[3]],
   parallax: 0.15,
 };
 
-/** A small cratered moon far from the planet; the craters are placed from its center. */
-export const moon = {
-  x: -88,
-  y: 2,
-  radius: 17,
-  light: { x: -0.55, y: -0.5, toward: 0.6 },
-  craters: [
-    { x: -6, y: -5, radius: 4 },
-    { x: 4, y: -9, radius: 3 },
-    { x: 3, y: 3, radius: 5 },
-    { x: -9, y: 5, radius: 3 },
-    { x: 10, y: -2, radius: 2 },
-  ],
-  craterDepth: 0.2,
-  palette: [palette.gray[1], palette.gray[3], palette.blue[2], palette.gray[6], palette.gray[7]],
-  parallax: 0.1,
-};
+/** A small cratered moon far from the planet. */
+export const moon = { parallax: 0.1 };
 
-/** A ship passing far away, one every `span` pixels. */
+/** A ship passing far away, one every `span` pixels; its beacon is its top left pixel. */
 export const spaceship = {
-  x: -400,
-  y: -36,
   speed: 14,
   span: 1300,
-  rows: ['.a.......', '.bba.....', 'bbbbcbba.', '.ddddddbb', '..d..dd..'],
-  palette: { a: palette.gray[6], b: palette.gray[5], c: palette.blue[5], d: palette.gray[4] },
+  /** The trail of its engine, behind it on its `row`. */
   trail: { length: 18, row: 2, color: palette.blue[4], alpha: 0.8 },
   blinkFps: 1.5,
   parallax: 0.15,
