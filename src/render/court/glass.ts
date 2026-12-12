@@ -34,16 +34,12 @@ const layerPanes = glassPanes.filter((pane) => pane.wall !== CourtWall.Near);
 const drawGlassLayer = createKeyedLayer(cameraPan.marginX, cameraPan.marginY);
 
 /**
- * The far and the side glass: after the background, before everything on the court. The detailed
- * one mirrors the sky and has a glint running along the far wall.
+ * The far and the side glass: after the background, before everything on the court. It mirrors
+ * the sky and has a glint running along the far wall.
  */
-export function drawGlass(isDetailed: boolean): void {
-  drawGlassLayer([isDetailed, ...layerPanes.map(paneKey)].join('|'), () => {
-    drawPanes(isDetailed);
-  });
-  if (isDetailed) {
-    drawGlint();
-  }
+export function drawGlass(): void {
+  drawGlassLayer(layerPanes.map(paneKey).join('|'), drawPanes);
+  drawGlint();
 }
 
 /** A slanting band of light running along the whole far wall now and then. */
@@ -80,7 +76,7 @@ function paneKey(pane: GlassPane): string {
   return [pane.isBroken, ...trembleShift(pane), ...cracks].join(',');
 }
 
-function drawPanes(isDetailed: boolean): void {
+function drawPanes(): void {
   for (const pane of layerPanes) {
     const shift = trembleShift(pane);
     const point = (along: number, z: number): Point => wallPoint(pane.wall, along, z, shift);
@@ -95,9 +91,7 @@ function drawPanes(isDetailed: boolean): void {
       point(pane.from, pane.height),
     ];
     fillPolygon(outline, colors.glass);
-    if (isDetailed) {
-      drawReflection(pane);
-    }
+    drawReflection(pane);
     if (pane.wall === CourtWall.Far) {
       drawGlare(pane, point);
     }

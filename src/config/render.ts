@@ -1,6 +1,14 @@
+import { palette } from './palette.js';
+import { withAlpha } from '../utils/color.js';
+
 /** Internal resolution (16:9); scaled up on screen by an integer factor. */
 export const screenWidth = 640;
 export const screenHeight = 360;
+/**
+ * The frame grows past the screen to fill the window up to this size: a window shown at a whole
+ * scale of 2 or more never needs more; a larger window shows bars around the frame.
+ */
+export const maxFrame = { width: 960, height: 540 };
 
 /**
  * Perspective camera behind the near back wall, looking along the court.
@@ -54,165 +62,166 @@ export const hops = {
   squashWindow: 0.15,
 };
 
-/** The shadow color, shared by its transparent and solid forms. */
-const shadowRgb = '16,30,48';
-
 export const colors = {
-  outline: '#1d1828',
+  outline: palette.red[0],
 
-  sky: ['#3a86da', '#4592e0', '#529ee6', '#62aaeb', '#76b7ef', '#8cc4f2', '#a4d1f4', '#bcdff6'],
+  sky: [
+    palette.blue[3],
+    palette.blue[3],
+    palette.blue[3],
+    palette.blue[4],
+    palette.blue[4],
+    palette.blue[4],
+    palette.blue[5],
+    palette.blue[5],
+  ],
   /** Foliage-style palettes: shadow, middle, light, highlight. */
-  cloud: ['#a9c2e2', '#d2e3f4', '#f2f8fd', '#ffffff'],
-  farTrees: ['#2c5e4e', '#3d7556', '#56905e', '#78ad6c'],
-  tree: ['#1f4f36', '#2f7443', '#4a9a4c', '#86c75e'],
-  hedge: ['#244f33', '#336c3b', '#4b8f44', '#74b85a'],
-  bark: ['#3e2719', '#5b3a29', '#7a4e34'],
-  flowers: ['#f07aa8', '#fff4c0', '#f2c230'],
-  flowerGlint: '#ffffff',
+  cloud: [palette.gray[8], palette.gray[9], palette.gray[9], palette.gray[9]],
+  bark: [palette.brown[0], palette.orange[1], palette.orange[2]],
 
-  farHills: '#93bfd0',
-  nearHills: '#6aa58a',
-  grass: '#4fa84a',
-  grassDark: '#3f923f',
-  grassTuft: '#8ed46a',
-  paving: '#d3cab5',
-  pavingJoint: '#b8ad94',
-
-  court: '#2f78c4',
-  courtBand: '#2c71bb',
-  courtSpeckle: '#3786d2',
-  lines: '#f2f6fa',
-  glass: 'rgba(200,232,250,0.16)',
+  /** The court's lines in the backdrop pictures: a test checks they lie where the rules have them. */
+  lines: palette.gray[9],
+  glass: withAlpha({ color: palette.gray[9], alpha: 0.16 }),
   /** The near pane when struck: shown for a moment, fading out with its tremble. */
-  nearGlassFlash: 'rgba(200,232,250,0.3)',
-  glassGlare: 'rgba(255,255,255,0.22)',
-  wallFrame: '#2b3245',
-  wallFrameLight: '#66718c',
-  lampUnlit: '#c8ccd4',
-  nearWallFrame: 'rgba(220,240,255,0.25)',
-  nearWallBase: 'rgba(43,50,69,0.7)',
+  nearGlassFlash: withAlpha({ color: palette.gray[9], alpha: 0.3 }),
+  glassGlare: withAlpha({ color: palette.gray[9], alpha: 0.22 }),
+  wallFrame: palette.gray[3],
+  wallFrameLight: palette.gray[5],
+  nearWallFrame: withAlpha({ color: palette.gray[9], alpha: 0.25 }),
+  nearWallBase: withAlpha({ color: palette.gray[3], alpha: 0.7 }),
 
-  wood: '#b07a4a',
-  woodLight: '#d39c64',
-  woodDark: '#6b4a35',
-  woodShadow: '#4a3022',
-  woodEnd: '#5a3e2c',
+  wood: palette.brown[2],
+  woodLight: palette.orange[4],
+  woodDark: palette.brown[1],
+  woodShadow: palette.brown[0],
+  woodEnd: palette.orange[1],
 
   crowdShirts: [
-    '#e0483d',
-    '#3d7be0',
-    '#f2c230',
-    '#f2f2f2',
-    '#40d0a0',
-    '#b070e0',
-    '#f08a50',
-    '#e86aa0',
-    '#2a2a32',
-    '#1f3a74',
-    '#7a8a3a',
+    palette.red[4],
+    palette.blue[3],
+    palette.orange[5],
+    palette.gray[9],
+    palette.green[4],
+    palette.purple[4],
+    palette.red[5],
+    palette.purple[5],
+    palette.gray[3],
+    palette.blue[1],
+    palette.green[2],
   ],
-  glasses: '#1c2434',
-  staminaBar: '#6ad060',
-  crowdSkin: ['#f0c090', '#c88a58', '#8a5a38', '#f4d0a8'],
-  crowdHair: ['#2a1a10', '#5a3a20', '#c8a060', '#1a1a1a', '#a0a0a0', '#8a3a1a'],
+  glasses: palette.blue[0],
+  staminaBar: palette.green[4],
+  crowdSkin: [palette.orange[5], palette.brown[3], palette.orange[2], palette.brown[5]],
+  crowdHair: [
+    palette.orange[0],
+    palette.orange[1],
+    palette.orange[4],
+    palette.gray[2],
+    palette.gray[6],
+    palette.orange[2],
+  ],
   /** Shorts or trousers: jeans, dark, khaki, white, brown. */
-  crowdBottoms: ['#3a5a8c', '#2a2a32', '#c8b48a', '#e8e8e8', '#5a4a3a'],
-  crowdShoes: ['#2a2a32', '#5a4030', '#3a3a44'],
+  crowdBottoms: [
+    palette.blue[2],
+    palette.gray[3],
+    palette.brown[4],
+    palette.gray[9],
+    palette.gray[4],
+  ],
+  crowdShoes: [palette.gray[3], palette.orange[1], palette.gray[4]],
   /** Caps and sun hats: white, red, blue, straw. */
-  crowdHats: ['#f2f2f2', '#e0483d', '#3d7be0', '#e8d8a8'],
-  phone: '#20242c',
-  flagPole: '#d8d8d8',
+  crowdHats: [palette.gray[9], palette.red[4], palette.blue[3], palette.brown[5]],
+  phone: palette.gray[2],
+  flagPole: palette.gray[8],
   /** Flags' stripes from the top. */
   crowdFlags: [
-    ['#c8102e', '#f2c230', '#c8102e'],
-    ['#74acdf', '#ffffff', '#74acdf'],
-    ['#3d7be0', '#ffffff'],
+    [palette.red[3], palette.orange[5], palette.red[3]],
+    [palette.blue[4], palette.gray[9], palette.blue[4]],
+    [palette.blue[3], palette.gray[9]],
   ],
-  chairFrame: '#c9ced8',
-  chairRung: '#9aa0b0',
-  chairSeat: '#e8ebf0',
+  chairFrame: palette.gray[8],
+  chairRung: palette.gray[6],
+  chairSeat: palette.gray[9],
   bags: [
-    { main: '#e0483d', shade: '#9c2a24' },
-    { main: '#3d7be0', shade: '#24509c' },
+    { main: palette.red[4], shade: palette.red[3] },
+    { main: palette.blue[3], shade: palette.blue[2] },
   ],
-  bagGlint: 'rgba(255,255,255,0.35)',
+  bagGlint: withAlpha({ color: palette.gray[9], alpha: 0.35 }),
 
-  netFill: 'rgba(10,14,24,0.30)',
-  netMesh: 'rgba(10,14,24,0.7)',
-  netTape: '#ffffff',
-  netTapeShade: '#c8ccd4',
-  netPost: '#5a6478',
+  netFill: withAlpha({ color: palette.gray[0], alpha: 0.3 }),
+  netMesh: withAlpha({ color: palette.gray[0], alpha: 0.7 }),
+  netTape: palette.gray[9],
+  netTapeShade: palette.gray[8],
+  netPost: palette.gray[5],
 
-  ball: '#e4f542',
-  ballShade: '#9fb81e',
-  ballGlint: '#ffffff',
-  shadow: `rgba(${shadowRgb},0.35)`,
+  ball: palette.green[5],
+  ballShade: palette.green[4],
+  ballGlint: palette.gray[9],
+  shadow: withAlpha({ color: palette.gray[1], alpha: 0.35 }),
   /** The shadow color without the transparency, for shadows drawn at their caster's alpha. */
-  shadowSolid: `rgb(${shadowRgb})`,
+  shadowSolid: palette.gray[1],
   /** The serve aim line and the rally aim cross. */
-  aim: 'rgba(255,255,255,0.75)',
-  chargeHint: '#5fd35f',
+  aim: withAlpha({ color: palette.gray[9], alpha: 0.75 }),
+  chargeHint: palette.green[4],
   /** The mark on the floor under the ball: plain, and when a human player can hit it. */
-  ballMark: 'rgba(255,255,255,0.6)',
-  ballMarkInReach: '#5fd35f',
-  racketFrame: '#2b2633',
-  racketGrip: '#e6e6e6',
-  racketStringsLight: '#f8f0c8',
-  eyes: '#1a1a1a',
+  ballMark: withAlpha({ color: palette.gray[9], alpha: 0.6 }),
+  ballMarkInReach: palette.green[4],
+  racketFrame: palette.gray[3],
+  racketGrip: palette.gray[9],
+  racketStringsLight: palette.gray[9],
+  eyes: palette.gray[2],
 
-  panelBackground: '#202640',
-  panelBorder: '#c9a45c',
-  scoreBackground: '#1b2440',
-  scoreBorder: '#343c62',
-  menuOverlay: 'rgba(5,8,15,0.62)',
-  gameOverOverlay: 'rgba(5,8,15,0.55)',
-  textShadow: 'rgba(0,0,0,0.7)',
-  replayBars: '#000000',
-  replayDot: '#e0303a',
+  panelBackground: palette.blue[0],
+  panelBorder: palette.orange[4],
+  scoreBackground: palette.blue[0],
+  scoreBorder: palette.blue[1],
+  textShadow: withAlpha({ color: palette.gray[0], alpha: 0.7 }),
+  replayBars: palette.gray[0],
+  replayDot: palette.red[4],
 
-  accent: '#f2c230',
-  white: '#ffffff',
-  black: '#000000',
-  text: '#d0d8e8',
-  textSoft: '#9fb6d6',
-  textDim: '#7f8fa8',
-  warning: '#ff9a6a',
+  accent: palette.orange[5],
+  white: palette.gray[9],
+  black: palette.gray[0],
+  text: palette.gray[8],
+  textSoft: palette.gray[7],
+  textDim: palette.gray[6],
+  warning: palette.orange[4],
   /** The players' team; the bots' color is their shirt's. */
-  playerTeam: '#6aa8ff',
-  playerTeamDark: '#24509c',
+  playerTeam: palette.blue[4],
+  playerTeamDark: palette.blue[2],
   /** Markers above human players: player 1 and player 2. */
-  humanMarker: ['#f2c230', '#7cf0a0'],
-  manaBar: '#3a9cff',
+  humanMarker: [palette.orange[5], palette.green[5]],
+  manaBar: palette.blue[3],
   /** An ability's icon not picked or short of mana: its light, middle and dark. */
-  abilityIconDim: ['#7a86a4', '#566280', '#3c4664'],
+  abilityIconDim: [palette.blue[3], palette.blue[2], palette.gray[4]],
   /** The frame of an ability that is ready, and of one armed for the next hit; the shade of a cooldown. */
-  abilityReady: '#7cd0ff',
-  abilityArmed: ['#ff6a2a', '#ffd040'],
-  cooldownShade: 'rgba(8,12,28,0.75)',
-  glassCrack: 'rgba(240,250,255,0.85)',
+  abilityReady: palette.blue[4],
+  abilityArmed: [palette.red[5], palette.orange[5]],
+  cooldownShade: withAlpha({ color: palette.gray[0], alpha: 0.75 }),
+  glassCrack: withAlpha({ color: palette.gray[9], alpha: 0.85 }),
   /** The jagged edges left of a broken pane. */
-  glassEdge: 'rgba(220,240,255,0.5)',
+  glassEdge: withAlpha({ color: palette.gray[9], alpha: 0.5 }),
   /** Stars circling a stunned player's head. */
-  stunStar: '#ffe040',
-  stunStarGlint: '#ffffff',
-  trophy: '#f2c230',
-  trophyGlint: '#fff4c0',
+  stunStar: palette.green[5],
+  stunStarGlint: palette.gray[9],
+  trophy: palette.orange[5],
+  trophyGlint: palette.gray[9],
   /** The ring on the floor as far as long arms reach. */
-  reachRing: 'rgba(120,255,140,0.7)',
+  reachRing: withAlpha({ color: palette.green[5], alpha: 0.7 }),
   /** The screen in a time slow. */
-  timeSlowTint: 'rgba(80,40,150,0.3)',
+  timeSlowTint: withAlpha({ color: palette.purple[2], alpha: 0.3 }),
   /** Afterimages of a dash, and of the player moving fast in their time slow. */
-  dashAfterimage: '#7cf0ff',
-  timeSlowAfterimage: '#ffd040',
-  secondWindAfterimage: '#a0f070',
-  bubble: '#c8f4ff',
-  bubbleGlint: '#ffffff',
+  dashAfterimage: palette.blue[5],
+  timeSlowAfterimage: palette.orange[5],
+  secondWindAfterimage: palette.green[4],
+  bubble: palette.gray[9],
+  bubbleGlint: palette.gray[9],
 };
 
 /** A player's body is overlaid with `color` at `alpha`: frozen, or in a berserk rage (pulsing). */
 export const bodyTints = {
-  frozen: { color: '#7cc8ff', alpha: 0.5 },
-  rage: { color: '#ff2a2a', alpha: 0.45, pulsesPerSecond: 3 },
+  frozen: { color: palette.blue[4], alpha: 0.5 },
+  rage: { color: palette.red[4], alpha: 0.45, pulsesPerSecond: 3 },
 };
 
 /**
@@ -231,9 +240,9 @@ export const afterimage = { interval: 0.03, lifetime: 0.25, alpha: 0.5 };
 export const shieldCurtain = {
   height: 2.2,
   fromBaseline: 0.4,
-  color: '#5ad2ff',
+  color: palette.blue[4],
   alpha: 0.3,
-  edgeColor: '#d2faff',
+  edgeColor: palette.gray[9],
   cell: 11,
   edgeWidth: 2,
   riseTime: 0.3,
@@ -249,23 +258,17 @@ export const ballShadowHighZ = 2;
 /** The near (bigger) ball sprite is used from this depth scale on. */
 export const bigBallDepthScale = 0.8;
 export const bounceMarkAlpha = 0.5;
-/** How long a bounce mark takes to fade away, s. */
-export const bounceMarkLifetime = 1.4;
 
 /**
  * A changed number hops `popHeight` pixels over `popTime` s; a banner slides in over `slideTime` s;
- * the curtain opens over `curtainTime` s; in training it closes and opens over `trainingCurtainTime` s.
+ * the curtain opens over `curtainTime` s.
  */
 export const motion = {
   popTime: 0.3,
   popHeight: 3,
   slideTime: 0.2,
   curtainTime: 0.45,
-  trainingCurtainTime: 0.2,
 };
-
-/** How long the on-screen banners stay, s. */
-export const bannerDuration = { matchStart: 1.6, gameWon: 1.8, setWon: 2.4 };
 
 /**
  * A spray of particles: how many, launch speed (m/s, in any horizontal direction),
@@ -297,26 +300,42 @@ export const ParticleLook = {
 } as const;
 export type ParticleLook = (typeof ParticleLook)[keyof typeof ParticleLook];
 
-const dustColors = ['rgba(230,240,255,0.7)', 'rgba(200,220,240,0.6)'];
-const fireColors = ['#fff2a0', '#ffd040', '#ff9a2a', '#e8502a', '#a8302e'];
-const smokeColors = ['#8a8690', '#6e6a76', '#55525e', '#403e4a'];
-const sandColors = ['#f2ead8', '#d8ccb0', '#b4a684'];
+const dustColors = [
+  withAlpha({ color: palette.gray[9], alpha: 0.7 }),
+  withAlpha({ color: palette.gray[8], alpha: 0.6 }),
+];
+const fireColors = [
+  palette.green[5],
+  palette.orange[5],
+  palette.orange[4],
+  palette.red[4],
+  palette.red[3],
+];
+const smokeColors = [palette.gray[6], palette.gray[5], palette.gray[4], palette.gray[4]];
+const sandColors = [palette.gray[9], palette.brown[5], palette.brown[3]];
 /** The colors of a power shot: its sparks, blaze and trail. */
-const powerColors = ['#ffffff', '#fff6c0', '#ffd860', '#ff9a3a', '#ff4a6a', '#a040e0'];
-const iceColors = ['#ffffff', '#d8f4ff', '#7cc8ff'];
-const manaColors = ['#3a9cff', '#7cd0ff', '#d8f4ff'];
-const goldColors = ['#ffffff', '#ffe680', '#ffc23a'];
+const powerColors = [
+  palette.gray[9],
+  palette.gray[9],
+  palette.green[5],
+  palette.orange[4],
+  palette.red[4],
+  palette.purple[3],
+];
+const iceColors = [palette.gray[9], palette.gray[9], palette.blue[4]];
+const manaColors = [palette.blue[3], palette.blue[4], palette.gray[9]];
+const goldColors = [palette.gray[9], palette.green[5], palette.orange[5]];
 /**
  * The colors of the other shot abilities, and of a berserk's hits: their sparkles,
  * the aura of a player with one armed, and their trail.
  */
 export const abilityColors = {
-  curve: ['#f0c0ff', '#c060ff', '#8030e0'],
-  heavy: ['#d0d0e0', '#808098', '#404058'],
+  curve: [palette.gray[8], palette.purple[4], palette.purple[3]],
+  heavy: [palette.gray[8], palette.gray[6], palette.gray[4]],
   fire: fireColors,
-  decoy: ['#ffffff', '#e0e8ff', '#a0b0d0'],
-  rage: ['#ffffff', '#ff6040', '#c01818'],
-  reach: ['#d0ffd8', '#78ff90', '#30c050'],
+  decoy: [palette.gray[9], palette.gray[9], palette.gray[7]],
+  rage: [palette.gray[9], palette.red[4], palette.red[3]],
+  reach: [palette.gray[9], palette.green[5], palette.green[3]],
 };
 
 /** One stream of particles off a ball in flight; see `effects.ballTrails`. */
@@ -378,8 +397,8 @@ export const ballLook = {
     { row: 4, column: 3 },
     { row: 3, column: 1 },
   ],
-  topspinTrail: '#ffb36a',
-  backspinTrail: '#9fd4ff',
+  topspinTrail: palette.orange[5],
+  backspinTrail: palette.blue[5],
 };
 
 /**
@@ -543,7 +562,7 @@ export const effects = {
     rise: 2,
     gravity: 12,
     lifetime: 0.22,
-    colors: ['#ffffff', '#fff4a0', '#f2c230'],
+    colors: [palette.gray[9], palette.green[5], palette.orange[5]],
     look: ParticleLook.Spark,
   },
   smash: {
@@ -552,7 +571,7 @@ export const effects = {
     rise: 3,
     gravity: 12,
     lifetime: 0.35,
-    colors: ['#ffffff', '#fff4a0', '#f2c230', '#ff9a6a'],
+    colors: [palette.gray[9], palette.green[5], palette.orange[5], palette.orange[4]],
     look: ParticleLook.Spark,
   },
   /** Glints off the glass; they also fly away from the wall into the court. */
@@ -562,7 +581,7 @@ export const effects = {
     rise: 1.5,
     gravity: 8,
     lifetime: 0.45,
-    colors: ['#ffffff', '#dff4ff', '#a8dcf6'],
+    colors: [palette.gray[9], palette.gray[9], palette.blue[5]],
     look: ParticleLook.Sparkle,
   },
   /** Speed of the glints away from the glass, m/s. */
@@ -574,7 +593,10 @@ export const effects = {
     rise: 0.8,
     gravity: 1,
     lifetime: 0.4,
-    colors: ['rgba(230,240,255,0.7)', 'rgba(200,220,240,0.6)'],
+    colors: [
+      withAlpha({ color: palette.gray[9], alpha: 0.7 }),
+      withAlpha({ color: palette.gray[8], alpha: 0.6 }),
+    ],
     look: ParticleLook.Dot,
   },
   step: {
@@ -583,7 +605,7 @@ export const effects = {
     rise: 0.4,
     gravity: 0.5,
     lifetime: 0.3,
-    colors: ['rgba(230,240,255,0.5)'],
+    colors: [withAlpha({ color: palette.gray[9], alpha: 0.5 })],
     look: ParticleLook.Dot,
   },
   /** Dust kicked up by a hard stop: faster than `skidMinSpeed` m/s, `skidRate` bursts a second. */
@@ -604,7 +626,10 @@ export const effects = {
     rise: 0.5,
     gravity: 0.5,
     lifetime: 0.45,
-    colors: ['rgba(230,240,255,0.7)', 'rgba(200,220,240,0.6)'],
+    colors: [
+      withAlpha({ color: palette.gray[9], alpha: 0.7 }),
+      withAlpha({ color: palette.gray[8], alpha: 0.6 }),
+    ],
     look: ParticleLook.Dot,
   },
   /** The power shot: a spray of hot sparks off the racket. */
@@ -635,7 +660,7 @@ export const effects = {
     rise: 3,
     gravity: 14,
     lifetime: 1.4,
-    colors: ['#9fc4e8', '#2f78c4', '#1c4a80'],
+    colors: [palette.blue[4], palette.blue[3], palette.blue[1]],
     look: ParticleLook.Debris,
   },
   /**
@@ -648,7 +673,7 @@ export const effects = {
     rise: 1,
     gravity: 9,
     lifetime: 1.4,
-    colors: ['#ffffff', '#dff4ff', '#a8dcf6', '#7ab8d8'],
+    colors: [palette.gray[9], palette.gray[9], palette.blue[5], palette.blue[4]],
     look: ParticleLook.Sparkle,
   },
   glassShardsPush: 3,
@@ -689,7 +714,7 @@ export const effects = {
     rise: 1,
     gravity: 5,
     lifetime: 0.25,
-    colors: ['#ffffff', '#fff4a0'],
+    colors: [palette.gray[9], palette.green[5]],
     look: ParticleLook.Sparkle,
   },
   bump: {
@@ -698,7 +723,7 @@ export const effects = {
     rise: 1.5,
     gravity: 6,
     lifetime: 0.3,
-    colors: ['#ffffff', '#fff4a0', '#f2c230'],
+    colors: [palette.gray[9], palette.green[5], palette.orange[5]],
     look: ParticleLook.Sparkle,
   },
   /**
@@ -743,12 +768,17 @@ export const effects = {
    * The screen flashes at `alpha` as a power shot is hit, fading over `duration` s; for the first
    * `impactFrames` frames it is stark black and white.
    */
-  flash: { alpha: 0.3, duration: 0.12, color: '#ffecc8', impactFrames: 4 },
+  flash: { alpha: 0.3, duration: 0.12, color: palette.gray[9], impactFrames: 4 },
   /**
    * The stomp's shockwave: a ring on the floor growing to `radius` m over `duration` s, the floor
    * under it magnified `strength`.
    */
-  shockwave: { duration: 0.55, radius: 5, colors: ['#fff4d0', '#c8b8a0'], strength: 0.05 },
+  shockwave: {
+    duration: 0.55,
+    radius: 5,
+    colors: [palette.gray[9], palette.brown[4]],
+    strength: 0.05,
+  },
   /**
    * Stars circling over a stunned player's head: how many, how fast (turns a second), and the
    * half-axes of their circle, pixels.
@@ -844,7 +874,7 @@ export const effects = {
     rise: 0,
     gravity: 0,
     lifetime: 1.4,
-    colors: ['#e4f6ff', '#a8dcff'],
+    colors: [palette.gray[9], palette.blue[5]],
     look: ParticleLook.Smoke,
   },
   mistRate: 7,
@@ -858,7 +888,7 @@ export const effects = {
     cracks: 7,
     coolTime: 2.5,
     fadeTime: 1.5,
-    color: '#1c1210',
+    color: palette.gray[1],
     alpha: 0.7,
     glow: fireColors,
   },
@@ -873,11 +903,16 @@ export const effects = {
     bend: 0.7,
     lifetime: 3,
     fadeTime: 1.2,
-    color: '#0e1228',
-    edge: '#8cc0f0',
+    color: palette.gray[1],
+    edge: palette.blue[4],
   },
   /** Ice on the floor under a frozen player, `radius` m across, spreading over `growTime` s. */
-  frostPatch: { radius: 1, growTime: 0.35, colors: ['#ffffff', '#d8f4ff', '#8cc8f0'], alpha: 0.7 },
+  frostPatch: {
+    radius: 1,
+    growTime: 0.35,
+    colors: [palette.gray[9], palette.gray[9], palette.blue[4]],
+    alpha: 0.7,
+  },
   /** A curve shot's kick off the floor: sparkles flung `curveKickPush` m/s the way it kicks. */
   curveKick: {
     count: 14,
@@ -906,14 +941,14 @@ export const effects = {
    */
   castDuration: 0.5,
   cast: {
-    powerShot: cast(['#ffffff', '#ffc23a', '#ff7a1a'], {
+    powerShot: cast([palette.gray[9], palette.orange[5], palette.red[5]], {
       ringRadius: 2,
       flashRadius: 22,
       speed: 3,
       rise: 3,
       gravity: -1,
     }),
-    stomp: cast(['#fff4d0', '#c8b8a0', '#8a7a64'], {
+    stomp: cast([palette.gray[9], palette.brown[4], palette.brown[2]], {
       ringRadius: 3,
       flashRadius: 20,
       speed: 3,
@@ -950,21 +985,21 @@ export const effects = {
       rise: 2,
       gravity: -1,
     }),
-    timeSlow: cast(['#ffffff', '#c8b0ff', '#7a5ae0'], {
+    timeSlow: cast([palette.gray[9], palette.gray[8], palette.purple[3]], {
       ringRadius: 5,
       flashRadius: 16,
       speed: 4,
       rise: 0.5,
       gravity: 0,
     }),
-    dash: cast(['#ffffff', '#d0e0ff', '#8aa0d0'], {
+    dash: cast([palette.gray[9], palette.gray[9], palette.blue[4]], {
       ringRadius: 1.5,
       flashRadius: 14,
       speed: 3,
       rise: 0.5,
       gravity: 2,
     }),
-    shield: cast(['#ffffff', '#aaf0ff', '#6ad8ff'], {
+    shield: cast([palette.gray[9], palette.blue[5], palette.blue[5]], {
       ringRadius: 4,
       flashRadius: 20,
       speed: 3,
@@ -985,28 +1020,28 @@ export const effects = {
       rise: 3.5,
       gravity: -0.5,
     }),
-    bubble: cast(['#ffffff', '#b8f0ff', '#58b0e8'], {
+    bubble: cast([palette.gray[9], palette.gray[9], palette.blue[4]], {
       ringRadius: 2,
       flashRadius: 14,
       speed: 1,
       rise: 2,
       gravity: -1,
     }),
-    secondWind: cast(['#f8ffd0', '#a0f070', '#48a838'], {
+    secondWind: cast([palette.gray[9], palette.green[4], palette.green[3]], {
       ringRadius: 1.5,
       flashRadius: 18,
       speed: 2,
       rise: 3,
       gravity: -1,
     }),
-    silence: cast(['#f0d8ff', '#a878d8', '#583890'], {
+    silence: cast([palette.gray[9], palette.purple[4], palette.purple[2]], {
       ringRadius: 2,
       flashRadius: 18,
       speed: 1,
       rise: 1,
       gravity: 2,
     }),
-    gust: cast(['#ffffff', '#c8e8e0', '#78a8a8'], {
+    gust: cast([palette.gray[9], palette.gray[9], palette.gray[6]], {
       ringRadius: 3,
       flashRadius: 16,
       speed: 5,
@@ -1072,7 +1107,7 @@ export const effects = {
     rise: 3,
     gravity: 6,
     lifetime: 0.6,
-    colors: ['#ffffff', '#aaf0ff', '#6ad8ff'],
+    colors: [palette.gray[9], palette.blue[5], palette.blue[5]],
     look: ParticleLook.Spark,
   },
   /** Dust kicked up by a dash. */
@@ -1111,30 +1146,64 @@ export type ShadowCaster = { right: number; down: number; alpha: number };
 export const skies = {
   day: { bands: colors.sky, clouds: colors.cloud, stars: 0 },
   sunset: {
-    bands: ['#3b3a78', '#5a4a8a', '#8a5a92', '#b8668e', '#e07a7a', '#f0956a', '#f6b16a', '#f8cc7a'],
-    clouds: ['#9a6a8a', '#d08a90', '#f0b0a0', '#ffd8c0'],
+    bands: [
+      palette.blue[1],
+      palette.blue[2],
+      palette.purple[3],
+      palette.purple[4],
+      palette.purple[5],
+      palette.orange[4],
+      palette.orange[5],
+      palette.orange[5],
+    ],
+    clouds: [palette.purple[4], palette.purple[5], palette.brown[4], palette.brown[5]],
     stars: 0,
   },
   night: {
-    bands: ['#060a1c', '#0a1026', '#0e1630', '#121c3a', '#162244', '#1c2a50', '#22325a', '#2a3c66'],
-    clouds: ['#141a2e', '#1c243c', '#252e4a', '#2e3854'],
+    bands: [
+      palette.gray[0],
+      palette.gray[1],
+      palette.gray[1],
+      palette.blue[0],
+      palette.blue[0],
+      palette.gray[3],
+      palette.blue[1],
+      palette.blue[1],
+    ],
+    clouds: [palette.gray[2], palette.blue[0], palette.gray[3], palette.blue[1]],
     stars: 90,
   },
   dawn: {
-    bands: ['#2c3a78', '#4a5090', '#7a66a0', '#a87aa8', '#d096a8', '#e8b0a8', '#f2c8b0', '#f6dcc0'],
-    clouds: ['#8a7aa0', '#c0a0b8', '#e8c8d0', '#fff0ec'],
+    bands: [
+      palette.blue[1],
+      palette.blue[2],
+      palette.gray[5],
+      palette.purple[4],
+      palette.purple[5],
+      palette.brown[4],
+      palette.brown[5],
+      palette.brown[5],
+    ],
+    clouds: [palette.blue[3], palette.gray[7], palette.gray[8], palette.gray[9]],
     stars: 12,
   },
 };
 export type SkyName = keyof typeof skies;
 export const starsDepth = 70;
-export const starColors = ['#ffffff', '#dfe8ff', '#fff4d0'];
+export const starColors = [palette.gray[9], palette.gray[9], palette.gray[9]];
+
+/**
+ * Darkness by the palette's ramps, in steps down: the light's darkest, and the scene under the menu
+ * and under the game-over panel.
+ */
+export const rampShade = { darkest: 4, menu: 2, gameOver: 2 };
 
 /**
  * The light of a venue over a cycle of `period` seconds; every match starts at the first keyframe.
  * Keyframes run over the cycle by `at`, 0..1, the last one at 1, and are mixed linearly between:
- * `tint` multiplies the scene below the sky, `sun` casts the shadows, `floodlights` is how
- * bright they shine, 0..1.
+ * `tint` lights the scene below the sky, `sun` casts the shadows, `floodlights` is how bright they
+ * shine, 0..1. Only the tint's brightness counts: the darker, the further down its ramp each color
+ * goes, `rampShade.darkest` steps in black.
  */
 export type LightKeyframe = { at: number; tint: string; sun: ShadowCaster; floodlights: number };
 export type LightCycle<Keyframe extends LightKeyframe = LightKeyframe> = {
@@ -1212,14 +1281,14 @@ export const floodlightLook = {
     { x: 7.5, y: 15 },
   ],
   poolRadius: 7,
-  poolColor: '#d0c8a8',
+  poolColor: palette.gray[8],
   haloRadius: 22,
-  haloColor: '#ffecbe',
+  haloColor: palette.gray[9],
   haloAlpha: 0.55,
   /** Brightness steps of the pools and the glow, dithered into each other. */
   poolLevels: 4,
   haloLevels: 3,
-  lampLit: '#fffbe8',
+  lampLit: palette.gray[9],
   shadows: [
     { right: 0.35, down: 0.3, alpha: 0.25 },
     { right: -0.35, down: 0.3, alpha: 0.25 },

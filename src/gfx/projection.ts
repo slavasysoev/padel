@@ -30,13 +30,6 @@ export function floorDepthAt(screenY: number, z = 0): number {
   return camera.distance + courtLength - distance;
 }
 
-/** The point of the floor seen at the pixel, meters: `projectToScreen` turned back. */
-export function floorPointAt(screenX: number, screenY: number): Position {
-  const y = floorDepthAt(screenY);
-  const x = centerX + ((screenX - screenWidth / 2) * distanceFromCamera(y)) / camera.focalLength;
-  return { x, y };
-}
-
 /** The screen ellipse of a circle of `radius` m lying on the floor around the point. */
 export function floorEllipseAt(
   at: Position,

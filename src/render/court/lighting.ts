@@ -1,8 +1,8 @@
 // The venue's light over its cycle: it tints the scene, the sun turns, the floodlights shine.
 import { cameraPan } from '../../config/camera.js';
 import {
-  colors,
   floodlightLook,
+  rampShade,
   screenHeight,
   screenWidth,
   type LightCycle,
@@ -19,6 +19,7 @@ import {
   pixelBytes,
 } from '../../gfx/canvas.js';
 import { frame } from '../../gfx/frame.js';
+import { lockInLight } from '../../gfx/paletteLock.js';
 import { drawRectangle } from '../../gfx/primitives.js';
 import { floorEllipseAt } from '../../gfx/projection.js';
 import { matchState } from '../../game/state.js';
@@ -37,7 +38,7 @@ const bayerCells = bayer.length * bayer.length;
 
 /** The light of this frame. */
 export const light: { tint: string; floodlights: number; shadows: ShadowCaster[] } = {
-  /** Multiplies the scene: white by day. */
+  /** Darkens the scene by its brightness: white by day. */
   tint: white,
   /** How bright the floodlights shine, 0..1. */
   floodlights: 0,
@@ -92,7 +93,7 @@ export function updateLight(cycle: LightCycle): void {
 }
 
 /**
- * Lights the world drawn so far (the sky is drawn later): multiplies it by the tint, brightened
+ * Lights the world drawn so far (the sky is drawn later): darkens it by the tint, brightened
  * where the floodlights shine on the court, then adds the glow of the lamps.
  * Draws in the world's transform.
  */
@@ -120,11 +121,7 @@ export function drawLighting(view: CameraView): void {
   lightContext.globalAlpha = 1;
   lightContext.drawImage(drawingContext.canvas, 0, 0);
 
-  drawingContext.save();
-  drawingContext.setTransform(1, 0, 0, 1, 0, 0);
-  drawingContext.globalCompositeOperation = 'multiply';
-  drawingContext.drawImage(lightMap, 0, 0);
-  drawingContext.restore();
+  lockInLight(drawingContext, lightContext, rampShade.darkest);
 
   if (light.floodlights > 0) {
     drawLamps();
@@ -259,19 +256,6 @@ function drawLamps(): void {
     }
   }
   drawingContext.restore();
-}
-
-/** The bank of lamps on top of a mast, unlit; at night the lighting draws them lit over it. */
-export function drawLampBank(mast: { x: number; topY: number }, frameColor: string): void {
-  const { lampSize, lampGap } = floodlightMasts;
-  const lamps = lampXs(mast.x);
-  const bankLeft = lamps[0] - lampGap;
-  const bankWidth = lamps[lamps.length - 1] + lampSize + lampGap - bankLeft;
-  const lampTop = lampTopOf(mast);
-  drawRectangle(bankLeft, lampTop - lampGap, bankWidth, lampSize + 2 * lampGap, frameColor);
-  for (const lampX of lamps) {
-    drawRectangle(lampX, lampTop, lampSize, lampSize, colors.lampUnlit);
-  }
 }
 
 /** Top edge of the lamps of the mast, pixels: the bank sits centered on the mast's top. */

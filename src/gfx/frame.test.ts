@@ -19,9 +19,14 @@ describe('fitFrame', () => {
     expect(frame).toMatchObject({ left: 0, top: 0, width: 640, height: 360 });
   });
 
-  it('scales down to a small window and still covers it', () => {
+  it('scales down to a small window', () => {
     expect(fitFrame(320, 400)).toBe(0.5);
-    expect(frame).toMatchObject({ left: 0, top: -220, width: 640, height: 800 });
+    expect(frame).toMatchObject({ left: 0, top: -90, width: 640, height: 540 });
+  });
+
+  it('grows no larger than the largest frame', () => {
+    expect(fitFrame(1270, 2000)).toBe(1);
+    expect(frame).toMatchObject({ left: -160, top: -90, width: 960, height: 540 });
   });
 
   it('tells only about a changed size', () => {

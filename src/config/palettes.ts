@@ -1,5 +1,7 @@
 // Palettes of the players and the umpire: a base color with its light and shaded tones.
 
+import { palette } from './palette.js';
+
 export type CharacterPalette = {
   hair: string;
   hairLight: string;
@@ -19,20 +21,20 @@ export type CharacterPalette = {
 };
 
 const nearTeam = {
-  shorts: '#1f3a74',
-  shortsShade: '#142856',
-  shoes: '#f4f4f6',
-  shoesShade: '#b6bfcc',
-  socks: '#ffffff',
-  racketStrings: '#f2c230',
+  shorts: palette.blue[1],
+  shortsShade: palette.blue[0],
+  shoes: palette.gray[9],
+  shoesShade: palette.gray[7],
+  socks: palette.gray[9],
+  racketStrings: palette.orange[5],
 };
 const farTeam = {
-  shorts: '#2a2a32',
-  shortsShade: '#18181e',
-  shoes: '#2a2a32',
-  shoesShade: '#141418',
-  socks: '#ffffff',
-  racketStrings: '#40d0a0',
+  shorts: palette.gray[3],
+  shortsShade: palette.gray[2],
+  shoes: palette.gray[3],
+  shoesShade: palette.gray[1],
+  socks: palette.gray[9],
+  racketStrings: palette.green[4],
 };
 
 /** Ready palettes: [team][index in pair]. */
@@ -40,48 +42,48 @@ export const playerPalettes: CharacterPalette[][] = [
   [
     {
       ...nearTeam,
-      hair: '#3a2414',
-      hairLight: '#6a4428',
-      skin: '#f0c090',
-      skinShade: '#c8946a',
-      shirt: '#3d7be0',
-      shirtLight: '#78acf4',
-      shirtShade: '#2a56a8',
+      hair: palette.orange[0],
+      hairLight: palette.brown[1],
+      skin: palette.orange[5],
+      skinShade: palette.brown[3],
+      shirt: palette.blue[3],
+      shirtLight: palette.blue[4],
+      shirtShade: palette.blue[2],
       headband: null,
     },
     {
       ...nearTeam,
-      hair: '#e8c050',
-      hairLight: '#fae6a0',
-      skin: '#c88a58',
-      skinShade: '#9c6640',
-      shirt: '#4aa0f0',
-      shirtLight: '#8ccaf8',
-      shirtShade: '#2f6cb4',
-      headband: '#f2c230',
+      hair: palette.orange[5],
+      hairLight: palette.brown[5],
+      skin: palette.brown[3],
+      skinShade: palette.brown[2],
+      shirt: palette.blue[3],
+      shirtLight: palette.blue[4],
+      shirtShade: palette.blue[2],
+      headband: palette.orange[5],
     },
   ],
   [
     {
       ...farTeam,
-      hair: '#1a1a1a',
-      hairLight: '#4a4a52',
-      skin: '#e8b080',
-      skinShade: '#bc8458',
-      shirt: '#e0483d',
-      shirtLight: '#f4806e',
-      shirtShade: '#9c2a24',
-      headband: '#ffffff',
+      hair: palette.gray[2],
+      hairLight: palette.gray[4],
+      skin: palette.brown[4],
+      skinShade: palette.orange[3],
+      shirt: palette.red[4],
+      shirtLight: palette.red[5],
+      shirtShade: palette.red[3],
+      headband: palette.gray[9],
     },
     {
       ...farTeam,
-      hair: '#8a3a1a',
-      hairLight: '#c0623a',
-      skin: '#f4c8a0',
-      skinShade: '#c89a74',
-      shirt: '#f07a3a',
-      shirtLight: '#f8a878',
-      shirtShade: '#b04a1e',
+      hair: palette.orange[2],
+      hairLight: palette.red[4],
+      skin: palette.brown[5],
+      skinShade: palette.brown[3],
+      shirt: palette.red[5],
+      shirtLight: palette.brown[4],
+      shirtShade: palette.red[3],
       headband: null,
     },
   ],
@@ -103,23 +105,42 @@ export const playerLooks = {
 
 /** The umpire: a navy shirt, dark trousers. */
 export const umpirePalette: CharacterPalette = {
-  hair: '#3a2a20',
-  hairLight: '#5a4434',
-  skin: '#f0c090',
-  skinShade: '#c8946a',
-  shirt: '#2a3a5a',
-  shirtLight: '#4a5e86',
-  shirtShade: '#1a2540',
-  shorts: '#2a2a32',
-  shortsShade: '#18181e',
-  shoes: '#2a2a32',
-  shoesShade: '#141418',
-  socks: '#2a2a32',
+  hair: palette.brown[0],
+  hairLight: palette.gray[4],
+  skin: palette.orange[5],
+  skinShade: palette.brown[3],
+  shirt: palette.blue[1],
+  shirtLight: palette.blue[2],
+  shirtShade: palette.blue[0],
+  shorts: palette.gray[3],
+  shortsShade: palette.gray[2],
+  shoes: palette.gray[3],
+  shoesShade: palette.gray[1],
+  socks: palette.gray[3],
   headband: null,
-  racketStrings: '#ffffff',
+  racketStrings: palette.gray[9],
 };
 
 /** How much of the outline's color is in a sprite's outline, on the side of the light and on the other. */
 export const outlineShare = { lit: 0.55, shaded: 0.78 };
 /** The edge of a body facing the light: this much warm light on it. */
-export const rim = { light: '#fff2d0', share: 0.28 };
+export const rim = { light: palette.gray[9], share: 0.28 };
+
+/** The bots' shirts and shorts, one per kit (`kitCount`); no blue, which is the players' team. */
+export const kitColors = [
+  palette.red[4],
+  palette.red[5],
+  palette.orange[5],
+  palette.green[4],
+  palette.green[3],
+  palette.blue[4],
+  palette.purple[4],
+  palette.purple[4],
+  palette.purple[5],
+  palette.gray[9],
+  palette.gray[6],
+  palette.brown[2],
+];
+
+/** How far the kit's tones go to white and black; `panel` is the scoreboard's background. */
+export const kitTones = { light: 0.3, shade: 0.3, panel: 0.45 };

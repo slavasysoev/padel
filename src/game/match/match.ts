@@ -1,8 +1,8 @@
 import { setGameSoundMuted } from '../../audio/context.js';
 import { arenaChoices, arenaGravity, Arena } from '../../config/arenas.js';
-import { kitColors, teamAdjectives, teamNouns } from '../../config/opponents.js';
+import { kitCount, teamAdjectives, teamNouns } from '../../config/opponents.js';
 import { Tactic } from '../../config/bots.js';
-import { bannerDuration } from '../../config/render.js';
+import { bannerDuration } from '../../config/rules.js';
 import { randomPick } from '../../utils/random.js';
 import { teams } from '../geometry.js';
 import { renewAllGlass } from '../ball/glass.js';
@@ -31,8 +31,8 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   }
   matchState.opponents = {
     name: opponentName,
-    shirt: randomPick(kitColors),
-    shorts: randomPick(kitColors),
+    shirt: Math.floor(Math.random() * kitCount),
+    shorts: Math.floor(Math.random() * kitCount),
   };
   matchState.tactics = [Tactic.Usual, Tactic.Usual];
   matchState.tacticBalances = [{}, {}];

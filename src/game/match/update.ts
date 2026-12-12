@@ -2,9 +2,13 @@ import { updateCrowd } from '../../audio/crowd.js';
 import { toggleMusic, updateMusic } from '../../audio/music.js';
 import { replay } from '../../config/camera.js';
 import { physicsClock } from '../../config/physics.js';
-import { motion } from '../../config/render.js';
 import { ceremony } from '../../config/players.js';
-import { matchPointSlowMotion, rallyTimeout, timing } from '../../config/rules.js';
+import {
+  matchPointSlowMotion,
+  rallyTimeout,
+  timing,
+  trainingCurtainTime,
+} from '../../config/rules.js';
 import { backKeys, lessonKeys, menuKeys, musicKeys, pauseKeys } from '../../input/controls.js';
 import { tapped } from '../../input/keyboard.js';
 import { timeScale, updateAbilities } from '../abilities/abilities.js';
@@ -213,7 +217,7 @@ function updateTrainingPause(deltaTime: number): void {
     if (isBallSettled()) {
       matchState.pointPauseRemaining = Math.min(
         matchState.pointPauseRemaining,
-        motion.trainingCurtainTime,
+        trainingCurtainTime,
       );
     }
   }

@@ -1,10 +1,10 @@
-// The trees of the club's grounds: those on the lawn are drawn live, bending in the wind, those
-// behind the hedge are baked with the landscape. Each comes from its place, whatever the window.
+// The trees on the club's lawn, drawn live, bending in the wind; those behind the hedge are in the
+// backdrop picture. Each comes from its place, whatever the window.
 import { clubPaths, clubTrees, treeKinds, type TreeKind } from '../../config/club.js';
 import { colors } from '../../config/render.js';
 import { contextOf, createCanvas, drawingContext, drawInto } from '../../gfx/canvas.js';
 import { onFrameResize } from '../../gfx/frame.js';
-import { drawRectangle, fillEllipse, fillPolygon, type Blob } from '../../gfx/primitives.js';
+import { drawRectangle, fillPolygon, type Blob } from '../../gfx/primitives.js';
 import { projectToScreen } from '../../gfx/projection.js';
 import { linearInterpolation } from '../../utils/math.js';
 import { hashPick, integerHashRandom } from '../../utils/random.js';
@@ -17,7 +17,6 @@ const salts = { grows: 0, x: 1, y: 2, height: 3, kind: 4, palette: 5, leafX: 6, 
 const rowStride = 1000;
 const leafStride = 512;
 const placedHash = 70001;
-const hedgeHash = 90001;
 
 /** Half the sprite's width, a share of the tree's height; the trunk's width and the pixels around. */
 const halfWidthShare = 0.46;
@@ -28,8 +27,6 @@ const spritePadding = 4;
 const pixelsPerLeaf = 34;
 /** The tree bends in slices this high, pixels. */
 const sliceHeight = 6;
-/** A shadow's half-axes, shares of the tree's height. */
-const shadowRadius = { x: 0.24, y: 0.07 };
 
 type LawnTree = { x: number; y: number; height: number; kind: TreeKind; hash: number };
 type TreeSprite = { canvas: HTMLCanvasElement; left: number; top: number; windPhase: number };
@@ -167,17 +164,6 @@ function buildSprites(): TreeSprite[] {
   });
 }
 
-/** Baked into the lawn under the trees. */
-export function drawTreeShadows(): void {
-  for (const { x, y, height } of lawnTrees()) {
-    const [footX, footY] = projectToScreen(x, y, 0);
-    const pixelHeight = footY - projectToScreen(x, y, height)[1];
-    const radiusX = Math.round(pixelHeight * shadowRadius.x);
-    const radiusY = Math.round(pixelHeight * shadowRadius.y);
-    fillEllipse(footX + radiusX / 2, footY, radiusX, radiusY, colors.shadow);
-  }
-}
-
 /** The trees on the lawn `elapsed` s into the match: the higher, the more they bend. */
 export function drawLawnTrees(elapsed: number): void {
   sprites ??= buildSprites();
@@ -211,22 +197,5 @@ export function drawLawnTrees(elapsed: number): void {
     function shiftAt(row: number): number {
       return Math.round(bend * (1 - row / canvas.height));
     }
-  }
-}
-
-/** Trees of different heights behind the hedge, on both sides of the court. */
-export function drawTreesBehindHedge(): void {
-  const { step, jitter, clearFrom, clearTo, footY, minHeight, maxHeight } = clubTrees.behindHedge;
-  const { left, right } = backdropEdges();
-  for (let index = Math.floor(left / step) - 2; index * step < right + maxHeight; index++) {
-    const hash = hedgeHash + index;
-    const x = Math.round(index * step + integerHashRandom(hash, salts.x) * jitter);
-    if (x > clearFrom && x < clearTo) {
-      continue;
-    }
-    const height = linearInterpolation(minHeight, maxHeight, integerHashRandom(hash, salts.height));
-    const kind = hashPick(treeKinds, hash, salts.kind);
-    const canvas = drawTreeSprite(kind, height, colors.farTrees, hash);
-    drawingContext.drawImage(canvas, x - canvas.width / 2, footY - canvas.height);
   }
 }

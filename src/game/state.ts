@@ -1,7 +1,6 @@
 import { defaultDifficultyIndex, Tactic } from '../config/bots.js';
 import { Arena } from '../config/arenas.js';
 import { centerX, netY } from '../config/court.js';
-import { kitColors } from '../config/opponents.js';
 import { timing } from '../config/rules.js';
 import { firstLoadout } from './abilities/loadout.js';
 import { distanceFrom } from './geometry.js';
@@ -78,7 +77,7 @@ export const matchState: {
   startTime: number;
   players: Player[];
   ownName: string;
-  opponents: { name: string; shirt: string; shorts: string };
+  opponents: { name: string; shirt: number; shorts: number };
   tactics: PerTeam<Tactic>;
   tacticBalances: PerTeam<Partial<Record<Tactic, number>>>;
   servingTeam: Team;
@@ -106,8 +105,8 @@ export const matchState: {
   players: [],
   /** Our team's name, new for each match. */
   ownName: '',
-  /** The bots' team: its name and kit, new for each match. */
-  opponents: { name: '', shirt: kitColors[0], shorts: kitColors[0] },
+  /** The bots' team: its name and the kits of its shirts and shorts, new for each match. */
+  opponents: { name: '', shirt: 0, shorts: 0 },
   /** What each team's bots play to, and the points won less lost with each tactic (see tactics.ts). */
   tactics: [Tactic.Usual, Tactic.Usual],
   tacticBalances: [{}, {}],

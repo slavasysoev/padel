@@ -107,21 +107,5 @@ export const teamNouns = [
   'WOMBAT',
 ];
 
-/** Shirts and shorts; no blue, which is the players' team. */
-export const kitColors = [
-  '#e0483d',
-  '#f07a3a',
-  '#f2c230',
-  '#a0d040',
-  '#3cb054',
-  '#22b8a6',
-  '#9a62e0',
-  '#d848b0',
-  '#f47ca8',
-  '#e8e8ee',
-  '#8a909c',
-  '#b0784a',
-];
-
-/** How far the kit's tones go to white and black; `panel` is the scoreboard's background. */
-export const kitTones = { light: 0.3, shade: 0.3, panel: 0.45 };
+/** How many kits the bots' team can wear: their colors are `kitColors` in palettes.ts. */
+export const kitCount = 12;

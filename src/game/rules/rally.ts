@@ -6,8 +6,12 @@ import { crowd } from '../../config/crowd.js';
 import { ballRadius } from '../../config/physics.js';
 import { directionTo } from '../../utils/geometry.js';
 import { bodyHit, celebration, flinch, shoutTime, wallTouch } from '../../config/players.js';
-import { bounceMarkLifetime } from '../../config/render.js';
-import { matchPointSlowMotion, servesPerPoint, timing } from '../../config/rules.js';
+import {
+  bounceMarkLifetime,
+  matchPointSlowMotion,
+  servesPerPoint,
+  timing,
+} from '../../config/rules.js';
 import { SoundName } from '../../config/sounds.js';
 import { crowdView } from '../../config/venue.js';
 import { randomPick } from '../../utils/random.js';

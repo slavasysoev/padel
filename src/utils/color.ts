@@ -18,11 +18,36 @@ export function channelsOf(color: string): number[] {
 
 /** '#rrggbb' `fraction` of the way from one color to the other. */
 export function mixColors(from: string, to: string, fraction: number): string {
-  const channels = mixChannels(channelsOf(from), to, fraction);
+  return hexOf(mixChannels(channelsOf(from), to, fraction));
+}
+
+/** '#rrggbb' seen through: 'rgba(…)' with `alpha` 0..1. */
+export function withAlpha({ color, alpha }: { color: string; alpha: number }): string {
+  return `rgba(${channelsOf(color).join(',')},${alpha})`;
+}
+
+/** [red, green, blue], 0..255 each → '#rrggbb'. */
+function hexOf(channels: Channels): string {
   const hex = channels.map((channel) =>
     channel.toString(hexRadix).padStart(hexDigitsPerChannel, '0'),
   );
   return `#${hex.join('')}`;
+}
+
+/**
+ * A GIMP palette (.gpl) whose colors are named after their ramp and step, `green0`, `green1`… →
+ * each ramp's colors in the order of the steps, as '#rrggbb'.
+ */
+export function parseGimpPalette(source: string): Record<string, string[]> {
+  const ramps: Record<string, string[]> = {};
+  for (const line of source.split(/\r?\n/).slice(1)) {
+    const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+([a-z]+)(\d+)\s*$/i.exec(line);
+    if (match) {
+      const [, red, green, blue, ramp, step] = match;
+      (ramps[ramp] ??= [])[Number(step)] = hexOf([red, green, blue].map(Number));
+    }
+  }
+  return ramps;
 }
 
 /** A color as its channels, 0..255 each. */
@@ -105,9 +130,44 @@ function rgbOf(hue: number, saturation: number, lightness: number): Channels {
 }
 
 /** `fraction` of the way from one color's channels to a '#rrggbb' color. */
-export function mixChannels(from: Channels, to: string, fraction: number): Channels {
+function mixChannels(from: Channels, to: string, fraction: number): Channels {
   const toChannels = channelsOf(to);
   return from.map((channel, index) =>
     Math.round(linearInterpolation(channel, toChannels[index], fraction)),
   );
+}
+
+/** OKLab: linear red, green and blue → the long, medium and short cones' responses. */
+const toCones = [
+  { red: 0.4122214708, green: 0.5363325363, blue: 0.0514459929 },
+  { red: 0.2119034982, green: 0.6806995451, blue: 0.1073969566 },
+  { red: 0.0883024619, green: 0.2817188376, blue: 0.6299787005 },
+];
+/** OKLab: the cube roots of the cones' responses → lightness, green–red and blue–yellow. */
+const toLab = [
+  { long: 0.2104542553, medium: 0.793617785, short: -0.0040720468 },
+  { long: 1.9779984951, medium: -2.428592205, short: 0.4505937099 },
+  { long: 0.0259040371, medium: 0.7827717662, short: -0.808675766 },
+];
+/** sRGB: the straight segment near black, and the curve beyond it. */
+const srgbKnee = 0.04045;
+const srgbSlope = 12.92;
+const srgbOffset = 0.055;
+const srgbGamma = 2.4;
+
+function linearOf(channel: number): number {
+  const value = channel / maxChannel;
+  if (value <= srgbKnee) {
+    return value / srgbSlope;
+  }
+  return ((value + srgbOffset) / (1 + srgbOffset)) ** srgbGamma;
+}
+
+/** A color in OKLab, where distances match how different colors look: [lightness, a, b]. */
+export function oklabOf(channels: Channels): number[] {
+  const [red, green, blue] = channels.map(linearOf);
+  const [long, medium, short] = toCones.map((row) =>
+    Math.cbrt(row.red * red + row.green * green + row.blue * blue),
+  );
+  return toLab.map((row) => row.long * long + row.medium * medium + row.short * short);
 }

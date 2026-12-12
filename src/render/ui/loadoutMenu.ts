@@ -1,8 +1,10 @@
 // Choosing the abilities before a match: a row of icons for each kind, one picked in each.
 import { abilityCooldown, abilityCost } from '../../config/abilities.js';
-import { colors } from '../../config/render.js';
+import { colors, rampShade } from '../../config/render.js';
+import { drawingContext } from '../../gfx/canvas.js';
 import { Align, drawText } from '../../gfx/font.js';
-import { drawPanel, fillScreen } from '../../gfx/primitives.js';
+import { drawPanel } from '../../gfx/primitives.js';
+import { lockToPalette } from '../../gfx/paletteLock.js';
 import { abilityChoices, abilityKinds } from '../../game/abilities/loadout.js';
 import { isDoubles, type LoadoutPick } from '../../game/match/menu.js';
 import { menuState } from '../../game/state.js';
@@ -12,7 +14,7 @@ import { loadoutLayout, middleX } from './layout.js';
 
 export function drawLoadoutMenu({ mode, kindIndex }: LoadoutPick): void {
   const layout = loadoutLayout;
-  fillScreen(colors.menuOverlay);
+  lockToPalette(drawingContext, rampShade.menu);
   drawText(
     'CHOOSE YOUR SKILLS',
     middleX,

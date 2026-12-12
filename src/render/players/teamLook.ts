@@ -1,7 +1,12 @@
 // The teams' colors and each player's looks: your team keeps its kit, the bots wear the match's.
 
-import { kitTones } from '../../config/opponents.js';
-import { type CharacterPalette, playerLooks, playerPalettes } from '../../config/palettes.js';
+import {
+  type CharacterPalette,
+  kitColors,
+  kitTones,
+  playerLooks,
+  playerPalettes,
+} from '../../config/palettes.js';
 import { colors } from '../../config/render.js';
 import { partnerOf } from '../../game/players/players.js';
 import { matchState } from '../../game/state.js';
@@ -17,14 +22,14 @@ import { linearInterpolation } from '../../utils/math.js';
 import { pickByChance, randomPick } from '../../utils/random.js';
 
 export function teamColor(team: Team): string {
-  return team === Team.First ? colors.playerTeam : matchState.opponents.shirt;
+  return team === Team.First ? colors.playerTeam : kitColors[matchState.opponents.shirt];
 }
 
 export function teamDarkColor(team: Team): string {
   if (team === Team.First) {
     return colors.playerTeamDark;
   }
-  return mixColors(matchState.opponents.shirt, colors.black, kitTones.panel);
+  return mixColors(kitColors[matchState.opponents.shirt], colors.black, kitTones.panel);
 }
 
 /** How a player looks this match. */
@@ -85,7 +90,8 @@ function makeLook(player: Player): PlayerLook {
 }
 
 function inKit(palette: CharacterPalette): CharacterPalette {
-  const { shirt, shorts } = matchState.opponents;
+  const shirt = kitColors[matchState.opponents.shirt];
+  const shorts = kitColors[matchState.opponents.shorts];
   return {
     ...palette,
     shirt,

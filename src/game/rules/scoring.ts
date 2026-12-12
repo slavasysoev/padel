@@ -1,8 +1,7 @@
 // The score: points, games, sets, who serves, and when the match is over.
 import { crowd } from '../../config/crowd.js';
 import { highFive, stamina } from '../../config/players.js';
-import { bannerDuration } from '../../config/render.js';
-import { deucePoints, setsToWinMatch } from '../../config/rules.js';
+import { bannerDuration, deucePoints, setsToWinMatch } from '../../config/rules.js';
 import { crowdView } from '../../config/venue.js';
 import { opponentOf } from '../geometry.js';
 import { celebratePoint, shout, winnerShout } from './rally.js';

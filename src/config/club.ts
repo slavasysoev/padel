@@ -1,159 +1,16 @@
-// The grounds of the club around the stands, seen in a window wider or taller than the screen:
-// a second court with a path on the left, the clubhouse with its terrace on the right, trees.
+// What moves on the grounds of the club around the stands, seen in a window wider or taller than
+// the screen; the rest of the grounds is the backdrop picture, and must match these places.
 // Meters in the court's coordinates unless stated otherwise.
 
-/** The second court: the same size as the main one, empty; its colors are duller to stay behind it. */
-export const secondCourt = {
-  left: -23,
-  margin: 0.8,
-  wallHeight: 3,
-  postStep: 2.5,
-  colors: {
-    surface: '#b0705a',
-    band: '#a86a55',
-    lines: '#e0d4c8',
-    net: 'rgba(30,36,52,0.55)',
-    glass: 'rgba(200,232,250,0.14)',
-    mesh: 'rgba(43,50,69,0.3)',
-  },
-  /** Balls left on it. */
-  balls: [
-    { x: -15, y: 6.4 },
-    { x: -15.5, y: 6.9 },
-    { x: -14.1, y: 2.2 },
-    { x: -17.2, y: 4.1 },
-    { x: -20, y: 14.5 },
-  ],
-  ballColor: '#d8e04a',
-};
+import { palette } from './palette.js';
+import { withAlpha } from '../utils/color.js';
 
-/** Rectangles paved with stone; one without `toY` runs on toward the camera. */
+/** The paths of the picture, rectangles; one without `toY` runs on toward the camera. No tree grows on them. */
 export const clubPaths: { fromX: number; toX: number; fromY: number; toY?: number }[] = [
   { fromX: -10.8, toX: -9.3, fromY: -0.6 },
   { fromX: 20.4, toX: 21.9, fromY: 8.5, toY: 10.2 },
   { fromX: 18.6, toX: 90, fromY: 10.2, toY: 11.6 },
 ];
-/** Between two joints of a path's stones. */
-export const pathJointStep = 1.1;
-
-/** Benches stand along the left path with their backs to the second court, `step` m apart. */
-export const clubBenches = {
-  x: -11.3,
-  firstY: 4,
-  step: 6,
-  count: 4,
-  length: 1.8,
-  depth: 0.5,
-  seat: 0.45,
-  back: 0.95,
-};
-
-/** Lamps beside the paths; the glow's radius in pixels. */
-export const clubLamps = {
-  places: [
-    { x: -9, y: 1.5 },
-    { x: -9, y: 7 },
-    { x: -9, y: 13 },
-    { x: -9, y: 19 },
-    { x: 18.7, y: 9.6 },
-    { x: 28.4, y: 12 },
-    { x: 38, y: 12 },
-  ],
-  height: 2.7,
-  unlit: '#e8e4d0',
-  lit: '#fff4c8',
-  glowRadius: 20,
-  glowColor: '#ffd890',
-  glowAlpha: 0.5,
-  glowLevels: 4,
-  /** The light on the ground under a lamp: its half-axes, pixels. */
-  pool: { radiusX: 36, radiusY: 14, alpha: 0.3 },
-};
-
-/** Beds of bushes and flowers: rectangles with a bush every `step` m, `radius` m large. */
-export const flowerBeds = {
-  beds: [
-    { fromX: -11.5, toX: -11.5, fromY: 0.2, toY: 2.8 },
-    { fromX: -11.5, toX: -11.5, fromY: 5.4, toY: 8.8 },
-    { fromX: -11.5, toX: -11.5, fromY: 11.4, toY: 14.8 },
-    { fromX: -11.5, toX: -11.5, fromY: 17.4, toY: 20.8 },
-    { fromX: 23, toX: 30.4, fromY: 9.2, toY: 9.2 },
-    { fromX: 19, toX: 21, fromY: 17.2, toY: 18 },
-    { fromX: -20, toX: -14, fromY: 22.4, toY: 22.4 },
-  ],
-  step: 0.6,
-  minRadius: 0.22,
-  maxRadius: 0.38,
-  flowersPerBush: 5,
-};
-
-/** The clubhouse: the ridge of its roof runs along its front, the side toward the court is a gable. */
-export const clubhouse = {
-  left: 19,
-  right: 31,
-  far: -0.4,
-  near: 4.6,
-  wallHeight: 3,
-  ridgeHeight: 4.9,
-  overhang: 0.5,
-  /** Share of the slope between two rows of tiles; between two tiles of a row, m. */
-  tileRow: 0.1,
-  tileStep: 0.7,
-  plinth: 0.35,
-  door: { fromX: 20.5, toX: 21.9, top: 2.3 },
-  windows: [
-    { fromX: 23, toX: 24.8 },
-    { fromX: 25.6, toX: 27.4 },
-    { fromX: 28.2, toX: 30 },
-  ],
-  windowBottom: 0.9,
-  windowTop: 2.2,
-  /** Windows of the side toward the court, along it. */
-  sideWindows: [
-    { fromY: 0.4, toY: 1.5 },
-    { fromY: 2.6, toY: 3.7 },
-  ],
-  chimney: { x: 27, width: 0.8, top: 5.7 },
-  /** Small bulbs along the eaves. */
-  bulbStep: 0.7,
-  colors: {
-    wall: '#e4d6b8',
-    side: '#c4b496',
-    plinth: '#9a9088',
-    roof: '#a8584a',
-    roofDark: '#8e483e',
-    roofEdge: '#c87a62',
-    trim: '#6b4a35',
-    glass: '#5a7c98',
-    glassLight: '#8cb0c8',
-    door: '#3e6a5a',
-    chimney: '#946a5a',
-    chimneySide: '#785044',
-    litWindow: '#ffd078',
-    litBulb: '#fff0b0',
-  },
-};
-
-/** The wooden terrace in front of the clubhouse, with tables under parasols. */
-export const terrace = {
-  near: 8.5,
-  plankStep: 0.45,
-  deck: '#b08a62',
-  plank: '#987450',
-  edge: '#6b4a35',
-  tables: [
-    { x: 23.6, y: 7, isRed: false },
-    { x: 27, y: 7.4, isRed: true },
-    { x: 30.2, y: 7, isRed: false },
-  ],
-  tableRadius: 0.5,
-  tableHeight: 0.75,
-  stoolOffset: 0.95,
-  tableColor: '#e8e0d0',
-  stoolColor: '#7a5a40',
-  parasol: { radius: 1.3, rim: 2.1, top: 2.7, sides: 10 },
-  parasolColors: { red: '#c8564c', blue: '#4878a8', white: '#ece6d8' },
-};
 
 /** The club's flag by the terrace; it flies to the right, its size and waves in pixels. */
 export const clubFlag = {
@@ -162,7 +19,7 @@ export const clubFlag = {
   poleHeight: 4.8,
   width: 22,
   stripeHeight: 4,
-  stripes: ['#2f68a8', '#ece6d8', '#2f68a8'],
+  stripes: [palette.blue[2], palette.gray[9], palette.blue[2]],
   wave: { amplitude: 1.6, length: 13, speed: 5 },
 };
 
@@ -241,20 +98,10 @@ export const clubTrees = {
   maxHeight: 5.2,
   /** Foliage palettes: shadow, middle, light, highlight. */
   palettes: [
-    ['#1f4f36', '#2f7443', '#4a9a4c', '#78bc58'],
-    ['#2c5a34', '#4a8440', '#6ca84c', '#9cc860'],
-    ['#1c463a', '#2a6448', '#3e8454', '#64a468'],
+    [palette.green[1], palette.green[2], palette.green[3], palette.green[3]],
+    [palette.green[1], palette.green[2], palette.green[3], palette.green[4]],
+    [palette.gray[4], palette.green[1], palette.green[2], palette.green[3]],
   ],
-  /** Tall trees behind the hedge, pixels: none between `clearFrom` and `clearTo`, behind the court. */
-  behindHedge: {
-    step: 27,
-    jitter: 16,
-    clearFrom: 50,
-    clearTo: 600,
-    footY: 90,
-    minHeight: 34,
-    maxHeight: 74,
-  },
   /** Wind: how far the top bends, pixels, how fast, and how it runs across the lawn. */
   wind: { bend: 1.7, speed: 1.5, gustSpeed: 0.37, perMeter: 0.22 },
 };
@@ -269,7 +116,7 @@ export const sprinkler = {
   height: 0.9,
   turnSpeed: 1.3,
   flow: 1.4,
-  color: 'rgba(225,245,255,0.75)',
+  color: withAlpha({ color: palette.gray[9], alpha: 0.75 }),
 };
 
 /** Butterflies fluttering around their places by day, meters and radians/s. */
@@ -280,7 +127,7 @@ export const butterflies = {
     { x: 20, y: 17.4 },
     { x: 25, y: 9.2 },
   ],
-  colors: ['#fff4c0', '#f0a0c0', '#ffffff', '#f2c860'],
+  colors: [palette.gray[9], palette.purple[5], palette.gray[9], palette.orange[5]],
   radius: 0.9,
   height: 0.9,
   speed: 0.7,
@@ -297,7 +144,7 @@ export const birds = {
   span: 1100,
   spacing: 9,
   flaps: 2.6,
-  color: '#34506e',
+  color: palette.gray[4],
 };
 
 /**
@@ -314,7 +161,7 @@ export const pollen = {
   sway: 4,
   swaySpeed: 0.7,
   alpha: 1,
-  color: '#fff6c8',
+  color: palette.gray[9],
 };
 
 /** Leaves let go of the big tree's crown and fall `time` s to the ground, swinging as they go. */
@@ -331,5 +178,5 @@ export const fallingLeaves = {
   /** Their last share of the way they fade out. */
   fade: 0.2,
   size: { long: 3, short: 2 },
-  colors: ['#b8d848', '#f0c838', '#e8902c'],
+  colors: [palette.green[4], palette.orange[5], palette.orange[4]],
 };

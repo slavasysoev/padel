@@ -1,8 +1,7 @@
 // Painting pixel by pixel, for textures: the pixels are gathered in image data and drawn at once.
 import type { Channels } from '../utils/color.js';
-import type { Point, Position } from '../utils/geometry.js';
+import type { Point } from '../utils/geometry.js';
 import { contextOf, createCanvas, drawingContext, opaque, pixelBytes } from './canvas.js';
-import { floorPointAt, floorQuad } from './projection.js';
 
 /**
  * The color of the pixel at (x, y), screen coordinates, with an opacity of 0..255 as an optional
@@ -52,22 +51,4 @@ export function paintPixels(bounds: PixelBounds, colorAt: PixelColor): void {
     return;
   }
   drawingContext.drawImage(bakePixels(bounds, colorAt), bounds.left, bounds.top);
-}
-
-/**
- * Paints the rectangle of the floor between x fromX..toX and y fromY..toY, meters: `colorAt` gets
- * the point of the floor seen at the pixel.
- */
-export function paintFloor(
-  fromX: number,
-  fromY: number,
-  toX: number,
-  toY: number,
-  colorAt: (point: Position, x: number, y: number) => Channels,
-): void {
-  paintPixels(boundsOf(floorQuad(fromX, fromY, toX, toY)), (x, y) => {
-    const point = floorPointAt(x + 1 / 2, y + 1 / 2);
-    const isInside = point.x >= fromX && point.x < toX && point.y >= fromY && point.y < toY;
-    return isInside ? colorAt(point, x, y) : null;
-  });
 }

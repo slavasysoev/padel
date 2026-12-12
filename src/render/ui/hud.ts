@@ -1,16 +1,19 @@
 import { difficulties } from '../../config/bots.js';
 import { ceremony } from '../../config/players.js';
-import { colors, motion, screenWidth } from '../../config/render.js';
+import { colors, motion, screenWidth, rampShade } from '../../config/render.js';
 import {
   deucePoints,
   pointLabels,
   setLengths,
   setsToWinMatch,
   timing,
+  trainingCurtainTime,
 } from '../../config/rules.js';
+import { drawingContext } from '../../gfx/canvas.js';
 import { Align, drawText, textWidth } from '../../gfx/font.js';
 import { frame } from '../../gfx/frame.js';
-import { drawPanel, drawRectangle, fillCircle, fillScreen } from '../../gfx/primitives.js';
+import { drawPanel, drawRectangle, fillCircle } from '../../gfx/primitives.js';
+import { lockToPalette } from '../../gfx/paletteLock.js';
 import { abilityKinds } from '../../game/abilities/loadout.js';
 import { isTiebreak, pointStake, setsWonBy, Stake } from '../../game/rules/stakes.js';
 import { abilityHighlights, matchStats, type OwnAbility } from '../../game/rules/stats.js';
@@ -375,7 +378,7 @@ export function drawGameOver(): void {
     }
     return;
   }
-  fillScreen(colors.gameOverOverlay);
+  lockToPalette(drawingContext, rampShade.gameOver);
   const layout = gameOverLayout;
   const y = layout.y;
   const abilityRows = matchState.players
@@ -420,7 +423,7 @@ export function drawGameOver(): void {
  */
 export function drawCurtain(): void {
   const opening = `${matchState.startTime}:${matchState.setScores.length}:${trainingState.attemptsOver}`;
-  const duration = isTraining() ? motion.trainingCurtainTime : motion.curtainTime;
+  const duration = isTraining() ? trainingCurtainTime : motion.curtainTime;
   const barHeight = Math.max(
     curtainBarHeight(elapsedSinceChange('curtain', opening, matchState.time), duration),
     closingCurtainHeight(),
@@ -438,8 +441,8 @@ function closingCurtainHeight(): number {
   const isClosing =
     matchState.phase === Phase.TrainingPause &&
     matchState.pendingResult?.kind === 'landing' &&
-    remaining < motion.trainingCurtainTime;
-  return isClosing ? curtainBarHeight(remaining, motion.trainingCurtainTime) : 0;
+    remaining < trainingCurtainTime;
+  return isClosing ? curtainBarHeight(remaining, trainingCurtainTime) : 0;
 }
 
 export function drawPause(): void {

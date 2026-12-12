@@ -3,6 +3,8 @@ import { fitFrame, frame, onFrameResize } from './frame.js';
 
 /** Bytes per pixel in image data: red, green, blue, alpha. */
 export const pixelBytes = 4;
+/** Where a pixel's alpha byte is among its bytes. */
+export const alphaByte = 3;
 /** The value of a fully opaque channel. */
 export const opaque = 255;
 
@@ -96,7 +98,7 @@ export function createKeyedLayer(
  * Clears the canvas and makes it as large as the frame plus `marginX`/`marginY` on each side;
  * screen coordinates stay the same.
  */
-export function fitToFrame(
+function fitToFrame(
   context: CanvasRenderingContext2D,
   marginX = 0,
   marginY = 0,

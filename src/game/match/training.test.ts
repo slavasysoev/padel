@@ -14,7 +14,7 @@ import {
   type Target,
 } from '../../config/training.js';
 import { manaSpec } from '../../config/abilities.js';
-import { motion } from '../../config/render.js';
+import { trainingCurtainTime } from '../../config/rules.js';
 import { isBesideCourt, distanceToNet, handSignOf } from '../geometry.js';
 import { startMatch } from './match.js';
 import { canContinue } from './menu.js';
@@ -269,7 +269,7 @@ describe('the training', () => {
     }
     // Settled before the longest wait, then the curtain closes.
     expect(time).toBeLessThan(trainingPause.landing);
-    for (let closed = 0; closed <= motion.trainingCurtainTime; closed += 0.05) {
+    for (let closed = 0; closed <= trainingCurtainTime; closed += 0.05) {
       update(0.05);
     }
     expect(matchState.pendingResult?.kind).toBe('feed');

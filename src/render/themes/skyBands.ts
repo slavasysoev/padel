@@ -32,8 +32,8 @@ export function drawSkyBands(bands: readonly string[]): void {
   });
 }
 
-/** Seeds of neighboring tiles of a scattered landscape or sky are this far apart. */
-export const tileSeedSteps = { column: 101, row: 10007 };
+/** Seeds of neighboring tiles of the scattered sky are this far apart. */
+const tileSeedSteps = { column: 101, row: 10007 };
 
 /**
  * Calls `visit` for each tile of the sky down to `bottom`, as wide as the screen and `depth`

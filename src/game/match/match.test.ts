@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kitColors, teamAdjectives, teamNouns } from '../../config/opponents.js';
+import { kitCount, teamAdjectives, teamNouns } from '../../config/opponents.js';
 import { startMatch } from './match.js';
 import { matchState } from '../state.js';
 import { GameMode } from '../types.js';
@@ -14,14 +14,15 @@ describe("the bots' team", () => {
     expect(new Set(teamNouns).size).toBe(50);
   });
 
-  it('is named after several animals in doubles, in a kit of the listed colors', () => {
+  it('is named after several animals in doubles, in one of the kits', () => {
     startMatch(GameMode.DoublesWithBot, false);
     const [adjective, noun] = nameParts();
     expect(teamAdjectives).toContain(adjective);
     expect(noun.endsWith('S')).toBe(true);
     expect(teamNouns).toContain(noun.slice(0, -1));
-    expect(kitColors).toContain(matchState.opponents.shirt);
-    expect(kitColors).toContain(matchState.opponents.shorts);
+    for (const kit of [matchState.opponents.shirt, matchState.opponents.shorts]) {
+      expect(Number.isInteger(kit) && kit >= 0 && kit < kitCount).toBe(true);
+    }
   });
 
   it('is named after one animal in singles', () => {

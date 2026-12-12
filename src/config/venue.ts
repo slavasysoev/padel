@@ -76,8 +76,6 @@ export const spectatorLooks = {
   tones: { light: 0.3, shade: 0.3 },
 };
 
-export const backgroundSeed = 4242;
-
 /**
  * The crowd comes in when the page opens: each sets off within `spread` s (later if their sprites
  * are not drawn yet) and walks at `speed` m/s, `fps` stride frames a second.
@@ -96,8 +94,6 @@ export const paving = {
   farMargin: 0.7,
   /** Far beyond the near back line, below the screen edge. */
   nearMargin: 3,
-  jointStart: 1,
-  jointStep: 2.5,
 };
 
 /**
@@ -152,10 +148,6 @@ export const bench = {
     { wallOffset: 2.3, y: 10.5, width: 10, height: 5 },
   ],
 };
-
-/** Court surface: darker bands across it and speckles. */
-export const courtTexture = { bandStep: 4, bandWidth: 2, speckles: 2600 };
-export const grassTexture = { tufts: 260 };
 
 /** Walls: glare stripes on the far glass and frame posts. */
 export const glare = {

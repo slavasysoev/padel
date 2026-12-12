@@ -15,7 +15,9 @@ import {
   markerGap,
   drawShoutBubble,
 } from '../players/playerOverlay.js';
-import { bodyTints, bounceMarkLifetime, bounceMarkAlpha } from '../../config/render.js';
+import { bodyTints, bounceMarkAlpha, colors } from '../../config/render.js';
+import { bounceMarkLifetime } from '../../config/rules.js';
+import { withAlpha } from '../../utils/color.js';
 import { fullTurn } from '../../utils/math.js';
 import { type ServeBall, isBallAway } from '../players/serveBall.js';
 import { projectToScreen } from '../../gfx/projection.js';
@@ -104,11 +106,7 @@ function bodyTintOf(player: Player): { color: string; alpha: number } | null {
 }
 
 /** Shadows, bounce marks and the aims — everything lying on the floor. */
-export function drawGroundLayer(
-  figures: readonly Figure[],
-  heldBall: ServeBall | null,
-  castsWallShadows: boolean,
-): void {
+export function drawGroundLayer(figures: readonly Figure[], heldBall: ServeBall | null): void {
   for (const mark of displayState.marks) {
     const [x, y] = projectToScreen(mark.x, mark.y, 0);
     const alpha = (mark.remaining / bounceMarkLifetime) * bounceMarkAlpha;
@@ -117,13 +115,11 @@ export function drawGroundLayer(
       y,
       bounceMarkHalfWidth * 2,
       1,
-      `rgba(255,255,255,${alpha.toFixed(2)})`,
+      withAlpha({ color: colors.white, alpha }),
     );
   }
 
-  if (castsWallShadows) {
-    drawWallShadows(light.shadows);
-  }
+  drawWallShadows(light.shadows);
   for (const caster of light.shadows) {
     drawNetShadow(caster);
     for (const figure of figures) {

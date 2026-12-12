@@ -1,9 +1,8 @@
-// The detailed venue's leaves: each lump is lit from the top left as a ball broken up into little
+// The leaves: each lump is lit from the top left as a ball broken up into little
 // clusters, ragged at the edge, with a dark rim underneath and a lit one on top.
 import { leaves } from '../../config/materials.js';
 import { paintPixels } from '../../gfx/paint.js';
 import type { Blob } from '../../gfx/primitives.js';
-import { mixChannels } from '../../utils/color.js';
 import { linearInterpolation } from '../../utils/math.js';
 import { valueNoise } from '../../utils/noise.js';
 import { hashRandom } from '../../utils/random.js';
@@ -12,12 +11,7 @@ import { rampOf, toneAt } from '../materials.js';
 /** Where the light comes from: left, up and toward the viewer. */
 const lightFrom = { x: -0.55, y: -0.65, z: 0.52 };
 
-/** `haze` is the color of the air and how much of it is between, 0..1: for what stands far. */
-export function drawLeaves(
-  blobs: readonly Blob[],
-  color: string,
-  haze?: { color: string; share: number },
-): void {
+export function drawLeaves(blobs: readonly Blob[], color: string): void {
   if (blobs.length === 0) {
     return;
   }
@@ -49,7 +43,6 @@ export function drawLeaves(
   });
 
   const ramp = rampOf(color);
-  const tones = haze ? ramp.map((tone) => mixChannels(tone, haze.color, haze.share)) : ramp;
   const isLeaf = (column: number, row: number): boolean =>
     column >= 0 &&
     column < width &&
@@ -62,13 +55,13 @@ export function drawLeaves(
     if (!isLeaf(column, row)) {
       return null;
     }
-    let shift = (lit[row * width + column] - 1 / 2) * (tones.length - 1);
+    let shift = (lit[row * width + column] - 1 / 2) * (ramp.length - 1);
     if (!isLeaf(column + 1, row) || !isLeaf(column, row + 1)) {
-      shift = -tones.length;
+      shift = -ramp.length;
     } else if (!isLeaf(column - 1, row) || !isLeaf(column, row - 1)) {
       shift += leaves.rim;
     }
-    return toneAt(tones, shift, x, y);
+    return toneAt(ramp, shift, x, y);
   });
 }
 

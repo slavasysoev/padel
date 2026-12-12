@@ -31,3 +31,10 @@ export const timing = {
   gameOverInputDelay: 0.6,
   demoRestart: 2,
 };
+
+/** How long the on-screen banners stay, s. */
+export const bannerDuration = { matchStart: 1.6, gameWon: 1.8, setWon: 2.4 };
+/** How long a bounce mark takes to fade away, s. */
+export const bounceMarkLifetime = 1.4;
+/** In training the curtain closes and opens over this, s. */
+export const trainingCurtainTime = 0.2;

@@ -59,13 +59,6 @@ export function drawLine(
   }
 }
 
-/** The edges of a closed polygon. */
-export function drawOutline(corners: readonly Point[], color: string): void {
-  corners.forEach((corner, index) => {
-    drawLine(corner, corners[(index + 1) % corners.length], color);
-  });
-}
-
 /** Scanline fill of a convex polygon — crisp pixel edges. */
 export function fillPolygon(
   points: Point[],

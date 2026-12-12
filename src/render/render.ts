@@ -77,7 +77,6 @@ import {
 } from './crowd/struckSpectator.js';
 import { drawMesh, updateSway } from './court/sway.js';
 import { drawTrainingHud } from './ui/trainingHud.js';
-import { cityTheme } from './themes/city.js';
 import { clubTheme } from './themes/club.js';
 import { stationTheme } from './themes/station.js';
 import type { Theme } from './themes/theme.js';
@@ -86,7 +85,6 @@ import type { Theme } from './themes/theme.js';
 const themes: Readonly<Record<Arena, Theme>> = {
   club: clubTheme,
   station: stationTheme,
-  city: cityTheme,
 };
 /** What the background was last drawn as, to redraw it only when the crowd changes. */
 let drawnBackground: { theme: Theme; key: string; canvas: HTMLCanvasElement } | null = null;
@@ -253,7 +251,7 @@ function drawWorld(view: CameraView): void {
   drawStruckSpectator();
   const figures = matchState.players.map(figureOf);
   const held = heldBallOf(figures);
-  drawGroundLayer(figures, held, theme.isDetailed);
+  drawGroundLayer(figures, held);
   const layers = depthLayers(figures, held);
   // The side and the far walls stand in front of what is behind them: it is drawn before them.
   drawLayers(layers, true);
@@ -261,7 +259,7 @@ function drawWorld(view: CameraView): void {
     drawFarWall(theme.walls);
   }
   drawMesh(theme);
-  drawGlass(theme.isDetailed);
+  drawGlass();
   drawReachRings();
   drawShockwaves();
   drawAbilityFloor();
