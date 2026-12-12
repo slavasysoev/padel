@@ -1,5 +1,5 @@
 // The pose editor's saving: support/poseEditor.html posts the poses and the gestures, written here
-// into their source files, formatted as the rest of the code. Only while `npm start` serves.
+// into their JSON files, formatted as the rest of the code. Only while `npm start` serves.
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { format, resolveConfig } from 'prettier';
@@ -7,39 +7,20 @@ import type { Plugin } from 'vite';
 import { savePosesPath } from '../support/savePosesPath.js';
 
 const root = resolve(import.meta.dirname, '..');
-const editorNote = '// Written by the pose editor: `npm start`, then /support/poseEditor.html.';
 
-/** Each part of what the editor posts: its file and what comes before its data. */
+/** The file of each part of what the editor posts. */
 const files = {
-  poses: {
-    path: 'src/gfx/character/poses.ts',
-    head: [
-      editorNote,
-      "import type { Poses } from './types.js';",
-      '',
-      'export const poses: Poses =',
-    ],
-  },
-  gestures: {
-    path: 'src/render/players/gestures.ts',
-    head: [
-      editorNote,
-      "import type { Reaction } from '../../game/players/reactions.js';",
-      "import type { Gesture } from './reactions.js';",
-      '',
-      '/** How each reaction to a point looks. */',
-      'export const gestures: Record<Reaction, Gesture> =',
-    ],
-  },
+  poses: 'src/gfx/character/poses.json',
+  gestures: 'src/render/players/gestures.json',
 };
 
 type Posted = Record<keyof typeof files, unknown>;
 
 async function writePoseFiles(posted: Posted): Promise<void> {
-  for (const [part, { path, head }] of Object.entries(files)) {
+  for (const [part, path] of Object.entries(files)) {
     const file = resolve(root, path);
-    const source = `${head.join('\n')} ${JSON.stringify(posted[part as keyof Posted])};\n`;
     const options = await resolveConfig(file);
+    const source = JSON.stringify(posted[part as keyof Posted]);
     await writeFile(file, await format(source, { ...options, filepath: file }));
   }
 }
