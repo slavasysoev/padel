@@ -1,24 +1,25 @@
 {
   "body": {
-    "hipHeight": 11,
+    "hipHeight": 12,
     "hipHalfWidth": 3,
-    "thigh": 4.6,
-    "shin": 4.6,
+    "thigh": 5.1,
+    "shin": 5.1,
     "ankleHeight": 2,
     "legThickness": 3,
-    "halfWidth": 6,
+    "halfWidth": 5.5,
+    "waistHalfWidth": 4.5,
     "halfDepth": 3.5,
-    "shortsBottom": 10,
-    "shortsTop": 16,
-    "shirtBottom": 15,
+    "shortsBottom": 11,
+    "shortsTop": 16.5,
+    "shirtBottom": 16,
     "shirtTop": 26,
     "shoulderHeight": 24.5,
-    "shoulderHalfWidth": 7,
+    "shoulderHalfWidth": 6,
     "upperArm": 5.5,
     "forearm": 5.5,
     "armThickness": 2,
     "neck": { "bottom": 25.5, "top": 28.5, "thickness": 3 },
-    "headHeight": 33.5
+    "headHeight": 33
   },
   "hands": {
     "rest": {

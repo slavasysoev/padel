@@ -7,7 +7,8 @@ import { linearInterpolation } from '../../utils/math.js';
 import type { Projected } from './view.js';
 
 export type Shape = { x: number; y: number; width: number; height: number };
-type Oval = { x: number; y: number; radiusX: number; radiusY: number };
+/** |u|^exponent + |v|^exponent ≤ 1: 2 — an ellipse, more — squarer. */
+type Oval = { x: number; y: number; radiusX: number; radiusY: number; exponent: number };
 /** A level of the torso drawn in the sprite: its center and half its width. */
 export type Section = Position & { halfWidth: number };
 /** Spacing of the points a solid shape is drawn with, sprite units. */
@@ -62,8 +63,11 @@ export class SpriteCanvas {
     }
   }
 
-  /** Filled oval; colorAt picks the color by the position inside it (u, v in -1..1). */
-  oval(oval: Oval, colorAt: (u: number, v: number) => string): void {
+  /**
+   * Filled oval; colorAt picks the color by the position inside it (u, v in -1..1), null leaves
+   * the pixel as it is.
+   */
+  oval(oval: Oval, colorAt: (u: number, v: number) => string | null): void {
     const centerX = oval.x * this.scale;
     const centerY = oval.y * this.scale;
     const radiusX = oval.radiusX * this.scale;
@@ -72,8 +76,12 @@ export class SpriteCanvas {
       for (let x = Math.floor(centerX - radiusX); x <= Math.ceil(centerX + radiusX); x++) {
         const u = (x + 1 / 2 - centerX) / radiusX;
         const v = (y + 1 / 2 - centerY) / radiusY;
-        if (u * u + v * v <= 1) {
-          this.set(spriteGrid.originX + x, spriteGrid.originY + y, colorAt(u, v));
+        if (Math.abs(u) ** oval.exponent + Math.abs(v) ** oval.exponent > 1) {
+          continue;
+        }
+        const color = colorAt(u, v);
+        if (color) {
+          this.set(spriteGrid.originX + x, spriteGrid.originY + y, color);
         }
       }
     }

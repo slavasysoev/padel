@@ -111,17 +111,17 @@ export const colors = {
   ],
   glasses: palette.blue[0],
   staminaBar: palette.green[4],
-  /** Skins of the players and the spectators, with their shaded tones. */
+  /** Skins of the players and the spectators, with their shaded and lit tones. */
   crowdSkin: [
-    { color: palette.orange[5], shade: palette.brown[2] },
-    { color: palette.brown[3], shade: palette.brown[2] },
-    { color: palette.orange[2], shade: palette.orange[1] },
-    { color: palette.brown[5], shade: palette.brown[3] },
+    { color: palette.brown[4], shade: palette.brown[3], light: palette.brown[5] },
+    { color: palette.brown[3], shade: palette.brown[2], light: palette.brown[4] },
+    { color: palette.brown[2], shade: palette.brown[1], light: palette.brown[3] },
+    { color: palette.brown[1], shade: palette.brown[0], light: palette.brown[2] },
   ],
   /** Hair of the players and the spectators, with its light tone. */
   crowdHair: [
     { color: palette.orange[0], light: palette.brown[1] },
-    { color: palette.orange[1], light: palette.gray[5] },
+    { color: palette.orange[1], light: palette.orange[2] },
     { color: palette.orange[4], light: palette.orange[5] },
     { color: palette.gray[2], light: palette.gray[5] },
     { color: palette.gray[6], light: palette.gray[7] },
@@ -177,7 +177,7 @@ export const colors = {
   racketFrame: palette.gray[3],
   racketGrip: palette.gray[9],
   racketStringsLight: palette.gray[9],
-  eyes: palette.gray[2],
+  eyes: palette.gray[1],
 
   panelBackground: palette.blue[0],
   panelBorder: palette.orange[4],

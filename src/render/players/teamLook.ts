@@ -65,6 +65,7 @@ function makeLook(player: Player): PlayerLook {
     ...(player.team === Team.First ? base : inKit(base)),
     skin: skin.color,
     skinShade: skin.shade,
+    skinLight: skin.light,
     hair: hair.color,
     hairLight: hair.light,
     headband: headgear === Headgear.Headband ? randomPick(colors.crowdHats) : null,

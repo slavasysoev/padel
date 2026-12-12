@@ -135,6 +135,7 @@ function makePalette(random: () => number): CharacterPalette {
     hairLight: hair.light,
     skin: skin.color,
     skinShade: skin.shade,
+    skinLight: skin.light,
     shirt: shirt.color,
     shirtLight: shirt.light,
     shirtShade: shirt.shade,

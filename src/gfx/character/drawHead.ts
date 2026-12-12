@@ -8,7 +8,10 @@ import type { CharacterPalette } from '../../config/palettes.js';
 import type { Position } from '../../utils/geometry.js';
 import { colors } from '../../config/render.js';
 
-const head = { radiusX: 5, radiusY: 5.5 };
+/** Squarer than an ellipse, so that the crown and the chin are round, not pointed. */
+const head = { radiusX: 4.5, radiusY: 5, exponent: 2.5 };
+/** The hair stands out of the head by this much, sprite units. */
+const hairVolume = 0.6;
 /**
  * The head is a ball, seen from `viewTilt` above. On its surface (unit directions in body
  * space) the hair covers it above `hairlineY`; behind `backZ` down to `napeY`; and above the
@@ -16,19 +19,15 @@ const head = { radiusX: 5, radiusY: 5.5 };
  * between `headband` heights.
  */
 const hair = {
-  hairlineY: 0.62,
+  hairlineY: 0.45,
   backZ: 0.1,
   napeY: -0.26,
   sideX: 0.85,
   sideY: 0.1,
   sideZ: 0.4,
 };
-/**
- * Long hair covers the back and the sides lower down; a bald head has hair only at the back,
- * below `baldTopY`.
- */
+/** Long hair covers the back and the sides lower down; a bald head has none. */
 const longHair = { napeY: -0.8, sideY: -0.5 };
-const baldTopY = 0.45;
 /**
  * Hair hanging from the head, sprite units from its center in body space: long hair falls down
  * the back to the shoulders, a ponytail sticks out back and down.
@@ -55,13 +54,23 @@ const hats: Record<
   cap: { crownY: 0.35, brimY: 0.35, brimRadius: 4, brimForward: 3, brimFrom: 3.5 },
   sunHat: { crownY: 0.4, brimY: 0.4, brimRadius: 6.5, brimForward: 0, brimFrom: -6.5 },
 };
-/** Head shading thresholds on the drawn oval (u right, v down). */
-const headShading = { hairLightU: -0.2, hairLightV: -0.6, cheekShadeU: 0.55 };
+/**
+ * The head is lit as a ball from the upper left and in front: `light` on the drawn oval (u right,
+ * v down, out toward the camera). The skin is lit above `skinLight` and shaded below
+ * `skinShade`, the hair lit above `hairLight`; an ear beyond `cheekShadeU` is shaded.
+ */
+const headShading = {
+  light: { u: -0.5, v: -0.55, out: 0.67 },
+  skinLight: 0.8,
+  skinShade: 0.25,
+  hairLight: 0.78,
+  cheekShadeU: 0.55,
+};
 /** Points of the face in body space, in head radii. */
 const face = {
   eyes: [
-    { x: -0.4, y: 0.07, z: 0.75 },
-    { x: 0.4, y: 0.07, z: 0.75 },
+    { x: -0.55, y: 0.07, z: 0.75 },
+    { x: 0.55, y: 0.07, z: 0.75 },
   ],
   mouth: { x: 0, y: -0.34, z: 0.75 },
   nose: { x: 0, y: -0.05, z: 0.95 },
@@ -70,20 +79,24 @@ const face = {
     { x: 1, y: -0.05, z: 0 },
   ],
 };
-/** How much a feature must face the camera to show; the nose sticks out only side-on. */
-const featureFacing = { eye: 0.2, mouth: 0.15, ear: -0.4, noseSideU: 0.85 };
+/**
+ * How much a feature must face the camera to show; the nose sticks out side-on, and facing the
+ * camera shows as its shadow below it.
+ */
+const featureFacing = { eye: 0.2, mouth: 0.15, ear: -0.4, noseSideU: 0.85, noseFront: 0.6 };
 const eye: Shape = { x: -0.5, y: -1, width: 1, height: 2 };
 /** Eyes narrowed in a smile or half shut when tired: their top part. */
 const narrowEyeHeight = 1;
 /** A dark lens over each eye, around its spot, and the bridge between them. */
-const lens: Shape = { x: -1.25, y: -1, width: 2.5, height: 2 };
+const lens: Shape = { x: -1, y: -1, width: 2, height: 2 };
 const bridgeHeight = 0.8;
 /** The ear on the left of the head; mirrored on the right, so that both stick out. */
 const ear: Shape = { x: -0.6, y: -1, width: 1, height: 2 };
 const nose = { width: 1, height: 1.5, inset: 0.2 };
+const noseShadow: Shape = { x: -0.5, y: 0, width: 1, height: 1 };
 /** Seen from the front, the mouth around its spot. */
 const frontMouths: Record<Mood, readonly Shape[]> = {
-  neutral: [{ x: -0.5, y: -0.3, width: 1, height: 0.6 }],
+  neutral: [{ x: -1, y: -0.3, width: 2, height: 0.6 }],
   happy: [
     { x: -1, y: -0.2, width: 2, height: 1 },
     { x: -2, y: -1.2, width: 1, height: 1 },
@@ -147,25 +160,36 @@ export function drawHead(
     drawBrim(sprite, headView, hat, headCenter, false);
   }
   const center = headView.project(headCenter);
+  const hairColor = (u: number, v: number): string =>
+    lightOn(u, v) > headShading.hairLight ? palette.hairLight : palette.hair;
+  // The hair's volume: a slightly bigger head behind the head, only where the hair is.
+  const volume = { radiusX: head.radiusX + hairVolume, radiusY: head.radiusY + hairVolume };
+  sprite.oval({ x: center.x, y: center.y, ...head, ...volume }, (u, v) => {
+    const surface = headView.headSurfaceAt(u, v);
+    const isCovered =
+      (hat !== null && surface.y > hats[hat.style].crownY) ||
+      (palette.headband !== null && isUnderHeadband(surface));
+    return !isCovered && isHairAt(surface, appearance.hairStyle) ? hairColor(u, v) : null;
+  });
   sprite.oval({ x: center.x, y: center.y, ...head }, (u, v) => {
     const surface = headView.headSurfaceAt(u, v);
     if (hat && surface.y > hats[hat.style].crownY) {
       return hat.color;
     }
-    if (palette.headband && surface.y > headband.bottomY && surface.y < headband.topY) {
+    if (palette.headband && isUnderHeadband(surface)) {
       return palette.headband;
     }
     if (isHairAt(surface, appearance.hairStyle)) {
-      const isLit = u < headShading.hairLightU && v < headShading.hairLightV;
-      return isLit ? palette.hairLight : palette.hair;
+      return hairColor(u, v);
     }
     if (appearance.hasBeard && surface.y < beard.topY && surface.z > beard.frontZ) {
       return palette.hair;
     }
-    if (u > headShading.cheekShadeU || surface.z < -hair.backZ) {
+    const light = lightOn(u, v);
+    if (light < headShading.skinShade || surface.z < -hair.backZ) {
       return palette.skinShade;
     }
-    return palette.skin;
+    return light > headShading.skinLight ? palette.skinLight : palette.skin;
   });
   drawFace(sprite, headView, palette, appearance, mood, center);
   if (hat) {
@@ -173,13 +197,24 @@ export function drawHead(
   }
 }
 
+/** How much light falls on the head's surface under a spot of its oval, −1..1. */
+function lightOn(u: number, v: number): number {
+  const { light } = headShading;
+  const out = Math.sqrt(Math.max(0, 1 - u * u - v * v));
+  return u * light.u + v * light.v + out * light.out;
+}
+
+function isUnderHeadband(surface: Vector): boolean {
+  return surface.y > headband.bottomY && surface.y < headband.topY;
+}
+
 /** Whether the head's surface in this direction (body space) is under the hair. */
 function isHairAt(surface: Vector, style: HairStyle): boolean {
+  if (style === HairStyle.Bald) {
+    return false;
+  }
   const isBack = surface.z < hair.backZ;
   const isSide = Math.abs(surface.x) > hair.sideX && surface.z < hair.sideZ;
-  if (style === HairStyle.Bald) {
-    return isBack && surface.y > hair.napeY && surface.y < baldTopY;
-  }
   const isLong = style === HairStyle.Long;
   return (
     surface.y > hair.hairlineY ||
@@ -290,6 +325,9 @@ function drawFace(
     }
   }
   const noseSpot = spotOf(face.nose);
+  if (noseSpot.facing > featureFacing.noseFront) {
+    sprite.box(placed(noseShadow, noseSpot.spot), palette.skinShade);
+  }
   if (noseSpot.facing > 0 && Math.abs(noseSpot.u) > featureFacing.noseSideU) {
     const direction = Math.sign(noseSpot.u);
     const edge = center.x + direction * (head.radiusX - nose.inset);

@@ -47,14 +47,14 @@ export class View {
     return { x: across, y: depthRise * toward - vector.y, depth: toward };
   }
 
-  /** The torso's oval at `center`, turned by `turn` radians beyond the heading. */
-  section(center: Vector, turn: number): Section {
+  /** The torso's oval at `center`, `halfWidth` across, turned by `turn` radians beyond the heading. */
+  section(center: Vector, turn: number, halfWidth: number): Section {
     const angle = this.angle + turn;
     return {
       ...this.project(center),
       halfWidth:
         this.girth *
-        Math.hypot(poses.body.halfWidth * Math.cos(angle), poses.body.halfDepth * Math.sin(angle)),
+        Math.hypot(halfWidth * Math.cos(angle), poses.body.halfDepth * Math.sin(angle)),
     };
   }
 

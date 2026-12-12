@@ -233,7 +233,7 @@ export const Mood = {
 } as const;
 export type Mood = (typeof Mood)[keyof typeof Mood];
 
-/** Short; long down to the shoulders; tied in a ponytail; or only at the back of a bald head. */
+/** Short; long down to the shoulders; tied in a ponytail; or none on a bald head. */
 export const HairStyle = {
   Short: 'short',
   Long: 'long',
@@ -370,7 +370,8 @@ export type SteppingStride = Exclude<Stride, typeof Stride.Skid>;
 
 /**
  * The body. Legs: hips `hipHalfWidth` from the middle, thigh and shin bones, the ankle above the
- * floor. The torso is an oval `halfWidth` across and `halfDepth` deep, the shorts and the shirt
+ * floor. The torso is an oval `halfWidth` across the chest, `waistHalfWidth` at the waist and the
+ * shorts, and `halfDepth` deep; the shorts and the shirt
  * between the given heights. Arms: shoulders `shoulderHalfWidth` from the middle.
  */
 export type BodyProportions = {
@@ -381,6 +382,7 @@ export type BodyProportions = {
   ankleHeight: number;
   legThickness: number;
   halfWidth: number;
+  waistHalfWidth: number;
   halfDepth: number;
   shortsBottom: number;
   shortsTop: number;

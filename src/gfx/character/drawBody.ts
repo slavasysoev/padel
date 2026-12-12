@@ -26,22 +26,28 @@ import {
 import { type Appearance, Held } from './types.js';
 import { colors } from '../../config/render.js';
 
-const sock = { height: 2 };
+const sock = { height: 1 };
 /** The shoe from the heel to the toe around the ankle, `soleHeight` of it the sole; set out by `outward`. */
-const shoe = { halfWidth: 1.75, heel: -1, toe: 2.5, height: 2, soleHeight: 1, outward: 0.5 };
+const shoe = { halfWidth: 1.75, heel: -1, toe: 2.2, height: 2, soleHeight: 0.8, outward: 0.5 };
 
 /** Shade thresholds across the torso, u −1..1 from its left edge to the right. */
 const torsoShading = { shirtLightU: -0.67, shirtShadeU: 0.58, shortsShadeU: 0.42 };
+/**
+ * The chest is widest `drop` below the collar; the collar is `collarShare` of that wide, so that
+ * the shoulders slope. The shorts flare by `shortsFlare` to their hem.
+ */
+const torsoShape = { chestDrop: 1.5, collarShare: 0.85, shortsFlare: 0.5 };
 /** Front and back details show once the chest or the back turns this much toward the camera. */
 const detailFacing = 0.4;
-const frontNeckline: Shape = { x: -1.5, y: 0, width: 3, height: 1.2 };
-const frontNecklineTip: Shape = { x: -0.5, y: 1, width: 1, height: 1 };
+/** The polo's collar around the neck, the skin showing in its opening. */
+const frontCollar: Shape = { x: -2, y: 0, width: 4, height: 1 };
+const frontNeckline: Shape = { x: -0.5, y: 0, width: 1, height: 1.5 };
 const frontLogo = { across: 3, height: 22.5, shape: { x: -1, y: 0, width: 2, height: 1 } };
 const backCollar: Shape = { x: -2, y: 0, width: 4, height: 1 };
 const backStripe = { height: 21, shape: { x: -1, y: -2, width: 2, height: 4 } };
 const shortsSeam: Shape = { x: -0.5, y: -1.5, width: 1, height: 1.5 };
 /** Sleeves: from `above` the shoulder down `share` of the upper arm. */
-const sleeve = { above: 1, share: 0.45, thickness: 2.5 };
+const sleeve = { above: 0.5, share: 0.45, thickness: 2.5 };
 
 /**
  * The grip from the hand to the throat, then the head: `headLength` and `headWidth` from its
@@ -127,8 +133,10 @@ export function drawTorso(
     return;
   }
   const { drop, lean, hipTurn, shoulderTurn } = skeleton;
-  const hips = (height: number): Section => view.section(point(0, height - drop, 0), hipTurn);
-  const shorts = hips(poses.body.shortsBottom);
+  const { waistHalfWidth, halfWidth, shirtTop, shirtBottom } = poses.body;
+  const hips = (height: number, width = waistHalfWidth): Section =>
+    view.section(point(0, height - drop, 0), hipTurn, width);
+  const shorts = hips(poses.body.shortsBottom, waistHalfWidth + torsoShape.shortsFlare);
   sprite.band(hips(poses.body.shortsTop), shorts, (u) =>
     u > torsoShading.shortsShadeU ? palette.shortsShade : palette.shorts,
   );
@@ -138,16 +146,17 @@ export function drawTorso(
       palette.shortsShade,
     );
   }
-  sprite.band(
-    view.section(point(0, poses.body.shirtTop - drop, lean), shoulderTurn),
-    hips(poses.body.shirtBottom),
-    (u) => {
-      if (u < torsoShading.shirtLightU) {
-        return palette.shirtLight;
-      }
-      return u > torsoShading.shirtShadeU ? palette.shirtShade : palette.shirt;
-    },
-  );
+  const shirtAt = (u: number): string => {
+    if (u < torsoShading.shirtLightU) {
+      return palette.shirtLight;
+    }
+    return u > torsoShading.shirtShadeU ? palette.shirtShade : palette.shirt;
+  };
+  const shoulders = (height: number, width: number): Section =>
+    view.section(point(0, height - drop, lean), shoulderTurn, width);
+  const chest = shoulders(shirtTop - torsoShape.chestDrop, halfWidth);
+  sprite.band(shoulders(shirtTop, halfWidth * torsoShape.collarShare), chest, shirtAt);
+  sprite.band(chest, hips(shirtBottom), shirtAt);
 
   // A detail sits on the chest or the back: across it as the surface turns, level with the middle.
   const detailSpot = (height: number, across: number, forward: number): Position => {
@@ -158,8 +167,8 @@ export function drawTorso(
   const chestFacing = -Math.cos(view.angle + shoulderTurn);
   if (chestFacing > detailFacing) {
     const neckline = detailSpot(poses.body.shirtTop, 0, poses.body.halfDepth);
+    sprite.box(placed(frontCollar, neckline), palette.shirtLight);
     sprite.box(placed(frontNeckline, neckline), palette.skin);
-    sprite.box(placed(frontNecklineTip, neckline), palette.skin);
     const logo = detailSpot(frontLogo.height, frontLogo.across, poses.body.halfDepth);
     sprite.box(placed(frontLogo.shape, logo), palette.shirtLight);
   } else if (chestFacing < -detailFacing) {
@@ -307,11 +316,19 @@ export function armParts(
   const isShaded = shoulder.depth < -1 || (shoulder.depth <= 1 && shoulder.x > 0);
   const skin = isShaded ? palette.skinShade : palette.skin;
   const sleeveColor = isShaded ? palette.shirtShade : palette.shirtLight;
+  // A lit arm is round: its right edge is in shade.
+  const limb = (from: Projected, to: Projected): void => {
+    sprite.stroke(from, to, skin, poses.body.armThickness);
+    if (!isShaded && !view.isFallen) {
+      const edge = (spot: Position): Position => ({ x: spot.x + 1 / 2, y: spot.y });
+      sprite.stroke(edge(from), edge(to), palette.skinShade, 1);
+    }
+  };
   return [
     {
       depth: (shoulder.depth + elbow.depth) / 2,
       draw: () => {
-        sprite.stroke(shoulder, elbow, skin, poses.body.armThickness);
+        limb(shoulder, elbow);
         sprite.stroke(
           view.project(add(arm.root, view.rotate(point(0, sleeve.above, 0)))),
           view.project(mix(arm.root, arm.joint, sleeve.share)),
@@ -323,7 +340,7 @@ export function armParts(
     {
       depth: (elbow.depth + hand.depth) / 2,
       draw: () => {
-        sprite.stroke(elbow, hand, skin, poses.body.armThickness);
+        limb(elbow, hand);
         if (hasFist) {
           const size = poses.motion.raisedFist.size;
           sprite.box(

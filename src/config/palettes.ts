@@ -7,6 +7,8 @@ export type CharacterPalette = {
   hairLight: string;
   skin: string;
   skinShade: string;
+  /** The skin where the light falls straight on it. */
+  skinLight: string;
   shirt: string;
   shirtLight: string;
   shirtShade: string;
@@ -23,8 +25,8 @@ export type CharacterPalette = {
 const nearTeam = {
   shorts: palette.blue[1],
   shortsShade: palette.blue[0],
-  shoes: palette.gray[9],
-  shoesShade: palette.gray[7],
+  shoes: palette.blue[4],
+  shoesShade: palette.blue[2],
   socks: palette.gray[9],
   racketStrings: palette.orange[5],
 };
@@ -44,8 +46,9 @@ export const playerPalettes: CharacterPalette[][] = [
       ...nearTeam,
       hair: palette.orange[0],
       hairLight: palette.brown[1],
-      skin: palette.orange[5],
+      skin: palette.brown[4],
       skinShade: palette.brown[3],
+      skinLight: palette.brown[5],
       shirt: palette.blue[3],
       shirtLight: palette.blue[4],
       shirtShade: palette.blue[2],
@@ -57,6 +60,7 @@ export const playerPalettes: CharacterPalette[][] = [
       hairLight: palette.brown[5],
       skin: palette.brown[3],
       skinShade: palette.brown[2],
+      skinLight: palette.brown[4],
       shirt: palette.blue[3],
       shirtLight: palette.blue[4],
       shirtShade: palette.blue[2],
@@ -70,6 +74,7 @@ export const playerPalettes: CharacterPalette[][] = [
       hairLight: palette.gray[4],
       skin: palette.brown[4],
       skinShade: palette.orange[3],
+      skinLight: palette.brown[5],
       shirt: palette.red[4],
       shirtLight: palette.red[5],
       shirtShade: palette.red[3],
@@ -81,6 +86,7 @@ export const playerPalettes: CharacterPalette[][] = [
       hairLight: palette.red[4],
       skin: palette.brown[5],
       skinShade: palette.brown[3],
+      skinLight: palette.brown[5],
       shirt: palette.red[5],
       shirtLight: palette.brown[4],
       shirtShade: palette.red[3],
@@ -105,8 +111,9 @@ export const playerLooks = {
 export const umpirePalette: CharacterPalette = {
   hair: palette.brown[0],
   hairLight: palette.gray[4],
-  skin: palette.orange[5],
+  skin: palette.brown[4],
   skinShade: palette.brown[3],
+  skinLight: palette.brown[5],
   shirt: palette.blue[1],
   shirtLight: palette.blue[2],
   shirtShade: palette.blue[0],
@@ -143,7 +150,7 @@ export const spriteEdges: Readonly<Record<string, { rim: string; lit: string; sh
   [palette.brown[4]]: { rim: palette.brown[4], lit: palette.brown[1], shaded: palette.brown[0] },
   [palette.brown[5]]: { rim: palette.brown[5], lit: palette.gray[5], shaded: palette.gray[4] },
   [palette.orange[0]]: { rim: palette.brown[1], lit: palette.orange[0], shaded: palette.red[0] },
-  [palette.orange[1]]: { rim: palette.gray[5], lit: palette.red[1], shaded: palette.orange[0] },
+  [palette.orange[1]]: { rim: palette.orange[2], lit: palette.red[1], shaded: palette.orange[0] },
   [palette.orange[2]]: { rim: palette.brown[2], lit: palette.brown[0], shaded: palette.red[1] },
   [palette.orange[3]]: { rim: palette.brown[3], lit: palette.brown[1], shaded: palette.brown[0] },
   [palette.orange[4]]: { rim: palette.orange[5], lit: palette.orange[2], shaded: palette.brown[0] },
