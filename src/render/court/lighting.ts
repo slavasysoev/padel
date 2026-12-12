@@ -17,14 +17,11 @@ import { bakeEllipseGlow, bakeGlow, bayerThreshold, seenThrough } from '../../gf
 import { drawRectangle } from '../../gfx/primitives.js';
 import { floorEllipseAt } from '../../gfx/projection.js';
 import { matchState } from '../../game/state.js';
-import { channelsOf } from '../../utils/color.js';
+import { brightnessOf } from '../../utils/color.js';
 import { clamp, linearInterpolation } from '../../utils/math.js';
 
 /** Shadows fainter than this are not drawn. */
 const minShadowAlpha = 0.01;
-/** How bright a color looks: its channels weighed as the eye weighs them, 0..1 each. */
-const lumaWeights = { red: 0.299, green: 0.587, blue: 0.114 };
-const maxChannel = 255;
 /** A pool's light reaches a player whose feet are where it is this bright. */
 const poolReach = 1 / 2;
 
@@ -65,12 +62,6 @@ export function cyclePosition<Keyframe extends LightKeyframe>(
   const from = keyframes[nextIndex - 1];
   const to = keyframes[nextIndex];
   return { from, to, fraction: (cycleFraction - from.at) / (to.at - from.at) };
-}
-
-/** How bright the color looks, 0..1. */
-function brightnessOf(color: string): number {
-  const [red, green, blue] = channelsOf(color);
-  return (red * lumaWeights.red + green * lumaWeights.green + blue * lumaWeights.blue) / maxChannel;
 }
 
 /** How many steps down its ramp a color goes in light this bright, 0..1. */

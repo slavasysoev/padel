@@ -2,7 +2,7 @@
 // the frame, so a shadow darkens what lies under it along its ramps.
 import { type Figure, drawFigureImage, silhouetteOf } from '../players/figure.js';
 import { cameraPan } from '../../config/camera.js';
-import type { DitheredColor } from '../../config/palette.js';
+import type { TranslucentColor } from '../../config/palette.js';
 import { colors, floorShade, type ShadowCaster } from '../../config/render.js';
 import {
   contextOf,
@@ -39,7 +39,7 @@ export function drawFloorShade(shaded: HTMLCanvasElement, drawShadows: () => voi
 }
 
 /** The paint of the caster's shadow in the mask: `share` of the pixels of a full one. */
-export function shadowPaint(caster: ShadowCaster, share = 1): DitheredColor {
+export function shadowPaint(caster: ShadowCaster, share = 1): TranslucentColor {
   return {
     color: colors.shadowSolid,
     alpha: Math.min(1, caster.alpha / floorShade.fullAlpha) * share,

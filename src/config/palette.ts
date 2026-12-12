@@ -11,13 +11,10 @@ export type Ramp = (typeof ramps)[number];
 /** Each ramp's colors, dark to light, as '#rrggbb': `palette.green[3]`. */
 export const palette = parseGimpPalette(source) as Record<Ramp, string[]>;
 
-/**
- * A color covering `alpha` 0..1 of the pixels, in the order of the Bayer pattern: dithered
- * instead of mixed with what is under it.
- */
-export type DitheredColor = { color: string; alpha: number };
-/** What a shape is filled with: a color, or a dithered color. */
-export type Paint = string | DitheredColor;
+/** A color seen through at `alpha` 0..1: mixed with what is under it. */
+export type TranslucentColor = { color: string; alpha: number };
+/** What a shape is filled with: a color, or a translucent color. */
+export type Paint = string | TranslucentColor;
 
 /** Where a color of the palette lies: its ramp's colors, dark to light, and its step on it. */
 export type RampPlace = { colors: readonly string[]; step: number };

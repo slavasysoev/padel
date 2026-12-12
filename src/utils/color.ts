@@ -4,6 +4,9 @@ const byteBits = 8;
 const byteMask = 0xff;
 
 const hexColor = /^#[0-9a-f]{6}$/i;
+/** How bright a color looks: its channels weighed as the eye weighs them, 0..1 each. */
+const lumaWeights = { red: 0.299, green: 0.587, blue: 0.114 };
+const maxChannel = 255;
 
 /** '#rrggbb' → [red, green, blue], 0..255 each. */
 export function channelsOf(color: string): number[] {
@@ -12,6 +15,12 @@ export function channelsOf(color: string): number[] {
   }
   const value = parseInt(color.slice(1), hexRadix);
   return [2, 1, 0].map((byte) => (value >> (byte * byteBits)) & byteMask);
+}
+
+/** How bright the color looks, 0..1. */
+export function brightnessOf(color: string): number {
+  const [red, green, blue] = channelsOf(color);
+  return (red * lumaWeights.red + green * lumaWeights.green + blue * lumaWeights.blue) / maxChannel;
 }
 
 /** [red, green, blue], 0..255 each → '#rrggbb'. */

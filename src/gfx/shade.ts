@@ -1,6 +1,6 @@
 // Darker in the palette's colors: each color steps down its own ramp, so nothing is mixed. The
 // scene's light takes whatever is drawn in it `sceneShade` steps down.
-import { type Paint, placeOf, type DitheredColor } from '../config/palette.js';
+import { type Paint, placeOf, type TranslucentColor } from '../config/palette.js';
 import { channelsOf, hexOf } from '../utils/color.js';
 import {
   alphaMask,
@@ -67,7 +67,7 @@ function darkerWordOf(word: number, steps: number): number {
 
 /** The paint as the scene's light shows it. */
 export function inLight(paint: string): string;
-export function inLight(paint: DitheredColor): DitheredColor;
+export function inLight(paint: TranslucentColor): TranslucentColor;
 export function inLight(paint: Paint): Paint;
 export function inLight(paint: Paint): Paint {
   if (sceneShade === 0) {

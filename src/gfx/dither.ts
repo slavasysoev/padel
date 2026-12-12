@@ -1,6 +1,6 @@
 // Seeing through: a color seen through is mixed with what is under it by its alpha. The Bayer
 // pattern is left for mixing neighboring steps of a ramp into crisp pixels.
-import type { Paint, DitheredColor } from '../config/palette.js';
+import type { Paint, TranslucentColor } from '../config/palette.js';
 import { clamp, modulo } from '../utils/math.js';
 import { channelsOf } from '../utils/color.js';
 import { contextOf, createCanvas, opaque } from './canvas.js';
@@ -59,7 +59,7 @@ export function fillOf(paint: Paint): string {
 }
 
 /** The paint seen `share` 0..1 as much. */
-export function fadedBy(paint: Paint, share: number): DitheredColor {
+export function fadedBy(paint: Paint, share: number): TranslucentColor {
   if (typeof paint === 'string') {
     return { color: paint, alpha: share };
   }

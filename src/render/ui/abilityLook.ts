@@ -1,7 +1,18 @@
 // How the abilities are shown on the skill bar, in the menu and in the results.
-import { colors, effects } from '../../config/render.js';
-import { drawPanel, drawRectangle } from '../../gfx/primitives.js';
+import uiUrl from '../../../assets/ui.ase?url';
+import { colors } from '../../config/render.js';
+import {
+  alphaByte,
+  createCanvas,
+  drawingContext,
+  pixelBytes,
+  pixelsOf,
+  putPixels,
+} from '../../gfx/canvas.js';
+import { aseLayers } from '../../gfx/pictures.js';
+import { drawPanel } from '../../gfx/primitives.js';
 import { Ability } from '../../game/types.js';
+import { brightnessOf, channelsOf, hexOf } from '../../utils/color.js';
 import { skillSlot } from './layout.js';
 
 export const abilityNames: Record<Ability, string> = {
@@ -46,225 +57,47 @@ export const abilityDescriptions: Record<Ability, string> = {
   [Ability.Gust]: 'BLOWS THE OPPONENTS AWAY FROM THE BALL',
 };
 
-/** A character a pixel: the light, middle and dark of the ability's colors. */
-const abilityIcons: Record<Ability, readonly string[]> = {
-  [Ability.PowerShot]: [
-    '.......aab',
-    '......aab.',
-    '.....aab..',
-    '....aab...',
-    '...aaaaab.',
-    '..bbbaab..',
-    '....aab...',
-    '...aab....',
-    '..aab.....',
-    '.cb.......',
-  ],
-  [Ability.CurveShot]: [
-    '...bbbb...',
-    '..bb..bb..',
-    '.bb....bb.',
-    '.b......b.',
-    'bb......b.',
-    'b.....bbbb',
-    'b......bb.',
-    'c.........',
-    'c...aa....',
-    'c...aa....',
-  ],
-  [Ability.HeavyShot]: [
-    '...aaaa...',
-    '...a..a...',
-    '...a..a...',
-    '..bbbbbb..',
-    '.baabbbbb.',
-    '.babbbbbb.',
-    'bbbbbbbbbb',
-    'bbbbbbbbcc',
-    'bbbbbbcccc',
-    'cccccccccc',
-  ],
-  [Ability.FireBall]: [
-    '....c.....',
-    '....cc....',
-    '..c.cbc...',
-    '..ccbbc.c.',
-    '.ccbbbccc.',
-    '.cbbabbbc.',
-    'ccbaaabbcc',
-    'cbbaaaabbc',
-    '.cbbaabbc.',
-    '..cccccc..',
-  ],
-  [Ability.Decoy]: [
-    '.aaa......',
-    'aaaab.....',
-    'aaabb.....',
-    'aabbb.....',
-    '.bbb......',
-    '......c.c.',
-    '.....c...c',
-    '..........',
-    '.....c...c',
-    '......c.c.',
-  ],
-  [Ability.Berserk]: [
-    'c........c',
-    'cc......cc',
-    'cbbccccbbc',
-    '.bbbbbbbb.',
-    '.baabbaab.',
-    '.bbabbabb.',
-    '.bbbbbbbb.',
-    '..bababa..',
-    '..cababc..',
-    '...cccc...',
-  ],
-  [Ability.Shield]: [
-    'cccccccccc',
-    'cbbbbaaaac',
-    'cbbbbaaaac',
-    'cbbbbaaaac',
-    'caaaabbbbc',
-    'caaaabbbbc',
-    '.caaabbbc.',
-    '..caabbc..',
-    '...cabc...',
-    '....cc....',
-  ],
-  [Ability.LongArms]: [
-    '..........',
-    '..b....b..',
-    '.bb....bb.',
-    'bbb....bbb',
-    'abbbbbbbba',
-    'abbbbbbbba',
-    'ccc....ccc',
-    '.cc....cc.',
-    '..c....c..',
-    '..........',
-  ],
-  [Ability.Dash]: [
-    '.a...b....',
-    '.aa..bb...',
-    '..aa..bb..',
-    '...aa..bb.',
-    '....aa..bb',
-    '....aa..bb',
-    '...aa..bb.',
-    '..aa..bb..',
-    '.aa..bb...',
-    '.a...b....',
-  ],
-  [Ability.TimeSlow]: [
-    'cccccccccc',
-    '.b......b.',
-    '.baaaaaab.',
-    '..baaaab..',
-    '...baab...',
-    '...b.ab...',
-    '..b..a.b..',
-    '.b..aa..b.',
-    '.b.aaaa.b.',
-    'cccccccccc',
-  ],
-  [Ability.Bubble]: [
-    '...cccc...',
-    '.cc....cc.',
-    '.c.aa...c.',
-    'c.a......c',
-    'c...bb...c',
-    'c..bbbb..c',
-    'c..bbbb..c',
-    '.c..bb..c.',
-    '.cc....cc.',
-    '...cccc...',
-  ],
-  [Ability.SecondWind]: [
-    '.......bb.',
-    'aaa...bbb.',
-    '......bbb.',
-    '.aaa..bbb.',
-    '.....bbbb.',
-    'aaa.bbbbb.',
-    '...bbbbbbb',
-    '.a.bbbbbbb',
-    '...ccccccc',
-    '...c.c.c.c',
-  ],
-  [Ability.Silence]: [
-    '....bb...c',
-    '...bbb..cc',
-    '..bbbb.cc.',
-    'bbbbbbcc..',
-    'babbbcc...',
-    'babbccb...',
-    'bbbccbb...',
-    '..ccbbb...',
-    '.cc.bbb...',
-    'cc...bb...',
-  ],
-  [Ability.Gust]: [
-    '.....bbb..',
-    '....b...b.',
-    '........b.',
-    'aaaaaaabb.',
-    '..........',
-    'bbbbbbbbb.',
-    '.........b',
-    'ccccc....b',
-    '.....c.bb.',
-    '...cc.....',
-  ],
-  [Ability.Stomp]: [
-    '..bbbb....',
-    '..babb....',
-    '..babb....',
-    '..babb....',
-    '..babbbb..',
-    '..bbbbbbb.',
-    '..ccccccc.',
-    '..........',
-    'a.a.aa.a.a',
-    '.a..a...a.',
-  ],
-  [Ability.Freeze]: [
-    '....bb....',
-    '.b..bb..b.',
-    '..b.bb.b..',
-    '...baab...',
-    'bbbaaaabbb',
-    'bbbaaaabbb',
-    '...baab...',
-    '..b.bb.b..',
-    '.b..bb..b.',
-    '....bb....',
-  ],
-  [Ability.ManaDrain]: [
-    '....bb....',
-    '....bb....',
-    '...abbb...',
-    '...abbb...',
-    '..abbbbb..',
-    '..abbbbb..',
-    '.abbbbbbb.',
-    '.abbbbbbb.',
-    '..bbbbbb..',
-    '...bbbb...',
-  ],
-  [Ability.Anthem]: [
-    '...bbbbbbb',
-    '...bbbbbbb',
-    '...b.....b',
-    '...b.....b',
-    '...b.....b',
-    '...b.....b',
-    '.ccb...ccb',
-    'cacc..cacc',
-    'cccc..cccc',
-    '.cc....cc.',
-  ],
-};
+/** The icons, drawn by the artist in assets/ui.ase: a layer each, named after the ability. */
+const layer = aseLayers(uiUrl);
+// Each is asked for now: the file fills only the layers asked for before it has loaded.
+Object.values(Ability).forEach((ability) => layer(ability));
+/** The icons in the dim colors, each made the first time it is drawn: after the icons have loaded. */
+const dimIcons = new Map<Ability, HTMLCanvasElement>();
+
+/** The dim color of the icon's color `rank` of `count`, brightest first. */
+function dimColorOf(rank: number, count: number): string {
+  const [lightest, middle, darkest] = colors.abilityIconDim;
+  if (rank === 0) {
+    return lightest;
+  }
+  if (rank === count - 1) {
+    return darkest;
+  }
+  return middle;
+}
+
+/** The icon in the dim colors: its brightest color in the lightest, its darkest in the darkest. */
+function dimmedOf(icon: HTMLCanvasElement): HTMLCanvasElement {
+  const pixels = new ImageData(new Uint8ClampedArray(pixelsOf(icon).data), icon.width);
+  const { data } = pixels;
+  const colorAt = (at: number): string => hexOf([...data.subarray(at, at + alphaByte)]);
+  const drawn: number[] = [];
+  for (let at = 0; at < data.length; at += pixelBytes) {
+    if (data[at + alphaByte] > 0) {
+      drawn.push(at);
+    }
+  }
+  const brightestFirst = [...new Set(drawn.map(colorAt))].sort(
+    (first, second) => brightnessOf(second) - brightnessOf(first),
+  );
+  for (const at of drawn) {
+    const rank = brightestFirst.indexOf(colorAt(at));
+    data.set(channelsOf(dimColorOf(rank, brightestFirst.length)), at);
+  }
+  const dimmed = createCanvas(icon.width, icon.height);
+  putPixels(dimmed, pixels);
+  return dimmed;
+}
 
 /** The ability's icon in a framed slot; a dim one is gray. */
 export function drawAbilitySlot(
@@ -275,21 +108,21 @@ export function drawAbilitySlot(
   isDim: boolean,
 ): void {
   drawPanel(x, y, skillSlot.size, skillSlot.size, colors.scoreBackground, border);
-  const [light, middle, dark] = isDim ? colors.abilityIconDim : effects.cast[ability].colors;
-  const shades: Partial<Record<string, string>> = { a: light, b: middle, c: dark };
-  const { iconPadding, pixelSize } = skillSlot;
-  abilityIcons[ability].forEach((row, rowIndex) => {
-    for (let column = 0; column < row.length; column++) {
-      const color = shades[row[column]];
-      if (color) {
-        drawRectangle(
-          x + iconPadding + column * pixelSize,
-          y + iconPadding + rowIndex * pixelSize,
-          pixelSize,
-          pixelSize,
-          color,
-        );
-      }
+  let icon = layer(ability);
+  if (isDim) {
+    let dimIcon = dimIcons.get(ability);
+    if (!dimIcon) {
+      dimIcon = dimmedOf(icon);
+      dimIcons.set(ability, dimIcon);
     }
-  });
+    icon = dimIcon;
+  }
+  const { iconPadding, pixelSize } = skillSlot;
+  drawingContext.drawImage(
+    icon,
+    x + iconPadding,
+    y + iconPadding,
+    icon.width * pixelSize,
+    icon.height * pixelSize,
+  );
 }
