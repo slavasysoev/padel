@@ -1,6 +1,5 @@
-// The net and the chain-link mesh of the side walls give under the ball: the net's top is a
-// string that a strike dents and sets rippling to the posts, a struck panel of the mesh trembles.
-// They calm down on the game time.
+// The chain-link mesh of the side walls gives under the ball: a struck panel trembles. The net
+// gives too (see netSwing.ts). They calm down on the game time.
 import { cameraPan } from '../../config/camera.js';
 import {
   courtLength,
@@ -17,7 +16,6 @@ import { projectToScreen, sidePanel } from '../../gfx/projection.js';
 import { displayState } from '../../game/state.js';
 import { CourtWall, ImpactKind, type Impact } from '../../game/types.js';
 import type { Point } from '../../utils/geometry.js';
-import { clamp, fullTurn } from '../../utils/math.js';
 import {
   frameThickness,
   openingStretch,
@@ -25,21 +23,8 @@ import {
   sideWallStretches,
 } from './background.js';
 import { trembleOffset } from './glass.js';
+import { isNetMoving, strikeNet, swingNet } from './netSwing.js';
 import type { Theme } from '../themes/theme.js';
-
-const netPoints = effects.net.points;
-/** Distance between the points of the net's top, m. */
-const netSpacing = courtWidth / (netPoints - 1);
-/** Each point of the net's top: how far it is lowered, pixels (below 0 — raised); how fast, pixels/s. */
-const netDrops = new Array<number>(netPoints).fill(0);
-const netSpeeds = new Array<number>(netPoints).fill(0);
-/** The slope of the net's top at each point, pixels/m: where the mesh is drawn toward the dent. */
-const netSlopes = new Array<number>(netPoints).fill(0);
-let isNetSwinging = false;
-/** The string swings in steps this many times a second at least: longer ones would blow it up. */
-const netStepsPerSecond = 240;
-/** The net is at rest once no point is off by more than this, pixels, nor moves faster, pixels/s. */
-const netRest = { drop: 0.3, speed: 8 };
 
 /** A rectangle on the screen, pixels. */
 type ScreenRectangle = { left: number; top: number; width: number; height: number };
@@ -111,56 +96,11 @@ export function updateSway(step: number): void {
       strikeMesh(impact);
     }
   }
-  if (isNetSwinging) {
+  if (isNetMoving()) {
     swingNet(step);
   }
   for (const panel of meshPanels) {
     panel.remaining = Math.max(0, panel.remaining - step);
-  }
-}
-
-/** The strike kicks the string down, most at the strike: the ball narrowly, a player widely. */
-function strikeNet(impact: Impact): void {
-  const { kickPerSpeed, width } =
-    impact.kind === ImpactKind.NetTouch ? effects.net.body : effects.net.ball;
-  const kick = kickPerSpeed * (impact.impactSpeed ?? 0);
-  for (let index = 1; index < netPoints - 1; index++) {
-    netSpeeds[index] += kick * Math.max(0, 1 - Math.abs(index * netSpacing - impact.x) / width);
-  }
-  isNetSwinging = true;
-}
-
-/**
- * Each point is pulled level with its neighbors (the wave along the string) and back to rest
- * (the spring of the net), and slows down; the posts hold the ends.
- */
-function swingNet(step: number): void {
-  const { waveSpeed, frequency, decay, maxPixels } = effects.net;
-  const stiffness = (waveSpeed / netSpacing) ** 2;
-  const spring = (fullTurn * frequency) ** 2;
-  const substeps = Math.ceil(step * netStepsPerSecond);
-  const time = step / substeps;
-  for (let substep = 0; substep < substeps; substep++) {
-    for (let index = 1; index < netPoints - 1; index++) {
-      const drop = netDrops[index];
-      const pull = stiffness * (netDrops[index - 1] + netDrops[index + 1] - 2 * drop);
-      netSpeeds[index] += (pull - spring * drop - 2 * decay * netSpeeds[index]) * time;
-    }
-    for (let index = 1; index < netPoints - 1; index++) {
-      netDrops[index] = clamp(netDrops[index] + netSpeeds[index] * time, -maxPixels, maxPixels);
-    }
-  }
-  isNetSwinging =
-    netDrops.some((drop) => Math.abs(drop) > netRest.drop) ||
-    netSpeeds.some((speed) => Math.abs(speed) > netRest.speed);
-  if (!isNetSwinging) {
-    netDrops.fill(0);
-    netSpeeds.fill(0);
-  }
-  for (let index = 0; index < netPoints; index++) {
-    const before = Math.max(0, index - 1);
-    const after = Math.min(netPoints - 1, index + 1);
-    netSlopes[index] = (netDrops[after] - netDrops[before]) / ((after - before) * netSpacing);
   }
 }
 
@@ -192,30 +132,6 @@ function strikeMesh(impact: Impact): void {
 /** How strong the panel trembles now, pixels: it calms down as the tremble runs out. */
 function trembleStrengthOf(panel: MeshPanel): number {
   return (panel.strength * panel.remaining) / effects.meshTremble.duration;
-}
-
-export function isNetMoving(): boolean {
-  return isNetSwinging;
-}
-
-/** How far the net's top is lowered `x` m along it, pixels; below 0 — raised as it swings back. */
-export function netDropAt(x: number): number {
-  return alongNet(netDrops, x);
-}
-
-/**
- * How far the mesh `x` m along the net is drawn toward the dent, pixels, to larger x above 0:
- * the steeper the top there, the further.
- */
-export function netCrumpleAt(x: number): number {
-  return effects.net.crumple * alongNet(netSlopes, x);
-}
-
-/** The value `x` m along the net, between the two points of the string around it. */
-function alongNet(values: number[], x: number): number {
-  const position = clamp(x / netSpacing, 0, netPoints - 1);
-  const index = Math.min(Math.floor(position), netPoints - 2);
-  return values[index] + (values[index + 1] - values[index]) * (position - index);
 }
 
 /** The mesh of the side walls, each panel shifted by its tremble: over the baked walls. */

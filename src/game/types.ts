@@ -85,6 +85,8 @@ export type PhysicsEvent = {
   isMesh?: boolean;
   /** Only for a net event: the ball's speed straight into the net, m/s. */
   netImpactSpeed?: number;
+  /** Only for a net event: which way along y the ball was going, 1 toward larger y, -1 toward smaller. */
+  netDirection?: number;
 };
 
 /** A point where the ball can be returned: position, time to reach it, and number of bounces by then. */
@@ -416,7 +418,8 @@ export type ImpactKind = (typeof ImpactKind)[keyof typeof ImpactKind];
 /**
  * Something that happened this frame, and where; drained mana flies `toward` the drainer; the
  * ball struck a wall, or broke its glass, in `wall`; it (or a player) struck a wall or the net
- * `impactSpeed` m/s straight into it; the use of an ability (`Cast`) names it in `ability`.
+ * `impactSpeed` m/s straight into it, going along y `impactDirection` (1 toward larger y, -1 toward
+ * smaller); the use of an ability (`Cast`) names it in `ability`.
  */
 export type Impact = {
   kind: ImpactKind;
@@ -426,6 +429,7 @@ export type Impact = {
   toward?: Position;
   wall?: CourtWall;
   impactSpeed?: number;
+  impactDirection?: number;
   ability?: Ability;
 };
 

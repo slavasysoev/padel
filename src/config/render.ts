@@ -700,23 +700,38 @@ export const effects = {
    */
   meshTremble: { amplitude: 2, fullSpeed: 12, frequency: 14, duration: 0.5, neighborShare: 0.4 },
   /**
-   * The net's top is a string of `points` points held at the posts. A strike by the ball (`ball`)
-   * or by a player running into the net (`body`) kicks it down `kickPerSpeed` pixels/s per m/s of
-   * the strike, most at the strike and nothing `width` m either side of it. The dent springs back
-   * `frequency` times a second and runs to the posts as a wave of `waveSpeed` m/s; the swing
-   * shrinks e-fold every 1 / `decay` s, and the top never moves more than `maxPixels`. The mesh
-   * is drawn toward the dent by the slope of the top, pixels/m, times `crumple` m, bunching up
-   * there.
+   * The net is a cloth of `columns` by `rows` points, held at the posts and the floor, with the
+   * cord along its top stiffer. A strike by the ball (`ball`) or by a player running into the net
+   * (`body`) pushes it the way it went, most at the strike and nothing `width` m along the net or
+   * `height` m up it from there. The strike gives the cloth `gain` pixels/s per m/s of its speed
+   * and per square root of the mass, kg, striking it (the ball's own; of a player, only the part
+   * that meets the net), up to the striker's `maxKick` pixels/s, which it nears more and more
+   * slowly: a wider strike has a smaller one for the same dent. The
+   * cloth springs back `frequency` times a second and runs to the posts as a wave of `waveSpeed`
+   * m/s (`cordSpeed` along the cord); the swing shrinks e-fold every 1 / `decay` s, a ripple
+   * between neighbors `viscosity` s of it faster per 1/s² of its sharpness, and no point moves more
+   * than `maxPixels`. The mesh is drawn toward the dent by the slope of a row,
+   * pixels/m, times `crumple` m, bunching up there, and its fill is `shading` denser per pixel
+   * pushed toward the camera (fainter away from it), within `minShading`..`maxShading` times.
+   * The cord at rest sags `sag` m between the posts.
    */
   net: {
-    points: 41,
-    waveSpeed: 10,
-    frequency: 2.5,
-    decay: 1.5,
-    maxPixels: 10,
-    crumple: 0.4,
-    ball: { kickPerSpeed: 26, width: 1 },
-    body: { kickPerSpeed: 60, width: 1.4 },
+    columns: 41,
+    rows: 8,
+    waveSpeed: 5,
+    cordSpeed: 9,
+    frequency: 1.8,
+    decay: 0.8,
+    viscosity: 0.004,
+    maxPixels: 12,
+    crumple: 0.7,
+    shading: 0.15,
+    minShading: 0.2,
+    maxShading: 2.2,
+    sag: 0.08,
+    gain: 100,
+    ball: { mass: 0.057, maxKick: 380, width: 0.5, height: 0.5 },
+    body: { mass: 0.27, maxKick: 240, width: 1.2, height: 1.5 },
   },
   /** Sparks where partners knock together. */
   highFive: {

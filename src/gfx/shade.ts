@@ -2,12 +2,16 @@
 // scene's light takes whatever is drawn in it `sceneShade` steps down.
 import { type Paint, placeOf, type DitheredColor } from '../config/palette.js';
 import { channelsOf, hexOf } from '../utils/color.js';
-import { alphaByte, createCanvas, pixelsOf, putPixels, sceneShade } from './canvas.js';
-
-const byteBits = 8;
-const byteMask = 0xff;
-const alphaShift = alphaByte * byteBits;
-const alphaMask = byteMask << alphaShift;
+import {
+  alphaMask,
+  alphaShift,
+  byteBits,
+  byteMask,
+  createCanvas,
+  pixelsOf,
+  putPixels,
+  sceneShade,
+} from './canvas.js';
 
 /** The color `steps` down its ramp, the darkest staying; a color of no ramp stays as it is. */
 export function darkerBy(color: string, steps: number): string {

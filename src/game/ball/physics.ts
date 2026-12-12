@@ -97,6 +97,7 @@ function collideWithNet(ball: Ball, previousY: number): void {
     return;
   }
   const netImpactSpeed = Math.abs(ball.velocityY);
+  const netDirection = Math.sign(netY - previousY);
   if (ball.z > netHeight - netCord.band) {
     clipNetCord(ball, previousY);
   } else {
@@ -107,7 +108,12 @@ function collideWithNet(ball: Ball, previousY: number): void {
       ball.velocityZ *= netHit.dampUp;
     }
   }
-  events.push({ type: PhysicsEventType.Net, courtHalf: courtHalfOf(ball.y), netImpactSpeed });
+  events.push({
+    type: PhysicsEventType.Net,
+    courtHalf: courtHalfOf(ball.y),
+    netImpactSpeed,
+    netDirection,
+  });
 }
 
 /** The ball clips the cord: it pops up, loses speed, and either rolls over or drops back. */

@@ -210,6 +210,8 @@ describe('stepBall: net', () => {
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ type: PhysicsEventType.Net, courtHalf: Team.First });
     expect(events[0].netImpactSpeed).toBeCloseTo(10, 0);
+    // Going toward smaller y.
+    expect(events[0].netDirection).toBe(-1);
     expect(ball.y).toBeCloseTo(netY + netHit.pushOut);
     expect(ball.velocityY).toBeGreaterThan(0);
   });

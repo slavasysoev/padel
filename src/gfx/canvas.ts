@@ -5,6 +5,11 @@ import { fitFrame, frame, onFrameResize } from './frame.js';
 export const pixelBytes = 4;
 /** Where a pixel's alpha byte is among its bytes. */
 export const alphaByte = 3;
+export const byteBits = 8;
+export const byteMask = 0xff;
+/** Where a pixel word's alpha is: a pixel reads 0xAABBGGRR on every platform the game runs on. */
+export const alphaShift = alphaByte * byteBits;
+export const alphaMask = byteMask << alphaShift;
 /** The value of a fully opaque channel. */
 export const opaque = 255;
 

@@ -28,6 +28,8 @@ describe('touching the net', () => {
     const player = runAtNet(netTouch.minSpeed + 1);
     expect(matchState.pendingResult).toEqual({ kind: 'point', winner: Team.Second });
     expect(displayState.impacts.map((impact) => impact.kind)).toEqual([ImpactKind.NetTouch]);
+    // The player of the near half pushes the net toward smaller y.
+    expect(displayState.impacts[0].impactDirection).toBe(-1);
     expect(player.y).toBe(netY + netMargin);
     expect(player.velocityY).toBe(0);
   });

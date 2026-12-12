@@ -218,7 +218,7 @@ function spawnShotAbilityBounce(impact: Impact): void {
 }
 
 function spawnImpact(impact: Impact): void {
-  // The net only gives (see sway.ts); a spectator struck in the stands only yells (see stands.ts).
+  // The net only gives (see netSwing.ts); a spectator struck in the stands only yells (see stands.ts).
   if (
     impact.kind === ImpactKind.Net ||
     impact.kind === ImpactKind.NetTouch ||

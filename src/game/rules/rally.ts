@@ -17,7 +17,7 @@ import { crowdView } from '../../config/venue.js';
 import { randomPick } from '../../utils/random.js';
 import { saveByShield } from '../abilities/abilities.js';
 import { updateFormations } from '../players/formation.js';
-import { opponentOf } from '../geometry.js';
+import { forwardOf, opponentOf } from '../geometry.js';
 import { alongWall, isBackWall, paneAt, shakePane, strikeGlass } from '../ball/glass.js';
 import { judgeBallEvent } from './judge.js';
 import { popDecoy } from '../abilities/shotAbilities.js';
@@ -232,6 +232,7 @@ export function onBallEvent(event: PhysicsEvent): void {
       y: ball.y,
       z: ball.z,
       impactSpeed: event.netImpactSpeed,
+      impactDirection: event.netDirection,
     });
     playSound(SoundName.Net);
   }
@@ -292,6 +293,7 @@ export function touchNet(player: Player, speed: number): void {
     y: netY,
     z: netHeight,
     impactSpeed: speed,
+    impactDirection: forwardOf(player.team),
   });
   playSound(SoundName.Net);
   if (matchState.phase !== Phase.Rally) {
