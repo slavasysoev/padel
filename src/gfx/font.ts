@@ -5,28 +5,14 @@ import { inLight } from './shade.js';
 import { drawBitmap } from './primitives.js';
 import { aseLayers, rowsOf } from './pictures.js';
 
-// 5x7 pixel font: Cyrillic, digits, signs and some Latin letters.
+// 5x9 pixel font: Latin letters, digits and signs; capitals 7 pixels tall, descenders below.
 const glyphWidth = 5;
-export const glyphHeight = 7;
+export const glyphHeight = 9;
 const advance = glyphWidth + 1;
 
 /** The artist's sheet of glyphs in assets/font.ase: a row of them, `advance` pixels apart, in this order. */
 const fontSheet = aseLayers(fontUrl)('font');
-const glyphOrder = 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789:-.,!?/+><()WSDFGIJLNQRUVYZ';
-const fontAlias: Record<string, string> = {
-  A: 'А',
-  B: 'В',
-  C: 'С',
-  E: 'Е',
-  H: 'Н',
-  K: 'К',
-  M: 'М',
-  O: 'О',
-  P: 'Р',
-  T: 'Т',
-  X: 'Х',
-  Ё: 'Е',
-};
+const glyphOrder = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789:-.,!?/+><()';
 
 /** Each glyph's rows of '#' and '.': cut from the sheet the first time text is drawn, loaded. */
 let font: Map<string, string[]> | null = null;
@@ -41,7 +27,7 @@ function glyphOf(char: string): string[] | undefined {
       ]),
     );
   }
-  return font.get(fontAlias[char] ?? char);
+  return font.get(char);
 }
 
 export const Align = {
@@ -64,15 +50,14 @@ export function drawText(
   align: Align = Align.Left,
   shadow = true,
 ): void {
-  const upper = text.toUpperCase();
   let startX = x;
   if (align === Align.Center) {
-    startX = x - Math.floor(textWidth(upper, scale) / 2);
+    startX = x - Math.floor(textWidth(text, scale) / 2);
   } else if (align === Align.Right) {
-    startX = x - textWidth(upper, scale);
+    startX = x - textWidth(text, scale);
   }
   drawingContext.drawImage(
-    lineSprite(upper, inLight(color), scale, shadow),
+    lineSprite(text, inLight(color), scale, shadow),
     Math.round(startX),
     Math.round(y),
   );
