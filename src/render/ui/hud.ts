@@ -1,6 +1,6 @@
 import { difficulties } from '../../config/bots.js';
 import { ceremony } from '../../config/players.js';
-import { colors, motion, screenWidth, rampShade } from '../../config/render.js';
+import { colors, motion, screenWidth, screenDim } from '../../config/render.js';
 import {
   deucePoints,
   pointLabels,
@@ -9,11 +9,9 @@ import {
   timing,
   trainingCurtainTime,
 } from '../../config/rules.js';
-import { drawingContext } from '../../gfx/canvas.js';
 import { Align, drawText, textWidth } from '../../gfx/font.js';
 import { frame } from '../../gfx/frame.js';
-import { drawPanel, drawRectangle, fillCircle } from '../../gfx/primitives.js';
-import { lockToPalette } from '../../gfx/paletteLock.js';
+import { drawPanel, drawRectangle, fillCircle, fillScreen } from '../../gfx/primitives.js';
 import { abilityKinds } from '../../game/abilities/loadout.js';
 import { isTiebreak, pointStake, setsWonBy, Stake } from '../../game/rules/stakes.js';
 import { abilityHighlights, matchStats, type OwnAbility } from '../../game/rules/stats.js';
@@ -378,7 +376,7 @@ export function drawGameOver(): void {
     }
     return;
   }
-  lockToPalette(drawingContext, rampShade.gameOver);
+  fillScreen(screenDim);
   const layout = gameOverLayout;
   const y = layout.y;
   const abilityRows = matchState.players

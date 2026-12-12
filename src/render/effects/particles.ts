@@ -1,7 +1,8 @@
 // The particles of the effects: dots, sparkles, sparks, flames, puffs of smoke and rubble.
+import type { Paint } from '../../config/palette.js';
 import { effects, ParticleLook, type Burst } from '../../config/render.js';
 import { groundFarY } from '../../config/venue.js';
-import { drawingContext } from '../../gfx/canvas.js';
+import { fadedBy } from '../../gfx/dither.js';
 import { drawCross, drawLine, drawRectangle } from '../../gfx/primitives.js';
 import { depthScale, isBehindGround, projectToScreen } from '../../gfx/projection.js';
 import type { Point, Position3D } from '../../utils/geometry.js';
@@ -17,9 +18,9 @@ type Particle = Position3D & {
   /** Time left, s; the particle fades out as it runs down. */
   remaining: number;
   lifetime: number;
-  colors: readonly string[];
+  colors: readonly Paint[];
   /** The color it was born with: for the looks that keep one. */
-  color: string;
+  color: Paint;
   look: ParticleLook;
 };
 
@@ -123,11 +124,10 @@ function drawParticlesThat(areShining: boolean): void {
       drawParticle(particle);
     }
   }
-  drawingContext.globalAlpha = 1;
 }
 
 /** The color for the particle's age: the first while young. */
-function agedColor({ colors, remaining, lifetime }: Particle): string {
+function agedColor({ colors, remaining, lifetime }: Particle): Paint {
   return itemAt(colors, 1 - remaining / lifetime);
 }
 
@@ -137,41 +137,37 @@ function drawParticle(particle: Particle): void {
   const scale = depthScale(particle.y);
   const size = scale > effects.bigParticleDepthScale ? 2 : 1;
   const { look, color } = particle;
-  drawingContext.globalAlpha = life;
   if (look === ParticleLook.Spark) {
     drawSpark(particle, [x, y], life);
   } else if (look === ParticleLook.Flame) {
     drawFlame(particle, [x, y], Math.max(1, Math.round(flameSize * scale * life)), life);
   } else if (look === ParticleLook.Smoke) {
     const radius = linearInterpolation(smokeRadius.young, smokeRadius.old, 1 - life);
-    drawPuff(x, y, radius * scale, agedColor(particle), smokeAlpha * life);
+    drawPuff(x, y, radius * scale, fadedBy(agedColor(particle), smokeAlpha * life));
   } else if (look === ParticleLook.Debris) {
-    drawingContext.globalAlpha = Math.min(1, life * debrisHold);
-    drawRectangle(x, y, size + 1, size, color);
+    drawRectangle(x, y, size + 1, size, fadedBy(color, Math.min(1, life * debrisHold)));
   } else if (look === ParticleLook.Sparkle && life > sparkleCrossLife) {
-    drawCross(x, y, color);
+    drawCross(x, y, fadedBy(color, life));
   } else {
-    drawRectangle(x, y, size, size, color);
+    drawRectangle(x, y, size, size, fadedBy(color, life));
   }
 }
 
 /** A streak along the way it flies. */
 function drawSpark(particle: Particle, head: Point, life: number): void {
-  drawingContext.globalAlpha = Math.min(1, life * 2);
   const tail = projectToScreen(
     particle.x - particle.velocityX * streakTime,
     particle.y - particle.velocityY * streakTime,
     particle.z - particle.velocityZ * streakTime,
   );
-  drawLine(tail, head, agedColor(particle));
+  drawLine(tail, head, fadedBy(agedColor(particle), Math.min(1, life * 2)));
 }
 
 /** A round tongue of fire: a cross of two bars, the corners left out. */
 function drawFlame(particle: Particle, [x, y]: Point, width: number, life: number): void {
-  drawingContext.globalAlpha = Math.min(1, life * 2);
   const half = Math.floor(width / 2);
   const narrow = Math.max(1, width - 2);
-  const color = agedColor(particle);
+  const color = fadedBy(agedColor(particle), Math.min(1, life * 2));
   drawRectangle(x - half, y - half + 1, width, narrow, color);
   drawRectangle(x - half + 1, y - half, narrow, width, color);
 }

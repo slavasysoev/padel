@@ -9,6 +9,7 @@ import {
   drawInto,
   keepFrameSize,
   setFrameTransform,
+  setSceneShade,
 } from '../gfx/canvas.js';
 import { frame, onFrameResize } from '../gfx/frame.js';
 import { clamp, modulo } from '../utils/math.js';
@@ -25,7 +26,7 @@ import { isBesideCourt, teams } from '../game/geometry.js';
 import { Phase, type Player } from '../game/types.js';
 import { partnerOf } from '../game/players/players.js';
 import { currentLesson } from '../game/match/training.js';
-import { drawFarWall, redrawBackground } from './court/background.js';
+import { drawFarWall, landscapeIn, redrawBackground } from './court/background.js';
 import { crowdFrames, standShareOf } from './crowd/crowdFrames.js';
 import { arrivalFrame, updateCrowdArrival } from './crowd/crowdArrival.js';
 import { updateCrowdLook } from './crowd/crowdLook.js';
@@ -49,7 +50,7 @@ import {
   drawReplayOverlay,
   drawServeHint,
 } from './ui/hud.js';
-import { drawLighting, updateLight } from './court/lighting.js';
+import { drawLamps, light, updateLight } from './court/lighting.js';
 import { drawMenu } from './ui/menu.js';
 import { drawSkillBars } from './ui/skillBar.js';
 import { drawBall } from './court/ballScene.js';
@@ -146,9 +147,21 @@ function currentBackground(): HTMLCanvasElement {
   const { hit, y, stage, ballY, waveY } = look;
   const umpire = umpireShownOf(look);
   const arrival = arrivalFrame();
-  const key = [from, mode, step, frameIndex, hit, y, stage, ballY, waveY, umpire, arrival].join(
-    '|',
-  );
+  const key = [
+    from,
+    mode,
+    step,
+    frameIndex,
+    hit,
+    y,
+    stage,
+    ballY,
+    waveY,
+    umpire,
+    arrival,
+    light.steps,
+    light.poolSteps,
+  ].join('|');
   if (drawnBackground?.theme !== theme || drawnBackground.key !== key) {
     const canvas = redrawBackground(
       theme,
@@ -245,13 +258,15 @@ function drawWorld(view: CameraView): void {
   setFrameTransform();
   drawingContext.clearRect(frame.left, frame.top, frame.width, frame.height);
   setFrameTransform(view.x, view.y);
+  // Up to the lamps all is drawn in the light, darker at night.
+  setSceneShade(light.steps);
   drawFrameLayer(currentBackground(), cameraPan.marginX, cameraPan.marginY);
   const elapsed = matchState.time - matchState.startTime;
   theme.drawMotion?.(elapsed);
   drawStruckSpectator();
   const figures = matchState.players.map(figureOf);
   const held = heldBallOf(figures);
-  drawGroundLayer(figures, held);
+  drawGroundLayer(figures, held, (steps) => landscapeIn(theme, steps));
   const layers = depthLayers(figures, held);
   // The side and the far walls stand in front of what is behind them: it is drawn before them.
   drawLayers(layers, true);
@@ -271,7 +286,8 @@ function drawWorld(view: CameraView): void {
 
   drawForeground(theme);
   drawNearGlassCracks();
-  drawLighting(view);
+  setSceneShade(0);
+  drawLamps();
   theme.drawAboveLight?.(elapsed);
   // What shines is not dimmed by the light: it blazes even at night.
   setFrameTransform(view.x, view.y);

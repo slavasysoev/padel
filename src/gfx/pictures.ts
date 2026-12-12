@@ -3,7 +3,7 @@
 // once all have loaded.
 
 import { readAseLayers } from './aseFile.js';
-import { contextOf, createCanvas } from './canvas.js';
+import { putPixels, createCanvas } from './canvas.js';
 
 const loading: Promise<void>[] = [];
 
@@ -25,7 +25,7 @@ export function aseLayers(url: string): (name: string) => HTMLCanvasElement {
         canvas.width = layer.width;
         canvas.height = layer.height;
         const image = new ImageData(layer.data.slice(), layer.width, layer.height);
-        contextOf(canvas).putImageData(image, 0, 0);
+        putPixels(canvas, image);
       }
     })(),
   );

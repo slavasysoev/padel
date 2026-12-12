@@ -3,7 +3,6 @@
 import {
   type CharacterPalette,
   kitColors,
-  kitTones,
   playerLooks,
   playerPalettes,
 } from '../../config/palettes.js';
@@ -17,19 +16,18 @@ import {
   HatStyle,
   playerAppearance,
 } from '../../gfx/character/types.js';
-import { mixColors } from '../../utils/color.js';
 import { linearInterpolation } from '../../utils/math.js';
 import { pickByChance, randomPick } from '../../utils/random.js';
 
 export function teamColor(team: Team): string {
-  return team === Team.First ? colors.playerTeam : kitColors[matchState.opponents.shirt];
+  return team === Team.First ? colors.playerTeam : kitColors[matchState.opponents.shirt].color;
 }
 
 export function teamDarkColor(team: Team): string {
   if (team === Team.First) {
     return colors.playerTeamDark;
   }
-  return mixColors(kitColors[matchState.opponents.shirt], colors.black, kitTones.panel);
+  return kitColors[matchState.opponents.shirt].panel;
 }
 
 /** How a player looks this match. */
@@ -63,13 +61,12 @@ function makeLook(player: Player): PlayerLook {
   const base = playerPalettes[player.team][player.indexInTeam];
   const skin = randomPick(colors.crowdSkin);
   const hair = randomPick(colors.crowdHair);
-  const { light, shade } = playerLooks.tones;
   const palette = {
     ...(player.team === Team.First ? base : inKit(base)),
-    skin,
-    skinShade: mixColors(skin, colors.black, shade),
-    hair,
-    hairLight: mixColors(hair, colors.white, light),
+    skin: skin.color,
+    skinShade: skin.shade,
+    hair: hair.color,
+    hairLight: hair.light,
     headband: headgear === Headgear.Headband ? randomPick(colors.crowdHats) : null,
   };
   const { min, max } = playerLooks.girth;
@@ -94,10 +91,10 @@ function inKit(palette: CharacterPalette): CharacterPalette {
   const shorts = kitColors[matchState.opponents.shorts];
   return {
     ...palette,
-    shirt,
-    shirtLight: mixColors(shirt, colors.white, kitTones.light),
-    shirtShade: mixColors(shirt, colors.black, kitTones.shade),
-    shorts,
-    shortsShade: mixColors(shorts, colors.black, kitTones.shade),
+    shirt: shirt.color,
+    shirtLight: shirt.light,
+    shirtShade: shirt.shade,
+    shorts: shorts.color,
+    shortsShade: shorts.shade,
   };
 }

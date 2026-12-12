@@ -1,6 +1,7 @@
 // Sprite sheets: several sprites packed side by side into one image, without the empty margins
 // around them. Packing needs no canvas, so a worker can do it.
-import { contextOf, createCanvas, drawingContext, pixelBytes } from './canvas.js';
+import { putPixels, createCanvas, drawingContext, pixelBytes } from './canvas.js';
+import { imageInLight } from './shade.js';
 
 /** The part of a sprite that is not empty, pixels from its top left corner. */
 type Crop = { left: number; top: number; width: number; height: number };
@@ -70,7 +71,7 @@ export function packSheet(sprites: SheetSprite[]): PackedSheet {
 /** The packed sheet as an image to draw from. */
 export function sheetOf(packed: PackedSheet): SpriteSheet {
   const image = createCanvas(packed.width, packed.height);
-  contextOf(image).putImageData(new ImageData(packed.bytes, packed.width, packed.height), 0, 0);
+  putPixels(image, new ImageData(packed.bytes, packed.width, packed.height));
   return { image, sprites: packed.sprites };
 }
 
@@ -81,7 +82,7 @@ export function drawSheetSprite(sheet: SpriteSheet, name: string, x: number, y: 
     throw new Error(`no sprite ${name} in the sheet`);
   }
   drawingContext.drawImage(
-    sheet.image,
+    imageInLight(sheet.image),
     entry.x,
     0,
     entry.width,

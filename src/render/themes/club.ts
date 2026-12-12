@@ -3,7 +3,7 @@
 // assets/club.ase; what moves and what is lit at night is drawn here.
 import clubUrl from '../../../assets/club.ase?url';
 import { colors, dayCycle, screenWidth } from '../../config/render.js';
-import { drawingContext } from '../../gfx/canvas.js';
+import { seenThrough } from '../../gfx/dither.js';
 import { aseLayers } from '../../gfx/pictures.js';
 import { cornerShift } from '../court/background.js';
 import { light } from '../court/lighting.js';
@@ -43,9 +43,7 @@ export const clubTheme: Theme = {
   },
   drawMotion: drawGroundsMotion,
   drawAboveLight: (elapsed) => {
-    drawingContext.globalAlpha = light.floodlights;
-    drawPicture(lamps);
-    drawingContext.globalAlpha = 1;
+    drawPicture(seenThrough(lamps, light.floodlights));
     drawClubAir(elapsed);
   },
   skyImage: clubSkyImage,

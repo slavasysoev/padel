@@ -1,12 +1,14 @@
-// Light and bent air for the effects: dithered glows added onto the scene, soft puffs, blazes of
-// rays and the rings of a shockwave. All in screen pixels, but the floor's pool of light.
+// Light and bent air for the effects: dithered glows painted over the scene, blazes of rays and
+// the rings of a shockwave. All in screen pixels, but the floor's pool of light.
+import type { SeeThrough } from '../../config/palette.js';
 import { drawingContext } from '../../gfx/canvas.js';
+import { bakeEllipseGlow, fadedBy, keyOf } from '../../gfx/dither.js';
+import { inLight } from '../../gfx/shade.js';
 import { drawLine } from '../../gfx/primitives.js';
 import { floorEllipseAt } from '../../gfx/projection.js';
 import type { Position } from '../../utils/geometry.js';
 import { fullTurn } from '../../utils/math.js';
 import { hashRandom } from '../../utils/random.js';
-import { bakeEllipseGlow } from '../court/lighting.js';
 
 /** A blaze of light; `colors` — its core, its light and its rays. */
 export type Flare = {
@@ -19,8 +21,6 @@ export type Flare = {
   alpha: number;
 };
 
-/** Steps of a glow's opacity, mixed by dithering. */
-const glowLevels = 5;
 /** A flare's core is this share of its glow. */
 const coreShare = 0.45;
 /** A ray starts this share of its length out, and is dashed so. */
@@ -29,63 +29,43 @@ const rayDash = { drawn: 3, skipped: 1 };
 
 const sprites = new Map<string, HTMLCanvasElement>();
 
-function glowSprite(radiusX: number, radiusY: number, color: string): HTMLCanvasElement {
-  const key = `${radiusX} ${radiusY} ${color}`;
+function glowSprite(radiusX: number, radiusY: number, paint: SeeThrough): HTMLCanvasElement {
+  const key = `${radiusX} ${radiusY} ${keyOf(paint)}`;
   let sprite = sprites.get(key);
   if (!sprite) {
-    sprite = bakeEllipseGlow(radiusX, radiusY, color, 1, glowLevels);
+    sprite = bakeEllipseGlow(radiusX, radiusY, paint.color, paint.alpha);
     sprites.set(key, sprite);
   }
   return sprite;
 }
 
-/** A soft ellipse of `color` painted over what is there: smoke, mist. */
+/** A soft ellipse of the paint over what is there: smoke, mist, light. */
 export function drawPuff(
   x: number,
   y: number,
   radiusX: number,
-  color: string,
-  alpha: number,
+  paint: SeeThrough,
   radiusY = radiusX,
 ): void {
   const across = Math.max(1, Math.round(radiusX));
   const down = Math.max(1, Math.round(radiusY));
-  drawingContext.globalAlpha = alpha;
   drawingContext.drawImage(
-    glowSprite(across, down, color),
+    glowSprite(across, down, inLight(paint)),
     Math.round(x) - across,
     Math.round(y) - down,
   );
-  drawingContext.globalAlpha = 1;
-}
-
-/** A puff of light: it adds to what is there. */
-export function drawGlow(
-  x: number,
-  y: number,
-  radiusX: number,
-  color: string,
-  alpha: number,
-  radiusY = radiusX,
-): void {
-  drawingContext.globalCompositeOperation = 'lighter';
-  drawPuff(x, y, radiusX, color, alpha, radiusY);
-  drawingContext.globalCompositeOperation = 'source-over';
 }
 
 /** Light lying on the floor around the point, `radius` m. */
 export function drawFloorGlow(at: Position, radius: number, color: string, alpha: number): void {
   const { x, y, radiusX, radiusY } = floorEllipseAt(at, radius);
-  // Painted, not added: warm light added to a blue court would come out grey.
-  drawPuff(x, y, radiusX, color, alpha, radiusY);
+  drawPuff(x, y, radiusX, { color, alpha }, radiusY);
 }
 
 export function drawFlare(x: number, y: number, flare: Flare): void {
   const { radius, rays, rayLength, turn, seed, colors, alpha } = flare;
-  // Painted, not added: light added to a bright court would burn out to white.
-  drawPuff(x, y, radius, colors[1], alpha);
-  drawGlow(x, y, radius * coreShare, colors[0], alpha);
-  drawingContext.globalAlpha = alpha;
+  drawPuff(x, y, radius, { color: colors[1], alpha });
+  drawPuff(x, y, radius * coreShare, { color: colors[0], alpha });
   for (let ray = 0; ray < rays; ray++) {
     const angle = ((ray + hashRandom(seed, ray)) / rays) * fullTurn + turn;
     const length = (rayLength * (1 + hashRandom(ray, seed))) / 2;
@@ -94,12 +74,41 @@ export function drawFlare(x: number, y: number, flare: Flare): void {
     drawLine(
       [x + cos * length * rayStartShare, y + sin * length * rayStartShare],
       [x + cos * length, y + sin * length],
-      colors[2],
+      fadedBy(colors[2], alpha),
       1,
       rayDash,
     );
   }
-  drawingContext.globalAlpha = 1;
+}
+
+/** Half the width of the ellipse's row `row` pixels from its middle row, whole pixels. */
+function halfWidthAt(row: number, radiusX: number, radiusY: number): number {
+  return Math.round(radiusX * Math.sqrt(Math.max(0, 1 - (row * row) / (radiusY * radiusY))));
+}
+
+/**
+ * Clips to the ring between the ellipse and its `innerShare` copy, in whole pixels: a curved clip
+ * would blur its edge into colors off the palette.
+ */
+function clipToRing(
+  centerX: number,
+  centerY: number,
+  radiusX: number,
+  radiusY: number,
+  innerShare: number,
+): void {
+  const x = Math.round(centerX);
+  const y = Math.round(centerY);
+  const innerY = radiusY * innerShare;
+  drawingContext.beginPath();
+  for (let row = -Math.round(radiusY); row <= Math.round(radiusY); row++) {
+    const outer = halfWidthAt(row, radiusX, radiusY);
+    const inner = Math.abs(row) < innerY ? halfWidthAt(row, radiusX * innerShare, innerY) : -1;
+    // Left of the hole and right of it; a row past the hole is one span.
+    drawingContext.rect(x - outer, y + row, outer - inner, 1);
+    drawingContext.rect(x + inner + 1, y + row, outer - inner, 1);
+  }
+  drawingContext.clip();
 }
 
 /**
@@ -119,10 +128,7 @@ export function drawWave(
   }
   const innerShare = 1 - width / radiusX;
   drawingContext.save();
-  drawingContext.beginPath();
-  drawingContext.ellipse(x, y, radiusX, radiusY, 0, 0, fullTurn);
-  drawingContext.ellipse(x, y, radiusX * innerShare, radiusY * innerShare, 0, 0, fullTurn);
-  drawingContext.clip('evenodd');
+  clipToRing(x, y, radiusX, radiusY, innerShare);
   const scale = 1 + strength;
   const { e: shiftX, f: shiftY } = drawingContext.getTransform();
   drawingContext.drawImage(

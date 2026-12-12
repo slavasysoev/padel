@@ -1,6 +1,5 @@
 // The sparks of a welder at work on the shuttle.
 import { landingPad, shuttle, welding } from '../../config/stationModules.js';
-import { drawingContext } from '../../gfx/canvas.js';
 import { drawLine, drawRectangle } from '../../gfx/primitives.js';
 import { projectToScreen } from '../../gfx/projection.js';
 import { fullTurn, itemAt, linearInterpolation, modulo } from '../../utils/math.js';
@@ -30,8 +29,7 @@ export function drawWeldingSparks(elapsed: number): void {
       Math.round(x + Math.cos(angle) * push * time),
       Math.round(y + Math.sin(angle) * push * time + (gravity * time * time) / 2),
     ];
-    drawingContext.globalAlpha = 1 - age / life;
-    drawLine(at(Math.max(0, age - streak)), at(age), itemAt(colors, age / life));
+    const color = { color: itemAt(colors, age / life), alpha: 1 - age / life };
+    drawLine(at(Math.max(0, age - streak)), at(age), color);
   }
-  drawingContext.globalAlpha = 1;
 }

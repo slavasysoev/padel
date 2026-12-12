@@ -72,8 +72,6 @@ export const spectatorLooks = {
   hat: { cap: 0.15, sunHat: 0.08 },
   trousers: 0.55,
   held: { phone: 0.03, flag: 0.03 },
-  /** Light and shaded tones of a spectator's colors: mixed this much with white or black. */
-  tones: { light: 0.3, shade: 0.3 },
 };
 
 /**

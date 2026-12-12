@@ -1,7 +1,7 @@
 import { type Player, Phase } from '../../game/types.js';
 import { type Figure, drawFigureImage, frostedOf, silhouetteOf } from '../players/figure.js';
 import { frostShareOf } from '../effects/abilityBlasts.js';
-import { drawingContext } from '../../gfx/canvas.js';
+import { drawingContext, drawInto, sceneShade, setSceneShade } from '../../gfx/canvas.js';
 import { isCeremony, isAtTrophy, isTrophyHolder } from '../players/playerPose.js';
 import { matchState, isTraining, displayState, ball, rallyState } from '../../game/state.js';
 import {
@@ -15,9 +15,8 @@ import {
   markerGap,
   drawShoutBubble,
 } from '../players/playerOverlay.js';
-import { bodyTints, bounceMarkAlpha, colors } from '../../config/render.js';
+import { bodyTints, bounceMarkAlpha, colors, floorShade } from '../../config/render.js';
 import { bounceMarkLifetime } from '../../config/rules.js';
-import { withAlpha } from '../../utils/color.js';
 import { fullTurn } from '../../utils/math.js';
 import { type ServeBall, isBallAway } from '../players/serveBall.js';
 import { projectToScreen } from '../../gfx/projection.js';
@@ -29,15 +28,18 @@ import {
   drawRallyAims,
   drawTrainingTarget,
 } from './ballScene.js';
-import { light } from './lighting.js';
+import { light, litFloorOf, stepsAt } from './lighting.js';
 import { drawNetShadow } from './net.js';
-import { drawPlayerShadow } from './shadows.js';
+import { drawFloorShade, drawPlayerShadow } from './shadows.js';
 import { drawWallShadows } from './wallShadows.js';
 
 const bounceMarkHalfWidth = 2;
 
 export function drawPlayer(player: Player, figure: Figure): void {
   const { footX, footY } = figure;
+  const sceneSteps = sceneShade;
+  // A floodlight's pool lights the body standing in it.
+  setSceneShade(stepsAt(footX, footY));
   drawingContext.save();
   drawingContext.translate(footX, footY);
   drawFigureImage(figure, figure.sprite);
@@ -47,10 +49,10 @@ export function drawPlayer(player: Player, figure: Figure): void {
   }
   const tint = bodyTintOf(player);
   if (tint) {
-    drawingContext.globalAlpha = tint.alpha;
-    drawFigureImage(figure, silhouetteOf(figure.sprite, tint.color));
+    drawFigureImage(figure, silhouetteOf(figure.sprite, tint));
   }
   drawingContext.restore();
+  setSceneShade(sceneSteps);
 
   const top = footY - figure.lift - figure.height;
   // Neither the intro nor the ceremony is the time for bars and markers.
@@ -60,24 +62,31 @@ export function drawPlayer(player: Player, figure: Figure): void {
     }
     return;
   }
-  // The training refills the mana for each attempt, and nobody tires.
-  if (!isTraining()) {
-    drawManaBar(player, footX, top);
-  }
-  if (player.stunRemaining > 0) {
-    drawStunStars(footX, top);
-  }
-  const aboveBar = top - manaBarSpace;
-  if (player.humanNumber > 0) {
-    drawHumanMarker(player, footX, aboveBar);
-  }
-  if (player.isCharging) {
-    drawChargeBar(player, footX, aboveBar);
-  }
-  if (player.shoutRemaining > 0) {
-    const markerHeight = player.humanNumber > 0 ? markerGap : 0;
-    drawShoutBubble(player.shout, footX, aboveBar - markerHeight);
-  }
+  // Bars, markers and shouts are the interface: the light does not dim them.
+  drawInto(
+    drawingContext,
+    () => {
+      // The training refills the mana for each attempt, and nobody tires.
+      if (!isTraining()) {
+        drawManaBar(player, footX, top);
+      }
+      if (player.stunRemaining > 0) {
+        drawStunStars(footX, top);
+      }
+      const aboveBar = top - manaBarSpace;
+      if (player.humanNumber > 0) {
+        drawHumanMarker(player, footX, aboveBar);
+      }
+      if (player.isCharging) {
+        drawChargeBar(player, footX, aboveBar);
+      }
+      if (player.shoutRemaining > 0) {
+        const markerHeight = player.humanNumber > 0 ? markerGap : 0;
+        drawShoutBubble(player.shout, footX, aboveBar - markerHeight);
+      }
+    },
+    0,
+  );
 }
 
 /** The ice creeps up the body from the feet to `share` of its height. */
@@ -105,32 +114,39 @@ function bodyTintOf(player: Player): { color: string; alpha: number } | null {
   return null;
 }
 
-/** Shadows, bounce marks and the aims — everything lying on the floor. */
-export function drawGroundLayer(figures: readonly Figure[], heldBall: ServeBall | null): void {
+/**
+ * Shadows, bounce marks and the aims — everything lying on the floor; `landscapeIn` gives the
+ * landscape under them so many steps down in the light.
+ */
+export function drawGroundLayer(
+  figures: readonly Figure[],
+  heldBall: ServeBall | null,
+  landscapeIn: (steps: number) => HTMLCanvasElement,
+): void {
+  drawFloorShade(litFloorOf(landscapeIn, floorShade.steps), () => {
+    drawWallShadows(light.shadows);
+    for (const caster of light.shadows) {
+      drawNetShadow(caster);
+      for (const figure of figures) {
+        drawPlayerShadow(figure, caster);
+      }
+      if (!isBallAway()) {
+        drawBallShadow(caster, ball, heldBall);
+      }
+      if (rallyState.decoy) {
+        drawBallShadow(caster, rallyState.decoy);
+      }
+    }
+  });
+
+  // Over the shadows: the darker floor put through them would cover the marks.
   for (const mark of displayState.marks) {
     const [x, y] = projectToScreen(mark.x, mark.y, 0);
     const alpha = (mark.remaining / bounceMarkLifetime) * bounceMarkAlpha;
-    drawRectangle(
-      x - bounceMarkHalfWidth,
-      y,
-      bounceMarkHalfWidth * 2,
-      1,
-      withAlpha({ color: colors.white, alpha }),
-    );
-  }
-
-  drawWallShadows(light.shadows);
-  for (const caster of light.shadows) {
-    drawNetShadow(caster);
-    for (const figure of figures) {
-      drawPlayerShadow(figure, caster);
-    }
-    if (!isBallAway()) {
-      drawBallShadow(caster, ball, heldBall);
-    }
-    if (rallyState.decoy) {
-      drawBallShadow(caster, rallyState.decoy);
-    }
+    drawRectangle(x - bounceMarkHalfWidth, y, bounceMarkHalfWidth * 2, 1, {
+      color: colors.white,
+      alpha,
+    });
   }
   drawBallMark();
 

@@ -8,6 +8,7 @@ import { glass } from '../../config/physics.js';
 import { colors, effects } from '../../config/render.js';
 import { glare } from '../../config/venue.js';
 import { createKeyedLayer, drawingContext, opaque } from '../../gfx/canvas.js';
+import { imageInLight } from '../../gfx/shade.js';
 import { bakePixels, boundsOf } from '../../gfx/paint.js';
 import { drawLine, fillPolygon } from '../../gfx/primitives.js';
 import { projectToScreen } from '../../gfx/projection.js';
@@ -24,7 +25,7 @@ import { channelsOf } from '../../utils/color.js';
 import type { Point } from '../../utils/geometry.js';
 import { clamp, fullTurn, linearInterpolation, modulo } from '../../utils/math.js';
 import { hashRandom } from '../../utils/random.js';
-import { bayerThreshold } from './lighting.js';
+import { bayerThreshold, fadedBy } from '../../gfx/dither.js';
 
 /** The tremble's vertical part runs at this share of its frequency and amplitude. */
 const trembleVerticalShare = 0.5;
@@ -50,7 +51,6 @@ function drawGlint(): void {
     return;
   }
   const left = share * (courtWidth + width + lean) - width - lean;
-  drawingContext.globalAlpha = alpha;
   for (const pane of layerPanes) {
     if (pane.wall !== CourtWall.Far || pane.isBroken) {
       continue;
@@ -64,10 +64,9 @@ function drawGlint(): void {
         point(left + width + lean, pane.height),
         point(left + lean, pane.height),
       ],
-      color,
+      { color, alpha },
     );
   }
-  drawingContext.globalAlpha = 1;
 }
 
 /** Changes whenever the pane looks different. */
@@ -111,7 +110,7 @@ function drawReflection(pane: GlassPane): void {
   }
   const [shiftX, shiftY] = trembleShift(pane);
   const [left, top] = reflection.at;
-  drawingContext.drawImage(reflection.canvas, left + shiftX, top + shiftY);
+  drawingContext.drawImage(imageInLight(reflection.canvas), left + shiftX, top + shiftY);
 }
 
 function paintReflection(pane: GlassPane): { canvas: HTMLCanvasElement; at: Point } {
@@ -182,7 +181,6 @@ export function drawNearGlassCracks(): void {
 
 /** A struck near pane is see-through glass for as long as its tremble lasts, fading out with it. */
 function drawNearGlassFlash(pane: GlassPane, point: (along: number, z: number) => Point): void {
-  drawingContext.globalAlpha = pane.trembleRemaining / glass.trembleTime;
   fillPolygon(
     [
       point(pane.from, 0),
@@ -190,9 +188,8 @@ function drawNearGlassFlash(pane: GlassPane, point: (along: number, z: number) =
       point(pane.to, pane.height),
       point(pane.from, pane.height),
     ],
-    colors.nearGlassFlash,
+    fadedBy(colors.nearGlassFlash, pane.trembleRemaining / glass.trembleTime),
   );
-  drawingContext.globalAlpha = 1;
 }
 
 /** A point on the wall, `along` it and `z` up it, m, on the screen moved by `shift`. */

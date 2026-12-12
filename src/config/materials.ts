@@ -1,9 +1,5 @@
 // The textures drawn live: ramps of tones from shadow to light, and the lumps of the leaves.
 
-import { palette } from './palette.js';
-
-/** Tones in a material's ramp. */
-export const rampTones = 7;
 /** How far the Bayer pattern mixes neighboring tones, in tones. */
 export const ditherSpread = 0.55;
 
@@ -28,7 +24,7 @@ export const leaves = {
  * A glint runs along the far wall once in `glint.period` s, crossing it in `glint.time` s.
  */
 export const glassLook = {
-  sky: palette.gray[9],
+  sky: '#d6ecff', // glass
   bottomAlpha: 0.02,
   topAlpha: 0.2,
   sideBoost: 1.4,
@@ -39,13 +35,13 @@ export const glassLook = {
   ],
   streakSlant: 0.8,
   grimeHeight: 0.35,
-  grime: palette.gray[4],
+  grime: '#464c46', // glass
   grimeAlpha: 0.22,
-  glint: { period: 9, time: 1.4, width: 0.35, lean: 0.8, alpha: 0.2, color: palette.gray[9] },
+  glint: { period: 9, time: 1.4, width: 0.35, lean: 0.8, alpha: 0.2, color: '#ffffff' }, // glass
 };
 
 /**
- * Shadows of the walls, as shares of the caster's darkness: through the glass, through the mesh
- * (already dotted), and under the posts and rails.
+ * Shadows of the walls, as shares of their pixels darkened: through the glass, through the mesh,
+ * and under the posts and rails.
  */
-export const wallShadow = { glass: 0.3, mesh: 0.7, frame: 1 };
+export const wallShadow = { glass: 0.3, mesh: 0.5, frame: 1 };

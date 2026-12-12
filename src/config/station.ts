@@ -63,9 +63,8 @@ export const planet = {
   bandWave: 0.4,
   /** How many waves the band edges make around the planet. */
   bandWaves: 3,
-  /** The night side's color; the light rises from `nightLight` there to full in `lightSteps` steps. */
+  /** The night side's color; the light rises from it to full in `lightSteps` steps down the band's ramp. */
   night: palette.gray[0],
-  nightLight: 0.1,
   lightSteps: 5,
   /** The thin atmosphere glows on the lit limb: where the disc is this close to its edge. */
   rim: { color: palette.brown[5], edge: 0.32, minLight: 0.12 },
@@ -146,7 +145,6 @@ export const nebulae = {
     { x: -620, y: 0, radiusX: 220, radiusY: 70, color: palette.blue[2], alpha: 0.36, wisps: 2.4 },
     { x: 1270, y: 0, radiusX: 220, radiusY: 70, color: palette.purple[2], alpha: 0.36, wisps: 2.4 },
   ],
-  levels: 3,
   drift: 10,
   driftPeriod: 90,
   shimmer: 0.25,

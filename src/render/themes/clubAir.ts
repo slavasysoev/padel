@@ -3,7 +3,6 @@
 import { fallingLeaves, pollen } from '../../config/club.js';
 import { frame } from '../../gfx/frame.js';
 import { drawRectangle } from '../../gfx/primitives.js';
-import { drawingContext } from '../../gfx/canvas.js';
 import { fullTurn, linearInterpolation, modulo } from '../../utils/math.js';
 import { hashPick, integerHashRandom } from '../../utils/random.js';
 import { light } from '../court/lighting.js';
@@ -18,7 +17,6 @@ export function drawClubAir(elapsed: number): void {
   }
   drawPollen(elapsed, daylight);
   drawFallingLeaves(elapsed, daylight);
-  drawingContext.globalAlpha = 1;
 }
 
 function drawPollen(elapsed: number, daylight: number): void {
@@ -33,8 +31,8 @@ function drawPollen(elapsed: number, daylight: number): void {
     const wave = Math.sin(elapsed * swaySpeed + phase);
     // Faint at the ends of its band, so that it doesn't pop in and out.
     const edge = Math.sin((across / reach) * Math.PI);
-    drawingContext.globalAlpha = alpha * daylight * edge * ((1 + wave) / 2);
-    drawRectangle(Math.round(left + across), Math.round(y + wave * sway), 1, 1, color);
+    const seen = { color, alpha: alpha * daylight * edge * ((1 + wave) / 2) };
+    drawRectangle(Math.round(left + across), Math.round(y + wave * sway), 1, 1, seen);
   }
 }
 
@@ -50,10 +48,10 @@ function drawFallingLeaves(elapsed: number, daylight: number): void {
     const wave = Math.sin(elapsed * swingSpeed + leaf);
     const x = Math.round(start + share * drift + wave * swing);
     const y = Math.round(linearInterpolation(fromY, toY, share));
-    drawingContext.globalAlpha = daylight * Math.min(1, (1 - share) / fade);
+    const alpha = daylight * Math.min(1, (1 - share) / fade);
     // Flat when it swings out, on its edge when it passes the middle.
     const isFlat = Math.abs(wave) > 1 / 2;
     const [width, height] = isFlat ? [size.long, size.short] : [size.short, size.long];
-    drawRectangle(x, y, width, height, hashPick(colors, fall, salts.color));
+    drawRectangle(x, y, width, height, { color: hashPick(colors, fall, salts.color), alpha });
   }
 }

@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { centerX, courtLength, courtWidth, netY, serviceDistance } from '../../config/court.js';
+import { palette } from '../../config/palette.js';
 import { colors } from '../../config/render.js';
 import { type LayerImage, readAseLayers } from '../../gfx/aseFile.js';
 import { projectToScreen } from '../../gfx/projection.js';
@@ -56,6 +57,25 @@ describe.each(venues)('the %s picture', (venue) => {
         width: pictureArea.width,
         height: pictureArea.height,
       });
+    }
+  });
+
+  it('is drawn in the palette’s colors, some seen through', async () => {
+    const paletteColors = new Set(
+      Object.values(palette)
+        .flat()
+        .map((color) => channelsOf(color).join()),
+    );
+    for (const [name, layer] of await layersOf(venue)) {
+      const offPalette = new Set<string>();
+      for (let at = 0; at < layer.data.length; at += 4) {
+        const alpha = layer.data[at + 3];
+        const channels = [...layer.data.subarray(at, at + 3)].join();
+        if (alpha !== 0 && !paletteColors.has(channels)) {
+          offPalette.add(`${channels},${alpha}`);
+        }
+      }
+      expect([...offPalette], name).toEqual([]);
     }
   });
 

@@ -50,6 +50,9 @@ import { fallLiftOf, headingDownOf, lieDownWayOf, lyingDownOf, tumbleOf } from '
 import { isDown } from '../../game/players/fall.js';
 import { isAtMoment } from '../../game/players/pairMoments.js';
 import { drawingContext, createCanvas, contextOf } from '../../gfx/canvas.js';
+import { imageInLight } from '../../gfx/shade.js';
+import { fillOf, keyOf } from '../../gfx/dither.js';
+import type { Paint } from '../../config/palette.js';
 import { hashPick } from '../../utils/random.js';
 import { valueNoise } from '../../utils/noise.js';
 
@@ -200,7 +203,7 @@ function shiverOf(player: Player): number {
 export function drawFigureImage(figure: Figure, image: HTMLCanvasElement): void {
   const stretchX = 1 / figure.stretchY;
   drawingContext.drawImage(
-    image,
+    imageInLight(image),
     -Math.round(spriteGrid.originX * stretchX),
     -figure.lift - Math.round(spriteGrid.originY * figure.stretchY),
     Math.round(image.width * stretchX),
@@ -208,18 +211,19 @@ export function drawFigureImage(figure: Figure, image: HTMLCanvasElement): void 
   );
 }
 
-/** color → sprite → its silhouette. */
+/** paint → sprite → its silhouette. */
 const silhouettes = new Map<string, WeakMap<HTMLCanvasElement, HTMLCanvasElement>>();
 
-/** The sprite filled with one color (the shadow's by default), cached per sprite and color. */
+/** The sprite filled with one paint (the shadow's color by default), cached per sprite and paint. */
 export function silhouetteOf(
   sprite: HTMLCanvasElement,
-  color: string = colors.shadowSolid,
+  paint: Paint = colors.shadowSolid,
 ): HTMLCanvasElement {
-  let byColor = silhouettes.get(color);
+  const key = keyOf(paint);
+  let byColor = silhouettes.get(key);
   if (!byColor) {
     byColor = new WeakMap();
-    silhouettes.set(color, byColor);
+    silhouettes.set(key, byColor);
   }
   let silhouette = byColor.get(sprite);
   if (!silhouette) {
@@ -227,7 +231,7 @@ export function silhouetteOf(
     const context = contextOf(silhouette);
     context.drawImage(sprite, 0, 0);
     context.globalCompositeOperation = 'source-in';
-    context.fillStyle = color;
+    context.fillStyle = fillOf(paint);
     context.fillRect(0, 0, sprite.width, sprite.height);
     byColor.set(sprite, silhouette);
   }

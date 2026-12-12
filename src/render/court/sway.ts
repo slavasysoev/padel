@@ -11,7 +11,7 @@ import {
 } from '../../config/court.js';
 import { effects } from '../../config/render.js';
 import { meshPeriod } from '../../config/venue.js';
-import { drawingContext, renderOffscreen } from '../../gfx/canvas.js';
+import { drawingContext, renderOffscreen, sceneShade } from '../../gfx/canvas.js';
 import { drawLine, fillPolygon } from '../../gfx/primitives.js';
 import { projectToScreen, sidePanel } from '../../gfx/projection.js';
 import { displayState } from '../../game/state.js';
@@ -59,7 +59,8 @@ type MeshPanel = {
 
 const meshPanels: MeshPanel[] = makeMeshPanels();
 /** The mesh in each theme's color, baked once. */
-const meshLayers = new Map<Theme, HTMLCanvasElement>();
+/** Each theme's mesh, baked in each shade of the light, by its steps. */
+const meshLayers = new Map<Theme, HTMLCanvasElement[]>();
 
 function makeMeshPanels(): MeshPanel[] {
   const panels: MeshPanel[] = [];
@@ -220,19 +221,20 @@ function alongNet(values: number[], x: number): number {
 /** The mesh of the side walls, each panel shifted by its tremble: over the baked walls. */
 export function drawMesh(theme: Theme): void {
   const { marginX, marginY } = cameraPan;
-  let meshLayer = meshLayers.get(theme);
-  if (!meshLayer) {
-    meshLayer = renderOffscreen(
-      () => {
-        bakeMesh(theme.walls.frame);
-      },
-      marginX,
-      marginY,
-    );
-    meshLayers.set(theme, meshLayer);
+  let layers = meshLayers.get(theme);
+  if (!layers) {
+    layers = [];
+    meshLayers.set(theme, layers);
   }
+  const shown = (layers[sceneShade] ??= renderOffscreen(
+    () => {
+      bakeMesh(theme.walls.frame);
+    },
+    marginX,
+    marginY,
+  ));
   if (meshPanels.every((panel) => panel.remaining <= 0)) {
-    drawingContext.drawImage(meshLayer, -marginX, -marginY);
+    drawingContext.drawImage(shown, -marginX, -marginY);
     return;
   }
   const { frequency } = effects.meshTremble;
@@ -240,7 +242,7 @@ export function drawMesh(theme: Theme): void {
     const [shiftX, shiftY] = trembleOffset(trembleStrengthOf(panel), frequency);
     const { left, top, width, height } = panel.screen;
     drawingContext.drawImage(
-      meshLayer,
+      shown,
       left + marginX,
       top + marginY,
       width,

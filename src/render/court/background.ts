@@ -13,6 +13,7 @@ import {
   drawInto,
   keepFrameSize,
   renderFrameLayer,
+  sceneShade,
 } from '../../gfx/canvas.js';
 import { frame, onFrameResize } from '../../gfx/frame.js';
 import { drawLine } from '../../gfx/primitives.js';
@@ -21,6 +22,7 @@ import type { Point } from '../../utils/geometry.js';
 import type { CrowdLook, CrowdMode } from '../crowd/spectators.js';
 import { drawSegmentCrowd, drawStandsLayer } from '../crowd/stands.js';
 import type { Theme, WallPalette } from '../themes/theme.js';
+import { litFloorOf } from './lighting.js';
 
 const marginX = cameraPan.marginX;
 const marginY = cameraPan.marginY;
@@ -84,10 +86,11 @@ export function sidePostsBetween(from: number, to: number): number[] {
 }
 
 /**
- * Everything but the spectators, baked once per theme: the layers between the stand segments'
- * spectators, the first with the landscape under the stands.
+ * Everything but the spectators, baked once per theme and shade of the light: the layers between
+ * the stand segments' spectators, the first with the landscape under the stands. By
+ * `steps|index`.
  */
-const standsLayers = new Map<Theme, HTMLCanvasElement[]>();
+const standsLayers = new Map<Theme, Map<string, HTMLCanvasElement>>();
 onFrameResize(() => {
   standsLayers.clear();
 });
@@ -98,7 +101,7 @@ const backgroundContext = keepFrameSize(contextOf(backgroundCanvas), marginX, ma
 
 /**
  * The world behind the players at the theme's venue for one crowd mood frame, with `standShare`
- * of the crowd standing and looking where `look` says. The canvas is
+ * of the crowd standing and looking where `look` says, in the light of the scene. The canvas is
  * larger than the frame by the camera pan margin on each side; it is the same one every time, so
  * draw it before the next redraw.
  */
@@ -109,37 +112,54 @@ export function redrawBackground(
   standShare: number,
   look: CrowdLook,
 ): HTMLCanvasElement {
+  const { width, height } = backgroundCanvas;
+  const landscape = (steps: number): HTMLCanvasElement => landscapeIn(theme, steps);
+  drawInto(
+    backgroundContext,
+    () => {
+      drawingContext.clearRect(frame.left - marginX, frame.top - marginY, width, height);
+      for (let index = 0; index <= stands.segments.length; index++) {
+        // The bottom one is the floor, lit by the floodlights' pools.
+        const layer = index === 0 ? litFloorOf(landscape) : layerIn(theme, sceneShade, index);
+        drawFrameLayer(layer, marginX, marginY);
+        if (index < stands.segments.length) {
+          drawSegmentCrowd(index, mode, frameIndex, standShare, look);
+        }
+      }
+    },
+    sceneShade,
+  );
+  return backgroundCanvas;
+}
+
+/**
+ * The theme's landscape with the court, `steps` down in the light: the bottom layer, the floor the
+ * shadows fall on.
+ */
+export function landscapeIn(theme: Theme, steps: number): HTMLCanvasElement {
+  return layerIn(theme, steps, 0);
+}
+
+/** The `index`th of the theme's baked layers, `steps` down in the light. */
+function layerIn(theme: Theme, steps: number, index: number): HTMLCanvasElement {
   let layers = standsLayers.get(theme);
   if (!layers) {
-    layers = [];
-    for (let layer = 0; layer <= stands.segments.length; layer++) {
-      layers.push(
-        renderFrameLayer(
-          () => {
-            if (layer === 0) {
-              drawLandscape(theme);
-            }
-            drawStandsLayer(layer, theme.stands);
-          },
-          marginX,
-          marginY,
-        ),
-      );
-    }
+    layers = new Map();
     standsLayers.set(theme, layers);
   }
-  const baked = layers;
-  const { width, height } = backgroundCanvas;
-  drawInto(backgroundContext, () => {
-    drawingContext.clearRect(frame.left - marginX, frame.top - marginY, width, height);
-    baked.forEach((layer, index) => {
-      drawFrameLayer(layer, marginX, marginY);
-      if (index < stands.segments.length) {
-        drawSegmentCrowd(index, mode, frameIndex, standShare, look);
+  const key = `${steps}|${index}`;
+  let layer = layers.get(key);
+  if (!layer) {
+    const draw = (): void => {
+      if (index === 0) {
+        drawLandscape(theme);
       }
-    });
-  });
-  return backgroundCanvas;
+      drawStandsLayer(index, theme.stands);
+    };
+    layer = renderFrameLayer(draw, marginX, marginY, steps);
+    layers.set(key, layer);
+  }
+  return layer;
 }
 
 /** The theme's backdrop with the court on it, and what stands beside the court. */

@@ -1,5 +1,5 @@
 // The shadows the walls cast on the floor, drawn anew every frame so that they turn with the sun:
-// faint through the glass, dotted through the mesh, solid under the posts and the top rails.
+// sparse through the glass, dotted through the mesh, solid under the posts and the top rails.
 // A broken pane lets the light through.
 import { cameraPan } from '../../config/camera.js';
 import {
@@ -19,7 +19,7 @@ import { drawLine, fillPolygon } from '../../gfx/primitives.js';
 import { floorQuad, projectToScreen } from '../../gfx/projection.js';
 import type { Point } from '../../utils/geometry.js';
 import { pavingEdges, sidePostsBetween, sideWallStretches } from './background.js';
-import { meshShadowFill, shadowOnFloor } from './shadows.js';
+import { shadowOnFloor, shadowPaint } from './shadows.js';
 
 /** A point of a wall: `along` it, m, and `z` m up. */
 type WallPoint = (along: number, z: number) => [number, number];
@@ -74,41 +74,37 @@ export function drawWallShadows(casters: readonly ShadowCaster[]): void {
   const key = [...steps, ...glassPanes.map((pane) => Number(pane.isBroken))].join(',');
   drawShadowLayer(key, () => {
     casters.forEach(drawShadowsOf);
+    keepOnPaving();
   });
 }
 
 /** The near wall stands before the court: its shadow falls out of sight. */
 function drawShadowsOf(caster: ShadowCaster): void {
-  drawingContext.save();
-  clipToPaving();
   const panes = glassPanes.filter((pane) => pane.wall !== CourtWall.Near && !pane.isBroken);
-  drawingContext.globalAlpha = caster.alpha * wallShadow.glass;
   for (const pane of panes) {
     fillPolygon(
       panelShadow(pane.wall, pane.from, pane.to, 0, pane.height, caster),
-      colors.shadowSolid,
+      shadowPaint(caster, wallShadow.glass),
     );
   }
-  drawingContext.globalAlpha = caster.alpha * wallShadow.mesh;
   drawMeshShadows(caster);
-  drawingContext.globalAlpha = caster.alpha * wallShadow.frame;
   drawFrameShadows(caster);
-  drawingContext.restore();
 }
 
-/** Beyond the paving stand the stands and the lawn's things: the shadows end at its edge. */
-function clipToPaving(): void {
+/**
+ * Beyond the paving stand the stands and the lawn's things: the shadows end at its edge, cut
+ * pixel by pixel (a clip would blur it).
+ */
+function keepOnPaving(): void {
   const { left, right, far, near } = pavingEdges();
-  drawingContext.beginPath();
-  for (const [x, y] of floorQuad(left, far, right, near)) {
-    drawingContext.lineTo(x, y);
-  }
-  drawingContext.clip();
+  drawingContext.globalCompositeOperation = 'destination-in';
+  fillPolygon(floorQuad(left, far, right, near), colors.shadowSolid);
+  drawingContext.globalCompositeOperation = 'source-over';
 }
 
 /** The mesh above the far glass, and along the sides where there is no glass. */
 function drawMeshShadows(caster: ShadowCaster): void {
-  const mesh = meshShadowFill();
+  const mesh = shadowPaint(caster, wallShadow.mesh);
   fillPolygon(
     panelShadow(CourtWall.Far, 0, courtWidth, sideWallHeight, backWallHeight, caster),
     mesh,
@@ -123,19 +119,12 @@ function drawMeshShadows(caster: ShadowCaster): void {
 }
 
 function drawFrameShadows(caster: ShadowCaster): void {
+  const paint = shadowPaint(caster, wallShadow.frame);
   const post = (wall: CourtWall, along: number, height: number): void => {
-    drawLine(
-      shadowOf(wall, along, 0, caster),
-      shadowOf(wall, along, height, caster),
-      colors.shadowSolid,
-    );
+    drawLine(shadowOf(wall, along, 0, caster), shadowOf(wall, along, height, caster), paint);
   };
   const rail = (wall: CourtWall, from: number, to: number, height: number): void => {
-    drawLine(
-      shadowOf(wall, from, height, caster),
-      shadowOf(wall, to, height, caster),
-      colors.shadowSolid,
-    );
+    drawLine(shadowOf(wall, from, height, caster), shadowOf(wall, to, height, caster), paint);
   };
   for (let x = 0; x <= courtWidth; x += backPostStep) {
     post(CourtWall.Far, x, backWallHeight);

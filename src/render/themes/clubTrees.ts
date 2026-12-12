@@ -3,6 +3,7 @@
 import { clubPaths, clubTrees, treeKinds, type TreeKind } from '../../config/club.js';
 import { colors } from '../../config/render.js';
 import { contextOf, createCanvas, drawingContext, drawInto } from '../../gfx/canvas.js';
+import { imageInLight } from '../../gfx/shade.js';
 import { onFrameResize } from '../../gfx/frame.js';
 import { drawRectangle, fillPolygon, type Blob } from '../../gfx/primitives.js';
 import { projectToScreen } from '../../gfx/projection.js';
@@ -169,7 +170,8 @@ export function drawLawnTrees(elapsed: number): void {
   sprites ??= buildSprites();
   const { wind } = clubTrees;
   const gust = (1 + Math.sin(elapsed * wind.gustSpeed)) / 2;
-  for (const { canvas, left, top, windPhase } of sprites) {
+  for (const { canvas: baked, left, top, windPhase } of sprites) {
+    const canvas = imageInLight(baked);
     const bend = wind.bend * gust * Math.sin(elapsed * wind.speed - windPhase);
     for (let sliceTop = 0; sliceTop < canvas.height;) {
       const shift = shiftAt(sliceTop);

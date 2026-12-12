@@ -21,10 +21,9 @@ import {
   type CharacterPose,
 } from '../../gfx/character/types.js';
 import { seatHeight } from '../../gfx/character/skeleton.js';
-import { contextOf, createCanvas } from '../../gfx/canvas.js';
+import { putPixels, createCanvas } from '../../gfx/canvas.js';
 import { limitedDepthScale, projectToScreen } from '../../gfx/projection.js';
 import { drawSheetSprite, type SheetSprite, type SpriteSheet } from '../../gfx/spriteSheet.js';
-import { mixColors } from '../../utils/color.js';
 import { degreesToRadians, linearInterpolation } from '../../utils/math.js';
 import { integerHashRandom, pickByChance, randomPick } from '../../utils/random.js';
 import { walkAt, walkFrames, type Walk } from './crowdArrival.js';
@@ -126,28 +125,25 @@ export function makeSpectator(place: SpectatorPlace, random: () => number): Spec
 }
 
 function makePalette(random: () => number): CharacterPalette {
-  const { light, shade } = spectatorLooks.tones;
-  const lighter = (color: string): string => mixColors(color, colors.white, light);
-  const darker = (color: string): string => mixColors(color, colors.black, shade);
   const shirt = randomPick(colors.crowdShirts, random);
   const skin = randomPick(colors.crowdSkin, random);
   const hair = randomPick(colors.crowdHair, random);
   const bottoms = randomPick(colors.crowdBottoms, random);
   const shoes = randomPick(colors.crowdShoes, random);
   return {
-    hair,
-    hairLight: lighter(hair),
-    skin,
-    skinShade: darker(skin),
-    shirt,
-    shirtLight: lighter(shirt),
-    shirtShade: darker(shirt),
-    shorts: bottoms,
-    shortsShade: darker(bottoms),
-    shoes,
-    shoesShade: darker(shoes),
+    hair: hair.color,
+    hairLight: hair.light,
+    skin: skin.color,
+    skinShade: skin.shade,
+    shirt: shirt.color,
+    shirtLight: shirt.light,
+    shirtShade: shirt.shade,
+    shorts: bottoms.color,
+    shortsShade: bottoms.shade,
+    shoes: shoes.color,
+    shoesShade: shoes.shade,
     // White socks on every spectator would speckle the stands.
-    socks: shoes,
+    socks: shoes.color,
     headband: null,
     racketStrings: colors.white,
   };
@@ -459,7 +455,7 @@ export function struckSpectatorImage(spectator: Spectator): HTMLCanvasElement {
     gaze: Gaze.Ahead,
   });
   const canvas = createCanvas(spriteGrid.width, spriteGrid.height);
-  contextOf(canvas).putImageData(new ImageData(bytes, spriteGrid.width, spriteGrid.height), 0, 0);
+  putPixels(canvas, new ImageData(bytes, spriteGrid.width, spriteGrid.height));
   return canvas;
 }
 

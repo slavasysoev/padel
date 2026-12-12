@@ -36,11 +36,15 @@ import { floorDepthAt, projectToScreen } from '../../gfx/projection.js';
 import { channelsOf } from '../../utils/color.js';
 import { blinkFrame, clamp, fullTurn } from '../../utils/math.js';
 import { randomPick, seededRandom } from '../../utils/random.js';
-import { bakeGlow, bayerThreshold, ditheredPick } from '../court/lighting.js';
+import { bakeGlow, bayerThreshold } from '../../gfx/dither.js';
+import { darkerBy } from '../../gfx/shade.js';
+import { ditheredPick } from '../court/lighting.js';
 import { drawSkyBands, forEachRepeat, forEachStarTile } from './skyBands.js';
 
 const starsSeed = 31;
 const rocksSeed = 37;
+/** A nebula shimmers through this many fainter bakes of itself. */
+const shimmerSteps = 4;
 /** Lumps of a rock sit this share of its radius from its center and are this share smaller. */
 const lumpSpread = 0.7;
 const lumpShrink = 0.55;
@@ -74,7 +78,8 @@ type RingPixel = { index: number; color: number[]; isFront: boolean };
 const skyCanvas = createCanvas(1, 1);
 const skyContext = keepFrameSize(contextOf(skyCanvas));
 let spaceLayer: HTMLCanvasElement | null = null;
-let nebulaLayers: HTMLCanvasElement[] = [];
+/** Each cloud's bakes, from the full one to the faintest. */
+let nebulaLayers: HTMLCanvasElement[][] = [];
 let stars: Star[] = [];
 let rockSprites: HTMLCanvasElement[] = [];
 let moonSprite: HTMLCanvasElement | null = null;
@@ -115,43 +120,61 @@ export function stationSkyImage(elapsed: number, panX: number): HTMLCanvasElemen
   return skyCanvas;
 }
 
-function bakeNebula(cloud: (typeof nebulae.clouds)[number]): HTMLCanvasElement {
+type Nebula = (typeof nebulae.clouds)[number];
+
+/** The cloud's brightness at the pixel of its canvas. */
+function nebulaBrightnessAt(cloud: Nebula, column: number, row: number): number {
+  const x = (cloud.x - cloud.radiusX + column) / cloud.wisps;
+  const y = (cloud.y - cloud.radiusY + row) / cloud.wisps;
+  const deltaX = column / cloud.radiusX - 1;
+  const deltaY = row / cloud.radiusY - 1;
+  const body = 1 - deltaX * deltaX - deltaY * deltaY;
+  if (body <= 0) {
+    return 0;
+  }
+  const wave =
+    Math.sin(x * wisps.frequencyX + Math.sin(y * wisps.frequencyY) * wisps.bend) *
+    Math.sin(y * wisps.crossFrequencyY - x * wisps.crossFrequencyX);
+  return body * (wisps.base + wisps.depth * wave) * wisps.gain;
+}
+
+/** The cloud's brightness at each pixel of its canvas, row by row: worked out once. */
+function nebulaBrightness(cloud: Nebula): Float32Array {
+  const width = 2 * cloud.radiusX;
+  return Float32Array.from({ length: width * 2 * cloud.radiusY }, (_, index) =>
+    nebulaBrightnessAt(cloud, index % width, Math.floor(index / width)),
+  );
+}
+
+/** The cloud seen `fade` 0..1 as much. */
+function bakeNebula(cloud: Nebula, brightness: Float32Array, fade: number): HTMLCanvasElement {
+  const width = 2 * cloud.radiusX;
   return bakeGlow(
-    2 * cloud.radiusX,
+    width,
     2 * cloud.radiusY,
-    (column, row) => {
-      const x = (cloud.x - cloud.radiusX + column) / cloud.wisps;
-      const y = (cloud.y - cloud.radiusY + row) / cloud.wisps;
-      const deltaX = column / cloud.radiusX - 1;
-      const deltaY = row / cloud.radiusY - 1;
-      const body = 1 - deltaX * deltaX - deltaY * deltaY;
-      if (body <= 0) {
-        return 0;
-      }
-      const wave =
-        Math.sin(x * wisps.frequencyX + Math.sin(y * wisps.frequencyY) * wisps.bend) *
-        Math.sin(y * wisps.crossFrequencyY - x * wisps.crossFrequencyX);
-      return body * (wisps.base + wisps.depth * wave) * wisps.gain;
-    },
+    (column, row) => brightness[row * width + column],
     cloud.color,
-    cloud.alpha,
-    nebulae.levels,
+    cloud.alpha * fade,
   );
 }
 
 function drawNebulae(elapsed: number, panX: number): void {
   if (nebulaLayers.length === 0) {
-    nebulaLayers = nebulae.clouds.map(bakeNebula);
+    nebulaLayers = nebulae.clouds.map((cloud) => {
+      const brightness = nebulaBrightness(cloud);
+      return Array.from({ length: shimmerSteps + 1 }, (_, step) =>
+        bakeNebula(cloud, brightness, 1 - (nebulae.shimmer * step) / shimmerSteps),
+      );
+    });
   }
   const drift = Math.sin((fullTurn * elapsed) / nebulae.driftPeriod) * nebulae.drift;
   const shift = Math.round(drift - panX * nebulae.parallax);
-  nebulaLayers.forEach((layer, index) => {
+  nebulaLayers.forEach((layers, index) => {
     const { x, y, radiusX, radiusY } = nebulae.clouds[index];
     const swing = (1 + Math.sin((fullTurn * elapsed) / nebulae.shimmerPeriod + index)) / 2;
-    drawingContext.globalAlpha = 1 - nebulae.shimmer * swing;
+    const layer = layers[Math.round(swing * shimmerSteps)];
     drawingContext.drawImage(layer, x - radiusX + shift, y - radiusY);
   });
-  drawingContext.globalAlpha = 1;
 }
 
 function makeStars(): Star[] {
@@ -214,13 +237,12 @@ function drawStars(elapsed: number, panX: number): void {
       continue;
     }
     const x = Math.round(star.x - shift);
-    drawingContext.globalAlpha = brightness;
-    drawRectangle(x, star.y, 1, 1, star.color);
+    const seen = { color: star.color, alpha: brightness };
+    drawRectangle(x, star.y, 1, 1, seen);
     if (star.isBig && brightness > spaceStars.bigBright) {
-      drawCross(x, star.y, star.color);
+      drawCross(x, star.y, seen);
     }
   }
-  drawingContext.globalAlpha = 1;
 }
 
 /** Where each pixel of the disc and of the ring is; the bands' colors at each step of light. */
@@ -267,17 +289,13 @@ function preparePlanet(): void {
       });
     }
   }
-  const night = channelsOf(planet.night);
-  const { nightLight, lightSteps } = planet;
-  bandShades = planet.bands.map((band) => {
-    const lit = channelsOf(band);
-    return Array.from({ length: lightSteps }, (_, step) => {
-      const brightness = nightLight + ((1 - nightLight) * step) / (lightSteps - 1);
-      return lit.map((channel, index) =>
-        Math.round(night[index] + (channel - night[index]) * brightness),
-      );
-    });
-  });
+  const { night, lightSteps } = planet;
+  // Unlit, the night's color; lit, the band's color down its ramp, a step for each step of light.
+  bandShades = planet.bands.map((band) =>
+    Array.from({ length: lightSteps }, (_, step) =>
+      channelsOf(step === 0 ? night : darkerBy(band, lightSteps - 1 - step)),
+    ),
+  );
 }
 
 /** Shades the planet into its canvas for `elapsed` s into the match. */
@@ -423,10 +441,9 @@ function drawSpaceship(elapsed: number, panX: number): void {
   forEachRepeat(travelled, trail.length + rows[0].length, span, (left) => {
     const x = Math.round(left);
     for (let pixel = 0; pixel < trail.length; pixel++) {
-      drawingContext.globalAlpha = ((pixel + 1) / trail.length) * trail.alpha;
-      drawRectangle(x + pixel, y + trail.row, 1, 1, trail.color);
+      const alpha = ((pixel + 1) / trail.length) * trail.alpha;
+      drawRectangle(x + pixel, y + trail.row, 1, 1, { color: trail.color, alpha });
     }
-    drawingContext.globalAlpha = 1;
     drawSprite(rows, palette, x + trail.length, y);
     if (blinkFrame(elapsed, spaceship.blinkFps) === 0) {
       drawRectangle(x + trail.length, y, 1, 1, stationColors.beacon);

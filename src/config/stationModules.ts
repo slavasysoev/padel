@@ -46,9 +46,9 @@ export const cargoDrone = {
   crate: { size: 0.8, height: 0.65 },
   body: { width: 1, length: 0.7, height: 0.28 },
   arm: 0.75,
-  crateShade: { color: palette.gray[1], front: 0.25, side: 0.45 },
   colors: {
-    crate: palette.gray[5],
+    /** The crate's top, and its sides in the shade. */
+    crate: { top: palette.gray[5], front: palette.gray[4], side: palette.gray[4] },
     body: palette.orange[3],
     front: palette.brown[1],
     arm: palette.gray[4],

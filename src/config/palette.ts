@@ -10,3 +10,21 @@ export type Ramp = (typeof ramps)[number];
 
 /** Each ramp's colors, dark to light, as '#rrggbb': `palette.green[3]`. */
 export const palette = parseGimpPalette(source) as Record<Ramp, string[]>;
+
+/**
+ * A color covering `alpha` 0..1 of the pixels, in the order of the Bayer pattern: seen through
+ * without mixing.
+ */
+export type SeeThrough = { color: string; alpha: number };
+/** What a shape is filled with: a color, or a color seen through. */
+export type Paint = string | SeeThrough;
+
+/** Where a color of the palette lies: its ramp's colors, dark to light, and its step on it. */
+export type RampPlace = { colors: readonly string[]; step: number };
+
+/** Each color of the palette → where it lies. */
+export const placeOf: ReadonlyMap<string, RampPlace> = new Map(
+  ramps.flatMap((ramp) =>
+    palette[ramp].map((color, step) => [color, { colors: palette[ramp], step }] as const),
+  ),
+);

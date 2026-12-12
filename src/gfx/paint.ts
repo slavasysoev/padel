@@ -1,7 +1,7 @@
 // Painting pixel by pixel, for textures: the pixels are gathered in image data and drawn at once.
 import type { Channels } from '../utils/color.js';
 import type { Point } from '../utils/geometry.js';
-import { contextOf, createCanvas, drawingContext, opaque, pixelBytes } from './canvas.js';
+import { putPixels, createCanvas, drawingContext, opaque, pixelBytes } from './canvas.js';
 
 /**
  * The color of the pixel at (x, y), screen coordinates, with an opacity of 0..255 as an optional
@@ -31,8 +31,7 @@ export function bakePixels(
   colorAt: PixelColor,
 ): HTMLCanvasElement {
   const canvas = createCanvas(width, height);
-  const context = contextOf(canvas);
-  const image = context.createImageData(width, height);
+  const image = new ImageData(width, height);
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
       const color = colorAt(left + column, top + row);
@@ -42,7 +41,7 @@ export function bakePixels(
       }
     }
   }
-  context.putImageData(image, 0, 0);
+  putPixels(canvas, image);
   return canvas;
 }
 

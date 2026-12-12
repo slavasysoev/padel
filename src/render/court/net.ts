@@ -6,14 +6,16 @@ import {
   drawingContext,
   renderFrameLayer,
   drawFrameLayer,
+  sceneShade,
 } from '../../gfx/canvas.js';
 import { frontPanel, projectToScreen } from '../../gfx/projection.js';
 import { courtWidth, netY, netHeight, courtLength, backWallHeight } from '../../config/court.js';
 import { fillPolygon, drawLine, drawRectangle } from '../../gfx/primitives.js';
 import { colors, type ShadowCaster } from '../../config/render.js';
+import { wallShadow } from '../../config/materials.js';
 import { isNetMoving, netDropAt, netCrumpleAt } from './sway.js';
 import { clamp } from '../../utils/math.js';
-import { meshShadowFill, shadowOnFloor } from './shadows.js';
+import { shadowOnFloor, shadowPaint } from './shadows.js';
 
 const netPostHeight = 1.0;
 /** Net post in pixels: outlined, 2 wide inside. */
@@ -22,8 +24,9 @@ const netTapeThickness = 2;
 const nearWallBaseZ = 0.05;
 const nearWallFrameThickness = 2;
 
-let netLayer: HTMLCanvasElement | null = null;
-const foregroundLayers = new Map<Theme, HTMLCanvasElement>();
+/** The net and each theme's foreground, baked in each shade of the light, by its steps. */
+const netLayers: HTMLCanvasElement[] = [];
+const foregroundLayers = new Map<Theme, HTMLCanvasElement[]>();
 onFrameResize(() => {
   foregroundLayers.clear();
 });
@@ -31,7 +34,7 @@ onFrameResize(() => {
 /** The net is drawn between the halves when sorting by depth; it gives where it was struck. */
 export function drawNet(): void {
   const { marginX, marginY } = cameraPan;
-  netLayer ??= renderOffscreen(
+  const netLayer = (netLayers[sceneShade] ??= renderOffscreen(
     () => {
       const quad = frontPanel(0, courtWidth, netY, 0, netHeight);
       const [topLeft, topRight] = quad;
@@ -52,7 +55,7 @@ export function drawNet(): void {
     },
     marginX,
     marginY,
-  );
+  ));
   if (isNetMoving()) {
     drawGivingNet(netLayer);
   } else {
@@ -119,31 +122,32 @@ function drawGivingNet(layer: HTMLCanvasElement): void {
 /** Near glass (frame only) and the theme's foreground, in front of everything. */
 export function drawForeground(theme: Theme): void {
   const { marginX, marginY } = cameraPan;
-  let foregroundLayer = foregroundLayers.get(theme);
-  if (!foregroundLayer) {
-    foregroundLayer = renderFrameLayer(
-      () => {
-        for (const x of [0, courtWidth]) {
-          drawLine(
-            projectToScreen(x, courtLength, 0),
-            projectToScreen(x, courtLength, backWallHeight),
-            colors.nearWallFrame,
-            nearWallFrameThickness,
-          );
-        }
+  let layers = foregroundLayers.get(theme);
+  if (!layers) {
+    layers = [];
+    foregroundLayers.set(theme, layers);
+  }
+  const foregroundLayer = (layers[sceneShade] ??= renderFrameLayer(
+    () => {
+      for (const x of [0, courtWidth]) {
         drawLine(
-          projectToScreen(0, courtLength, nearWallBaseZ),
-          projectToScreen(courtWidth, courtLength, nearWallBaseZ),
-          colors.nearWallBase,
+          projectToScreen(x, courtLength, 0),
+          projectToScreen(x, courtLength, backWallHeight),
+          colors.nearWallFrame,
           nearWallFrameThickness,
         );
-        theme.drawForeground();
-      },
-      marginX,
-      marginY,
-    );
-    foregroundLayers.set(theme, foregroundLayer);
-  }
+      }
+      drawLine(
+        projectToScreen(0, courtLength, nearWallBaseZ),
+        projectToScreen(courtWidth, courtLength, nearWallBaseZ),
+        colors.nearWallBase,
+        nearWallFrameThickness,
+      );
+      theme.drawForeground();
+    },
+    marginX,
+    marginY,
+  ));
   drawFrameLayer(foregroundLayer, marginX, marginY);
 }
 
@@ -158,8 +162,6 @@ export function drawNetShadow(caster: ShadowCaster): void {
   );
   const tapeLeft = shadowOnFloor(bottomLeft, bottomLeft[1] - topLeft[1], caster);
   const tapeRight = shadowOnFloor(bottomRight, bottomRight[1] - topRight[1], caster);
-  drawingContext.globalAlpha = caster.alpha;
-  fillPolygon([bottomLeft, bottomRight, tapeRight, tapeLeft], meshShadowFill());
-  drawLine(tapeLeft, tapeRight, colors.shadowSolid);
-  drawingContext.globalAlpha = 1;
+  fillPolygon([bottomLeft, bottomRight, tapeRight, tapeLeft], shadowPaint(caster, wallShadow.mesh));
+  drawLine(tapeLeft, tapeRight, shadowPaint(caster));
 }

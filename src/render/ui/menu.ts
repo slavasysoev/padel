@@ -1,12 +1,10 @@
 import { arenaChoices } from '../../config/arenas.js';
 import { difficulties } from '../../config/bots.js';
-import { colors, rampShade } from '../../config/render.js';
+import { colors, screenDim } from '../../config/render.js';
 import { setLengths } from '../../config/rules.js';
 import { trainingChapters } from '../../config/training.js';
-import { drawingContext } from '../../gfx/canvas.js';
 import { Align, drawText, textWidth } from '../../gfx/font.js';
-import { drawPanel } from '../../gfx/primitives.js';
-import { lockToPalette } from '../../gfx/paletteLock.js';
+import { drawPanel, fillScreen } from '../../gfx/primitives.js';
 import { activeMenuItems, type MenuItem } from '../../game/match/menu.js';
 import { matchState, menuState, trainingState } from '../../game/state.js';
 import { blinkFrame } from '../../utils/math.js';
@@ -52,7 +50,7 @@ export function drawMenu(): void {
     drawLoadoutMenu(menuState.loadoutPick);
     return;
   }
-  lockToPalette(drawingContext, rampShade.menu);
+  fillScreen(screenDim);
   drawText('PADEL', middleX, menuLayout.titleY, colors.accent, menuLayout.titleScale, Align.Center);
   drawText('PIXEL TOURNAMENT', middleX, menuLayout.subtitleY, colors.textSoft, 1, Align.Center);
 

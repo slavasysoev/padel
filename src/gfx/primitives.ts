@@ -2,21 +2,34 @@ import { colors } from '../config/render.js';
 import type { Point } from '../utils/geometry.js';
 import { fullTurn } from '../utils/math.js';
 import { drawingContext, setFrameTransform } from './canvas.js';
+import type { Paint } from '../config/palette.js';
+import { fillOf } from './dither.js';
 import { frame } from './frame.js';
+import { inLight } from './shade.js';
 import { projectToScreen } from './projection.js';
 
 /** Scanlines are sampled at the middle of a pixel row. */
 const pixelCenterOffset = 0.5;
+/**
+ * Fills the rectangle with the paint, as the scene's light already shows it, at whole pixels: a
+ * fraction would blur its edges.
+ */
+function fillArea(atX: number, atY: number, width: number, height: number, paint: Paint): void {
+  drawingContext.fillStyle = fillOf(paint);
+  drawingContext.fillRect(Math.round(atX), Math.round(atY), width, height);
+}
 
 export function drawRectangle(
   x: number,
   y: number,
   width: number,
   height: number,
-  color: string,
+  color: Paint,
 ): void {
-  drawingContext.fillStyle = color;
-  drawingContext.fillRect(Math.round(x), Math.round(y), width, height);
+  // Whole pixels at both edges: a fraction would blur an edge.
+  const left = Math.round(x);
+  const top = Math.round(y);
+  fillArea(left, top, Math.round(x + width) - left, Math.round(y + height) - top, inLight(color));
 }
 
 /**
@@ -26,7 +39,7 @@ export function drawRectangle(
 export function drawLine(
   from: Point,
   to: Point,
-  color: string,
+  color: Paint,
   thickness = 1,
   dash?: { drawn: number; skipped: number },
 ): void {
@@ -34,7 +47,7 @@ export function drawLine(
   let y = Math.round(from[1]);
   const endX = Math.round(to[0]);
   const endY = Math.round(to[1]);
-  drawingContext.fillStyle = color;
+  const paint = inLight(color);
   const deltaX = Math.abs(endX - x);
   const deltaY = -Math.abs(endY - y);
   const stepX = x < endX ? 1 : -1;
@@ -42,7 +55,7 @@ export function drawLine(
   let error = deltaX + deltaY;
   for (let pixel = 0; ; pixel++) {
     if (!dash || pixel % (dash.drawn + dash.skipped) < dash.drawn) {
-      drawingContext.fillRect(x, y, thickness, thickness);
+      fillArea(x, y, thickness, thickness, paint);
     }
     if (x === endX && y === endY) {
       break;
@@ -59,10 +72,21 @@ export function drawLine(
   }
 }
 
+/**
+ * Fills the rectangles `addRects` adds to the path with the paint in one go: a canvas keeps what is
+ * drawn on it as a list of calls, and a long list costs every time the canvas is drawn.
+ */
+function fillRects(paint: Paint, addRects: () => void): void {
+  drawingContext.beginPath();
+  addRects();
+  drawingContext.fillStyle = fillOf(paint);
+  drawingContext.fill();
+}
+
 /** Scanline fill of a convex polygon — crisp pixel edges. */
 export function fillPolygon(
   points: Point[],
-  color: string | CanvasPattern,
+  color: Paint,
   pattern?: (x: number, y: number) => boolean,
 ): void {
   let minY = Infinity;
@@ -71,40 +95,41 @@ export function fillPolygon(
     minY = Math.min(minY, point[1]);
     maxY = Math.max(maxY, point[1]);
   }
-  drawingContext.fillStyle = color;
-  for (let y = Math.floor(minY); y <= Math.ceil(maxY); y++) {
-    const sampleY = y + pixelCenterOffset;
-    let leftEdgeX = Infinity;
-    let rightEdgeX = -Infinity;
-    for (let index = 0; index < points.length; index++) {
-      const edgeStart = points[index];
-      const edgeEnd = points[(index + 1) % points.length];
-      if (
-        (edgeStart[1] <= sampleY && edgeEnd[1] > sampleY) ||
-        (edgeEnd[1] <= sampleY && edgeStart[1] > sampleY)
-      ) {
-        const x =
-          edgeStart[0] +
-          ((sampleY - edgeStart[1]) / (edgeEnd[1] - edgeStart[1])) * (edgeEnd[0] - edgeStart[0]);
-        leftEdgeX = Math.min(leftEdgeX, x);
-        rightEdgeX = Math.max(rightEdgeX, x);
+  fillRects(inLight(color), () => {
+    for (let y = Math.floor(minY); y <= Math.ceil(maxY); y++) {
+      const sampleY = y + pixelCenterOffset;
+      let leftEdgeX = Infinity;
+      let rightEdgeX = -Infinity;
+      for (let index = 0; index < points.length; index++) {
+        const edgeStart = points[index];
+        const edgeEnd = points[(index + 1) % points.length];
+        if (
+          (edgeStart[1] <= sampleY && edgeEnd[1] > sampleY) ||
+          (edgeEnd[1] <= sampleY && edgeStart[1] > sampleY)
+        ) {
+          const x =
+            edgeStart[0] +
+            ((sampleY - edgeStart[1]) / (edgeEnd[1] - edgeStart[1])) * (edgeEnd[0] - edgeStart[0]);
+          leftEdgeX = Math.min(leftEdgeX, x);
+          rightEdgeX = Math.max(rightEdgeX, x);
+        }
       }
-    }
-    if (leftEdgeX > rightEdgeX) {
-      continue;
-    }
-    const startX = Math.round(leftEdgeX);
-    const endX = Math.round(rightEdgeX);
-    if (!pattern) {
-      drawingContext.fillRect(startX, y, endX - startX, 1);
-    } else {
-      for (let x = startX; x < endX; x++) {
-        if (pattern(x, y)) {
-          drawingContext.fillRect(x, y, 1, 1);
+      if (leftEdgeX > rightEdgeX) {
+        continue;
+      }
+      const startX = Math.round(leftEdgeX);
+      const endX = Math.round(rightEdgeX);
+      if (!pattern) {
+        drawingContext.rect(startX, y, endX - startX, 1);
+      } else {
+        for (let x = startX; x < endX; x++) {
+          if (pattern(x, y)) {
+            drawingContext.rect(x, y, 1, 1);
+          }
         }
       }
     }
-  }
+  });
 }
 
 /** Sprite from strings: each character is a palette key, '.' is a transparent pixel. */
@@ -123,8 +148,7 @@ export function drawSprite(
       if (key === '.') {
         continue;
       }
-      drawingContext.fillStyle = palette[key];
-      drawingContext.fillRect(x + column, y + row, 1, 1);
+      fillArea(x + column, y + row, 1, 1, inLight(palette[key]));
     }
   }
 }
@@ -132,16 +156,16 @@ export function drawSprite(
 /** Single-color bitmap from strings: '#' is a filled cell of `scale` x `scale` pixels. */
 export function drawBitmap(
   rows: readonly string[],
-  color: string,
+  color: Paint,
   x: number,
   y: number,
   scale = 1,
 ): void {
-  drawingContext.fillStyle = color;
+  const paint = inLight(color);
   for (let row = 0; row < rows.length; row++) {
     for (let column = 0; column < rows[row].length; column++) {
       if (rows[row][column] === '#') {
-        drawingContext.fillRect(x + column * scale, y + row * scale, scale, scale);
+        fillArea(x + column * scale, y + row * scale, scale, scale, paint);
       }
     }
   }
@@ -162,7 +186,7 @@ export function drawPanel(
 }
 
 /** Pixel disc of radius `radius` around (centerX, centerY). */
-export function fillCircle(centerX: number, centerY: number, radius: number, color: string): void {
+export function fillCircle(centerX: number, centerY: number, radius: number, color: Paint): void {
   fillEllipse(centerX, centerY, radius, radius, color);
 }
 
@@ -172,17 +196,19 @@ export function fillEllipse(
   centerY: number,
   radiusX: number,
   radiusY: number,
-  color: string,
+  color: Paint,
 ): void {
-  drawingContext.fillStyle = color;
   const x = Math.round(centerX);
   const y = Math.round(centerY);
-  for (let row = -radiusY; row <= radiusY; row++) {
-    const halfWidth = Math.round(
-      radiusX * Math.sqrt(Math.max(0, 1 - (row * row) / (radiusY * radiusY))),
-    );
-    drawingContext.fillRect(x - halfWidth, y + row, halfWidth * 2 + 1, 1);
-  }
+  fillRects(inLight(color), () => {
+    for (let row = -radiusY; row <= radiusY; row++) {
+      const halfWidth = Math.round(
+        radiusX * Math.sqrt(Math.max(0, 1 - (row * row) / (radiusY * radiusY))),
+      );
+      // A radius may be a fraction, the rows may not.
+      drawingContext.rect(x - halfWidth, y + Math.round(row), halfWidth * 2 + 1, 1);
+    }
+  });
 }
 
 /** A round lump of foliage (or cloud): center and radius, pixels. */
@@ -216,17 +242,16 @@ export function drawFoliage(blobs: readonly Blob[], palette: readonly string[]):
 const crossSize = 3;
 
 /** A plus centered on (x, y): a sparkle or a bright star. */
-export function drawCross(x: number, y: number, color: string): void {
+export function drawCross(x: number, y: number, color: Paint): void {
   drawRectangle(x - 1, y, crossSize, 1, color);
   drawRectangle(x, y - 1, 1, crossSize, color);
 }
 
-/** The whole frame in one color, whatever the transform; for flashes and tints. */
-export function fillScreen(color: string, alpha = 1): void {
+/** The whole frame in one paint, whatever the transform; for flashes and tints. */
+export function fillScreen(paint: Paint): void {
   drawingContext.save();
   setFrameTransform();
-  drawingContext.globalAlpha = alpha;
-  drawRectangle(frame.left, frame.top, frame.width, frame.height, color);
+  drawRectangle(frame.left, frame.top, frame.width, frame.height, paint);
   drawingContext.restore();
 }
 
@@ -239,7 +264,7 @@ export function drawFloorRing(
   y: number,
   radius: number,
   points: number,
-  palette: readonly string[],
+  palette: readonly Paint[],
   width = 1,
 ): void {
   for (let point = 0; point < points; point++) {

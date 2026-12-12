@@ -3,7 +3,6 @@
 // leaves, the cracks of a stomp and the ice under a frozen player. The particles that go with them
 // are in particles.ts.
 import { effects } from '../../config/render.js';
-import { drawingContext } from '../../gfx/canvas.js';
 import { drawCross, drawFloorRing, drawLine, fillPolygon } from '../../gfx/primitives.js';
 import { depthScale, projectToScreen } from '../../gfx/projection.js';
 import { matchState } from '../../game/state.js';
@@ -11,7 +10,7 @@ import type { Ability, Player } from '../../game/types.js';
 import type { Point, Position, Position3D } from '../../utils/geometry.js';
 import { clamp, fullTurn, itemAt } from '../../utils/math.js';
 import { hashRandom } from '../../utils/random.js';
-import { bayerThreshold } from '../court/lighting.js';
+import { fadedBy } from '../../gfx/dither.js';
 import { drawFlare, drawFloorGlow } from './glow.js';
 import { spawnBurst } from './particles.js';
 
@@ -184,10 +183,9 @@ export function drawAbilityFloor(): void {
   }
   for (const ring of rings) {
     const progress = ring.elapsed / effects.castDuration;
-    drawingContext.globalAlpha = 1 - progress;
-    drawFloorRing(ring.x, ring.y, ring.radius * Math.sqrt(progress), ringPoints, ring.colors, 2);
+    const faded = ring.colors.map((color) => fadedBy(color, 1 - progress));
+    drawFloorRing(ring.x, ring.y, ring.radius * Math.sqrt(progress), ringPoints, faded, 2);
   }
-  drawingContext.globalAlpha = 1;
 }
 
 /** A jagged round of floor around the point, on the screen. */
@@ -201,15 +199,12 @@ function patchAround({ x, y }: Position, radius: number): Point[] {
 
 /** A burnt patch, its cracks glowing and cooling down. */
 function drawScorch(mark: Cracks): void {
-  drawingContext.globalAlpha =
-    scorch.alpha * Math.min(1, (scorch.lifetime - mark.elapsed) / scorch.fadeTime);
-  fillPolygon(patchAround(mark, scorch.radius), scorch.color);
+  const alpha = scorch.alpha * Math.min(1, (scorch.lifetime - mark.elapsed) / scorch.fadeTime);
+  fillPolygon(patchAround(mark, scorch.radius), { color: scorch.color, alpha });
   const cooled = mark.elapsed / scorch.coolTime;
   if (cooled < 1) {
-    drawingContext.globalAlpha = 1;
     drawCracks(mark, 1, itemAt(scorch.glow, cooled));
   }
-  drawingContext.globalAlpha = 1;
 }
 
 /** The cracks out to `share` of their length, their near edges catching the light if `edge`. */
@@ -238,12 +233,11 @@ function drawFrostPatch(player: Player): void {
     return;
   }
   const radius = frostPatch.radius * share;
-  drawingContext.globalAlpha = frostPatch.alpha;
-  fillPolygon(
-    patchAround(player, radius),
-    frostPatch.colors[1],
-    (x, y) => bayerThreshold(x, y) < 1 / 2,
-  );
+  // The ice covers every other pixel of the patch.
+  fillPolygon(patchAround(player, radius), {
+    color: frostPatch.colors[1],
+    alpha: frostPatch.alpha / 2,
+  });
   for (let glint = 0; glint < frostGlints; glint++) {
     const angle = hashRandom(glint, frostGlints) * fullTurn;
     const reach = radius * hashRandom(frostGlints, glint);
@@ -252,9 +246,11 @@ function drawFrostPatch(player: Player): void {
       player.y + Math.sin(angle) * reach,
       0,
     );
-    drawCross(Math.round(x), Math.round(y), frostPatch.colors[0]);
+    drawCross(Math.round(x), Math.round(y), {
+      color: frostPatch.colors[0],
+      alpha: frostPatch.alpha,
+    });
   }
-  drawingContext.globalAlpha = 1;
 }
 
 /** The light the shapes throw on the floor; drawn above the light of the place. */

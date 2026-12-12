@@ -6,13 +6,12 @@
 // scale 1 has 1 pixel per unit.
 import type { CharacterPalette } from '../../config/palettes.js';
 import { type Appearance, type CharacterPose, spriteGrid, FreeArm } from './types.js';
-import { createCanvas, contextOf } from '../canvas.js';
+import { createCanvas, putPixels } from '../canvas.js';
 import { SpriteCanvas, type Part } from './spriteCanvas.js';
 import { Fall, upright } from './fall.js';
 import { View, type Projected } from './view.js';
 import { headingAngle } from './vector.js';
 import { skeletonOf, type Skeleton, sides } from './skeleton.js';
-import { colors } from '../../config/render.js';
 import { drawLeg, fallenTorsoCenter, drawTorso, armParts, heldParts } from './drawBody.js';
 import { headCenterOf, drawHead, hairTailParts } from './drawHead.js';
 
@@ -81,7 +80,7 @@ function buildCharacter(
     spriteGrid.width,
     spriteGrid.height,
   );
-  contextOf(canvas).putImageData(image, 0, 0);
+  putPixels(canvas, image);
   return canvas;
 }
 
@@ -95,7 +94,7 @@ export function characterBytes(
   const fall = new Fall(pose.tumble ?? upright);
   const view = new View(headingAngle(pose.heading), appearance.girth, fall);
   drawCharacter(sprite, palette, appearance, pose, skeletonOf(pose, appearance.girth, fall), view);
-  sprite.outline(colors.outline);
+  sprite.outline();
   return sprite.toBytes();
 }
 

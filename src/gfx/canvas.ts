@@ -11,6 +11,16 @@ export const opaque = 255;
 /** Current drawing context. All primitives draw here. */
 export let drawingContext: CanvasRenderingContext2D;
 
+/**
+ * How many steps down its ramp each color drawn now goes in the scene's light (see shade.ts);
+ * 0 while baking, so what is baked is drawn in any light.
+ */
+export let sceneShade = 0;
+
+export function setSceneShade(steps: number): void {
+  sceneShade = steps;
+}
+
 /** `signal` removes the resize listener: a hot update sets the canvas up anew. */
 export function initCanvas(id: string, signal: AbortSignal): HTMLCanvasElement {
   const canvas = document.getElementById(id);
@@ -45,32 +55,52 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
   return canvas;
 }
 
-/** Makes all primitives draw into `context` while `draw` runs. */
-export function drawInto(context: CanvasRenderingContext2D, draw: () => void): void {
+/** Canvases painted from image data → that data: their pixels are read without asking the GPU. */
+const paintedPixels = new WeakMap<HTMLCanvasElement, ImageData>();
+
+/** Paints the image data onto the canvas, which keeps it as its pixels: paint nothing over it. */
+export function putPixels(canvas: HTMLCanvasElement, pixels: ImageData): void {
+  contextOf(canvas).putImageData(pixels, 0, 0);
+  paintedPixels.set(canvas, pixels);
+}
+
+/** The canvas's pixels: those it was painted from, else read back from it. */
+export function pixelsOf(canvas: HTMLCanvasElement): ImageData {
+  return (
+    paintedPixels.get(canvas) ?? contextOf(canvas).getImageData(0, 0, canvas.width, canvas.height)
+  );
+}
+
+/** Makes all primitives draw into `context` while `draw` runs, `shade` steps down in the light. */
+export function drawInto(context: CanvasRenderingContext2D, draw: () => void, shade = 0): void {
   const previousContext = drawingContext;
+  const previousShade = sceneShade;
   drawingContext = context;
+  sceneShade = shade;
   try {
     draw();
   } finally {
     drawingContext = previousContext;
+    sceneShade = previousShade;
   }
 }
 
 /**
- * Creates a canvas of screen size plus `marginX`/`marginY` on each side and draws into it via draw.
- * Screen coordinates stay the same: (0, 0) is `margin` pixels in from the canvas corner.
+ * Creates a canvas of screen size plus `marginX`/`marginY` on each side and draws into it via draw,
+ * in the scene's light. Screen coordinates stay the same: (0, 0) is `margin` pixels in from the
+ * canvas corner.
  */
 export function renderOffscreen(draw: () => void, marginX = 0, marginY = 0): HTMLCanvasElement {
   const offscreen = createCanvas(screenWidth + 2 * marginX, screenHeight + 2 * marginY);
   const context = contextOf(offscreen);
   context.translate(marginX, marginY);
-  drawInto(context, draw);
+  drawInto(context, draw, sceneShade);
   return offscreen;
 }
 
 /**
- * A layer of screen size plus the margins, drawn anew only when `key` changes: call the result every
- * frame to put the layer in its place.
+ * A layer of screen size plus the margins, drawn anew only when `key` or the scene's shade changes:
+ * call the result every frame to put the layer in its place.
  */
 export function createKeyedLayer(
   marginX: number,
@@ -85,10 +115,11 @@ export function createKeyedLayer(
       drawnKey = '';
     }
     const { canvas } = context;
-    if (key !== drawnKey) {
-      drawnKey = key;
+    const shadedKey = `${sceneShade}|${key}`;
+    if (shadedKey !== drawnKey) {
+      drawnKey = shadedKey;
       context.clearRect(-marginX, -marginY, canvas.width, canvas.height);
-      drawInto(context, draw);
+      drawInto(context, draw, sceneShade);
     }
     drawingContext.drawImage(canvas, -marginX, -marginY);
   };
@@ -123,10 +154,18 @@ export function keepFrameSize(
   return fitToFrame(context, marginX, marginY);
 }
 
-/** `renderOffscreen` for what fills the frame: to be rendered anew when the frame's size changes. */
-export function renderFrameLayer(draw: () => void, marginX = 0, marginY = 0): HTMLCanvasElement {
+/**
+ * `renderOffscreen` for what fills the frame, `shade` steps down in the light: to be rendered anew
+ * when the frame's size changes.
+ */
+export function renderFrameLayer(
+  draw: () => void,
+  marginX = 0,
+  marginY = 0,
+  shade = sceneShade,
+): HTMLCanvasElement {
   const context = fitToFrame(contextOf(createCanvas(1, 1)), marginX, marginY);
-  drawInto(context, draw);
+  drawInto(context, draw, shade);
   return context.canvas;
 }
 

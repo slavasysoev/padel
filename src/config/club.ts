@@ -3,7 +3,6 @@
 // Meters in the court's coordinates unless stated otherwise.
 
 import { palette } from './palette.js';
-import { withAlpha } from '../utils/color.js';
 
 /** The paths of the picture, rectangles; one without `toY` runs on toward the camera. No tree grows on them. */
 export const clubPaths: { fromX: number; toX: number; fromY: number; toY?: number }[] = [
@@ -116,7 +115,7 @@ export const sprinkler = {
   height: 0.9,
   turnSpeed: 1.3,
   flow: 1.4,
-  color: withAlpha({ color: palette.gray[9], alpha: 0.75 }),
+  color: { color: palette.gray[9], alpha: 0.75 },
 };
 
 /** Butterflies fluttering around their places by day, meters and radians/s. */

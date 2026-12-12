@@ -139,6 +139,7 @@ const server = spawn(process.execPath, ['--import', 'tsx', join(root, 'scripts/s
 });
 const chrome = spawn(chromePath, [
   '--headless=new',
+  '--mute-audio',
   `--remote-debugging-port=${debugPort}`,
   `--user-data-dir=${mkdtempSync(join(tmpdir(), 'padel-music-'))}`,
   'about:blank',

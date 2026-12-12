@@ -5,16 +5,12 @@
 // THROTTLE=4 slows the CPU down that many times (a weak laptop); WARMUP=32000 waits that many ms
 // before measuring (the club's night is 31–48 s into its cycle); DURATION is how long to
 // measure, ms; CHROME is the path to Chrome.
-import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { openChrome, openGame, sleep, startServer } from './browser.js';
 
 const throttle = Number(process.env.THROTTLE ?? 1);
 const warmup = Number(process.env.WARMUP ?? 4000);
 const duration = Number(process.env.DURATION ?? 12000);
 const themes = process.env.THEME ? [process.env.THEME] : ['club', 'station'];
-const chromePath = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const port = 5199;
 const debugPort = 9333;
 /** Profiler sampling interval, μs. */
@@ -24,49 +20,24 @@ const slowFrame = 20;
 const topCount = 18;
 const callerDepth = 3;
 
-const root = resolve(import.meta.dirname, '..');
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
 type CallFrame = { functionName: string; url: string; lineNumber: number };
 type ProfileNode = { id: number; callFrame: CallFrame; children?: number[] };
 type Profile = { nodes: ProfileNode[]; samples: number[] };
-/** Sends a DevTools protocol command; resolves with its result. */
-type Send = <T>(method: string, params?: object) => Promise<T>;
-type Target = { type: string; webSocketDebuggerUrl: string };
-
-const server = spawn(
-  process.execPath,
-  [join(root, 'node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort'],
-  { cwd: root },
-);
-/** Chrome and the server must not outlive the script, even when it exits on the game's failure. */
-const children = new Set([server]);
-process.on('exit', () => {
-  children.forEach((child) => child.kill());
-});
+const stopServer = await startServer(port);
 try {
   for (const [index, theme] of themes.entries()) {
     await measure(theme, debugPort + index);
   }
 } finally {
-  server.kill();
+  stopServer();
 }
 
 /** Plays the demo at the venue in a new Chrome, debugged at its own port; prints the results. */
 async function measure(theme: string, chromeDebugPort: number): Promise<void> {
-  const chrome = spawn(chromePath, [
-    '--headless=new',
-    `--remote-debugging-port=${chromeDebugPort}`,
-    `--user-data-dir=${mkdtempSync(join(tmpdir(), 'padel-perf-'))}`,
-    '--window-size=1280,720',
-    'about:blank',
-  ]);
-  children.add(chrome);
+  const { send, close } = await openChrome(chromeDebugPort);
   try {
-    const send = await connect(chromeDebugPort);
-    await send('Runtime.enable');
     await send('Emulation.setCPUThrottlingRate', { rate: throttle });
-    await send('Page.navigate', { url: `http://localhost:${port}/?theme=${theme}` });
+    await openGame(send, port, theme);
     await sleep(warmup);
     await send('Profiler.enable');
     await send('Profiler.setSamplingInterval', { interval: samplingInterval });
@@ -91,46 +62,8 @@ async function measure(theme: string, chromeDebugPort: number): Promise<void> {
     printFrames(frames.result.value.slice(1));
     printProfile(profile);
   } finally {
-    chrome.kill();
-    children.delete(chrome);
+    close();
   }
-}
-
-/** Connects to the page over the DevTools protocol; returns a function sending commands. */
-async function connect(chromeDebugPort: number): Promise<Send> {
-  let page: Target | undefined;
-  while (!page) {
-    await sleep(200);
-    try {
-      const targets = (await (
-        await fetch(`http://127.0.0.1:${chromeDebugPort}/json`)
-      ).json()) as Target[];
-      page = targets.find((target) => target.type === 'page');
-      // eslint-disable-next-line no-restricted-syntax -- retried until Chrome is up
-    } catch {
-      // Chrome is still starting.
-    }
-  }
-  const socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((done) => (socket.onopen = done));
-  const pending = new Map<number, (result: unknown) => void>();
-  socket.onmessage = (event) => {
-    const message = JSON.parse(String(event.data));
-    // The game failed: there is nothing to measure.
-    if (message.method === 'Runtime.exceptionThrown') {
-      const { exception, text } = message.params.exceptionDetails;
-      console.error(exception?.description ?? text);
-      process.exit(1);
-    }
-    pending.get(message.id)?.(message.result ?? message.error);
-  };
-  let lastId = 0;
-  return <T>(method: string, params: object = {}) =>
-    new Promise<T>((done) => {
-      const id = ++lastId;
-      pending.set(id, done as (result: unknown) => void);
-      socket.send(JSON.stringify({ id, method, params }));
-    });
 }
 
 function printFrames(times: number[]): void {

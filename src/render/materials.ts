@@ -1,26 +1,33 @@
 // The tones of the textures: a share of light picks a tone of the material's ramp.
-import { ditherSpread, rampTones } from '../config/materials.js';
-import { colorRamp, type Channels } from '../utils/color.js';
+import { ditherSpread } from '../config/materials.js';
+import { placeOf } from '../config/palette.js';
+import { channelsOf, type Channels } from '../utils/color.js';
 import { clamp } from '../utils/math.js';
-import { bayerThreshold } from './court/lighting.js';
+import { bayerThreshold } from '../gfx/dither.js';
 
-const ramps = new Map<string, Channels[]>();
+/** A material's ramp: the tones of the palette's ramp its color is on, and that color's step. */
+export type MaterialRamp = { tones: Channels[]; step: number };
 
-export function rampOf(color: string): Channels[] {
+const ramps = new Map<string, MaterialRamp>();
+
+export function rampOf(color: string): MaterialRamp {
   let ramp = ramps.get(color);
   if (!ramp) {
-    ramp = colorRamp(color, rampTones);
+    const place = placeOf.get(color);
+    if (!place) {
+      throw new Error(`${color} is not a color of the palette`);
+    }
+    ramp = { tones: place.colors.map(channelsOf), step: place.step };
     ramps.set(color, ramp);
   }
   return ramp;
 }
 
 /**
- * The tone of `ramp` for the pixel, `shift` tones from its middle (negative toward the shadows),
+ * The tone of `ramp` for the pixel, `shift` tones from its color (negative toward the shadows),
  * dithered into its neighbor.
  */
-export function toneAt(ramp: readonly Channels[], shift: number, x: number, y: number): Channels {
-  const middle = (ramp.length - 1) / 2;
-  const tone = Math.round(middle + shift + (bayerThreshold(x, y) - 1 / 2) * ditherSpread);
-  return ramp[clamp(tone, 0, ramp.length - 1)];
+export function toneAt(ramp: MaterialRamp, shift: number, x: number, y: number): Channels {
+  const tone = Math.round(ramp.step + shift + (bayerThreshold(x, y) - 1 / 2) * ditherSpread);
+  return ramp.tones[clamp(tone, 0, ramp.tones.length - 1)];
 }

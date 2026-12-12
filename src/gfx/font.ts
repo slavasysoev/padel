@@ -1,5 +1,6 @@
 import { colors } from '../config/render.js';
 import { contextOf, createCanvas, drawingContext, drawInto } from './canvas.js';
+import { inLight } from './shade.js';
 import { drawBitmap } from './primitives.js';
 
 // 5x7 pixel font: Cyrillic, digits, signs and some Latin letters.
@@ -126,7 +127,7 @@ export function drawText(
     startX = x - textWidth(upper, scale);
   }
   drawingContext.drawImage(
-    lineSprite(upper, color, scale, shadow),
+    lineSprite(upper, inLight(color), scale, shadow),
     Math.round(startX),
     Math.round(y),
   );

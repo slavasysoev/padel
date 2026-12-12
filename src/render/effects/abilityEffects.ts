@@ -5,6 +5,8 @@ import { shield } from '../../config/abilities.js';
 import { courtWidth } from '../../config/court.js';
 import { afterimage, colors, shieldCurtain } from '../../config/render.js';
 import { drawingContext } from '../../gfx/canvas.js';
+import { imageInLight } from '../../gfx/shade.js';
+import { bakeGlow } from '../../gfx/dither.js';
 import { drawFloorRing, drawLine, drawRectangle, fillScreen } from '../../gfx/primitives.js';
 import { frontPanel, projectToScreen } from '../../gfx/projection.js';
 import { reachOf, timeScale } from '../../game/abilities/abilities.js';
@@ -13,7 +15,6 @@ import { matchState, rallyState } from '../../game/state.js';
 import type { Player, Team } from '../../game/types.js';
 import type { Point, Position3D } from '../../utils/geometry.js';
 import { blinkFrame, clamp, fullTurn, modulo } from '../../utils/math.js';
-import { bakeGlow } from '../court/lighting.js';
 import { drawFloorGlow } from './glow.js';
 import { drawFigureImage, silhouetteOf, type Figure } from '../players/figure.js';
 
@@ -22,7 +23,7 @@ const ringPoints = 40;
 const reachRingPalette = [colors.reachRing];
 
 /** How bright the lattice is between its lines, on them and toward its ends; in so many steps. */
-const latticeLight = { body: 0.1, line: 0.5, ends: 0.5, endsCurve: 4, levels: 6 };
+const latticeLight = { body: 0.1, line: 0.5, ends: 0.5, endsCurve: 4 };
 // Cells one unit wide repeat down the lattice every this far: the geometry of a hexagon.
 // eslint-disable-next-line @typescript-eslint/no-magic-numbers
 const rowsHeight = Math.sqrt(3);
@@ -63,9 +64,8 @@ export function drawShield(team: Team): void {
   const bottom = Math.round(bottomRight[1]);
   const lattice = latticeOf(team);
   const shown = Math.max(1, Math.round(lattice.height * risen));
-  drawingContext.globalCompositeOperation = 'lighter';
   drawingContext.drawImage(
-    lattice,
+    imageInLight(lattice),
     0,
     lattice.height - shown,
     lattice.width,
@@ -78,14 +78,11 @@ export function drawShield(team: Team): void {
   const corner = (x: number, z: number): Point => projectToScreen(x, y, z);
   const scan = (matchState.time * scanSpeed) % height;
   if (scan < height * risen) {
-    drawingContext.globalAlpha = scanAlpha;
-    drawLine(corner(0, scan), corner(courtWidth, scan), edgeColor);
-    drawingContext.globalAlpha = 1;
+    drawLine(corner(0, scan), corner(courtWidth, scan), { color: edgeColor, alpha: scanAlpha });
   }
   drawLine(corner(0, height * risen), corner(courtWidth, height * risen), edgeColor, edgeWidth);
   drawLine(corner(0, 0), corner(courtWidth, 0), edgeColor);
   drawRipples(team);
-  drawingContext.globalCompositeOperation = 'source-over';
 }
 
 /** The shield's cells, baked once for each side: the far one's curtain is smaller. */
@@ -107,7 +104,6 @@ function latticeOf(team: Team): HTMLCanvasElement {
       },
       color,
       alpha,
-      latticeLight.levels,
     );
     lattices.set(team, lattice);
   }
@@ -144,12 +140,11 @@ function drawRipples(team: Team): void {
     }
     const [x, y] = projectToScreen(ripple.x, shieldY(team), ripple.z);
     const reach = rippleRadius * Math.sqrt(progress);
-    drawingContext.globalAlpha = 1 - progress;
+    const color = { color: edgeColor, alpha: 1 - progress };
     for (let point = 0; point < ringPoints; point++) {
       const angle = (point / ringPoints) * fullTurn;
-      drawRectangle(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, 2, 2, edgeColor);
+      drawRectangle(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, 2, 2, color);
     }
-    drawingContext.globalAlpha = 1;
   }
 }
 
@@ -210,8 +205,11 @@ export function drawAfterimages(): void {
     const age = (matchState.time - snapshot.time) / afterimage.lifetime;
     drawingContext.save();
     drawingContext.translate(snapshot.figure.footX, snapshot.figure.footY);
-    drawingContext.globalAlpha = afterimage.alpha * Math.max(0, 1 - age);
-    drawFigureImage(snapshot.figure, silhouetteOf(snapshot.figure.sprite, snapshot.color));
+    const alpha = afterimage.alpha * Math.max(0, 1 - age);
+    drawFigureImage(
+      snapshot.figure,
+      silhouetteOf(snapshot.figure.sprite, { color: snapshot.color, alpha }),
+    );
     drawingContext.restore();
   }
 }

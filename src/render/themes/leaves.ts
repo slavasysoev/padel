@@ -55,9 +55,9 @@ export function drawLeaves(blobs: readonly Blob[], color: string): void {
     if (!isLeaf(column, row)) {
       return null;
     }
-    let shift = (lit[row * width + column] - 1 / 2) * (ramp.length - 1);
+    let shift = (lit[row * width + column] - 1 / 2) * (ramp.tones.length - 1);
     if (!isLeaf(column + 1, row) || !isLeaf(column, row + 1)) {
-      shift = -ramp.length;
+      shift = -ramp.tones.length;
     } else if (!isLeaf(column - 1, row) || !isLeaf(column, row - 1)) {
       shift += leaves.rim;
     }

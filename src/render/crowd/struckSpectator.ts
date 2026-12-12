@@ -2,7 +2,8 @@
 // crouched and yelling until the pain wears off.
 import { centerX } from '../../config/court.js';
 import { struckSpectator } from '../../config/venue.js';
-import { drawingContext } from '../../gfx/canvas.js';
+import { drawingContext, drawInto } from '../../gfx/canvas.js';
+import { imageInLight } from '../../gfx/shade.js';
 import { characterHeight, spriteGrid } from '../../gfx/character/types.js';
 import { projectToScreen } from '../../gfx/projection.js';
 import { displayState } from '../../game/state.js';
@@ -83,7 +84,7 @@ export function drawStruckSpectator(): void {
   const [shiftX, shiftY] = trembleOffset(struckSpectator.shake, struckSpectator.shakeFrequency);
   const [x, y] = projectToScreen(spectator.standX, spectator.y, spectator.z);
   drawingContext.drawImage(
-    image,
+    imageInLight(image),
     Math.round(x) - spriteGrid.originX + shiftX,
     Math.round(y) - spriteGrid.originY + shiftY,
   );
@@ -97,5 +98,12 @@ export function drawStruckShout(): void {
   const { spectator } = struck;
   const [x, y] = projectToScreen(spectator.standX, spectator.y, spectator.z);
   const height = characterHeight * spectatorScale(spectator);
-  drawShoutBubble(struckShout, Math.round(x), Math.round(y - height));
+  // The yell is the interface: the light does not dim it.
+  drawInto(
+    drawingContext,
+    () => {
+      drawShoutBubble(struckShout, Math.round(x), Math.round(y - height));
+    },
+    0,
+  );
 }

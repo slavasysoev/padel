@@ -19,6 +19,7 @@ import {
   keepFrameSize,
   renderFrameLayer,
 } from '../../gfx/canvas.js';
+import { seenThrough } from '../../gfx/dither.js';
 import { onFrameResize } from '../../gfx/frame.js';
 import { drawCross, drawFoliage, drawRectangle, type Blob } from '../../gfx/primitives.js';
 import { blinkFrame, linearInterpolation } from '../../utils/math.js';
@@ -129,10 +130,11 @@ function bakedSky(name: SkyName): BakedSky {
   return baked;
 }
 
-function drawBakedSky(baked: BakedSky, time: number, panX: number): void {
-  drawFrameLayer(baked.layer);
+/** The sky with its clouds, `alpha` 0..1 of their pixels seen. */
+function drawBakedSky(baked: BakedSky, time: number, panX: number, alpha = 1): void {
+  drawFrameLayer(seenThrough(baked.layer, alpha));
   clouds.forEach((cloud, index) => {
-    const sprite = baked.clouds[index];
+    const sprite = seenThrough(baked.clouds[index], alpha);
     const travelled = cloud.x + time * cloud.speed - panX * cameraPan.cloudParallax;
     forEachRepeat(travelled, sprite.width, cloudSpan, (x) => {
       drawingContext.drawImage(sprite, Math.round(x), cloud.y);
@@ -146,8 +148,10 @@ function daylightOf(sky: SkyName): number {
 }
 
 /** Flocks flying left in a wedge, each bird flapping at its own moment. */
-function drawBirds(elapsed: number, panX: number): void {
-  const { flocks, span, spacing, flaps, color } = birds;
+/** The birds, `alpha` 0..1 of their pixels seen. */
+function drawBirds(elapsed: number, panX: number, alpha: number): void {
+  const { flocks, span, spacing, flaps } = birds;
+  const color = { color: birds.color, alpha };
   for (const { x, y, speed, count } of flocks) {
     const travelled = x - elapsed * speed - panX * cameraPan.cloudParallax;
     forEachRepeat(travelled, count * spacing, span, (leader) => {
@@ -176,15 +180,12 @@ export function clubSkyImage(elapsed: number, panX: number): HTMLCanvasElement {
   drawInto(skyContext, () => {
     drawBakedSky(bakedSky(from.sky), elapsed, panX);
     if (to.sky !== from.sky && fraction > 0) {
-      drawingContext.globalAlpha = fraction;
-      drawBakedSky(bakedSky(to.sky), elapsed, panX);
+      drawBakedSky(bakedSky(to.sky), elapsed, panX, fraction);
     }
     const daylight = linearInterpolation(daylightOf(from.sky), daylightOf(to.sky), fraction);
     if (daylight > 0) {
-      drawingContext.globalAlpha = daylight;
-      drawBirds(elapsed, panX);
+      drawBirds(elapsed, panX, daylight);
     }
-    drawingContext.globalAlpha = 1;
   });
   return skyCanvas;
 }

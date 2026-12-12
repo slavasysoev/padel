@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { palette as colorPalette } from '../../config/palette.js';
 import { playerPalettes } from '../../config/palettes.js';
 import { racketReachZ } from '../../config/players.js';
 import { camera } from '../../config/render.js';
@@ -94,7 +95,9 @@ describe('a turned head', () => {
 });
 
 describe('the contact of a stroke', () => {
-  const markedStrings = '#ff00ff';
+  // A color the player has not.
+  const markedStrings = colorPalette.green[4];
+  const [red, green, blue] = channelsOf(markedStrings);
   /** How high above the feet the top of the racket's strings is drawn, m of the near court. */
   function racketTopZ(swing: SwingPose): number {
     const bytes = characterBytes({ ...palette, racketStrings: markedStrings }, playerAppearance, {
@@ -103,7 +106,8 @@ describe('the contact of a stroke', () => {
       swingTo: swing,
     });
     const first = Array.from({ length: bytes.length / 4 }, (_, index) => index).find(
-      (index) => bytes[index * 4] === 255 && bytes[index * 4 + 1] === 0,
+      (index) =>
+        bytes[index * 4] === red && bytes[index * 4 + 1] === green && bytes[index * 4 + 2] === blue,
     );
     expect(first).toBeDefined();
     const row = Math.floor((first ?? 0) / spriteGrid.width);
@@ -150,22 +154,23 @@ describe('the head following something', () => {
 });
 
 describe('the shoes', () => {
-  // Each color as it is, and lit at the body's edge.
+  // Colors the player has not, each as it is and lit at the body's edge.
+  const upper = colorPalette.green[4];
+  const sole = colorPalette.green[2];
   const marks = new Map(
     [
-      ['#ff00ff', '#'],
-      ['#00ffff', '='],
+      [upper, '#'],
+      [sole, '='],
     ].flatMap(([color, mark]) =>
       [color, litEdge(color)].map((seen) => [channelsOf(seen).join(','), mark] as const),
     ),
   );
   /** The rows with the shoes: # — the upper, = — the sole. */
   function shoesOf(heading: number): string {
-    const bytes = characterBytes(
-      { ...palette, shoes: '#ff00ff', shoesShade: '#00ffff' },
-      playerAppearance,
-      { ...standing, heading },
-    );
+    const bytes = characterBytes({ ...palette, shoes: upper, shoesShade: sole }, playerAppearance, {
+      ...standing,
+      heading,
+    });
     const rows = Array.from({ length: spriteGrid.height }, (_row, row) =>
       Array.from({ length: spriteGrid.width }, (_column, column) => {
         const start = (row * spriteGrid.width + column) * 4;

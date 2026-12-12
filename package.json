@@ -15,7 +15,8 @@
     "test": "vitest run",
     "music": "tsc -p tsconfig.build.json && tsx scripts/music.ts",
     "balance": "tsx scripts/balance.ts",
-    "perf": "tsx scripts/perf.ts"
+    "perf": "tsx scripts/perf.ts",
+    "palette": "tsx scripts/palette.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

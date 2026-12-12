@@ -7,8 +7,7 @@ import {
 import { type Ball, Phase } from '../../game/types.js';
 import type { ServeBall } from '../players/serveBall.js';
 import { projectToScreen, depthScale, isBehindGround } from '../../gfx/projection.js';
-import { shadowOnFloor } from './shadows.js';
-import { drawingContext } from '../../gfx/canvas.js';
+import { shadowOnFloor, shadowPaint } from './shadows.js';
 import {
   fillEllipse,
   drawRectangle,
@@ -70,9 +69,7 @@ export function drawBallShadow(
   }
   const height = under[1] - ballY;
   const [x, y] = shadowOnFloor(under, height, caster);
-  drawingContext.globalAlpha = caster.alpha;
-  fillEllipse(x, y, drawn.z > ballShadowHighZ ? 1 : ballShadowRadius, 1, colors.shadowSolid);
-  drawingContext.globalAlpha = 1;
+  fillEllipse(x, y, drawn.z > ballShadowHighZ ? 1 : ballShadowRadius, 1, shadowPaint(caster));
 }
 
 /** The spot on the floor right under the ball, green when a human player can hit it. */

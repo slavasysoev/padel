@@ -12,7 +12,7 @@ import {
   type BallTrail,
   ParticleLook,
 } from '../../config/render.js';
-import { drawingContext } from '../../gfx/canvas.js';
+import { fadedBy } from '../../gfx/dither.js';
 import { footDownFrames } from '../../gfx/character/types.js';
 import { drawFloorRing, drawLine, fillScreen } from '../../gfx/primitives.js';
 import {
@@ -40,7 +40,7 @@ import {
   updateAbilityBlasts,
 } from './abilityBlasts.js';
 import { drawShieldLights, rippleShield } from './abilityEffects.js';
-import { drawFlare, drawFloorGlow, drawGlow, drawWave } from './glow.js';
+import { drawFlare, drawFloorGlow, drawPuff, drawWave } from './glow.js';
 import { drawShiningParticles, spawnBurst, spread, updateParticles, varied } from './particles.js';
 import { strideFrameOf } from '../players/figure.js';
 
@@ -408,10 +408,9 @@ export function drawShockwaves(): void {
     const ringRadius = radius * Math.sqrt(progress);
     const { x, y, radiusX, radiusY } = floorEllipseAt(blast, ringRadius);
     drawWave(x, y, radiusX, radiusY, waveWidth, strength * (1 - progress));
-    drawingContext.globalAlpha = 1 - progress;
-    drawFloorRing(blast.x, blast.y, ringRadius, ringPoints, ringColors, 2);
+    const faded = ringColors.map((color) => fadedBy(color, 1 - progress));
+    drawFloorRing(blast.x, blast.y, ringRadius, ringPoints, faded, 2);
   }
-  drawingContext.globalAlpha = 1;
 }
 
 /** What shines by itself, drawn above the light of the place: the night does not dim it. */
@@ -443,7 +442,7 @@ function drawBallLight(): void {
   const color = itemAt(palette, 1 / 2);
   const [x, y] = projectToScreen(ball.x, ball.y, ball.z);
   drawFloorGlow(ball, ballLight.floorRadius, color, ballLight.floorAlpha);
-  drawGlow(x, y - 2, ballLight.radius * depthScale(ball.y), color, ballLight.alpha);
+  drawPuff(x, y - 2, ballLight.radius * depthScale(ball.y), { color, alpha: ballLight.alpha });
 }
 
 /** The power shots' blaze: glow, rays and the air bent in a ring around them. */
@@ -477,17 +476,14 @@ export function drawFlash(): void {
   if (flashRemaining <= 0) {
     return;
   }
-  const { alpha, duration, color } = effects.flash;
+  const { alpha, duration, color, impactAlpha } = effects.flash;
   // Counted in frames: the hit stop holds the game time.
   if (impactFramesRemaining > 0) {
     impactFramesRemaining--;
-    drawingContext.save();
-    drawingContext.setTransform(1, 0, 0, 1, 0, 0);
-    drawingContext.filter = 'grayscale(1) contrast(3)';
-    drawingContext.drawImage(drawingContext.canvas, 0, 0);
-    drawingContext.restore();
+    fillScreen({ color, alpha: impactAlpha });
+    return;
   }
-  fillScreen(color, (alpha * flashRemaining) / duration);
+  fillScreen({ color, alpha: (alpha * flashRemaining) / duration });
 }
 
 /**
@@ -531,9 +527,8 @@ export function drawTrail(): void {
     const lift = Math.ceil(sprite.length / 2);
     const [fromX, fromY] = projectToScreen(from.x, from.y, from.z);
     const [toX, toY] = projectToScreen(trail[index].x, trail[index].y, trail[index].z);
-    drawingContext.globalAlpha =
-      (palette ? effects.powerTrailAlpha : effects.trailAlpha) * freshness;
-    const color = palette ? itemAt(palette, 1 - freshness) : plainTrailColor();
+    const alpha = (palette ? effects.powerTrailAlpha : effects.trailAlpha) * freshness;
+    const color = fadedBy(palette ? itemAt(palette, 1 - freshness) : plainTrailColor(), alpha);
     drawLine(
       [fromX - shift, fromY - lift - shift],
       [toX - shift, toY - lift - shift],
@@ -541,5 +536,4 @@ export function drawTrail(): void {
       thickness,
     );
   }
-  drawingContext.globalAlpha = 1;
 }

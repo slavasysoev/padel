@@ -8,8 +8,7 @@ import { startDemo } from './game/match/match.js';
 import { canContinue } from './game/match/menu.js';
 import { displayState, matchState, menuState } from './game/state.js';
 import { update } from './game/match/update.js';
-import { drawingContext, initCanvas } from './gfx/canvas.js';
-import { lockToPalette } from './gfx/paletteLock.js';
+import { initCanvas } from './gfx/canvas.js';
 import { picturesLoaded } from './gfx/pictures.js';
 import { endFrame, initKeyboard } from './input/keyboard.js';
 import { millisecondsPerSecond } from './utils/math.js';
@@ -62,7 +61,6 @@ function start(isHotUpdate: boolean): void {
     lastFrameTime = now;
     update(deltaTime);
     render();
-    lockToPalette(drawingContext);
     // The intro waits for the crowd, which only the drawing knows about.
     displayState.isCrowdSeated = isCrowdSeated();
     endFrame();

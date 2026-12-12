@@ -4,7 +4,7 @@
     "target": "es2022",
     "module": "esnext",
     "lib": ["ES2023", "DOM"],
-    "types": ["node"],
+    "types": ["node", "vite/client"],
     "rootDir": "..",
     "noEmit": true
   },

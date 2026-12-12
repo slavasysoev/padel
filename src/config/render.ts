@@ -1,5 +1,4 @@
-import { palette } from './palette.js';
-import { withAlpha } from '../utils/color.js';
+import { palette, type Paint } from './palette.js';
 
 /** Internal resolution (16:9); scaled up on screen by an integer factor. */
 export const screenWidth = 640;
@@ -81,14 +80,14 @@ export const colors = {
 
   /** The court's lines in the backdrop pictures: a test checks they lie where the rules have them. */
   lines: palette.gray[9],
-  glass: withAlpha({ color: palette.gray[9], alpha: 0.16 }),
+  glass: { color: '#c8e8fa', alpha: 0.16 }, // glass
   /** The near pane when struck: shown for a moment, fading out with its tremble. */
-  nearGlassFlash: withAlpha({ color: palette.gray[9], alpha: 0.3 }),
-  glassGlare: withAlpha({ color: palette.gray[9], alpha: 0.22 }),
+  nearGlassFlash: { color: '#c8e8fa', alpha: 0.3 }, // glass
+  glassGlare: { color: '#ffffff', alpha: 0.22 }, // glass
   wallFrame: palette.gray[3],
   wallFrameLight: palette.gray[5],
-  nearWallFrame: withAlpha({ color: palette.gray[9], alpha: 0.25 }),
-  nearWallBase: withAlpha({ color: palette.gray[3], alpha: 0.7 }),
+  nearWallFrame: { color: palette.gray[9], alpha: 0.25 },
+  nearWallBase: { color: palette.gray[3], alpha: 0.7 },
 
   wood: palette.brown[2],
   woodLight: palette.orange[4],
@@ -96,39 +95,51 @@ export const colors = {
   woodShadow: palette.brown[0],
   woodEnd: palette.orange[1],
 
+  /** The spectators' shirts, with their light and shaded tones. */
   crowdShirts: [
-    palette.red[4],
-    palette.blue[3],
-    palette.orange[5],
-    palette.gray[9],
-    palette.green[4],
-    palette.purple[4],
-    palette.red[5],
-    palette.purple[5],
-    palette.gray[3],
-    palette.blue[1],
-    palette.green[2],
+    { color: palette.red[4], light: palette.brown[3], shade: palette.orange[2] },
+    { color: palette.blue[3], light: palette.blue[4], shade: palette.blue[2] },
+    { color: palette.orange[5], light: palette.brown[5], shade: palette.brown[2] },
+    { color: palette.gray[9], light: palette.gray[9], shade: palette.gray[7] },
+    { color: palette.green[4], light: palette.green[5], shade: palette.green[3] },
+    { color: palette.purple[4], light: palette.purple[5], shade: palette.purple[2] },
+    { color: palette.red[5], light: palette.brown[4], shade: palette.brown[2] },
+    { color: palette.purple[5], light: palette.purple[5], shade: palette.purple[3] },
+    { color: palette.gray[3], light: palette.gray[5], shade: palette.gray[2] },
+    { color: palette.blue[1], light: palette.gray[5], shade: palette.gray[3] },
+    { color: palette.green[2], light: palette.green[3], shade: palette.green[1] },
   ],
   glasses: palette.blue[0],
   staminaBar: palette.green[4],
-  crowdSkin: [palette.orange[5], palette.brown[3], palette.orange[2], palette.brown[5]],
+  /** Skins of the players and the spectators, with their shaded tones. */
+  crowdSkin: [
+    { color: palette.orange[5], shade: palette.brown[2] },
+    { color: palette.brown[3], shade: palette.brown[2] },
+    { color: palette.orange[2], shade: palette.orange[1] },
+    { color: palette.brown[5], shade: palette.brown[3] },
+  ],
+  /** Hair of the players and the spectators, with its light tone. */
   crowdHair: [
-    palette.orange[0],
-    palette.orange[1],
-    palette.orange[4],
-    palette.gray[2],
-    palette.gray[6],
-    palette.orange[2],
+    { color: palette.orange[0], light: palette.brown[1] },
+    { color: palette.orange[1], light: palette.gray[5] },
+    { color: palette.orange[4], light: palette.orange[5] },
+    { color: palette.gray[2], light: palette.gray[5] },
+    { color: palette.gray[6], light: palette.gray[7] },
+    { color: palette.orange[2], light: palette.brown[2] },
   ],
-  /** Shorts or trousers: jeans, dark, khaki, white, brown. */
+  /** Shorts or trousers: jeans, dark, khaki, white, brown; with their shaded tones. */
   crowdBottoms: [
-    palette.blue[2],
-    palette.gray[3],
-    palette.brown[4],
-    palette.gray[9],
-    palette.gray[4],
+    { color: palette.blue[2], shade: palette.blue[1] },
+    { color: palette.gray[3], shade: palette.gray[2] },
+    { color: palette.brown[4], shade: palette.brown[2] },
+    { color: palette.gray[9], shade: palette.gray[7] },
+    { color: palette.gray[4], shade: palette.gray[3] },
   ],
-  crowdShoes: [palette.gray[3], palette.orange[1], palette.gray[4]],
+  crowdShoes: [
+    { color: palette.gray[3], shade: palette.gray[2] },
+    { color: palette.orange[1], shade: palette.brown[0] },
+    { color: palette.gray[4], shade: palette.gray[3] },
+  ],
   /** Caps and sun hats: white, red, blue, straw. */
   crowdHats: [palette.gray[9], palette.red[4], palette.blue[3], palette.brown[5]],
   phone: palette.gray[2],
@@ -146,10 +157,10 @@ export const colors = {
     { main: palette.red[4], shade: palette.red[3] },
     { main: palette.blue[3], shade: palette.blue[2] },
   ],
-  bagGlint: withAlpha({ color: palette.gray[9], alpha: 0.35 }),
+  bagGlint: { color: palette.gray[9], alpha: 0.35 },
 
-  netFill: withAlpha({ color: palette.gray[0], alpha: 0.3 }),
-  netMesh: withAlpha({ color: palette.gray[0], alpha: 0.7 }),
+  netFill: { color: palette.gray[0], alpha: 0.3 },
+  netMesh: palette.gray[0],
   netTape: palette.gray[9],
   netTapeShade: palette.gray[8],
   netPost: palette.gray[5],
@@ -157,14 +168,14 @@ export const colors = {
   ball: palette.green[5],
   ballShade: palette.green[4],
   ballGlint: palette.gray[9],
-  shadow: withAlpha({ color: palette.gray[1], alpha: 0.35 }),
-  /** The shadow color without the transparency, for shadows drawn at their caster's alpha. */
+  shadow: { color: palette.gray[1], alpha: 0.35 },
+  /** The shadow color without the transparency, for the silhouettes and the floor's shadows. */
   shadowSolid: palette.gray[1],
   /** The serve aim line and the rally aim cross. */
-  aim: withAlpha({ color: palette.gray[9], alpha: 0.75 }),
+  aim: palette.gray[9],
   chargeHint: palette.green[4],
   /** The mark on the floor under the ball: plain, and when a human player can hit it. */
-  ballMark: withAlpha({ color: palette.gray[9], alpha: 0.6 }),
+  ballMark: { color: palette.gray[9], alpha: 0.6 },
   ballMarkInReach: palette.green[4],
   racketFrame: palette.gray[3],
   racketGrip: palette.gray[9],
@@ -175,7 +186,7 @@ export const colors = {
   panelBorder: palette.orange[4],
   scoreBackground: palette.blue[0],
   scoreBorder: palette.blue[1],
-  textShadow: withAlpha({ color: palette.gray[0], alpha: 0.7 }),
+  textShadow: palette.gray[0],
   replayBars: palette.gray[0],
   replayDot: palette.red[4],
 
@@ -197,19 +208,19 @@ export const colors = {
   /** The frame of an ability that is ready, and of one armed for the next hit; the shade of a cooldown. */
   abilityReady: palette.blue[4],
   abilityArmed: [palette.red[5], palette.orange[5]],
-  cooldownShade: withAlpha({ color: palette.gray[0], alpha: 0.75 }),
-  glassCrack: withAlpha({ color: palette.gray[9], alpha: 0.85 }),
+  cooldownShade: { color: palette.gray[0], alpha: 0.75 },
+  glassCrack: { color: '#f0faff', alpha: 0.85 }, // glass
   /** The jagged edges left of a broken pane. */
-  glassEdge: withAlpha({ color: palette.gray[9], alpha: 0.5 }),
+  glassEdge: { color: '#dcf0ff', alpha: 0.5 }, // glass
   /** Stars circling a stunned player's head. */
   stunStar: palette.green[5],
   stunStarGlint: palette.gray[9],
   trophy: palette.orange[5],
   trophyGlint: palette.gray[9],
   /** The ring on the floor as far as long arms reach. */
-  reachRing: withAlpha({ color: palette.green[5], alpha: 0.7 }),
+  reachRing: palette.green[5],
   /** The screen in a time slow. */
-  timeSlowTint: withAlpha({ color: palette.purple[2], alpha: 0.3 }),
+  timeSlowTint: { color: palette.purple[2], alpha: 0.3 },
   /** Afterimages of a dash, and of the player moving fast in their time slow. */
   dashAfterimage: palette.blue[5],
   timeSlowAfterimage: palette.orange[5],
@@ -280,7 +291,7 @@ export type Burst = {
   rise: number;
   gravity: number;
   lifetime: number;
-  colors: readonly string[];
+  colors: readonly Paint[];
   look: ParticleLook;
 };
 
@@ -301,8 +312,8 @@ export const ParticleLook = {
 export type ParticleLook = (typeof ParticleLook)[keyof typeof ParticleLook];
 
 const dustColors = [
-  withAlpha({ color: palette.gray[9], alpha: 0.7 }),
-  withAlpha({ color: palette.gray[8], alpha: 0.6 }),
+  { color: palette.gray[9], alpha: 0.7 },
+  { color: palette.gray[8], alpha: 0.6 },
 ];
 const fireColors = [
   palette.green[5],
@@ -594,8 +605,8 @@ export const effects = {
     gravity: 1,
     lifetime: 0.4,
     colors: [
-      withAlpha({ color: palette.gray[9], alpha: 0.7 }),
-      withAlpha({ color: palette.gray[8], alpha: 0.6 }),
+      { color: palette.gray[9], alpha: 0.7 },
+      { color: palette.gray[8], alpha: 0.6 },
     ],
     look: ParticleLook.Dot,
   },
@@ -605,7 +616,7 @@ export const effects = {
     rise: 0.4,
     gravity: 0.5,
     lifetime: 0.3,
-    colors: [withAlpha({ color: palette.gray[9], alpha: 0.5 })],
+    colors: [{ color: palette.gray[9], alpha: 0.5 }],
     look: ParticleLook.Dot,
   },
   /** Dust kicked up by a hard stop: faster than `skidMinSpeed` m/s, `skidRate` bursts a second. */
@@ -627,8 +638,8 @@ export const effects = {
     gravity: 0.5,
     lifetime: 0.45,
     colors: [
-      withAlpha({ color: palette.gray[9], alpha: 0.7 }),
-      withAlpha({ color: palette.gray[8], alpha: 0.6 }),
+      { color: palette.gray[9], alpha: 0.7 },
+      { color: palette.gray[8], alpha: 0.6 },
     ],
     look: ParticleLook.Dot,
   },
@@ -766,9 +777,9 @@ export const effects = {
   },
   /**
    * The screen flashes at `alpha` as a power shot is hit, fading over `duration` s; for the first
-   * `impactFrames` frames it is stark black and white.
+   * `impactFrames` frames it is at `impactAlpha`.
    */
-  flash: { alpha: 0.3, duration: 0.12, color: palette.gray[9], impactFrames: 4 },
+  flash: { alpha: 0.3, duration: 0.12, color: palette.gray[9], impactFrames: 4, impactAlpha: 0.5 },
   /**
    * The stomp's shockwave: a ring on the floor growing to `radius` m over `duration` s, the floor
    * under it magnified `strength`.
@@ -1139,6 +1150,12 @@ export const effects = {
 export type ShadowCaster = { right: number; down: number; alpha: number };
 
 /**
+ * A shadow on the floor takes the floor `steps` down its ramps; a caster of `fullAlpha` or more
+ * darkens every pixel of its shadow, a fainter one fewer of them.
+ */
+export const floorShade = { steps: 1, fullAlpha: 0.3 };
+
+/**
  * Skies of the day, not tinted by the light: color bands from the top, dithered into each other
  * (the last fills down to the horizon), the cloud palette (shadow, middle, light, highlight),
  * and how many stars shine in the top `starsDepth` pixels.
@@ -1192,11 +1209,11 @@ export type SkyName = keyof typeof skies;
 export const starsDepth = 70;
 export const starColors = [palette.gray[9], palette.gray[9], palette.gray[9]];
 
-/**
- * Darkness by the palette's ramps, in steps down: the light's darkest, and the scene under the menu
- * and under the game-over panel.
- */
-export const rampShade = { darkest: 4, menu: 2, gameOver: 2 };
+/** Darkness by the palette's ramps, in steps down: the light's darkest. */
+export const rampShade = { darkest: 4 };
+
+/** The scene under the menu and the game-over panel: covered by the darkest color in a checker. */
+export const screenDim = { color: palette.gray[0], alpha: 0.5 };
 
 /**
  * The light of a venue over a cycle of `period` seconds; every match starts at the first keyframe.
@@ -1285,9 +1302,6 @@ export const floodlightLook = {
   haloRadius: 22,
   haloColor: palette.gray[9],
   haloAlpha: 0.55,
-  /** Brightness steps of the pools and the glow, dithered into each other. */
-  poolLevels: 4,
-  haloLevels: 3,
   lampLit: palette.gray[9],
   shadows: [
     { right: 0.35, down: 0.3, alpha: 0.25 },

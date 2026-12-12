@@ -5,7 +5,6 @@ import { colors } from '../../config/render.js';
 import { cargoDrone, landingPad } from '../../config/stationModules.js';
 import { drawLine, drawRectangle, fillPolygon } from '../../gfx/primitives.js';
 import { floorQuad, frontPanel, projectToScreen, sidePanel } from '../../gfx/projection.js';
-import { mixColors } from '../../utils/color.js';
 import type { Position, Position3D } from '../../utils/geometry.js';
 import { blinkFrame, clamp, linearInterpolation, modulo } from '../../utils/math.js';
 
@@ -24,16 +23,6 @@ const padLights: readonly Position[] = Array.from({ length: landingPad.lights },
   );
   return { x, y };
 });
-
-const crateColors = {
-  top: cargoDrone.colors.crate,
-  front: mixColors(
-    cargoDrone.colors.crate,
-    cargoDrone.crateShade.color,
-    cargoDrone.crateShade.front,
-  ),
-  side: mixColors(cargoDrone.colors.crate, cargoDrone.crateShade.color, cargoDrone.crateShade.side),
-};
 
 /** A box with its far left bottom corner at x, y, z: the side turned to the court is seen. */
 function drawBox(
@@ -94,7 +83,7 @@ function drawCrate({ x, y }: Position, z: number, size: number, height: number):
   drawBox(
     { x: x - size / 2, y: y - size / 2, z },
     { width: size, length: size, height },
-    crateColors,
+    cargoDrone.colors.crate,
   );
 }
 

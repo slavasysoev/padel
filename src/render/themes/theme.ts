@@ -4,6 +4,7 @@
 import { cameraPan } from '../../config/camera.js';
 import { maxFrame, screenHeight, screenWidth, type LightCycle } from '../../config/render.js';
 import { drawingContext } from '../../gfx/canvas.js';
+import { imageInLight } from '../../gfx/shade.js';
 import type { Point } from '../../utils/geometry.js';
 import type { StandPalette } from '../crowd/stands.js';
 
@@ -18,9 +19,13 @@ export const pictureArea = {
   height: maxFrame.height + 2 * cameraPan.marginY,
 };
 
-/** Draws a venue's picture in its place, moved by `shift` pixels. */
-export function drawPicture(image: CanvasImageSource, [shiftX, shiftY]: Point = [0, 0]): void {
-  drawingContext.drawImage(image, pictureArea.left + shiftX, pictureArea.top + shiftY);
+/** Draws a venue's picture in its place in the scene's light, moved by `shift` pixels. */
+export function drawPicture(image: HTMLCanvasElement, [shiftX, shiftY]: Point = [0, 0]): void {
+  drawingContext.drawImage(
+    imageInLight(image),
+    pictureArea.left + shiftX,
+    pictureArea.top + shiftY,
+  );
 }
 
 /** The metal of the court's walls: the posts, rails and mesh, and the lit edge of the top rail. */
