@@ -10,12 +10,14 @@ import {
 } from '../../config/abilities.js';
 import { formation } from '../../config/bots.js';
 import { reach } from '../../config/players.js';
-import { isAbilityReady, isFocused, isRooted, useAbility } from '../abilities/abilities.js';
-import { distanceToNet, opponentOf } from '../geometry.js';
+import { isAbilityReady, isFocused, useAbility } from '../abilities/abilities.js';
+import { isRooted } from '../abilities/status.js';
+import { distanceToNet, opponentOf } from '../courtGeometry.js';
 import { matchState, rallyState, teamPlayers, courtEffects } from '../state.js';
-import { Ability, Phase, type Player } from '../types.js';
+import { Ability, Phase, type Player, isHuman } from '../types.js';
 import { slackOf } from './interception.js';
-import { partnerOf, runSpeedOf } from './players.js';
+import { runSpeedOf } from './movement.js';
+import { partnerOf } from './pair.js';
 
 /**
  * An attack is for a ball the bot is in time for, a defense for one it would miss, a stomp for when
@@ -66,7 +68,7 @@ export function updateBotAbilities(deltaTime: number): void {
     return;
   }
   for (const player of matchState.players) {
-    if (player.controls || isRooted(player)) {
+    if (isHuman(player) || isRooted(player)) {
       continue;
     }
     const slot = player.abilities.find(

@@ -1,30 +1,30 @@
-import { type Player, Team, Phase, SwingStyle } from '../../game/types.js';
+import { type Player, Team, Phase, SwingStyle, PoseKind } from '../../game/types.js';
 import { headingAngle } from '../../gfx/character/vector.js';
 import { stepWays, headingSteps, type Motion, Stride } from '../../gfx/character/types.js';
 import { isForwardStep } from '../../gfx/character/skeleton.js';
 import { fullTurn } from '../../utils/math.js';
 import { wrapHeading, headingAlong } from './heading.js';
 import {
+  pointOutcome,
   type Celebration,
-  displayState,
   matchState,
   ball,
   timeSinceLastHit,
   rallyState,
 } from '../../game/state.js';
+import type { Gait } from './playerPose.js';
 import {
-  type Gait,
   isAtTrophy,
   reactionShownOf,
   highFivePartnerOf,
   consoledBy,
   swingProgressOf,
-} from './playerPose.js';
-import { speedOf, courtHalfOf, forwardOf } from '../../game/geometry.js';
+} from './playerActs.js';
+import { speedOf, courtHalfOf, forwardOf } from '../../game/courtGeometry.js';
 import { sprint } from '../../config/players.js';
 import { Reaction } from '../../game/players/reactions.js';
 import { isDown } from '../../game/players/fall.js';
-import { partnerOf } from '../../game/players/players.js';
+import { partnerOf } from '../../game/players/pair.js';
 import { isAtMoment } from '../../game/players/pairMoments.js';
 import { gestures } from './gestures.js';
 import { Ritual, ritualOf } from './reactions.js';
@@ -133,7 +133,7 @@ export function isTrackingLob(player: Player): boolean {
 
 /** Standing after a point: to the partner pointed at or consoled, to the camera or to the net. */
 function reactionHeadingOf(player: Player, reaction: Reaction | null): number {
-  let toward = displayState.pairMoments.get(player)?.partner ?? consoledBy(player, reaction);
+  let toward = pointOutcome.pairMoments.get(player)?.partner ?? consoledBy(player, reaction);
   if (reaction === Reaction.PointAtPartner) {
     toward = partnerOf(player) ?? null;
   }
@@ -226,7 +226,7 @@ export function motionOf(player: Player, look: PlayerLook, strideFrame: number |
 function isTurnedToGlass(player: Player): boolean {
   return (
     matchState.phase === Phase.Rally &&
-    player.duckRemaining <= 0 &&
+    player.pose.kind !== PoseKind.Duck &&
     courtHalfOf(ball.y) === player.team &&
     (ball.y - player.y) * forwardOf(player.team) < -turnToGlassDistance
   );
@@ -252,7 +252,7 @@ export function hopOf(player: Player, afterPoint: Celebration | null, gait: Gait
       return null;
     }
     // Chest to chest they jump once both are there.
-    const partner = displayState.pairMoments.get(player)?.partner;
+    const partner = pointOutcome.pairMoments.get(player)?.partner;
     if (reaction === Reaction.ChestBump && partner && ![player, partner].every(isAtMoment)) {
       return null;
     }

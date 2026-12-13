@@ -1,15 +1,14 @@
 import { manaSpec } from '../../config/abilities.js';
 import { botBehavior, BotStyle, habit, type Difficulty } from '../../config/bots.js';
-import { centerX, courtLength, courtWidth, netY, sideOpening } from '../../config/court.js';
+import { centerX, courtWidth } from '../../config/court.js';
 import {
-  besideCourtReach,
   celebration,
   ceremony,
   intro,
   serveWalk,
   dive,
   missTime,
-  human,
+  humanPlay,
   netMargin,
   netTouch,
   pairMoment,
@@ -19,33 +18,26 @@ import {
   strideRate,
   swingTime,
   wallMargin,
-  wallTouch,
 } from '../../config/players.js';
-import { aimAxes, arcKeys, chargeKeys, tappedStroke, type Controls } from '../../input/controls.js';
-import { tapped } from '../../input/keyboard.js';
-import { clamp } from '../../utils/math.js';
-import { isRooted, noAbilityEffects, speedScaleOf } from '../abilities/abilities.js';
+import type { Controls } from '../../input/controls.js';
+import { clamp, countDown } from '../../utils/math.js';
+import { isRooted, noAbilityEffects, speedScaleOf } from '../abilities/status.js';
 import { randomLoadout, slotsOf } from '../abilities/loadout.js';
 import { advanceCharge, beginCharge, chargeFraction } from '../shots/charge.js';
-import {
-  distanceFrom,
-  forwardOf,
-  handSignOf,
-  isBesideCourt,
-  isOnBackhandSide,
-  opponentOf,
-  speedOf,
-  teams,
-  yFromNet,
-} from '../geometry.js';
+import { forwardOf, handSignOf, isOnBackhandSide, speedOf, yFromNet } from '../courtGeometry.js';
 import { land, slide } from './fall.js';
 import { waitingYOf } from './formation.js';
 import { isAwaitingHelp, momentSpotOf } from './pairMoments.js';
 import { spendStamina } from './stamina.js';
 import { Reaction, reactionOf } from './reactions.js';
-import { arrivalSpeed, standStill, steer, type Move, type TopSpeed } from './movement.js';
-import { isBackWall } from '../ball/glass.js';
-import { touchNet, touchWall } from '../rules/rally.js';
+import {
+  arrivalSpeed,
+  standStill,
+  steer,
+  type Move,
+  type TopSpeed,
+  runSpeedOf,
+} from './movement.js';
 import {
   aimSwing,
   chargingRallyPlan,
@@ -59,12 +51,12 @@ import {
   currentCelebration,
   matchState,
   rallyState,
-  teamPlayers,
   type Celebration,
   serveState,
 } from '../state.js';
 import { zoneShiftOf } from './trust.js';
 import {
+  type Team,
   BotState,
   CourtWall,
   Phase,
@@ -74,10 +66,15 @@ import {
   type HumanPlayer,
   type Intercept,
   type Player,
-  Team,
   type Loadout,
+  PlayerKind,
+  isHuman,
+  PoseKind,
+  idleHumanInput,
 } from '../types.js';
-import type { Position } from '../../utils/geometry.js';
+import { distanceBetween, type Position } from '../../utils/geometry.js';
+import { partnerOf, netOpponentOf } from './pair.js';
+import { waypointTo, clampToHalf, shortOfNet, touchNet } from './bounds.js';
 
 /** A human at the keys: their controls and the number on their marker. */
 export type Human = { controls: Controls; number: number };
@@ -101,7 +98,7 @@ export function makePlayer({
   indexInTeam,
   difficulty,
   hasPartner,
-  human: atKeys = null,
+  human = null,
   botStyle = BotStyle.Balanced,
   loadout = randomLoadout(hasPartner),
 }: PlayerSetup): Player {
@@ -136,9 +133,7 @@ export function makePlayer({
     shout: '',
     shoutRemaining: 0,
     previousDistance: Infinity,
-    aimError: difficulty.aimError,
     weaknesses: {},
-    reactionDelay: difficulty.reactionDelay,
     stamina: 1,
     trust: 1,
     chaseTarget: null,
@@ -147,25 +142,19 @@ export function makePlayer({
     armedShot: null,
     silenceRemaining: 0,
     effects: noAbilityEffects(),
-    bumpRemaining: 0,
-    diveRemaining: 0,
-    lieRemaining: 0,
-    lieElapsed: 0,
-    fallDirectionX: 0,
-    fallDirectionY: 1,
-    isKnockedDown: false,
-    isOnPartner: false,
-    duckRemaining: 0,
+    pose: { kind: PoseKind.Upright },
     isTweener: false,
     missRemaining: 0,
   };
-  if (atKeys) {
+  if (human) {
     return {
       ...base,
-      controls: atKeys.controls,
-      humanNumber: atKeys.number,
+      kind: PlayerKind.Human,
+      controls: human.controls,
+      markerNumber: human.number,
+      input: idleHumanInput,
       // A human steps on their own only to a near ball after pressing hit, at their usual sideways speed.
-      speed: human.speedX,
+      skill: { ...difficulty, speed: humanPlay.speedX },
       swingKeys: { stroke: StrokeKind.Drive, arc: 0 },
       chargeStroke: StrokeKind.Drive,
       chargeElapsed: 0,
@@ -175,11 +164,9 @@ export function makePlayer({
   }
   return {
     ...base,
-    controls: null,
-    speed: difficulty.speed,
-    misjudgment: difficulty.misjudgment,
+    kind: PlayerKind.Bot,
+    skill: { ...difficulty },
     shotHabits: {},
-    diveChance: difficulty.diveChance,
     isDiver: false,
     botState: BotState.Home,
     plannedStyle: null,
@@ -200,37 +187,30 @@ export function resetForPoint(player: Player): void {
   player.previousDistance = Infinity;
   player.chaseTarget = null;
   player.missRemaining = 0;
-  player.bumpRemaining = 0;
-  player.diveRemaining = 0;
-  player.lieRemaining = 0;
-  player.duckRemaining = 0;
+  player.pose = { kind: PoseKind.Upright };
   player.bodyHitRemaining = 0;
   player.netTouchRemaining = 0;
   player.wallTouchRemaining = 0;
   player.effects = noAbilityEffects();
-  if (!player.controls) {
+  if (!isHuman(player)) {
     player.botState = BotState.Home;
     player.plannedStyle = null;
-    player.isDiver = Math.random() < player.diveChance;
+    player.isDiver = Math.random() < player.skill.diveChance;
   }
 }
 
 export function updatePlayer(player: Player, deltaTime: number): void {
   const wasSwinging = player.swingRemaining > 0;
-  player.swingRemaining = Math.max(0, player.swingRemaining - deltaTime);
-  player.missRemaining = Math.max(0, player.missRemaining - deltaTime);
+  player.swingRemaining = countDown(player.swingRemaining, deltaTime);
+  player.missRemaining = countDown(player.missRemaining, deltaTime);
   const isSwingOver = wasSwinging && player.swingRemaining <= 0;
   if (isSwingOver && !player.swingHasHit && matchState.phase === Phase.Rally) {
     player.missRemaining = missTime;
   }
-  player.bumpRemaining = Math.max(0, player.bumpRemaining - deltaTime);
-  const lieLeft = player.lieRemaining > 0 && isAwaitingHelp(player) ? dive.riseTime : 0;
-  player.lieRemaining = Math.max(lieLeft, player.lieRemaining - deltaTime);
-  player.duckRemaining = Math.max(0, player.duckRemaining - deltaTime);
-  player.lieElapsed += deltaTime;
-  player.bodyHitRemaining = Math.max(0, player.bodyHitRemaining - deltaTime);
-  player.netTouchRemaining = Math.max(0, player.netTouchRemaining - deltaTime);
-  player.wallTouchRemaining = Math.max(0, player.wallTouchRemaining - deltaTime);
+  updatePose(player, deltaTime);
+  player.bodyHitRemaining = countDown(player.bodyHitRemaining, deltaTime);
+  player.netTouchRemaining = countDown(player.netTouchRemaining, deltaTime);
+  player.wallTouchRemaining = countDown(player.wallTouchRemaining, deltaTime);
   // Before a training feed everyone waits as placed, as before a serve; in a series they run on.
   const pending = matchState.pendingResult;
   const canMove =
@@ -239,14 +219,14 @@ export function updatePlayer(player: Player, deltaTime: number): void {
     !isRooted(player);
   const afterPoint = currentCelebration();
   const isDashing = player.effects.dashRemaining > 0;
-  const isDiving = player.diveRemaining > 0;
+  const { pose } = player;
   const previousSpeed = speedOf(player);
   // The dash keeps its velocity; a player who can't move stops dead.
   if (isDashing) {
-    player.effects.dashRemaining = Math.max(0, player.effects.dashRemaining - deltaTime);
-  } else if (isDiving) {
-    player.diveRemaining = Math.max(0, player.diveRemaining - deltaTime);
-  } else if (player.lieRemaining > 0) {
+    player.effects.dashRemaining = countDown(player.effects.dashRemaining, deltaTime);
+  } else if (pose.kind === PoseKind.Dive) {
+    pose.remaining = countDown(pose.remaining, deltaTime);
+  } else if (pose.kind === PoseKind.Lie) {
     slide(player, deltaTime);
   } else if (matchState.phase === Phase.Intro) {
     const spot = introSpotOf(player);
@@ -272,11 +252,11 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   if (isDashing && player.effects.dashRemaining <= 0) {
     Object.assign(player, standStill);
   }
-  if (isDiving && player.diveRemaining <= 0) {
-    land(player);
+  if (pose.kind === PoseKind.Dive && pose.remaining <= 0) {
+    land(player, pose.direction);
   }
   if (matchState.phase === Phase.Rally) {
-    spendStamina(player, distanceFrom(player, previous.x, previous.y) * stamina.perMeter);
+    spendStamina(player, distanceBetween(player, previous) * stamina.perMeter);
   }
   const speed = speedOf(player);
   player.isBraking = speed < previousSpeed;
@@ -291,12 +271,31 @@ export function updatePlayer(player: Player, deltaTime: number): void {
   }
 }
 
+/**
+ * Runs the pose's time down, back upright once it is over; one lying in wait for the partner's
+ * help doesn't get up on their own. A dive runs down with the flight (see `updatePlayer`).
+ */
+function updatePose(player: Player, deltaTime: number): void {
+  const { pose } = player;
+  if (pose.kind === PoseKind.Duck || pose.kind === PoseKind.Bump) {
+    pose.remaining = countDown(pose.remaining, deltaTime);
+  } else if (pose.kind === PoseKind.Lie) {
+    const lieLeft = isAwaitingHelp(player) ? dive.riseTime : 0;
+    pose.remaining = Math.max(lieLeft, pose.remaining - deltaTime);
+    pose.elapsed += deltaTime;
+  } else {
+    return;
+  }
+  if (pose.remaining <= 0) {
+    player.pose = { kind: PoseKind.Upright };
+  }
+}
+
 /** Toward the place for the serve, through the doorway if need be, fast enough to be there in time. */
 function walkToPlace(player: Player, deltaTime: number): Move {
-  const place =
-    serveState.highFive?.spots.get(player) ?? serveState.servePlaces.get(player) ?? player;
+  const place = serveState.highFive?.spots.get(player) ?? serveState.places.get(player) ?? player;
   const way = waypointTo(player, place);
-  const distance = distanceFrom(player, way.x, way.y);
+  const distance = distanceBetween(player, way);
   if (distance < serveWalk.arriveDistance) {
     return standStill;
   }
@@ -317,30 +316,28 @@ function intendedMove(player: Player, afterPoint: Celebration | null, deltaTime:
   if (afterPoint) {
     return celebrationMove(player, afterPoint.winner, afterPoint.elapsed, deltaTime);
   }
-  if (player.controls) {
+  if (isHuman(player)) {
     return humanInput(player, deltaTime);
   }
   return botMove(player, deltaTime);
 }
 
-/** A bot runs equally fast both ways; a human faster along the court (see `human.speedY`). */
+/** A bot runs equally fast both ways; a human faster along the court (see `humanPlay.speedY`). */
 function topSpeedOf(player: Player): TopSpeed {
-  if (player.controls) {
+  if (isHuman(player)) {
     const speedScale = speedScaleOf(player);
-    return { speedX: human.speedX * speedScale, speedY: human.speedY * speedScale };
+    return { speedX: humanPlay.speedX * speedScale, speedY: humanPlay.speedY * speedScale };
   }
   const speed = runSpeedOf(player);
   return { speedX: speed, speedY: speed };
 }
 
-/** The player's top running speed with abilities applied, m/s: a human's across the court. */
-export function runSpeedOf(player: Player): number {
-  return player.speed * speedScaleOf(player);
-}
-
 /** Stride cycles a second: the faster the player runs, the quicker the steps. */
 function strideRateOf(player: Player): number {
-  const speedShare = Math.hypot(player.velocityX / human.speedX, player.velocityY / human.speedY);
+  const speedShare = Math.hypot(
+    player.velocityX / humanPlay.speedX,
+    player.velocityY / humanPlay.speedY,
+  );
   return strideRate.standing + (strideRate.topSpeed - strideRate.standing) * speedShare;
 }
 
@@ -407,39 +404,19 @@ function pairSideOf(player: Player): number {
   return partnerOf(player) ? player.indexInTeam - 1 / 2 : 0;
 }
 
-/** The player of the pair whose home is on the high-x or the low-x half; the first if neither. */
-export function playerOnSide(players: Player[], isHighX: boolean): Player {
-  return players.find((player) => player.homeX > centerX === isHighX) ?? players[0];
-}
-
-export function partnerOf(player: Player): Player | undefined {
-  return teamPlayers(player.team).find((other) => other !== player);
-}
-
-/** The opponent met at the net after the match: the pairs are matched from low x to high x. */
-export function netOpponentOf(player: Player): Player {
-  const byX = (first: Player, second: Player): number => first.x - second.x;
-  const own = teamPlayers(player.team).sort(byX);
-  const opponents = teamPlayers(opponentOf(player.team)).sort(byX);
-  return opponents[Math.min(own.indexOf(player), opponents.length - 1)];
-}
-
 function humanInput(player: HumanPlayer, deltaTime: number): Move {
-  const { controls } = player;
-  if (!player.isCharging && player.swingRemaining <= 0 && tapped(controls.strokes)) {
-    beginCharge(player, tappedStroke(controls));
+  const { input } = player;
+  if (!player.isCharging && player.swingRemaining <= 0 && input.tappedStroke) {
+    beginCharge(player, input.tappedStroke);
     player.aimSide = 0;
-  } else if (
-    player.isCharging &&
-    advanceCharge(player, chargeKeys(controls, player.chargeStroke), deltaTime)
-  ) {
+  } else if (player.isCharging && advanceCharge(player, deltaTime)) {
     // Hit on key release or at full charge.
     player.isCharging = false;
     player.power = chargeFraction(player);
     player.swingRemaining = swingTime;
-    player.swingKeys = { stroke: player.chargeStroke, arc: arcKeys(controls) };
+    player.swingKeys = { stroke: player.chargeStroke, arc: input.arc };
     // Corrected at the hit, when the real contact point is known.
-    const plan = chargingRallyPlan(player, controls);
+    const plan = chargingRallyPlan(player);
     player.swingStyle = swingStyleOf(plan.trajectory, player.chaseTarget?.bounces === 0);
     aimSwing(player, plan.from.x, plan.from.y, plan.from.z);
     player.swingHasHit = false;
@@ -447,16 +424,16 @@ function humanInput(player: HumanPlayer, deltaTime: number): Move {
   // From pressing hit until the contact the arrows only aim the shot: the player steps to a near
   // ball on their own, a far one they should have run to before pressing hit.
   if (isAimingShot(player)) {
-    updateRallyAim(player, controls);
+    updateRallyAim(player);
     const target = player.chaseTarget;
     // To a high ball there is no help: stepping back under it is up to the human.
     const isAssisted = target !== null && !isOverheadHeight(target.z);
-    if (isAssisted && distanceFrom(player, target.x, target.y) <= human.assistRadius) {
+    if (isAssisted && distanceBetween(player, target) <= humanPlay.assistRadius) {
       return moveToChaseSpot(player, target, deltaTime);
     }
     return standStill;
   }
-  const aim = aimAxes(controls);
+  const aim = input.move;
   const length = Math.hypot(aim.x, aim.y) || 1;
   const topSpeed = topSpeedOf(player);
   // "Up" on screen means decreasing y.
@@ -491,7 +468,10 @@ function botMove(player: BotPlayer, deltaTime: number): Move {
 /** How far a bot waiting for a human's shot leans along x to the side they tend to aim at, m. */
 function leanOf(player: Player): number {
   const hitter = rallyState.receiver;
-  return hitter?.controls && hitter.team !== player.team ? hitter.aimHabit * habit.maxLean : 0;
+  if (!hitter || !isHuman(hitter) || hitter.team === player.team) {
+    return 0;
+  }
+  return hitter.aimHabit * habit.maxLean;
 }
 
 /**
@@ -530,104 +510,4 @@ function moveTo(
   // along doesn't stop and go; and don't overshoot it in one step.
   const speed = Math.min(maxSpeed, arrivalSpeed(gap, runSpeedOf(player)), distance / deltaTime);
   return { velocityX: (deltaX / distance) * speed, velocityY: (deltaY / distance) * speed };
-}
-
-/** -1 — beside the court past the left wall, 1 — past the right one, 0 — in the court. */
-function wallSideOf(x: number): number {
-  if (!isBesideCourt(x)) {
-    return 0;
-  }
-  return x < 0 ? -1 : 1;
-}
-
-/** Each team's doorway, by team: the y range of their half of the side walls' opening, short of the walls' edges. */
-const doorways = teams.map((team) => {
-  const ends = [yFromNet(team, netMargin), yFromNet(team, sideOpening.halfWidth - wallMargin)];
-  return { min: Math.min(...ends), max: Math.max(...ends) };
-});
-
-function isInDoorway(player: Player): boolean {
-  const doorway = doorways[player.team];
-  return player.y >= doorway.min && player.y <= doorway.max;
-}
-
-/**
- * Where to run first on the way to `target`: on the other side of a side wall, to the doorway,
- * lined up with it and then through it.
- */
-function waypointTo(player: Player, target: Position): Position {
-  const playerSide = wallSideOf(player.x);
-  const targetSide = wallSideOf(target.x);
-  if (playerSide === targetSide) {
-    return target;
-  }
-  const side = playerSide === 0 ? targetSide : playerSide;
-  const wallX = side < 0 ? 0 : courtWidth;
-  const towardTarget = Math.sign(target.x - wallX);
-  const doorway = doorways[player.team];
-  const passX = wallX + (isInDoorway(player) ? towardTarget : -towardTarget) * 2 * wallMargin;
-  return { x: passX, y: (doorway.min + doorway.max) / 2 };
-}
-
-/**
- * Keeps the player on their half, in the court or beside it: from `previous` they pass a side
- * wall only through the doorway, and the net stops them dead. Returns how fast they ran into the
- * net, m/s: 0 if they didn't reach it.
- */
-export function clampToHalf(player: Player, previous: Position): number {
-  const wallX = previous.x < centerX ? 0 : courtWidth;
-  const doorway = doorways[player.team];
-  if (Math.abs(previous.x - wallX) < wallMargin) {
-    // In the doorway: its edges hold the player.
-    player.y = clamp(player.y, doorway.min, doorway.max);
-  } else if (
-    Math.abs(player.x - wallX) < wallMargin ||
-    Math.sign(player.x - wallX) !== Math.sign(previous.x - wallX)
-  ) {
-    if (!isInDoorway(player)) {
-      const awayFromWall = Math.sign(previous.x - wallX);
-      player.x = wallX + awayFromWall * wallMargin;
-      const wall = wallX === 0 ? CourtWall.Left : CourtWall.Right;
-      stopAtWall(player, wall, -player.velocityX * awayFromWall);
-    }
-  }
-  player.x = clamp(player.x, -besideCourtReach, courtWidth + besideCourtReach);
-  const isPastNet = shortOfNet(player.team, player.y) !== player.y;
-  const reachedY = player.y;
-  if (player.team === Team.First) {
-    player.y = clamp(player.y, netY + netMargin, courtLength - wallMargin);
-  } else {
-    player.y = clamp(player.y, wallMargin, netY - netMargin);
-  }
-  if (!isPastNet && player.y !== reachedY) {
-    const wall = player.team === Team.First ? CourtWall.Near : CourtWall.Far;
-    stopAtWall(player, wall, -player.velocityY * forwardOf(player.team));
-  }
-  const speedIntoNet = player.velocityY * forwardOf(player.team);
-  if (!isPastNet || speedIntoNet <= 0) {
-    return 0;
-  }
-  player.velocityY = 0;
-  return speedIntoNet;
-}
-
-/** The wall stops the player running into it at `speed` m/s: the velocity into it is gone. */
-function stopAtWall(player: Player, wall: CourtWall, speed: number): void {
-  if (speed <= 0) {
-    return;
-  }
-  if (isBackWall(wall)) {
-    player.velocityY = 0;
-  } else {
-    player.velocityX = 0;
-  }
-  if (speed >= wallTouch.minSpeed) {
-    touchWall(player, wall, speed);
-  }
-}
-
-/** `y` moved back to the team's side of where the net stops a player. */
-export function shortOfNet(team: Team, y: number): number {
-  const limit = yFromNet(team, netMargin);
-  return team === Team.First ? Math.max(y, limit) : Math.min(y, limit);
 }

@@ -131,7 +131,7 @@ function chargeHintOf(player: Player): PowerRange {
 }
 
 export function drawHumanMarker(player: HumanPlayer, footX: number, top: number): void {
-  const color = colors.humanMarker[player.humanNumber - 1];
+  const color = colors.humanMarker[player.markerNumber - 1];
   const bob = blinkFrame(matchState.time, markerBobFps);
   drawBitmap(markerSprite(), color, footX - 2, top - markerGap + bob);
 }

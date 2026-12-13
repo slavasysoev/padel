@@ -10,10 +10,11 @@ import {
 } from '../../config/court.js';
 import { effects } from '../../config/render.js';
 import { meshPeriod } from '../../config/venue.js';
+import { countDown } from '../../utils/math.js';
 import { drawingContext, renderOffscreen, sceneShade } from '../../gfx/canvas.js';
 import { drawLine, fillPolygon } from '../../gfx/primitives.js';
 import { projectToScreen, sidePanel } from '../../gfx/projection.js';
-import { displayState } from '../../game/state.js';
+import { frameOutput } from '../../game/state.js';
 import { CourtWall, GameEventKind, type GameEventOf } from '../../game/types.js';
 import type { Point } from '../../utils/geometry.js';
 import {
@@ -89,7 +90,7 @@ function panelScreen(x: number, from: number, to: number): ScreenRectangle {
 
 /** Takes this frame's strikes into the net and the mesh, and calms both by `step` s. */
 export function updateSway(step: number): void {
-  for (const event of displayState.events) {
+  for (const event of frameOutput.events) {
     if (event.kind === GameEventKind.Net || event.kind === GameEventKind.NetTouch) {
       strikeNet(event);
     } else if (event.kind === GameEventKind.Wall) {
@@ -100,7 +101,7 @@ export function updateSway(step: number): void {
     swingNet(step);
   }
   for (const panel of meshPanels) {
-    panel.remaining = Math.max(0, panel.remaining - step);
+    panel.remaining = countDown(panel.remaining, step);
   }
 }
 

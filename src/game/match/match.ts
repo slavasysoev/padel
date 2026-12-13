@@ -3,7 +3,7 @@ import { kitCount, teamAdjectives, teamNouns } from '../../config/opponents.js';
 import { Tactic } from '../../config/bots.js';
 import { bannerDuration } from '../../config/rules.js';
 import { randomPick } from '../../utils/random.js';
-import { teams } from '../geometry.js';
+import { teams } from '../courtGeometry.js';
 import { renewAllGlass } from '../ball/glass.js';
 import { buildPlayers } from './roster.js';
 import { startIntro } from './intro.js';

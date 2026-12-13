@@ -46,7 +46,7 @@ import { ball, matchState, rallyState } from '../state.js';
 import {
   Ability,
   GameMode,
-  PhysicsEventType,
+  PhysicsEventKind,
   StrokeKind,
   SwingStyle,
   type Ball,
@@ -54,6 +54,7 @@ import {
   type Intercept,
   type Player,
   Team,
+  isHuman,
 } from '../types.js';
 
 function playerAt(x: number, y: number, team: Team = Team.First): Player {
@@ -89,8 +90,8 @@ describe('chargingSwingStyle', () => {
   ): SwingStyle => {
     const player = humanAt(centerX, netY + 5);
     player.chargeStroke = stroke;
-    const target = { x: centerX, y: netY + 5, z, time: 1, bounces, isContraparedBall: false };
-    return chargingSwingStyle(player, humanControls, target);
+    const target = { x: centerX, y: netY + 5, z, time: 1, bounces, isIntoOwnGlass: false };
+    return chargingSwingStyle(player, target);
   };
 
   it('with no keys held is by the height and the bounce of the ball', () => {
@@ -268,17 +269,15 @@ describe('aimSwing at a low ball', () => {
 });
 
 describe('isContraparedBall', () => {
-  const target: Intercept = { x: 5, y: 15, z: 1, time: 1, bounces: 0, isContraparedBall: true };
+  const target: Intercept = { x: 5, y: 15, z: 1, time: 1, bounces: 0, isIntoOwnGlass: true };
 
   it('a bot plays the ball its target flag says', () => {
     expect(isContraparedBall(playerAt(5, 15), target)).toBe(true);
-    expect(isContraparedBall(playerAt(5, 15), { ...target, isContraparedBall: false })).toBe(false);
+    expect(isContraparedBall(playerAt(5, 15), { ...target, isIntoOwnGlass: false })).toBe(false);
   });
 
   it('a human does not go by the flag: only a lob with down held is played off the glass', () => {
-    const player = playerAt(5, 15);
-    player.controls = humanControls;
-    expect(isContraparedBall(player, target)).toBe(false);
+    expect(isContraparedBall(humanAt(5, 15), target)).toBe(false);
   });
 });
 
@@ -289,13 +288,13 @@ describe('chargingRallyPlan', () => {
 
   it('meets a low rising ball once it has climbed to a comfortable height', () => {
     ballAt(0.05, 4);
-    const plan = chargingRallyPlan(humanAt(5, 16), humanControls);
+    const plan = chargingRallyPlan(humanAt(5, 16));
     expect(plan.from.z).toBeGreaterThanOrEqual(comfortZ);
   });
 
   it('meets a low falling ball at once', () => {
     ballAt(0.3, -1);
-    const plan = chargingRallyPlan(humanAt(5, 16), humanControls);
+    const plan = chargingRallyPlan(humanAt(5, 16));
     expect(plan.from.z).toBeLessThan(comfortZ);
   });
 });
@@ -315,7 +314,7 @@ describe('updateRallyAim', () => {
   it('keeps the side when no side is held', () => {
     const player = humanAt(5, 16);
     player.aimSide = 1;
-    updateRallyAim(player, humanControls);
+    updateRallyAim(player);
     expect(player.aimSide).toBe(1);
   });
 });
@@ -343,10 +342,10 @@ describe('named shots in flight', () => {
     let hasExited = false;
     for (let step = 0; step < 2000 && !flying.isOut && !hasExited && bounces.length < 2; step++) {
       for (const event of stepBall(flying, 1 / 240)) {
-        if (event.type === PhysicsEventType.Floor) {
+        if (event.kind === PhysicsEventKind.Floor) {
           bounces.push({ ...flying });
         }
-        hasExited ||= event.type === PhysicsEventType.Exit;
+        hasExited ||= event.kind === PhysicsEventKind.Exit;
       }
     }
     return { flying, bounces, hasExited };
@@ -395,7 +394,7 @@ describe('humanHit', () => {
   it('plays the stroke of the keys held as hit was released, though they are let go by the contact', () => {
     startMatch(GameMode.Singles, false);
     const [player] = matchState.players;
-    if (!player.controls) {
+    if (!isHuman(player)) {
       throw new Error('the human plays first');
     }
     player.swingKeys = { stroke: StrokeKind.Slice, arc: -1 };

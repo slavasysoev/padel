@@ -1,8 +1,9 @@
-import { type Player, Phase } from '../../game/types.js';
+import { type Player, Phase, isHuman } from '../../game/types.js';
 import { type Figure, drawFigureImage, frostedOf, silhouetteOf } from '../players/figure.js';
 import { frostShareOf } from '../effects/abilityBlasts.js';
 import { drawingContext, drawInto, sceneShade, setSceneShade } from '../../gfx/canvas.js';
-import { isCeremony, isAtTrophy, isTrophyHolder } from '../players/playerPose.js';
+import { isTrophyHolder } from '../players/playerPose.js';
+import { isCeremony, isAtTrophy } from '../players/playerActs.js';
 import { matchState, isTraining, displayState, ball, courtEffects } from '../../game/state.js';
 import {
   drawTrophy,
@@ -74,14 +75,14 @@ export function drawPlayer(player: Player, figure: Figure): void {
         drawStunStars(footX, top);
       }
       const aboveBar = top - manaBarSpace;
-      if (player.controls) {
+      if (isHuman(player)) {
         drawHumanMarker(player, footX, aboveBar);
       }
-      if (player.controls && player.isCharging) {
+      if (isHuman(player) && player.isCharging) {
         drawChargeBar(player, footX, aboveBar);
       }
       if (player.shoutRemaining > 0) {
-        const markerHeight = player.controls ? markerGap : 0;
+        const markerHeight = isHuman(player) ? markerGap : 0;
         drawShoutBubble(player.shout, footX, aboveBar - markerHeight);
       }
     },

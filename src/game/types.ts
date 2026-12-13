@@ -1,4 +1,4 @@
-import type { BotStyle, BotTraits } from '../config/bots.js';
+import type { BotStyle, BotTraits, Difficulty } from '../config/bots.js';
 import type { SoundName } from '../config/sounds.js';
 import type { Feed } from '../config/training.js';
 import type { Controls } from '../input/controls.js';
@@ -14,7 +14,7 @@ export type Team = (typeof Team)[keyof typeof Team];
 /** A value for each team, indexed by it. */
 export type PerTeam<T> = [T, T];
 /** Points or games of both teams, by team. */
-export type Score = [number, number];
+export type Score = PerTeam<number>;
 
 export const GameMode = {
   Singles: 0,
@@ -54,7 +54,7 @@ export type Ball = {
  * What the ball did: bounced off the floor, struck a wall or the net; left the court beside it,
  * over a side wall or through its opening, still in play; went out of play, or into the stands.
  */
-export const PhysicsEventType = {
+export const PhysicsEventKind = {
   Floor: 'floor',
   Wall: 'wall',
   Net: 'net',
@@ -62,7 +62,7 @@ export const PhysicsEventType = {
   Out: 'out',
   Stands: 'stands',
 } as const;
-export type PhysicsEventType = (typeof PhysicsEventType)[keyof typeof PhysicsEventType];
+export type PhysicsEventKind = (typeof PhysicsEventKind)[keyof typeof PhysicsEventKind];
 
 /** The court's walls: the back walls at the far and the near end, and the side walls. */
 export const CourtWall = {
@@ -75,24 +75,22 @@ export type CourtWall = (typeof CourtWall)[keyof typeof CourtWall];
 
 /** The wall the ball struck, and its speed straight into it, m/s. */
 export type WallHit = { wall: CourtWall; impactSpeed: number };
+/**
+ * The ball (or a player) struck the net `impactSpeed` m/s straight into it, going along y
+ * `impactDirection` (1 toward larger y, -1 toward smaller).
+ */
+export type NetHit = { impactSpeed: number; impactDirection: number };
 
 /** Court half where the event happened. */
 export type PhysicsEvent = { courtHalf: Team } & (
-  | {
-      type: typeof PhysicsEventType.Wall;
-      wallHit: WallHit;
+  | (WallHit & {
+      kind: typeof PhysicsEventKind.Wall;
       /** The ball struck the chain-link mesh, not the glass. */
       isMesh: boolean;
-    }
+    })
+  | (NetHit & { kind: typeof PhysicsEventKind.Net })
   | {
-      type: typeof PhysicsEventType.Net;
-      /** The ball's speed straight into the net, m/s. */
-      netImpactSpeed: number;
-      /** Which way along y the ball was going, 1 toward larger y, -1 toward smaller. */
-      netDirection: number;
-    }
-  | {
-      type: Exclude<PhysicsEventType, typeof PhysicsEventType.Wall | typeof PhysicsEventType.Net>;
+      kind: Exclude<PhysicsEventKind, typeof PhysicsEventKind.Wall | typeof PhysicsEventKind.Net>;
     }
 );
 
@@ -104,7 +102,7 @@ export type Intercept = {
   time: number;
   bounces: number;
   /** The ball has got past and flies into the team's own back glass: a bot plays it off it. */
-  isContraparedBall: boolean;
+  isIntoOwnGlass: boolean;
 };
 
 export const BotState = {
@@ -207,6 +205,37 @@ export const ExtraChallenge = {
 /** What a ball puts the player meeting it to. */
 export type Challenge = keyof BotTraits | (typeof ExtraChallenge)[keyof typeof ExtraChallenge];
 
+/** How the body is held, one at a time: upright, ducking, bumped, diving or on the floor. */
+export const PoseKind = {
+  Upright: 'upright',
+  Duck: 'duck',
+  Bump: 'bump',
+  Dive: 'dive',
+  Lie: 'lie',
+} as const;
+export type PoseKind = (typeof PoseKind)[keyof typeof PoseKind];
+
+/**
+ * Ducking under the partner's shot, s. Bumped by the partner: the body jolts away and the player
+ * can't hit, s. Flying in a dive, s, the way of the flight a unit vector across the court. Lying on
+ * the floor, s, and for how long already; the way the body fell; knocked down by the partner's
+ * dive, not after one's own; lying on top of the partner.
+ */
+export type Pose =
+  | { kind: typeof PoseKind.Upright }
+  | { kind: typeof PoseKind.Duck; remaining: number }
+  | { kind: typeof PoseKind.Bump; remaining: number }
+  | { kind: typeof PoseKind.Dive; remaining: number; direction: Position }
+  | {
+      kind: typeof PoseKind.Lie;
+      remaining: number;
+      elapsed: number;
+      direction: Position;
+      isKnockedDown: boolean;
+      isOnPartner: boolean;
+    };
+export type PoseOf<K extends PoseKind> = Extract<Pose, { kind: K }>;
+
 /** What a replay records of a player: where they are, how they run and swing. */
 export type PlayerMotion = {
   x: number;
@@ -237,19 +266,7 @@ export type PlayerMotion = {
   /** Braced against the wall run into, s; which one. */
   wallTouchRemaining: number;
   wallTouched: CourtWall;
-  /** Bumped by the partner: the body jolts away and the player can't hit, s. */
-  bumpRemaining: number;
-  /** Flying in a dive, s; then lying on the floor, s, and for how long already; the way the body fell, a unit vector across the court. */
-  diveRemaining: number;
-  lieRemaining: number;
-  lieElapsed: number;
-  fallDirectionX: number;
-  fallDirectionY: number;
-  /** Lying knocked down by the partner's dive, not after one's own; lying on top of the partner. */
-  isKnockedDown: boolean;
-  isOnPartner: boolean;
-  /** Ducking under the partner's shot, s. */
-  duckRemaining: number;
+  pose: Pose;
   /** The swing meets the ball between the legs, the back to the net. */
   isTweener: boolean;
   /** The swing has missed the ball, s. */
@@ -311,11 +328,13 @@ type PlayerBase = PlayerMotion &
     shout: string;
     shoutRemaining: number;
 
-    speed: number;
-    aimError: number;
+    /**
+     * How well the player runs, aims and reacts; a human runs at `humanPlay` speeds and aims as
+     * `humanPlay` says, and has no use for a bot's misjudgment or dives.
+     */
+    skill: Difficulty;
     /** How often, 0 to 1, the player has lately failed to return each ball (see weaknesses.ts). */
     weaknesses: Partial<Record<Challenge, number>>;
-    reactionDelay: number;
     /** Strength left, 0 to 1 (see stamina.ts). */
     stamina: number;
     /** How far the player is relied on, 0 to 1 (see trust.ts). */
@@ -328,11 +347,71 @@ type PlayerBase = PlayerMotion &
     silenceRemaining: number;
   };
 
+/** What a human's keys ask for this frame. */
+export type HumanInput = {
+  /** The arrows held: x right, y toward the net; −1, 0 or 1 each. */
+  move: Position;
+  /** Up (1) or down (−1) held for the stroke, a key just let go still counted. */
+  arc: number;
+  /** The stroke key just pressed (a drive wins over a slice, a slice over a lob); null — none. */
+  tappedStroke: StrokeKind | null;
+  /** The stroke keys held down and not let go this frame. */
+  heldStrokes: readonly StrokeKind[];
+  /** The player's ability keys just pressed, by their index. */
+  tappedAbilities: readonly number[];
+  /** The key that calls the ball, or leaves it to the partner, just pressed. */
+  isCallTapped: boolean;
+};
+
+export const idleHumanInput: HumanInput = {
+  move: { x: 0, y: 0 },
+  arc: 0,
+  tappedStroke: null,
+  heldStrokes: [],
+  tappedAbilities: [],
+  isCallTapped: false,
+};
+
+/** The keys outside the play just pressed: the menu's, the pause, the lessons'. */
+export type AppInput = {
+  up: boolean;
+  down: boolean;
+  left: boolean;
+  right: boolean;
+  confirm: boolean;
+  back: boolean;
+  pause: boolean;
+  nextLesson: boolean;
+  previousLesson: boolean;
+};
+
+/** What the keys ask for this frame: each human's by their controls. */
+export type FrameInput = { app: AppInput; humans: ReadonlyMap<Controls, HumanInput> };
+
+/** No key touched: for the matches played without anyone at the keys. */
+export const noInput: FrameInput = {
+  app: {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+    confirm: false,
+    back: false,
+    pause: false,
+    nextLesson: false,
+    previousLesson: false,
+  },
+  humans: new Map(),
+};
+
 /** A human at the keys: they charge, aim and play each stroke themselves. */
 export type HumanPlayer = PlayerBase & {
+  kind: typeof PlayerKind.Human;
+  /** The keys, for the hints; what they ask for this frame is `input`. */
   controls: Controls;
+  input: HumanInput;
   /** The number on the player's marker: 1, 2. */
-  humanNumber: number;
+  markerNumber: number;
   /** The stroke as hit was released, played at the contact. */
   swingKeys: StrokeKeys;
   /** The stroke key that started the charge. */
@@ -346,13 +425,10 @@ export type HumanPlayer = PlayerBase & {
 
 /** A bot: how it judges, chases and plays the ball. */
 export type BotPlayer = PlayerBase & {
-  controls: null;
-  /** How far off the bot is about what a shot is worth (see shotChoice.ts). */
-  misjudgment: number;
+  kind: typeof PlayerKind.Bot;
   /** How often, 0 to 1, the bot has lately played each shot when it could. */
   shotHabits: Partial<Record<Challenge, number>>;
-  /** The bot's chance to dive in a point, and whether it has it in mind in this one. */
-  diveChance: number;
+  /** The bot has it in mind to dive in this point (see `Difficulty.diveChance`). */
   isDiver: boolean;
   botState: BotState;
   /** The stroke the bot means to play as it takes the racket back; null — not decided. */
@@ -360,8 +436,18 @@ export type BotPlayer = PlayerBase & {
   botStyle: BotStyle;
 };
 
-/** A player of either kind: `controls` tells them apart. */
+export const PlayerKind = {
+  Human: 'human',
+  Bot: 'bot',
+} as const;
+export type PlayerKind = (typeof PlayerKind)[keyof typeof PlayerKind];
+
+/** A player of either kind. */
 export type Player = HumanPlayer | BotPlayer;
+
+export function isHuman(player: Player): player is HumanPlayer {
+  return player.kind === PlayerKind.Human;
+}
 
 /** How a pair of bots stands: keeps its home, presses at the net, or drops back to defend. */
 export const Formation = {
@@ -445,6 +531,7 @@ export type GameEvent = Position3D &
   (
     | WallImpact
     | NetImpact
+    | NetTouch
     | { kind: typeof GameEventKind.GlassBreak; wall: CourtWall }
     /** Drained mana flies `toward` the drainer. */
     | { kind: typeof GameEventKind.ManaDrain; toward: Position }
@@ -462,17 +549,10 @@ export type GameEvent = Position3D &
         >;
       }
   );
-/** The ball struck `wall` `impactSpeed` m/s straight into it. */
-type WallImpact = { kind: typeof GameEventKind.Wall; wall: CourtWall; impactSpeed: number };
-/**
- * The ball (or a player) struck the net `impactSpeed` m/s straight into it, going along y
- * `impactDirection` (1 toward larger y, -1 toward smaller).
- */
-type NetImpact = {
-  kind: typeof GameEventKind.Net | typeof GameEventKind.NetTouch;
-  impactSpeed: number;
-  impactDirection: number;
-};
+type WallImpact = WallHit & { kind: typeof GameEventKind.Wall };
+type NetImpact = NetHit & { kind: typeof GameEventKind.Net };
+/** The rules take a touch in a rally up afterwards (see `checkNetTouches`). */
+type NetTouch = NetHit & { kind: typeof GameEventKind.NetTouch; toucher: Player };
 export type GameEventOf<K extends GameEventKind> = Extract<GameEvent, { kind: K }>;
 
 /**

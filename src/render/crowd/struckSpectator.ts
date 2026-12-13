@@ -6,7 +6,7 @@ import { drawingContext, drawInto } from '../../gfx/canvas.js';
 import { imageInLight } from '../../gfx/shade.js';
 import { characterHeight, spriteGrid } from '../../gfx/character/types.js';
 import { projectToScreen } from '../../gfx/projection.js';
-import { displayState } from '../../game/state.js';
+import { frameOutput } from '../../game/state.js';
 import { GameEventKind, type GameEvent } from '../../game/types.js';
 import { trembleOffset } from '../court/glass.js';
 import { drawShoutBubble } from '../players/playerOverlay.js';
@@ -25,7 +25,7 @@ export function clearStruckSpectator(): void {
 
 /** The ball flown into the stands strikes a spectator there; their pain wears off by `step` s. */
 export function updateStruckSpectator(step: number): void {
-  for (const event of displayState.events) {
+  for (const event of frameOutput.events) {
     if (event.kind === GameEventKind.Stands) {
       const spectator = nearestSpectator(event);
       if (spectator) {

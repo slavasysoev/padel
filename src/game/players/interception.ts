@@ -2,13 +2,13 @@
 import { botBehavior } from '../../config/bots.js';
 import { prediction } from '../../config/physics.js';
 import { inertia, reach } from '../../config/players.js';
-import { reachOf } from '../abilities/abilities.js';
+import { reachOf } from '../abilities/status.js';
 import { stepBall } from '../ball/physics.js';
 import { clamp } from '../../utils/math.js';
-import { courtHalfOf, isFlyingIntoOwnGlass } from '../geometry.js';
+import { courtHalfOf, isFlyingIntoOwnGlass } from '../courtGeometry.js';
 import { judgeBallEvent, type RallySituation } from '../rules/judge.js';
-import { PhysicsEventType, type Ball, type Intercept, type Player, type Team } from '../types.js';
-import { runSpeedOf } from './players.js';
+import { PhysicsEventKind, type Ball, type Intercept, type Player, type Team } from '../types.js';
+import { runSpeedOf } from './movement.js';
 
 /**
  * Simulates the flight of `probe`, moving it, and collects the points where the team can legally
@@ -22,7 +22,7 @@ export function predictIntercepts(
   const results: Intercept[] = [];
   for (let step = 0; step < prediction.interceptSteps; step++) {
     for (const event of stepBall(probe, prediction.stepTime)) {
-      if (event.type === PhysicsEventType.Floor) {
+      if (event.kind === PhysicsEventKind.Floor) {
         situation.bounces++;
       }
       const judgement = judgeBallEvent(event, probe, situation);
@@ -46,7 +46,7 @@ export function predictIntercepts(
         z: probe.z,
         time: (step + 1) * prediction.stepTime,
         bounces: situation.bounces,
-        isContraparedBall: isFlyingIntoOwnGlass(probe, team),
+        isIntoOwnGlass: isFlyingIntoOwnGlass(probe, team),
       });
     }
   }

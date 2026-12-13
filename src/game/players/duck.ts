@@ -2,14 +2,14 @@
 import { gravity } from '../../config/physics.js';
 import { bodyHit, duck } from '../../config/players.js';
 import { ball, matchState, rallyState } from '../state.js';
-import { Phase, type Player } from '../types.js';
+import { Phase, type Player, PoseKind } from '../types.js';
 import { closestApproach } from './dive.js';
-import { isDown } from './fall.js';
 
 /** Whether the ball is about to pass over the player at the height of the head. */
 export function isDuckDue(player: Player): boolean {
   const isPartners = player.team === rallyState.lastHitTeam && player !== rallyState.lastHitter;
-  if (matchState.phase !== Phase.Rally || !isPartners || isDown(player)) {
+  const canDuck = player.pose.kind === PoseKind.Upright || player.pose.kind === PoseKind.Duck;
+  if (matchState.phase !== Phase.Rally || !isPartners || !canDuck) {
     return false;
   }
   const approach = closestApproach(player, ball);
@@ -25,7 +25,7 @@ export function isDuckDue(player: Player): boolean {
 export function updateDucks(): void {
   for (const player of matchState.players) {
     if (isDuckDue(player)) {
-      player.duckRemaining = duck.holdTime;
+      player.pose = { kind: PoseKind.Duck, remaining: duck.holdTime };
     }
   }
 }

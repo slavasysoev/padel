@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   abilityCost,
   bubble,
@@ -10,16 +10,16 @@ import {
   stomp,
 } from '../../config/abilities.js';
 import { humanControls } from '../../input/controls.js';
-import { tapped } from '../../input/keyboard.js';
 import { difficulties } from '../../config/bots.js';
-import { makePlayer, runSpeedOf, updatePlayer } from '../players/players.js';
+import { makePlayer, updatePlayer } from '../players/players.js';
+import { runSpeedOf } from '../players/movement.js';
 import { launchBall } from '../ball/power.js';
 import { stepBall } from '../ball/physics.js';
 import { centerX, netY } from '../../config/court.js';
 import { lobSpec } from '../../config/shots.js';
-import { yFromNet } from '../geometry.js';
+import { yFromNet } from '../courtGeometry.js';
 import { ball, matchState, rallyState } from '../state.js';
-import { Ability, Phase, type Player, Team } from '../types.js';
+import { Ability, type HumanPlayer, idleHumanInput, Phase, type Player, Team } from '../types.js';
 import {
   isAbilityReady,
   resetAbilitiesForPoint,
@@ -28,9 +28,7 @@ import {
 } from './abilities.js';
 import { abilityKinds, isOfKind, randomLoadout, slotsOf } from './loadout.js';
 
-vi.mock('../../input/keyboard.js', () => ({ tapped: vi.fn(() => false), held: () => 0 }));
-
-let player: Player;
+let player: HumanPlayer;
 let opponent: Player;
 
 beforeEach(() => {
@@ -56,7 +54,6 @@ beforeEach(() => {
   matchState.players = [player, opponent];
   matchState.phase = Phase.Rally;
   resetAbilitiesForPoint();
-  vi.mocked(tapped).mockReturnValue(false);
 });
 
 describe('a loadout', () => {
@@ -99,7 +96,7 @@ describe('the abilities of a player', () => {
   });
 
   it.each([0, 1, 2])('are used each by its own key: %i', (index) => {
-    vi.mocked(tapped).mockImplementation((codes) => codes === humanControls.abilities[index]);
+    player.input = { ...idleHumanInput, tappedAbilities: [index] };
     updateAbilities(0);
     expect(player.abilities.map(({ cooldownRemaining }) => cooldownRemaining > 0)).toEqual(
       [0, 1, 2].map((other) => other === index),

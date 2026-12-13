@@ -7,7 +7,7 @@ import {
 } from '../../config/bots.js';
 import { humanControls, type Controls } from '../../input/controls.js';
 import { randomPick } from '../../utils/random.js';
-import { teams } from '../geometry.js';
+import { teams } from '../courtGeometry.js';
 import { makePlayer, type Human } from '../players/players.js';
 import { menuState } from '../state.js';
 import { GameMode, type Player } from '../types.js';

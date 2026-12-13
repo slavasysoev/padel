@@ -7,7 +7,7 @@ import {
   bump,
   comfortZ,
   hitMaxZ,
-  human,
+  humanPlay,
   maxJump,
   missTime,
   racketReachZ,
@@ -42,25 +42,24 @@ import {
   type Trajectory,
 } from '../../config/shots.js';
 import { SoundName } from '../../config/sounds.js';
-import { aimAxes, arcKeys, type Controls } from '../../input/controls.js';
 import { clamp } from '../../utils/math.js';
 import { normalNoise } from '../../utils/random.js';
-import { isRooted, reachOf } from '../abilities/abilities.js';
+import { isRooted, reachOf } from '../abilities/status.js';
 import { clipPartner } from '../players/bump.js';
 import {
   courtHalfOf,
-  distanceFrom,
   distanceToNet,
   forwardOf,
   isBesideCourt,
   isInSideOpening,
   isOnBackhandSide,
   yFromBaseline,
-} from '../geometry.js';
+} from '../courtGeometry.js';
 import { stepBall } from '../ball/physics.js';
 import { spendStamina, staminaErrorScale } from '../players/stamina.js';
 import { launchBall, type ShotPlan } from '../ball/power.js';
-import { registerHit, shout } from '../rules/rally.js';
+import { registerHit } from '../rules/registerHit.js';
+import { shout } from '../players/shout.js';
 import {
   startShotAbilityFlight,
   rageOf,
@@ -68,7 +67,14 @@ import {
   strokeWithShotAbility,
   takeShotAbility,
 } from '../abilities/shotAbilities.js';
-import { ball, displayState, distanceToBall, matchState, rallyState } from '../state.js';
+import {
+  frameOutput,
+  ball,
+  displayState,
+  distanceToBall,
+  matchState,
+  rallyState,
+} from '../state.js';
 import {
   Ability,
   GameEventKind,
@@ -80,8 +86,10 @@ import {
   type Intercept,
   type Player,
   type StrokeKeys,
+  isHuman,
+  PoseKind,
 } from '../types.js';
-import type { Position3D } from '../../utils/geometry.js';
+import { distanceBetween, type Position3D } from '../../utils/geometry.js';
 
 /** What a player shouts missing the ball on the shaking court. */
 const whiffShout = 'OOPS!';
@@ -114,7 +122,7 @@ export function isBallPlayable(player: Player): boolean {
   if (ball.z > hitMaxZ) {
     return false;
   }
-  if (isRooted(player) || player.bumpRemaining > 0) {
+  if (isRooted(player) || player.pose.kind === PoseKind.Bump) {
     return false;
   }
   return true;
@@ -238,24 +246,16 @@ export function rallyPlan(
  * into it, a human charging a lob with down held.
  */
 export function isContraparedBall(player: Player, target: Intercept): boolean {
-  if (!player.controls) {
-    return target.isContraparedBall;
+  if (!isHuman(player)) {
+    return target.isIntoOwnGlass;
   }
-  return (
-    player.chargeStroke === StrokeKind.Lob &&
-    arcKeys(player.controls) < 0 &&
-    !isBesideCourt(target.x)
-  );
+  return player.chargeStroke === StrokeKind.Lob && player.input.arc < 0 && !isBesideCourt(target.x);
 }
 
 /** The swing a charging human is going to play at `target`, by the keys held now. */
-export function chargingSwingStyle(
-  player: HumanPlayer,
-  controls: Controls,
-  target: Intercept,
-): SwingStyle {
+export function chargingSwingStyle(player: HumanPlayer, target: Intercept): SwingStyle {
   const trajectory = shotTrajectory(
-    { stroke: player.chargeStroke, arc: arcKeys(controls) },
+    { stroke: player.chargeStroke, arc: player.input.arc },
     contactAt(target),
   );
   return swingStyleOf(trajectory, target.bounces === 0);
@@ -267,8 +267,8 @@ export function isAimingShot(player: Player): boolean {
 }
 
 /** The side last held while aiming: the shot goes there. */
-export function updateRallyAim(player: HumanPlayer, controls: Controls): void {
-  const side = aimAxes(controls).x;
+export function updateRallyAim(player: HumanPlayer): void {
+  const side = player.input.move.x;
   if (side !== 0) {
     player.aimSide = side;
   }
@@ -308,7 +308,7 @@ export function strike(
   const style = swingStyleOf(plan.trajectory, rallyState.bounces === 0);
   // A bot keeps its armed shot (or the rage) for a drive or a smash, not a lob.
   const shotAbility =
-    player.controls || strokeKind !== StrokeKind.Lob ? takeShotAbility(player) : null;
+    isHuman(player) || strokeKind !== StrokeKind.Lob ? takeShotAbility(player) : null;
   const clipScale = clipPartner(player) ? bump.errorScale : 1;
   const rage = rageOf(player);
   const stroke = strokeWithShotAbility(
@@ -325,7 +325,7 @@ export function strike(
   }
   rallyState.lastShotAbility = shotAbility;
   rallyState.lastShotStyle = style;
-  rallyState.lastRage = rage;
+  rallyState.lastHitRage = rage;
   startShotAbilityFlight(shotAbility, stroke.plan, stroke.power);
   player.swingHasHit = true;
   const isUnprepared = player.swingRemaining <= 0;
@@ -354,7 +354,7 @@ export function strike(
   if (call && shotAbility === null) {
     shout(player, call);
   }
-  displayState.events.push({ kind: event, x: ball.x, y: ball.y, z: ball.z });
+  frameOutput.events.push({ kind: event, x: ball.x, y: ball.y, z: ball.z });
   cueSound(sound);
 }
 
@@ -389,15 +389,15 @@ export function whiff(player: Player): void {
  * not, and a chiquita before the bounce are a volley.
  */
 export function swingStyleOf(trajectory: Trajectory, isVolley: boolean): SwingStyle {
-  const own = ownStyles.get(trajectory);
+  const own = trajectoryStyles.get(trajectory);
   if (own) {
     return own;
   }
-  return isVolley ? SwingStyle.Volley : (bouncedStyles.get(trajectory) ?? SwingStyle.Ground);
+  return isVolley ? SwingStyle.Volley : (afterBounceStyles.get(trajectory) ?? SwingStyle.Ground);
 }
 
 /** The trajectories swung in their own way, before the bounce and after it. */
-const ownStyles = new Map<Trajectory, SwingStyle>([
+const trajectoryStyles = new Map<Trajectory, SwingStyle>([
   [smashSpec.trajectory, SwingStyle.Smash],
   [porCuatro.trajectory, SwingStyle.PorCuatro],
   [bajada.trajectory, SwingStyle.Bajada],
@@ -413,7 +413,7 @@ const ownStyles = new Map<Trajectory, SwingStyle>([
 ]);
 
 /** Swung in their own way only after the bounce. */
-const bouncedStyles = new Map<Trajectory, SwingStyle>([
+const afterBounceStyles = new Map<Trajectory, SwingStyle>([
   [slicedDrive.flat, SwingStyle.Slice],
   [slicedDrive.normal, SwingStyle.Slice],
   [slicedDrive.high, SwingStyle.Slice],
@@ -484,17 +484,17 @@ export function aimSwing(player: Player, x: number, y: number, z: number): void 
 }
 
 export function humanHit(player: Player): void {
-  if (!player.controls) {
+  if (!isHuman(player)) {
     return;
   }
   const situation = situationErrorScale();
   player.aimHabit += (player.aimSide - player.aimHabit) * habit.learnRate;
   const error =
-    (human.aimError + Math.abs(distanceToBall(player) - sweetSpot) * human.offCenterError) *
+    (humanPlay.aimError + Math.abs(distanceToBall(player) - sweetSpot) * humanPlay.offCenterError) *
     situation *
     staminaErrorScale(player) *
-    (1 + human.angleRisk * Math.abs(player.aimSide));
-  const power = Math.max(0, player.power + normalNoise() * human.powerError * situation);
+    (1 + humanPlay.angleRisk * Math.abs(player.aimSide));
+  const power = Math.max(0, player.power + normalNoise() * humanPlay.powerError * situation);
   const plan = humanPlan(player, ball, player.swingKeys);
   strike(player, player.swingKeys.stroke, plan, error, power);
 }
@@ -529,7 +529,7 @@ function expectedContact(player: Player): Ball {
     if (
       probe.z <= hitMaxZ &&
       !isClimbing(probe) &&
-      distanceFrom(player, probe.x, probe.y) < reachOf(player)
+      distanceBetween(player, probe) < reachOf(player)
     ) {
       return probe;
     }
@@ -538,9 +538,9 @@ function expectedContact(player: Player): Ball {
 }
 
 /** The rally hit the player is charging, from where they will likely meet the ball. */
-export function chargingRallyPlan(player: HumanPlayer, controls: Controls): ShotPlan {
+export function chargingRallyPlan(player: HumanPlayer): ShotPlan {
   return humanPlan(player, expectedContact(player), {
     stroke: player.chargeStroke,
-    arc: arcKeys(controls),
+    arc: player.input.arc,
   });
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { courtWidth, netHeight } from '../../config/court.js';
 import { effects } from '../../config/render.js';
-import { GameEventKind, type GameEventOf } from '../../game/types.js';
+import { difficulties } from '../../config/bots.js';
+import { makePlayer } from '../../game/players/players.js';
+import { GameEventKind, type GameEventOf, Team } from '../../game/types.js';
 import { isNetMoving, netShiftAt, strikeNet, swingNet } from './netSwing.js';
 
 const { columns, rows, maxPixels } = effects.net;
@@ -11,16 +13,20 @@ const frame = 1 / 60;
 
 type NetImpact = GameEventOf<typeof GameEventKind.Net | typeof GameEventKind.NetTouch>;
 
-function ballImpact(overrides: Partial<NetImpact> = {}): NetImpact {
-  return {
-    kind: GameEventKind.Net,
-    x: courtWidth / 2,
-    y: 10,
-    z: netHeight,
-    impactSpeed: 10,
-    impactDirection: 1,
-    ...overrides,
-  };
+/** Whoever runs into the net. */
+const toucher = makePlayer({
+  team: Team.First,
+  indexInTeam: 0,
+  difficulty: difficulties[0],
+  hasPartner: false,
+});
+
+function ballImpact(
+  overrides: { kind?: NetImpact['kind']; impactSpeed?: number; impactDirection?: number } = {},
+): NetImpact {
+  const { kind = GameEventKind.Net, impactSpeed = 10, impactDirection = 1 } = overrides;
+  const hit = { x: courtWidth / 2, y: 10, z: netHeight, impactSpeed, impactDirection };
+  return kind === GameEventKind.NetTouch ? { ...hit, kind, toucher } : { ...hit, kind };
 }
 
 function swingFor(seconds: number, each?: () => void): void {

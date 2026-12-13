@@ -1,10 +1,10 @@
 // The rules of a rally in one place: used both by the match (for real events)
 // and by the bots (to predict whether a flying ball can still be returned).
 import { lineTolerance, netY, serviceDistance } from '../../config/court.js';
-import { isBesideCourt } from '../geometry.js';
+import { isBesideCourt } from '../courtGeometry.js';
 import { serveState } from '../state.js';
 import {
-  PhysicsEventType,
+  PhysicsEventKind,
   UmpireSignal,
   type Ball,
   type PhysicsEvent,
@@ -36,8 +36,8 @@ function out(reason = 'OUT'): Judgement {
 
 export function inServiceBox(ball: Ball): boolean {
   return (
-    ball.x >= serveState.serveBox.minX - lineTolerance &&
-    ball.x <= serveState.serveBox.maxX + lineTolerance &&
+    ball.x >= serveState.box.minX - lineTolerance &&
+    ball.x <= serveState.box.maxX + lineTolerance &&
     Math.abs(ball.y - netY) <= serviceDistance + lineTolerance
   );
 }
@@ -47,7 +47,7 @@ export function judgeBallEvent(
   ball: Ball,
   situation: RallySituation,
 ): Judgement {
-  if (event.type === PhysicsEventType.Floor) {
+  if (event.kind === PhysicsEventKind.Floor) {
     if (situation.bounces > 1) {
       return { kind: 'pointForLastHitter', reason: secondBounceReason(ball, situation) };
     }
@@ -65,7 +65,7 @@ export function judgeBallEvent(
     }
     return inPlay;
   }
-  if (event.type === PhysicsEventType.Wall) {
+  if (event.kind === PhysicsEventKind.Wall) {
     // Before the bounce the ball can't hit any mesh; a serve can't even after it.
     if (event.isMesh && (situation.bounces === 0 || situation.isServe)) {
       return out('OUT: MESH');
@@ -80,10 +80,10 @@ export function judgeBallEvent(
     return inPlay;
   }
   // Out of the court before the bounce is out; after it the ball is played on beside the court.
-  if (event.type === PhysicsEventType.Exit && situation.bounces === 0) {
+  if (event.kind === PhysicsEventKind.Exit && situation.bounces === 0) {
     return out();
   }
-  if (event.type === PhysicsEventType.Out || event.type === PhysicsEventType.Stands) {
+  if (event.kind === PhysicsEventKind.Out || event.kind === PhysicsEventKind.Stands) {
     if (situation.bounces >= 1) {
       return { kind: 'pointForLastHitter', reason: outReason(ball) };
     }

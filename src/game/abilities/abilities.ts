@@ -22,17 +22,26 @@ import {
   timeSlow,
 } from '../../config/abilities.js';
 import { centerX, netY } from '../../config/court.js';
-import { reach, sweetSpot } from '../../config/players.js';
+import { sweetSpot } from '../../config/players.js';
 import { lobSpec } from '../../config/shots.js';
 import { SoundName } from '../../config/sounds.js';
-import { tapped } from '../../input/keyboard.js';
 import { directionTo } from '../../utils/geometry.js';
-import { forwardOf, opponentOf, teams } from '../geometry.js';
-import { staminaSpeedScale } from '../players/stamina.js';
-import { partnerOf, shortOfNet } from '../players/players.js';
+import { countDown } from '../../utils/math.js';
+import { forwardOf, opponentOf, teams } from '../courtGeometry.js';
+import { shortOfNet } from '../players/bounds.js';
+import { partnerOf } from '../players/pair.js';
 import { botPower, launchBall } from '../ball/power.js';
-import { registerHit, shout } from '../rules/rally.js';
-import { ball, displayState, matchState, rallyState, teamPlayers, courtEffects } from '../state.js';
+import {
+  frameOutput,
+  ball,
+  displayState,
+  matchState,
+  rallyState,
+  teamPlayers,
+  courtEffects,
+} from '../state.js';
+import { registerHit } from '../rules/registerHit.js';
+import { shout } from '../players/shout.js';
 import { isOfKind } from './loadout.js';
 import {
   Ability,
@@ -43,7 +52,9 @@ import {
   Phase,
   type Player,
   type Team,
+  isHuman,
 } from '../types.js';
+import { areAbilitiesHeld, isRooted, timeScale, markAbilityUsed } from './status.js';
 
 /** What the player shouts using the ability. */
 const abilityShouts: Record<Ability, string> = {
@@ -66,21 +77,6 @@ const abilityShouts: Record<Ability, string> = {
   [Ability.Silence]: 'HUSH!',
   [Ability.Gust]: 'GUST!',
 };
-
-export function noAbilityEffects(): AbilityEffects {
-  return {
-    stompRemaining: 0,
-    stunRemaining: 0,
-    shakenRemaining: 0,
-    slowRemaining: 0,
-    secondWindRemaining: 0,
-    dashRemaining: 0,
-    longArmsRemaining: 0,
-    berserkRemaining: 0,
-    castRemaining: 0,
-    castAbility: null,
-  };
-}
 
 /** The effects that simply run out; a stomp lands as it does, a dash ends with the run (see players.ts). */
 const fadingEffects = [
@@ -111,11 +107,6 @@ export function hasManaFor(player: Player, ability: Ability): boolean {
   return player.mana >= abilityCostOf(player, ability);
 }
 
-/** The abilities wait until the serve is returned: an armed shot is kept for the hit after it. */
-export function areAbilitiesHeld(): boolean {
-  return rallyState.isServe;
-}
-
 /**
  * Off cooldown, enough mana for it, not held; an attack also waits for the shot armed already to
  * be hit.
@@ -133,76 +124,36 @@ export function cooldownShare(player: Player, { ability, cooldownRemaining }: Ab
   return Math.min(1, cooldownRemaining / abilityCooldownOf(player, ability));
 }
 
-/** A stunned player, one stomping or lying after a dive stays in place and does not hit. */
-export function isRooted(player: Player): boolean {
-  return (
-    player.effects.stunRemaining > 0 || player.effects.stompRemaining > 0 || player.lieRemaining > 0
-  );
-}
-
-/** A swing of a player on the shaking court may miss the ball. */
-export function rollWhiff(player: Player): boolean {
-  return player.effects.shakenRemaining > 0 && Math.random() < stomp.whiffChance;
-}
-
-/** How fast the game runs: slower in a time slow, which lasts only while the rally does. */
-export function timeScale(): number {
-  const isSlowed = courtEffects.timeSlowRemaining > 0 && matchState.phase === Phase.Rally;
-  return isSlowed ? timeSlow.scale : 1;
-}
-
-/**
- * How many times faster than usual the player runs: slower tired or frozen, faster with a second
- * wind and in their own time slow.
- */
-export function speedScaleOf(player: Player): number {
-  const scale =
-    staminaSpeedScale(player) *
-    (player.effects.slowRemaining > 0 ? freeze.speedScale : 1) *
-    (player.effects.secondWindRemaining > 0 ? secondWind.speedScale : 1);
-  return courtEffects.timeSlowCaster === player ? scale / timeScale() : scale;
-}
-
-/** How far the player reaches the ball from, m. */
-export function reachOf(player: Player): number {
-  return player.effects.longArmsRemaining > 0 ? reach * longArms.reachScale : reach;
-}
-
 /** Refills mana, runs the timers down; during a rally the players use their ready abilities. */
 export function updateAbilities(deltaTime: number): void {
   // The time slow runs out in the game's usual time, not in its own slowed one.
-  courtEffects.timeSlowRemaining = Math.max(
-    0,
-    courtEffects.timeSlowRemaining - deltaTime / timeScale(),
+  courtEffects.timeSlowRemaining = countDown(
+    courtEffects.timeSlowRemaining,
+    deltaTime / timeScale(),
   );
   for (const team of teams) {
-    courtEffects.shieldRemaining[team] = Math.max(
-      0,
-      courtEffects.shieldRemaining[team] - deltaTime,
-    );
+    courtEffects.shieldRemaining[team] = countDown(courtEffects.shieldRemaining[team], deltaTime);
   }
   for (const player of matchState.players) {
     player.mana = Math.min(manaSpec.max, player.mana + manaSpec.regenPerSecond * deltaTime);
     for (const slot of player.abilities) {
-      slot.cooldownRemaining = Math.max(0, slot.cooldownRemaining - deltaTime);
+      slot.cooldownRemaining = countDown(slot.cooldownRemaining, deltaTime);
     }
-    player.silenceRemaining = Math.max(0, player.silenceRemaining - deltaTime);
+    player.silenceRemaining = countDown(player.silenceRemaining, deltaTime);
     const { effects } = player;
     for (const effect of fadingEffects) {
-      effects[effect] = Math.max(0, effects[effect] - deltaTime);
+      effects[effect] = countDown(effects[effect], deltaTime);
     }
     if (player.effects.stompRemaining > 0) {
-      player.effects.stompRemaining -= deltaTime;
+      player.effects.stompRemaining = countDown(player.effects.stompRemaining, deltaTime);
       if (player.effects.stompRemaining <= 0) {
-        player.effects.stompRemaining = 0;
         landStomp(player);
       }
     }
-    const { controls } = player;
-    if (matchState.phase === Phase.Rally && controls && !isRooted(player)) {
+    if (matchState.phase === Phase.Rally && isHuman(player) && !isRooted(player)) {
+      const { tappedAbilities } = player.input;
       const slot = player.abilities.find(
-        (candidate, index) =>
-          tapped(controls.abilities[index]) && isAbilityReady(player, candidate),
+        (candidate, index) => tappedAbilities.includes(index) && isAbilityReady(player, candidate),
       );
       if (slot) {
         useAbility(player, slot);
@@ -252,7 +203,7 @@ export function useAbility(player: Player, slot: AbilitySlot): void {
   player.effects.castAbility = ability;
   shout(player, abilityShouts[ability]);
   cueSound(SoundName.AbilityUse);
-  displayState.events.push({
+  frameOutput.events.push({
     kind: GameEventKind.Cast,
     x: player.x,
     y: player.y,
@@ -264,12 +215,6 @@ export function useAbility(player: Player, slot: AbilitySlot): void {
   if (player.armedShot !== ability) {
     markAbilityUsed(player, ability);
   }
-}
-
-/** The player's ability has acted in this rally. */
-export function markAbilityUsed(player: Player, ability: Ability): void {
-  const used = rallyState.abilitiesUsed.get(player) ?? new Set();
-  rallyState.abilitiesUsed.set(player, used.add(ability));
 }
 
 /** A shot ability waits for the player's next hit. */
@@ -332,7 +277,7 @@ function landStomp(player: Player): void {
     opponent.effects.shakenRemaining = stomp.stunTime + stomp.shakeTime;
     opponent.isCharging = false;
   }
-  displayState.events.push({ kind: GameEventKind.Stomp, x: player.x, y: player.y, z: 0 });
+  frameOutput.events.push({ kind: GameEventKind.Stomp, x: player.x, y: player.y, z: 0 });
   cueSound(SoundName.Stomp);
 }
 
@@ -344,7 +289,7 @@ function freezeOpponents(player: Player): void {
       continue;
     }
     opponent.effects.slowRemaining = freeze.time;
-    displayState.events.push({ kind: GameEventKind.Freeze, x: opponent.x, y: opponent.y, z: 0 });
+    frameOutput.events.push({ kind: GameEventKind.Freeze, x: opponent.x, y: opponent.y, z: 0 });
   }
   cueSound(SoundName.Freeze);
 }
@@ -385,7 +330,7 @@ function blowOpponentsAway(player: Player): void {
 
 /** The ability's flash and sparks on a player it is used against. */
 function showCastOn({ x, y }: Player, ability: Ability): void {
-  displayState.events.push({ kind: GameEventKind.Cast, x, y, z: 0, ability });
+  frameOutput.events.push({ kind: GameEventKind.Cast, x, y, z: 0, ability });
 }
 
 function drainMana(player: Player): void {
@@ -398,7 +343,7 @@ function drainMana(player: Player): void {
     const taken = Math.min(opponent.mana, amount);
     opponent.mana -= taken;
     player.mana = Math.min(manaSpec.max, player.mana + taken);
-    displayState.events.push({
+    frameOutput.events.push({
       kind: GameEventKind.ManaDrain,
       x: opponent.x,
       y: opponent.y,
@@ -427,7 +372,7 @@ function startDash(player: Player): void {
   player.effects.dashRemaining = length / speed;
   player.velocityX = (deltaX / distance) * speed;
   player.velocityY = (deltaY / distance) * speed;
-  displayState.events.push({ kind: GameEventKind.Dash, x: player.x, y: player.y, z: 0 });
+  frameOutput.events.push({ kind: GameEventKind.Dash, x: player.x, y: player.y, z: 0 });
   cueSound(SoundName.Dash);
 }
 
@@ -439,9 +384,9 @@ function singAnthem(player: Player): void {
     for (const slot of partner.abilities) {
       slot.cooldownRemaining = partner.silenceRemaining;
     }
-    displayState.events.push({ kind: GameEventKind.Anthem, x: partner.x, y: partner.y, z: 0 });
+    frameOutput.events.push({ kind: GameEventKind.Anthem, x: partner.x, y: partner.y, z: 0 });
   }
-  displayState.events.push({ kind: GameEventKind.Anthem, x: player.x, y: player.y, z: 0 });
+  frameOutput.events.push({ kind: GameEventKind.Anthem, x: player.x, y: player.y, z: 0 });
   displayState.cheerRemaining = Math.max(displayState.cheerRemaining, anthem.cheerTime);
   cueCheer(anthem.crowdHits);
   cueSound(SoundName.Anthem);
@@ -468,7 +413,7 @@ export function saveByShield(team: Team): boolean {
   };
   launchBall(ball, plan, botPower(plan, shield.depth, 0), 0);
   registerHit(team, false, null);
-  displayState.events.push({ kind: GameEventKind.ShieldSave, x: ball.x, y: ball.y, z: ball.z });
+  frameOutput.events.push({ kind: GameEventKind.ShieldSave, x: ball.x, y: ball.y, z: ball.z });
   cueSound(SoundName.ShieldSave);
   return true;
 }

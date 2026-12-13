@@ -2,11 +2,11 @@
 // jump chest to chest or hug over a game won.
 import { courtWidth } from '../../config/court.js';
 import { pairMoment, wallMargin } from '../../config/players.js';
-import type { Position } from '../../utils/geometry.js';
+import { distanceBetween, directionTo, type Position } from '../../utils/geometry.js';
 import { clamp } from '../../utils/math.js';
 import { randomPick } from '../../utils/random.js';
-import { distanceFrom, isBesideCourt, teams } from '../geometry.js';
-import { currentCelebration, displayState, teamPlayers } from '../state.js';
+import { pointOutcome, currentCelebration, teamPlayers } from '../state.js';
+import { isBesideCourt, teams } from '../courtGeometry.js';
 import type { Player, Team } from '../types.js';
 import { isDown, lyingOf } from './fall.js';
 import { Reaction } from './reactions.js';
@@ -14,7 +14,7 @@ import { distrustedOf } from './trust.js';
 
 /** Decides, as the point ends, which pairs have a moment together. */
 export function planPairMoments(winner: Team): void {
-  const { pairMoments } = displayState;
+  const { pairMoments } = pointOutcome;
   pairMoments.clear();
   for (const team of teams) {
     const pair = teamPlayers(team).sort((first, second) => first.x - second.x);
@@ -30,7 +30,7 @@ export function planPairMoments(winner: Team): void {
     } else if (
       !isDown(low) &&
       team === winner &&
-      displayState.pointWinsGame &&
+      pointOutcome.winsGame &&
       Math.random() < pairMoment.joyChance
     ) {
       const reaction = randomPick([Reaction.ChestBump, Reaction.Hug]);
@@ -47,41 +47,46 @@ export function planPairMoments(winner: Team): void {
 function canMeet([first, second]: Player[]): boolean {
   const isFree = (player: Player): boolean =>
     !isBesideCourt(player.x) && player.bodyHitRemaining <= 0 && player.netTouchRemaining <= 0;
-  const distance = distanceFrom(first, second.x, second.y);
+  const distance = distanceBetween(first, second);
   return isFree(first) && isFree(second) && distance <= pairMoment.maxDistance;
 }
 
 /** Where the player goes for the moment with the partner; null — they stay. */
 export function momentSpotOf(player: Player): Position | null {
-  const moment = displayState.pairMoments.get(player);
+  const moment = pointOutcome.pairMoments.get(player);
   if (moment?.reaction === Reaction.HelpUp) {
-    return helpSpotOf(moment.partner);
+    return helpSpotOf(moment.partner, player);
   }
   return moment?.spot ?? null;
 }
 
 /**
  * Beyond the head of the one on the floor, where there is room for it, or behind one at a wall;
- * once they are up, closer.
+ * once they are up, closer, from where the helper is.
  */
-function helpSpotOf(fallen: Player): Position {
+function helpSpotOf(fallen: Player, helper: Player): Position {
+  if (!isDown(fallen)) {
+    const toward = directionTo(fallen, helper);
+    const distance = pairMoment.patDistance;
+    return { x: fallen.x + toward.x * distance, y: fallen.y + toward.y * distance };
+  }
   const { way, offWall } = lyingOf(fallen);
   const toward = offWall ?? way;
-  const distance = isDown(fallen) ? pairMoment.helpReach : pairMoment.patDistance;
+  const distance = pairMoment.helpReach;
   return { x: fallen.x + toward.x * distance, y: fallen.y + toward.y * distance };
 }
 
 /** The partner come to help the player up, or on the way. */
 export function helperOf(player: Player): Player | null {
-  const partner = currentCelebration() && displayState.pairMoments.get(player)?.partner;
-  const isHelping = partner && displayState.pairMoments.get(partner)?.reaction === Reaction.HelpUp;
+  const partner = currentCelebration() && pointOutcome.pairMoments.get(player)?.partner;
+  const isHelping = partner && pointOutcome.pairMoments.get(partner)?.reaction === Reaction.HelpUp;
   return isHelping ? partner : null;
 }
 
 /** The player has got to where the moment happens. */
 export function isAtMoment(player: Player): boolean {
   const spot = momentSpotOf(player);
-  return spot !== null && distanceFrom(player, spot.x, spot.y) <= pairMoment.arriveSlack;
+  return spot !== null && distanceBetween(player, spot) <= pairMoment.arriveSlack;
 }
 
 /** On the floor, the player waits for the hand of the partner on the way. */

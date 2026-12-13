@@ -81,7 +81,7 @@ export const selfDefenseDistance = 0.4;
 /** Time to charge a hit to full power, s. Holding the key builds power; releasing it hits. */
 export const chargeTime = 0.8;
 
-export const human = {
+export const humanPlay = {
   /** Speed across the court, m/s. */
   speedX: 5.2,
   /** Speed along the court: faster than sideways, since perspective shrinks depth on screen. */

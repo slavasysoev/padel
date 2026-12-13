@@ -1,27 +1,29 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { Arena, arenaChoices } from '../../config/arenas.js';
 import { serviceDistance } from '../../config/court.js';
 import { prediction } from '../../config/physics.js';
-import { humanControls } from '../../input/controls.js';
-import { endFrame, initKeyboard } from '../../input/keyboard.js';
 import { serve } from '../../config/shots.js';
 import { startMatch } from '../match/match.js';
 import { stepBall } from '../ball/physics.js';
 import { inCourtPowerRange, launchBall } from '../ball/power.js';
-import {
-  droppedBallZ,
-  humanServeKind,
-  servePlan,
-  serveTurnSpeed,
-  setupServe,
-  updateServe,
-} from './serve.js';
+import { droppedBallZ, servePlan, serveTurnSpeed, setupServe, updateServe } from './serve.js';
 import { matchState, menuState, serveState } from '../state.js';
-import { GameMode, PhysicsEventType, type Player, ServeKind } from '../types.js';
+import {
+  GameMode,
+  idleHumanInput,
+  isHuman,
+  Phase,
+  PhysicsEventKind,
+  type Player,
+  ServeKind,
+  StrokeKind,
+  Team,
+} from '../types.js';
+import { timing } from '../../config/rules.js';
 
 /** The highest the ball gets between its first and second bounce, served without spread. */
 function bounceHeight(kind: ServeKind): number {
-  serveState.serveKind = kind;
+  serveState.kind = kind;
   const plan = servePlan();
   const range = inCourtPowerRange(plan, serviceDistance);
   const probe = { ...plan.from };
@@ -30,7 +32,7 @@ function bounceHeight(kind: ServeKind): number {
   let height = 0;
   for (let step = 0; step < prediction.interceptSteps && bounces < 2; step++) {
     bounces += stepBall(probe, prediction.stepTime).filter(
-      (event) => event.type === PhysicsEventType.Floor,
+      (event) => event.kind === PhysicsEventKind.Floor,
     ).length;
     height = bounces === 1 ? Math.max(height, probe.z) : height;
   }
@@ -48,7 +50,7 @@ describe('the kinds of serve', () => {
       matchState.points = [points, 0];
       setupServe();
       for (const kind of Object.values(ServeKind)) {
-        serveState.serveKind = kind;
+        serveState.kind = kind;
         expect(inCourtPowerRange(servePlan(), serviceDistance), kind).not.toBeNull();
       }
     }
@@ -103,14 +105,14 @@ describe('the serve of a bot', () => {
     for (let roll = 0; roll < rolls; roll++) {
       setupServe();
       for (const player of matchState.players) {
-        if (!player.controls) {
+        if (!isHuman(player)) {
           player.shotHabits = {};
         }
         player.weaknesses = weaknesses;
       }
       serveState.botServeDelay = 0;
       updateServe(0.01);
-      kicks += serveState.serveKind === ServeKind.Kick ? 1 : 0;
+      kicks += serveState.kind === ServeKind.Kick ? 1 : 0;
     }
     return kicks / rolls;
   }
@@ -121,28 +123,24 @@ describe('the serve of a bot', () => {
   });
 });
 
-describe('humanServeKind', () => {
-  let listening: AbortController;
-
-  beforeEach(() => {
-    vi.stubGlobal('window', new EventTarget());
-    listening = new AbortController();
-    initKeyboard(vi.fn(), listening.signal);
-  });
-
-  afterEach(() => {
-    endFrame();
-    window.dispatchEvent(new Event('blur'));
-    listening.abort();
-    vi.unstubAllGlobals();
-  });
-
+describe('a human serve', () => {
   it.each([
-    ['KeyZ', ServeKind.Flat],
-    ['KeyX', ServeKind.Slice],
-    ['KeyC', ServeKind.Kick],
-  ])('picks the serve by the stroke key pressed: %s', (code, kind) => {
-    window.dispatchEvent(Object.assign(new Event('keydown'), { code, repeat: false }));
-    expect(humanServeKind(humanControls)).toBe(kind);
+    [StrokeKind.Drive, ServeKind.Flat],
+    [StrokeKind.Slice, ServeKind.Slice],
+    [StrokeKind.Lob, ServeKind.Kick],
+  ])('is picked by the stroke key pressed: %s', (stroke, kind) => {
+    startMatch(GameMode.Singles, false);
+    matchState.servingTeam = Team.First;
+    setupServe();
+    const server = serveState.server;
+    if (!server || !isHuman(server)) {
+      throw new Error('no human server');
+    }
+    matchState.phase = Phase.Serve;
+    serveState.elapsed = timing.serveInputDelay;
+    server.input = { ...idleHumanInput, tappedStroke: stroke, heldStrokes: [stroke] };
+    updateServe(0.01);
+    expect(serveState.kind).toBe(kind);
+    expect(server.isCharging).toBe(true);
   });
 });

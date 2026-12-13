@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties } from '../../config/bots.js';
 import { netY } from '../../config/court.js';
 import { netMargin, netTouch } from '../../config/players.js';
+import { checkNetTouches } from '../rules/rally.js';
 import { makePlayer, updatePlayer } from './players.js';
-import { displayState, matchState } from '../state.js';
+import { frameOutput, matchState } from '../state.js';
 import { GameEventKind, Phase, type Player, Team } from '../types.js';
 
 const frame = 1 / 60;
@@ -28,12 +29,13 @@ function runAtNet(speed: number): Player {
     }),
   ];
   updatePlayer(player, frame);
+  checkNetTouches();
   return player;
 }
 
 describe('touching the net', () => {
   beforeEach(() => {
-    displayState.events.length = 0;
+    frameOutput.events.length = 0;
     matchState.pendingResult = null;
     matchState.phase = Phase.Rally;
   });
@@ -41,9 +43,9 @@ describe('touching the net', () => {
   it('a player running into the net in a rally loses the point; the net shakes', () => {
     const player = runAtNet(netTouch.minSpeed + 1);
     expect(matchState.pendingResult).toEqual({ kind: 'point', winner: Team.Second });
-    expect(displayState.events.map((event) => event.kind)).toEqual([GameEventKind.NetTouch]);
+    expect(frameOutput.events.map((event) => event.kind)).toEqual([GameEventKind.NetTouch]);
     // The player of the near half pushes the net toward smaller y.
-    expect(displayState.events[0]).toMatchObject({ impactDirection: -1 });
+    expect(frameOutput.events[0]).toMatchObject({ impactDirection: -1 });
     expect(player.y).toBe(netY + netMargin);
     expect(player.velocityY).toBe(0);
   });
@@ -51,7 +53,7 @@ describe('touching the net', () => {
   it('reaching the net slowly only stops the player', () => {
     const player = runAtNet(netTouch.minSpeed / 2);
     expect(matchState.pendingResult).toBeNull();
-    expect(displayState.events).toEqual([]);
+    expect(frameOutput.events).toEqual([]);
     expect(player.y).toBe(netY + netMargin);
     expect(player.velocityY).toBe(0);
   });
@@ -60,6 +62,6 @@ describe('touching the net', () => {
     matchState.phase = Phase.PointOver;
     runAtNet(netTouch.minSpeed + 1);
     expect(matchState.pendingResult).toBeNull();
-    expect(displayState.events.map((event) => event.kind)).toEqual([GameEventKind.NetTouch]);
+    expect(frameOutput.events.map((event) => event.kind)).toEqual([GameEventKind.NetTouch]);
   });
 });

@@ -8,12 +8,12 @@ import {
 } from '../../config/bots.js';
 import { centerX } from '../../config/court.js';
 import { plannedStyleOf } from './bots.js';
-import { yFromBaseline, yFromNet, isFlyingIntoOwnGlass } from '../geometry.js';
+import { yFromBaseline, yFromNet, isFlyingIntoOwnGlass } from '../courtGeometry.js';
 import { makePlayer } from './players.js';
 import { buildPlayers } from '../match/roster.js';
 import { botOverheadStyle } from './botShots.js';
 import { matchState } from '../state.js';
-import { GameMode, SwingStyle, Team } from '../types.js';
+import { GameMode, SwingStyle, Team, isHuman } from '../types.js';
 
 function botWith(style: BotStyle) {
   return makePlayer({
@@ -61,7 +61,7 @@ describe('bot styles', () => {
   });
 
   it('the opponents have each their own style, the partner has none', () => {
-    const bots = buildPlayers(GameMode.DoublesWithBot, false).filter((player) => !player.controls);
+    const bots = buildPlayers(GameMode.DoublesWithBot, false).filter((player) => !isHuman(player));
     const opponents = bots.filter((player) => player.team === Team.Second);
     expect(opponentStyles).toContain(opponents[0].botStyle);
     expect(opponentStyles).toContain(opponents[1].botStyle);
@@ -73,7 +73,7 @@ describe('bot styles', () => {
 });
 
 describe('the stroke a bot plans', () => {
-  const high = { x: 5, y: 5, z: 1.5, time: 1, bounces: 0, isContraparedBall: false };
+  const high = { x: 5, y: 5, z: 1.5, time: 1, bounces: 0, isIntoOwnGlass: false };
 
   it('is kept while it suits the ball', () => {
     const bot = botWith(BotStyle.Balanced);

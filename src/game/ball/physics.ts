@@ -26,8 +26,8 @@ import type { Point } from '../../utils/geometry.js';
 import { degreesToRadians } from '../../utils/math.js';
 import { groundFarY, stands } from '../../config/venue.js';
 import { hashRandom } from '../../utils/random.js';
-import { courtHalfOf, isBesideCourt, isInSideOpening } from '../geometry.js';
-import { CourtWall, PhysicsEventType, type Ball, type PhysicsEvent, type Team } from '../types.js';
+import { courtHalfOf, isBesideCourt, isInSideOpening } from '../courtGeometry.js';
+import { CourtWall, PhysicsEventKind, type Ball, type PhysicsEvent, type Team } from '../types.js';
 
 const events: PhysicsEvent[] = [];
 
@@ -96,8 +96,8 @@ function collideWithNet(ball: Ball, previousY: number): void {
   ) {
     return;
   }
-  const netImpactSpeed = Math.abs(ball.velocityY);
-  const netDirection = Math.sign(netY - previousY);
+  const impactSpeed = Math.abs(ball.velocityY);
+  const impactDirection = Math.sign(netY - previousY);
   if (ball.z > netHeight - netCord.band) {
     clipNetCord(ball, previousY);
   } else {
@@ -109,10 +109,10 @@ function collideWithNet(ball: Ball, previousY: number): void {
     }
   }
   events.push({
-    type: PhysicsEventType.Net,
+    kind: PhysicsEventKind.Net,
     courtHalf: courtHalfOf(ball.y),
-    netImpactSpeed,
-    netDirection,
+    impactSpeed,
+    impactDirection,
   });
 }
 
@@ -151,7 +151,7 @@ function collideWithFloor(ball: Ball): void {
     ball.velocityY *= grip;
     ball.spin *= spinEffect.keptOnBounce;
     if (!ball.isOut) {
-      events.push({ type: PhysicsEventType.Floor, courtHalf: courtHalfOf(ball.y) });
+      events.push({ kind: PhysicsEventKind.Floor, courtHalf: courtHalfOf(ball.y) });
     }
   } else {
     ball.velocityZ = 0;
@@ -172,7 +172,7 @@ function collideWithSideWalls(ball: Ball): void {
   }
   if (isPastSideWalls(ball)) {
     if (isBesideCourt(ball.x)) {
-      events.push({ type: PhysicsEventType.Exit, courtHalf: courtHalfOf(ball.y) });
+      events.push({ kind: PhysicsEventKind.Exit, courtHalf: courtHalfOf(ball.y) });
     }
     return;
   }
@@ -186,9 +186,10 @@ function collideWithSideWalls(ball: Ball): void {
     ball.velocityX = -ball.velocityX * sideWallRestitution;
   }
   events.push({
-    type: PhysicsEventType.Wall,
+    kind: PhysicsEventKind.Wall,
     courtHalf: courtHalfOf(ball.y),
-    wallHit: { wall: ball.x < centerX ? CourtWall.Left : CourtWall.Right, impactSpeed },
+    wall: ball.x < centerX ? CourtWall.Left : CourtWall.Right,
+    impactSpeed,
     isMesh,
   });
 }
@@ -199,7 +200,7 @@ function collideWithBackWalls(ball: Ball): void {
   }
   if (ball.z > backWallHeight) {
     ball.isOut = true;
-    events.push({ type: PhysicsEventType.Out, courtHalf: courtHalfOf(ball.y) });
+    events.push({ kind: PhysicsEventKind.Out, courtHalf: courtHalfOf(ball.y) });
     return;
   }
   ball.y = ball.y < ballRadius ? ballRadius : courtLength - ballRadius;
@@ -207,9 +208,10 @@ function collideWithBackWalls(ball: Ball): void {
   spinOffWall(ball, impactSpeed);
   ball.velocityY = -ball.velocityY * backWallRestitution;
   events.push({
-    type: PhysicsEventType.Wall,
+    kind: PhysicsEventKind.Wall,
     courtHalf: courtHalfOf(ball.y),
-    wallHit: { wall: ball.y < netY ? CourtWall.Far : CourtWall.Near, impactSpeed },
+    wall: ball.y < netY ? CourtWall.Far : CourtWall.Near,
+    impactSpeed,
     isMesh: false,
   });
 }
@@ -225,7 +227,7 @@ function collideWithStands(ball: Ball, previousX: number): boolean {
   ball.velocityX = -ball.velocityX * standsRebound;
   ball.velocityY *= standsRebound;
   ball.isOut = true;
-  events.push({ type: PhysicsEventType.Stands, courtHalf: courtHalfOf(ball.y) });
+  events.push({ kind: PhysicsEventKind.Stands, courtHalf: courtHalfOf(ball.y) });
   return true;
 }
 
@@ -250,7 +252,7 @@ function collideBesideCourt(ball: Ball, previousX: number): void {
   }
   if (isPastEnds || isIntoWall) {
     ball.isOut = true;
-    events.push({ type: PhysicsEventType.Out, courtHalf: courtHalfOf(ball.y) });
+    events.push({ kind: PhysicsEventKind.Out, courtHalf: courtHalfOf(ball.y) });
   }
 }
 
@@ -303,7 +305,7 @@ export function launchVelocity(
 export function predictBounce(ball: Ball, hitter: Team): Point | null {
   return firstBounce(
     ball,
-    (event) => event.type === PhysicsEventType.Wall && (event.courtHalf !== hitter || event.isMesh),
+    (event) => event.kind === PhysicsEventKind.Wall && (event.courtHalf !== hitter || event.isMesh),
   );
 }
 
@@ -312,12 +314,12 @@ function firstBounce(ball: Ball, isStopped: (event: PhysicsEvent) => boolean): P
   const probe = { ...ball };
   for (let step = 0; step < prediction.landingSteps; step++) {
     for (const event of stepBall(probe, prediction.stepTime)) {
-      if (event.type === PhysicsEventType.Floor) {
+      if (event.kind === PhysicsEventKind.Floor) {
         return [probe.x, probe.y];
       }
       if (
-        event.type === PhysicsEventType.Out ||
-        event.type === PhysicsEventType.Exit ||
+        event.kind === PhysicsEventKind.Out ||
+        event.kind === PhysicsEventKind.Exit ||
         isStopped(event)
       ) {
         return null;

@@ -4,13 +4,11 @@ import { difficulties } from '../../config/bots.js';
 import { setLengths } from '../../config/rules.js';
 import { SoundName } from '../../config/sounds.js';
 import { trainingChapters } from '../../config/training.js';
-import { backKeys, menuKeys } from '../../input/controls.js';
-import { tapped } from '../../input/keyboard.js';
 import { abilityChoices, abilityKinds, allowedLoadout } from '../abilities/loadout.js';
 import { startDemo, startMatch } from './match.js';
-import { matchState, menuState, trainingState } from '../state.js';
+import { type LoadoutPick, matchState, menuState, trainingState } from '../state.js';
 import { isTrainingComplete } from './training.js';
-import { GameMode, Phase } from '../types.js';
+import { GameMode, Phase, type AppInput } from '../types.js';
 
 export type MenuItem =
   | { kind: 'continue'; label: string }
@@ -84,29 +82,27 @@ function play(mode: GameMode): void {
   startMatch(mode, false);
 }
 
-export type LoadoutPick = NonNullable<typeof menuState.loadoutPick>;
-
 /** Up and down go over the kinds, left and right over the abilities of the kind. */
-function updateLoadoutPick(pick: LoadoutPick): void {
+function updateLoadoutPick(pick: LoadoutPick, keys: AppInput): void {
   const { mode } = pick;
-  if (tapped(backKeys)) {
+  if (keys.back) {
     cueUiSound(SoundName.Menu);
     menuState.loadoutPick = null;
     return;
   }
-  if (tapped(menuKeys.confirm)) {
+  if (keys.confirm) {
     cueUiSound(SoundName.Menu);
     play(mode);
     return;
   }
-  if (tapped(menuKeys.up)) {
+  if (keys.up) {
     pick.kindIndex = cycleWithSound(pick.kindIndex, abilityKinds.length, -1);
   }
-  if (tapped(menuKeys.down)) {
+  if (keys.down) {
     pick.kindIndex = cycleWithSound(pick.kindIndex, abilityKinds.length, 1);
   }
-  const goesLeft = tapped(menuKeys.left);
-  if (goesLeft || tapped(menuKeys.right)) {
+  const goesLeft = keys.left;
+  if (goesLeft || keys.right) {
     const kind = abilityKinds[pick.kindIndex];
     const choices = abilityChoices(kind, isDoubles(mode));
     const loadout = menuState.loadout;
@@ -115,25 +111,25 @@ function updateLoadoutPick(pick: LoadoutPick): void {
   }
 }
 
-export function updateMenu(): void {
+export function updateMenu(keys: AppInput): void {
   if (menuState.loadoutPick) {
-    updateLoadoutPick(menuState.loadoutPick);
+    updateLoadoutPick(menuState.loadoutPick, keys);
     return;
   }
   const items = activeMenuItems();
-  if (tapped(backKeys) && canContinue()) {
+  if (keys.back && canContinue()) {
     continueMatch();
     return;
   }
-  if (tapped(menuKeys.up)) {
+  if (keys.up) {
     menuState.selectedIndex = cycleWithSound(menuState.selectedIndex, items.length, -1);
   }
-  if (tapped(menuKeys.down)) {
+  if (keys.down) {
     menuState.selectedIndex = cycleWithSound(menuState.selectedIndex, items.length, 1);
   }
 
-  const goesLeft = tapped(menuKeys.left);
-  const changesValue = goesLeft || tapped(menuKeys.right) || tapped(menuKeys.confirm);
+  const goesLeft = keys.left;
+  const changesValue = goesLeft || keys.right || keys.confirm;
   const step = goesLeft ? -1 : 1;
   const item = items[menuState.selectedIndex];
   if (item.kind === 'setLength') {
@@ -153,7 +149,7 @@ export function updateMenu(): void {
       menuState.arenaIndex = cycleWithSound(menuState.arenaIndex, arenaChoices.length, step);
     }
   } else if (item.kind === 'training') {
-    if (tapped(menuKeys.confirm)) {
+    if (keys.confirm) {
       cueUiSound(SoundName.Menu);
       play(GameMode.Training);
     } else if (changesValue) {
@@ -164,10 +160,10 @@ export function updateMenu(): void {
       );
     }
   } else if (item.kind === 'continue') {
-    if (tapped(menuKeys.confirm)) {
+    if (keys.confirm) {
       continueMatch();
     }
-  } else if (tapped(menuKeys.confirm)) {
+  } else if (keys.confirm) {
     cueUiSound(SoundName.Menu);
     chooseMode(item.mode);
   }

@@ -5,7 +5,7 @@ import { dive } from '../../config/players.js';
 import { closestApproach, isDiveDue, startDive } from './dive.js';
 import { makePlayer, updatePlayer } from './players.js';
 import { ball, matchState, rallyState } from '../state.js';
-import { Phase, type Player, Team } from '../types.js';
+import { Phase, type Player, Team, PoseKind } from '../types.js';
 
 const frame = 1 / 60;
 
@@ -76,7 +76,14 @@ describe('isDiveDue', () => {
     player.swingRemaining = 0;
     expect(isDiveDue(player)).toBe(false);
     player.swingRemaining = 0.2;
-    player.lieRemaining = 0.5;
+    player.pose = {
+      kind: PoseKind.Lie,
+      remaining: 0.5,
+      elapsed: 0,
+      direction: { x: 1, y: 0 },
+      isKnockedDown: false,
+      isOnPartner: false,
+    };
     expect(isDiveDue(player)).toBe(false);
   });
 
@@ -100,21 +107,28 @@ describe('a dive', () => {
   it('flies toward the ball, then the player lies unable to hit, then gets up', () => {
     const player = setup(1.6);
     startDive(player);
-    expect(player.diveRemaining).toBe(dive.time);
+    const { pose } = player;
+    if (pose.kind !== PoseKind.Dive) {
+      throw new Error(`${pose.kind}, not diving`);
+    }
+    expect(pose.remaining).toBe(dive.time);
     expect(player.velocityX).toBeGreaterThan(0);
-    expect(player.fallDirectionX).toBeGreaterThan(0.5);
-    expect(Math.hypot(player.fallDirectionX, player.fallDirectionY)).toBeCloseTo(1);
+    expect(pose.direction.x).toBeGreaterThan(0.5);
+    expect(Math.hypot(pose.direction.x, pose.direction.y)).toBeCloseTo(1);
     const startX = player.x;
     for (let time = 0; time < dive.time + frame; time += frame) {
       updatePlayer(player, frame);
     }
     expect(player.x).toBeGreaterThan(startX + 0.5);
-    expect(player.lieRemaining).toBeGreaterThan(dive.lieTime - 0.1);
+    expect(player.pose).toMatchObject({ kind: PoseKind.Lie });
+    expect(player.pose.kind === PoseKind.Lie && player.pose.remaining).toBeGreaterThan(
+      dive.lieTime - 0.1,
+    );
     expect(player.velocityX).toBeGreaterThan(0);
     for (let time = 0; time < dive.lieTime + frame; time += frame) {
       updatePlayer(player, frame);
     }
-    expect(player.lieRemaining).toBe(0);
+    expect(player.pose.kind).toBe(PoseKind.Upright);
     expect(player.velocityX).toBe(0);
   });
 });

@@ -2,9 +2,9 @@
 // pairs of humans keep to their home.
 import { formation } from '../../config/bots.js';
 import { clamp } from '../../utils/math.js';
-import { distanceToNet, opponentOf, teams, yFromNet } from '../geometry.js';
+import { distanceToNet, opponentOf, teams, yFromNet } from '../courtGeometry.js';
 import { ball, matchState, rallyState, teamPlayers } from '../state.js';
-import { Formation, Phase, type Intercept, type Player, type Team } from '../types.js';
+import { Formation, isHuman, Phase, type Intercept, type Player, type Team } from '../types.js';
 import { predictIntercepts, slackOf } from './interception.js';
 
 /**
@@ -20,7 +20,7 @@ function predictMeeting(): Intercept | undefined {
     isNetTouched: false,
   });
   return intercepts?.find((intercept) =>
-    teamPlayers(team).some((player) => slackOf(player, intercept, player.reactionDelay) <= 0),
+    teamPlayers(team).some((player) => slackOf(player, intercept, player.skill.reactionDelay) <= 0),
   );
 }
 
@@ -73,7 +73,7 @@ export function waitingYOf(player: Player): number {
   if (matchState.phase !== Phase.Rally) {
     return player.homeY;
   }
-  const human = teamPlayers(player.team).find((other) => other.controls);
+  const human = teamPlayers(player.team).find(isHuman);
   if (human) {
     const distance = clamp(distanceToNet(human.y), formation.pushDistance, formation.dropDistance);
     return yFromNet(player.team, distance);

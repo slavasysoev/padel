@@ -1,6 +1,6 @@
-import { human } from '../config/players.js';
-import { StrokeKind } from '../game/types.js';
-import { held, heldRecently, tapped } from './keyboard.js';
+import { humanPlay } from '../config/players.js';
+import { type AppInput, type FrameInput, type HumanInput, StrokeKind } from '../game/types.js';
+import { held, heldRecently, released, tapped } from './keyboard.js';
 import type { Position } from '../utils/geometry.js';
 
 export type Controls = {
@@ -63,20 +63,22 @@ export const backKeys = ['Escape'];
 export const musicKeys = ['KeyM'];
 
 /** Direction along the axes: x right, y "forward" (toward the net). Values −1, 0, 1. */
-export function aimAxes(controls: Controls): Position {
+function aimAxes(controls: Controls): Position {
   return {
     x: held(controls.right) - held(controls.left),
     y: held(controls.up) - held(controls.down),
   };
 }
 
-/** Up (1) or down (−1) held for the stroke, counting a key just let go (see `human.keyGrace`). */
-export function arcKeys(controls: Controls): number {
-  return heldRecently(controls.up, human.keyGrace) - heldRecently(controls.down, human.keyGrace);
+/** Up (1) or down (−1) held for the stroke, counting a key just let go (see `humanPlay.keyGrace`). */
+function arcKeys(controls: Controls): number {
+  return (
+    heldRecently(controls.up, humanPlay.keyGrace) - heldRecently(controls.down, humanPlay.keyGrace)
+  );
 }
 
 /** The keys that charge the player's stroke: the one pressed to start it. */
-export function chargeKeys(controls: Controls, stroke: StrokeKind): string[] {
+function chargeKeys(controls: Controls, stroke: StrokeKind): string[] {
   return {
     [StrokeKind.Drive]: controls.hit,
     [StrokeKind.Slice]: controls.slice,
@@ -85,9 +87,41 @@ export function chargeKeys(controls: Controls, stroke: StrokeKind): string[] {
 }
 
 /** The stroke key just pressed: with several at once a drive wins over a slice, a slice over a lob. */
-export function tappedStroke(controls: Controls): StrokeKind {
-  if (tapped(controls.hit)) {
-    return StrokeKind.Drive;
-  }
-  return tapped(controls.slice) ? StrokeKind.Slice : StrokeKind.Lob;
+function tappedStroke(controls: Controls): StrokeKind | null {
+  return strokeKinds.find((stroke) => tapped(chargeKeys(controls, stroke))) ?? null;
+}
+
+const strokeKinds = [StrokeKind.Drive, StrokeKind.Slice, StrokeKind.Lob];
+
+function readHumanInput(controls: Controls): HumanInput {
+  return {
+    move: aimAxes(controls),
+    arc: arcKeys(controls),
+    tappedStroke: tappedStroke(controls),
+    heldStrokes: strokeKinds.filter((stroke) => {
+      const keys = chargeKeys(controls, stroke);
+      return held(keys) === 1 && !released(keys);
+    }),
+    tappedAbilities: controls.abilities.flatMap((keys, index) => (tapped(keys) ? [index] : [])),
+    isCallTapped: tapped(controls.call),
+  };
+}
+
+function readAppInput(): AppInput {
+  return {
+    up: tapped(menuKeys.up),
+    down: tapped(menuKeys.down),
+    left: tapped(menuKeys.left),
+    right: tapped(menuKeys.right),
+    confirm: tapped(menuKeys.confirm),
+    back: tapped(backKeys),
+    pause: tapped(pauseKeys),
+    nextLesson: tapped(lessonKeys.next),
+    previousLesson: tapped(lessonKeys.previous),
+  };
+}
+
+/** What the keys ask for this frame, read once for the game to play by. */
+export function readFrameInput(): FrameInput {
+  return { app: readAppInput(), humans: new Map([[humanControls, readHumanInput(humanControls)]]) };
 }

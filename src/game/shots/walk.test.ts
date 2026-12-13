@@ -1,11 +1,12 @@
+import { distanceBetween } from '../../utils/geometry.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { courtWidth } from '../../config/court.js';
 import { highFive, serveWalk } from '../../config/players.js';
 import { serve } from '../../config/shots.js';
-import { distanceFrom, speedOf } from '../geometry.js';
+import { speedOf } from '../courtGeometry.js';
 import { buildPlayers } from '../match/roster.js';
 import { updateWalk, walkToServe } from './serve.js';
-import { ball, displayState, matchState, teamPlayers, serveState } from '../state.js';
+import { frameOutput, ball, matchState, teamPlayers, serveState } from '../state.js';
 import { GameMode, GameEventKind, Phase, Team } from '../types.js';
 
 const frame = 1 / 60;
@@ -32,19 +33,19 @@ describe('the walk to the serve', () => {
     walkToServe();
     updateWalk(frame, false);
     const { server } = serveState;
-    expect(server && distanceFrom(server, ball.x, ball.y)).toBeLessThan(1);
+    expect(server && distanceBetween(server, ball)).toBeLessThan(1);
     expect(ball.z).toBe(serve.holdZ);
   });
 
   it('takes everyone to their places, from beside the court too', () => {
     walkToServe();
-    for (const [player, place] of serveState.servePlaces) {
+    for (const [player, place] of serveState.places) {
       player.x = courtWidth + 1;
       player.y = place.y;
     }
     expect(walkToTheEnd()).toBeLessThanOrEqual(serveWalk.maxTime + 2 * frame);
     expect(matchState.phase).toBe(Phase.Serve);
-    for (const [player, place] of serveState.servePlaces) {
+    for (const [player, place] of serveState.places) {
       expect(player.x).toBeCloseTo(place.x);
       expect(player.y).toBeCloseTo(place.y);
     }
@@ -52,7 +53,7 @@ describe('the walk to the serve', () => {
 
   it.each([1, 6])('is a steady run, %d m from the places', (distance) => {
     walkToServe();
-    for (const [player, place] of serveState.servePlaces) {
+    for (const [player, place] of serveState.places) {
       // Aslant, so that the speed is split between the axes.
       player.x = place.x + (place.x < courtWidth / 2 ? 0.6 : -0.6) * distance;
       player.y = place.y + (player.team === Team.First ? -0.1 : 0.1) * distance;
@@ -70,7 +71,7 @@ describe('the walk to the serve', () => {
 
   it('keeps the speed when the frames are uneven', () => {
     walkToServe();
-    for (const [player, place] of serveState.servePlaces) {
+    for (const [player, place] of serveState.places) {
       player.x = place.x + (place.x < courtWidth / 2 ? 4 : -4);
       player.y = place.y;
     }
@@ -87,18 +88,18 @@ describe('the walk to the serve', () => {
     let clapped = 0;
     while (serveState.highFive) {
       updateWalk(frame, false);
-      if (displayState.events.some((event) => event.kind === GameEventKind.HighFive)) {
+      if (frameOutput.events.some((event) => event.kind === GameEventKind.HighFive)) {
         const [first, second] = teamPlayers(Team.First);
         const gap = Math.abs(first.x - second.x);
         expect(Math.abs(gap - highFive.distance)).toBeLessThanOrEqual(2 * serveWalk.arriveDistance);
         clapped++;
-        displayState.events.length = 0;
+        frameOutput.events.length = 0;
       }
     }
     expect(clapped).toBe(1);
     expect(matchState.phase).toBe(Phase.Walk);
     walkToTheEnd();
-    for (const [player, place] of serveState.servePlaces) {
+    for (const [player, place] of serveState.places) {
       expect(player.x).toBeCloseTo(place.x);
       expect(player.y).toBeCloseTo(place.y);
     }

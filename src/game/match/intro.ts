@@ -1,7 +1,7 @@
 // The intro before the first serve of a demo: the players come in through the side doorway,
 // and stand at their places. The moves are in players.ts.
 import { besideCourtReach, intro } from '../../config/players.js';
-import { yFromNet } from '../geometry.js';
+import { yFromNet } from '../courtGeometry.js';
 import { updatePlayer } from '../players/players.js';
 import { walkToServe } from '../shots/serve.js';
 import { matchState } from '../state.js';

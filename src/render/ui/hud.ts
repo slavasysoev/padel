@@ -16,6 +16,7 @@ import { abilityKinds } from '../../game/abilities/loadout.js';
 import { isTiebreak, pointStake, setsWonBy, Stake } from '../../game/rules/stakes.js';
 import { abilityHighlights, matchStats, type OwnAbility } from '../../game/rules/stats.js';
 import {
+  pointOutcome,
   displayState,
   matchState,
   menuState,
@@ -25,7 +26,7 @@ import {
   serveState,
 } from '../../game/state.js';
 import { serveLabel } from '../../game/match/match.js';
-import { GameMode, Phase, type Player, Team } from '../../game/types.js';
+import { GameMode, Phase, type Player, Team, isHuman } from '../../game/types.js';
 import { blinkFrame } from '../../utils/math.js';
 import { teamColor, teamDarkColor } from '../players/teamLook.js';
 import { abilityNames } from './abilityLook.js';
@@ -184,7 +185,7 @@ export function drawServeHint(): void {
     return;
   }
   const server = requireServer();
-  if (server.controls) {
+  if (isHuman(server)) {
     drawText(
       `${server.controls.hitLabel} - HOLD/RELEASE TO SERVE`,
       middleX,
@@ -194,7 +195,7 @@ export function drawServeHint(): void {
       Align.Center,
     );
     drawText(
-      `${serveState.serveKind.toUpperCase()} SERVE (${server.controls.serveKindsLabel})`,
+      `${serveState.kind.toUpperCase()} SERVE (${server.controls.serveKindsLabel})`,
       middleX,
       hintY - lineHeight,
       colors.textSoft,
@@ -205,7 +206,7 @@ export function drawServeHint(): void {
     drawText(serveLabel(server.team), middleX, hintY, colors.textSoft, 1, Align.Center);
   }
   if (matchState.faults === 1) {
-    const y = hintY - (server.controls ? 2 : 1) * lineHeight;
+    const y = hintY - (isHuman(server) ? 2 : 1) * lineHeight;
     drawText('SECOND SERVE', middleX, y, colors.warning, 1, Align.Center);
   }
 }
@@ -242,19 +243,19 @@ function headlineColor(): string {
 export function drawPointMessage(): void {
   // The pause before a training feed has no message.
   const isPause = matchState.phase === Phase.PointOver || matchState.phase === Phase.TrainingPause;
-  const isShown = isPause && displayState.pointHeadline.length > 0;
+  const isShown = isPause && pointOutcome.headline.length > 0;
   const elapsed = elapsedSinceChange('pointMessage', String(isShown), matchState.time);
   if (!isShown) {
     return;
   }
   const layout = pointMessageLayout;
-  const hasReason = displayState.pointReason.length > 0;
+  const hasReason = pointOutcome.reason.length > 0;
   const height = hasReason ? layout.heightWithReason : layout.height;
   const y = layout.y + slideOffset(elapsed, layout.y + height - frame.top);
   drawAccentPanel(middleX - layout.width / 2, y, layout.width, height);
   if (hasReason) {
     drawText(
-      displayState.pointReason,
+      pointOutcome.reason,
       middleX,
       y + layout.reasonOffset,
       colors.warning,
@@ -263,7 +264,7 @@ export function drawPointMessage(): void {
     );
   }
   drawText(
-    displayState.pointHeadline,
+    pointOutcome.headline,
     middleX,
     y + (hasReason ? layout.headlineWithReasonOffset : layout.headlineOffset),
     headlineColor(),
@@ -309,7 +310,7 @@ function drawMatchStats(top: number): void {
 }
 
 function playerName(player: Player): string {
-  if (player.controls) {
+  if (isHuman(player)) {
     return 'YOU';
   }
   if (player.team === Team.First) {
@@ -380,7 +381,7 @@ export function drawGameOver(): void {
   const layout = gameOverLayout;
   const y = layout.y;
   const abilityRows = matchState.players
-    .filter(({ controls }) => controls)
+    .filter(isHuman)
     .flatMap((player) => player.abilities.map(({ ability }) => ({ player, ability })));
   const shift = (abilityRows.length - abilityKinds.length) * layout.statsStep;
   drawAccentPanel(middleX - layout.width / 2, y, layout.width, layout.height + shift);
@@ -420,7 +421,7 @@ export function drawGameOver(): void {
  * they close on the attempt once its ball has settled.
  */
 export function drawCurtain(): void {
-  const opening = `${matchState.startTime}:${matchState.setScores.length}:${trainingState.attemptsOver}`;
+  const opening = `${matchState.startTime}:${matchState.setScores.length}:${trainingState.attemptsFinished}`;
   const duration = isTraining() ? trainingCurtainTime : motion.curtainTime;
   const barHeight = Math.max(
     curtainBarHeight(elapsedSinceChange('curtain', opening, matchState.time), duration),

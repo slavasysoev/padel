@@ -46,12 +46,12 @@ describe('the ball before the serve', () => {
 
   it('leaves the hand and comes to where it is struck', () => {
     setupServe();
-    serveState.serveRelease = { power: 0.5, error: 0, elapsed: 0 };
+    serveState.release = { power: 0.5, error: 0, elapsed: 0 };
     updateServe(0);
     expect(serveBallOf(server(), holder).x).toBeCloseTo(91);
     expect(serveBallOf(server(), holder).y).toBeCloseTo(183);
 
-    serveState.serveRelease.elapsed = serve.dropTime + serve.riseTime;
+    serveState.release.elapsed = serve.dropTime + serve.riseTime;
     ball.z = serve.height;
     const [x, y] = projectToScreen(ball.x, ball.y, serve.height);
     expect(serveBallOf(server(), holder).x).toBeCloseTo(x);

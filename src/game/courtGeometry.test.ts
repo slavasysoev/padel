@@ -7,7 +7,7 @@ import {
   opponentOf,
   yFromBaseline,
   yFromNet,
-} from './geometry.js';
+} from './courtGeometry.js';
 import { Team } from './types.js';
 
 describe('geometry', () => {

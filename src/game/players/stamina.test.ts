@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { stamina } from '../../config/players.js';
-import { speedScaleOf } from '../abilities/abilities.js';
+import { speedScaleOf } from '../abilities/status.js';
 import { startMatch } from '../match/match.js';
 import { recoverStamina, spendStamina, staminaErrorScale } from './stamina.js';
 import { matchState } from '../state.js';

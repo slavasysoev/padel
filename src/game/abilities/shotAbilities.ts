@@ -9,18 +9,18 @@ import {
   powerShot,
 } from '../../config/abilities.js';
 import { centerX, netY } from '../../config/court.js';
-import { forwardOf } from '../geometry.js';
+import { forwardOf } from '../courtGeometry.js';
 import { stepBall } from '../ball/physics.js';
 import { botPower, launchBall, powerShotPlan, type ShotPlan } from '../ball/power.js';
 import {
+  frameOutput,
   ball,
-  displayState,
   rallyState,
   teamPlayers,
   timeSinceLastHit,
   courtEffects,
 } from '../state.js';
-import { areAbilitiesHeld, markAbilityUsed } from './abilities.js';
+import { areAbilitiesHeld, markAbilityUsed } from './status.js';
 import { Ability, GameEventKind, type Ball, type Player, type Team } from '../types.js';
 
 /** A hit about to be launched: where to, how hard, and how far it may stray. */
@@ -74,7 +74,7 @@ export function returnErrorScale(player: Player): number {
   }
   if (rallyState.lastShotAbility === Ability.Berserk) {
     const scale = isDoubles ? berserk.doublesReturnErrorScale : berserk.returnErrorScale;
-    return grownBy(scale, rallyState.lastRage);
+    return grownBy(scale, rallyState.lastHitRage);
   }
   return 1;
 }
@@ -156,7 +156,7 @@ export function updateDecoy(deltaTime: number): void {
 export function popDecoy(): void {
   const fake = courtEffects.decoy;
   if (fake) {
-    displayState.events.push({ kind: GameEventKind.DecoyPop, x: fake.x, y: fake.y, z: fake.z });
+    frameOutput.events.push({ kind: GameEventKind.DecoyPop, x: fake.x, y: fake.y, z: fake.z });
     courtEffects.decoy = null;
   }
 }

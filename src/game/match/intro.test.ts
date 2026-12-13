@@ -4,14 +4,14 @@ import { physicsClock } from '../../config/physics.js';
 import { intro } from '../../config/players.js';
 import { startMatch } from './match.js';
 import { matchState } from '../state.js';
-import { GameMode, Phase } from '../types.js';
+import { GameMode, Phase, noInput } from '../types.js';
 import { update } from './update.js';
 
 const frameTime = 1 / 60;
 
 function runFor(seconds: number): void {
   for (let time = 0; time < seconds; time += frameTime) {
-    update(frameTime);
+    update(frameTime, noInput);
   }
 }
 

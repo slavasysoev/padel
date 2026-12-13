@@ -1,7 +1,7 @@
 // Plays what the game has asked for this frame, and keeps the stands and the music in step with it.
 import { crowdMood } from '../game/match/crowdMood.js';
 import { musicCue } from '../game/match/musicCue.js';
-import { displayState, matchState } from '../game/state.js';
+import { frameOutput, matchState } from '../game/state.js';
 import type { SoundCue } from '../game/types.js';
 import { musicKeys } from '../input/controls.js';
 import { tapped } from '../input/keyboard.js';
@@ -15,10 +15,10 @@ export function updateAudio(deltaTime: number): void {
     toggleMusic();
   }
   setGameSoundMuted(matchState.isDemo);
-  for (const cue of displayState.sounds) {
+  for (const cue of frameOutput.sounds) {
     playCue(cue);
   }
-  displayState.sounds.length = 0;
+  frameOutput.sounds.length = 0;
   updateCrowd(crowdMood(), deltaTime);
   updateMusic(musicCue());
 }

@@ -6,7 +6,7 @@ import { botPower, launchBall } from '../ball/power.js';
 import { resetFormations, updateFormations, waitingYOf } from './formation.js';
 import { buildPlayers } from '../match/roster.js';
 import { rallyPlan } from '../shots/shots.js';
-import { distanceToNet, yFromNet } from '../geometry.js';
+import { distanceToNet, yFromNet } from '../courtGeometry.js';
 import { ball, matchState, rallyState, teamPlayers } from '../state.js';
 import { Formation, GameMode, Phase, Team } from '../types.js';
 

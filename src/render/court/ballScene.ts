@@ -4,7 +4,7 @@ import {
   ballShadowHighZ,
   bigBallDepthScale,
 } from '../../config/render.js';
-import { type Ball, Phase } from '../../game/types.js';
+import { type Ball, Phase, isHuman } from '../../game/types.js';
 import type { ServeBall } from '../players/serveBall.js';
 import { projectToScreen, depthScale, isBehindGround } from '../../gfx/projection.js';
 import { shadowOnFloor, shadowPaint } from './shadows.js';
@@ -24,7 +24,7 @@ import { servePlan } from '../../game/shots/serve.js';
 import { serve, humanAim } from '../../config/shots.js';
 import { netY } from '../../config/court.js';
 import { groundFarY } from '../../config/venue.js';
-import { forwardOf } from '../../game/geometry.js';
+import { forwardOf } from '../../game/courtGeometry.js';
 import { currentTarget, targetSpot } from '../../game/match/training.js';
 
 const ballShadowRadius = 2;
@@ -76,7 +76,7 @@ export function drawBallMark(): void {
   if (matchState.phase !== Phase.Rally || ball.isOut) {
     return;
   }
-  const isInReach = matchState.players.some((player) => player.controls && canHit(player));
+  const isInReach = matchState.players.some((player) => isHuman(player) && canHit(player));
   const [x, y] = projectToScreen(ball.x, ball.y, 0);
   const color = isInReach ? colors.ballMarkInReach : colors.ballMark;
   drawRectangle(x - ballMarkArm, y, ballMarkArm * 2 + 1, 1, color);
@@ -111,7 +111,8 @@ function drawBubble(x: number, bottom: number): void {
 
 /** Dashed line on the floor from a human server's ball in the aimed direction. */
 export function drawServeAim(): void {
-  if (matchState.phase !== Phase.Serve || !serveState.server?.controls) {
+  const { server } = serveState;
+  if (matchState.phase !== Phase.Serve || !server || !isHuman(server)) {
     return;
   }
   const plan = servePlan();
@@ -144,7 +145,7 @@ export function drawRallyAims(): void {
     return;
   }
   for (const player of matchState.players) {
-    if (player.controls && isAimingShot(player)) {
+    if (isHuman(player) && isAimingShot(player)) {
       const [x, y] = projectToScreen(
         rallyAimX(player.aimSide),
         netY + forwardOf(player.team) * humanAim.depth,

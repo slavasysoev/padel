@@ -1,15 +1,9 @@
-import { type Player, Phase, Team } from '../../game/types.js';
+import { type Player, Phase, Team, PoseKind } from '../../game/types.js';
 import { type Position, directionTo } from '../../utils/geometry.js';
 import { isServeStyle, isOverheadStyle } from '../../game/shots/shots.js';
-import {
-  swingProgressOf,
-  reactionShownOf,
-  type Gait,
-  preparationOf,
-  bodyPoseOf,
-  reelingPoseOf,
-} from './playerPose.js';
-import { partnerOf } from '../../game/players/players.js';
+import { type Gait, preparationOf, bodyPoseOf, reelingPoseOf } from './playerPose.js';
+import { swingProgressOf, reactionShownOf } from './playerActs.js';
+import { partnerOf } from '../../game/players/pair.js';
 import { bump } from '../../config/players.js';
 import { type HandSpot, characterSprite, freeHandSpot } from '../../gfx/character/sprite.js';
 import {
@@ -21,7 +15,7 @@ import {
 import { headYawToward } from '../../gfx/character/skeleton.js';
 import { drawnSprite } from '../../gfx/character/drawnSprite.js';
 import { SheetSize, sheetScales } from '../../gfx/character/sheets.js';
-import { speedOf } from '../../game/geometry.js';
+import { speedOf } from '../../game/courtGeometry.js';
 import {
   playerMotion,
   longArmScale,
@@ -32,7 +26,7 @@ import {
   effects,
 } from '../../config/render.js';
 import { projectToScreen } from '../../gfx/projection.js';
-import { currentCelebration, displayState, matchState, ball } from '../../game/state.js';
+import { pointOutcome, currentCelebration, matchState, ball } from '../../game/state.js';
 import { Reaction } from '../../game/players/reactions.js';
 import {
   wantedHeadingOf,
@@ -76,7 +70,7 @@ function bodyPositionOf(player: Player): Position {
 
 /** Chest to chest the partners meet at the top of the jump; hugging, they stand close. */
 function embraceShiftOf(player: Player, hop: Hop | null): number {
-  const moment = currentCelebration() && displayState.pairMoments.get(player);
+  const moment = currentCelebration() && pointOutcome.pairMoments.get(player);
   if (!moment?.spot || ![player, moment.partner].every(isAtMoment)) {
     return 0;
   }
@@ -88,12 +82,13 @@ const noJolt = { x: 0, y: 0 } as const;
 
 /** A bumped body jolts away from the partner and back, m. */
 function bumpJoltOf(player: Player): Readonly<Position> {
-  const partner = player.bumpRemaining > 0 ? partnerOf(player) : undefined;
-  if (!partner) {
+  const { pose } = player;
+  const partner = partnerOf(player);
+  if (pose.kind !== PoseKind.Bump || !partner) {
     return noJolt;
   }
   const away = directionTo(partner, player);
-  const jolt = bump.jolt * Math.sin((player.bumpRemaining / bump.staggerTime) * Math.PI);
+  const jolt = bump.jolt * Math.sin((pose.remaining / bump.staggerTime) * Math.PI);
   return { x: away.x * jolt, y: away.y * jolt };
 }
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { centerX } from '../../config/court.js';
-import { yFromNet } from '../geometry.js';
+import { yFromNet } from '../courtGeometry.js';
 import { buildPlayers } from '../match/roster.js';
 import { matchState, rallyState, teamPlayers, courtEffects } from '../state.js';
 import { Ability, GameMode, Phase, type Player, Team } from '../types.js';
@@ -15,7 +15,8 @@ beforeEach(() => {
   [bot, partner] = teamPlayers(Team.First);
   [opponent] = teamPlayers(Team.Second);
   for (const player of matchState.players) {
-    Object.assign(player, { x: centerX, y: yFromNet(player.team, 7), speed: 4 });
+    Object.assign(player, { x: centerX, y: yFromNet(player.team, 7) });
+    player.skill.speed = 4;
   }
   Object.assign(courtEffects, { shieldRemaining: [0, 0], timeSlowRemaining: 0 });
 });
@@ -25,7 +26,7 @@ function sendTo(receiver: Player, distance: number, time: number): void {
   rallyState.lastHitTeam = receiver.team === Team.First ? Team.Second : Team.First;
   rallyState.receiver = receiver;
   const { x, y } = receiver;
-  const target = { x: x + distance, y, z: 1, time, bounces: 1, isContraparedBall: false };
+  const target = { x: x + distance, y, z: 1, time, bounces: 1, isIntoOwnGlass: false };
   receiver.chaseTarget = target;
 }
 

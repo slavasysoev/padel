@@ -3,7 +3,8 @@ import { difficulties } from '../../config/bots.js';
 import { courtWidth, netY, sideOpening } from '../../config/court.js';
 import { besideCourtReach, wallMargin } from '../../config/players.js';
 import { humanControls } from '../../input/controls.js';
-import { clampToHalf, makePlayer, updatePlayer } from './players.js';
+import { makePlayer, updatePlayer } from './players.js';
+import { clampToHalf } from './bounds.js';
 import { matchState } from '../state.js';
 import { BotState, type BotPlayer, Phase, type Player, Team } from '../types.js';
 
@@ -77,7 +78,7 @@ describe('a bot running to a ball beside the court', () => {
       z: 1,
       time: 1,
       bounces: 1,
-      isContraparedBall: false,
+      isIntoOwnGlass: false,
     };
     let minY = Infinity;
     for (let frame = 0; frame < 300; frame++) {
@@ -104,7 +105,7 @@ describe('a human charging a hit close to the ball', () => {
       human: { controls: humanControls, number: 1 },
     });
     Object.assign(player, { x: 5, y: 14, isCharging: true });
-    player.chaseTarget = { x: 5, y: 15, z, time: 0.5, bounces: 0, isContraparedBall: false };
+    player.chaseTarget = { x: 5, y: 15, z, time: 0.5, bounces: 0, isIntoOwnGlass: false };
     matchState.players = [player];
     for (let frame = 0; frame < 30; frame++) {
       updatePlayer(player, 1 / 60);

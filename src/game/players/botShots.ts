@@ -4,7 +4,7 @@ import { bodyHit, selfDefenseDistance, sweetSpot } from '../../config/players.js
 import { porCuatro } from '../../config/shots.js';
 import type { Position3D } from '../../utils/geometry.js';
 import { misjudgedPower } from '../ball/power.js';
-import { distanceToNet, isBesideCourt, isFlyingIntoOwnGlass } from '../geometry.js';
+import { distanceToNet, isBesideCourt, isFlyingIntoOwnGlass } from '../courtGeometry.js';
 import {
   isClimbing,
   isGanchoContact,
@@ -68,7 +68,7 @@ function overheadOptionsAt(y: number): OverheadOption[] {
 /** The spread of a bot's shot at a ball `distance` m from it. */
 function shotError(player: Player, distance: number): number {
   return (
-    player.aimError *
+    player.skill.aimError *
     (botError.base + Math.abs(distance - sweetSpot) * botError.offCenter) *
     situationErrorScale() *
     staminaErrorScale(player) *
@@ -119,7 +119,7 @@ function shotOptions(player: Player): readonly ShotOption[] {
 export function botHit(player: BotPlayer): void {
   const error = shotError(player, distanceToBall(player));
   const { option, plan, power } = chooseShot(player, ball, shotOptions(player), error);
-  strike(player, option.stroke, plan, error, misjudgedPower(power, player.aimError));
+  strike(player, option.stroke, plan, error, misjudgedPower(power, player.skill.aimError));
   if (option.trait) {
     rallyState.challenges = [option.trait];
     learnHabit(player, option, lowOptions.includes(option) ? lowOptions : overheadOptions);

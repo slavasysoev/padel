@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties } from '../../config/bots.js';
 import { centerX } from '../../config/court.js';
-import { yFromNet } from '../geometry.js';
+import { yFromNet } from '../courtGeometry.js';
 import { ball, matchState } from '../state.js';
 import { type Ball, type BotPlayer, type Player, StrokeKind, Team } from '../types.js';
 import { makePlayer } from './players.js';

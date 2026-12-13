@@ -4,7 +4,7 @@ import { powerShot } from '../../config/abilities.js';
 import { chargeHint, powerSpec, shotNoise, type Trajectory } from '../../config/shots.js';
 import { clamp, linearInterpolation } from '../../utils/math.js';
 import { normalNoise } from '../../utils/random.js';
-import { forwardOf } from '../geometry.js';
+import { forwardOf } from '../courtGeometry.js';
 import { launchVelocity, predictBounce } from './physics.js';
 import type { Ball, Team } from '../types.js';
 

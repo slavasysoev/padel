@@ -4,8 +4,14 @@ import { courtLength, courtWidth, netY, sideOpening } from '../../config/court.j
 import { besideCourtReach, dive, fall, netMargin, wallMargin } from '../../config/players.js';
 import type { Position, Segment } from '../../utils/geometry.js';
 import { clamp, fullTurn } from '../../utils/math.js';
-import { distanceToNet, forwardOf, isBesideCourt, yFromBaseline, yFromNet } from '../geometry.js';
-import type { Player, Team } from '../types.js';
+import {
+  distanceToNet,
+  forwardOf,
+  isBesideCourt,
+  yFromBaseline,
+  yFromNet,
+} from '../courtGeometry.js';
+import { type Player, PoseKind, type PoseOf, type Team } from '../types.js';
 
 /**
  * The way the head points from the hips, a unit vector. `offWall` — there is no room to lie: the
@@ -20,9 +26,22 @@ const lyingWays = Array.from({ length: lyingWayCount }, (_, index): Position => 
   return { x: Math.sin(angle), y: -Math.cos(angle) };
 });
 
+export type DivingPlayer = Player & { pose: PoseOf<typeof PoseKind.Dive> };
+export type LyingPlayer = Player & { pose: PoseOf<typeof PoseKind.Lie> };
+export type DownPlayer = DivingPlayer | LyingPlayer;
+
+export function isDiving(player: Player): player is DivingPlayer {
+  return player.pose.kind === PoseKind.Dive;
+}
+
+/** On the floor, or getting up from it. */
+export function isLying(player: Player): player is LyingPlayer {
+  return player.pose.kind === PoseKind.Lie;
+}
+
 /** Flying in a dive, lying or getting up. */
-export function isDown(player: Player): boolean {
-  return player.diveRemaining > 0 || player.lieRemaining > 0;
+export function isDown(player: Player): player is DownPlayer {
+  return isDiving(player) || isLying(player);
 }
 
 /** The body slides on over the floor, slowing down. */
@@ -34,11 +53,12 @@ export function slide(player: Player, deltaTime: number): void {
 }
 
 /** Where the dive and the slide after it will end. */
-function restSpotOf(player: Player): Position {
+function restSpotOf(player: DownPlayer): Position {
   const speed = Math.hypot(player.velocityX, player.velocityY);
-  const slideSpeed = player.diveRemaining > 0 ? speed * fall.slideShare : speed;
+  const flightTime = isDiving(player) ? player.pose.remaining : 0;
+  const slideSpeed = isDiving(player) ? speed * fall.slideShare : speed;
   const slideTime = speed > 0 ? slideSpeed ** 2 / (2 * fall.friction * speed) : 0;
-  const time = player.diveRemaining + slideTime;
+  const time = flightTime + slideTime;
   const ends = [yFromNet(player.team, netMargin), yFromBaseline(player.team, wallMargin)];
   const y = clamp(player.y + player.velocityY * time, Math.min(...ends), Math.max(...ends));
   let x = player.x + player.velocityX * time;
@@ -104,8 +124,8 @@ function offWallAt(spot: Position, way: Position): Position | null {
  * How the falling body comes to lie: the way it fell, or turned from it as little as makes room.
  * Having to turn too far at a wall, it ends up sitting against it.
  */
-export function lyingOf(player: Player): Lying {
-  const fallen = { x: player.fallDirectionX, y: player.fallDirectionY };
+export function lyingOf(player: DownPlayer): Lying {
+  const fallen = player.pose.direction;
   const spot = restSpotOf(player);
   const along = (way: Position): number => way.x * fallen.x + way.y * fallen.y;
   const way = lyingWays
@@ -121,11 +141,10 @@ export function lyingOf(player: Player): Lying {
 /** The floor the body takes up, from the feet to the head; one sitting or upright is a spot. */
 export function bodyOf(player: Player): Segment {
   const { x, y } = player;
-  if (player.diveRemaining > 0) {
-    const way = { x: player.fallDirectionX, y: player.fallDirectionY };
-    return { from: { x, y }, to: bodyAt(player, way, fall.head).to };
+  if (isDiving(player)) {
+    return { from: { x, y }, to: bodyAt(player, player.pose.direction, fall.head).to };
   }
-  if (player.lieRemaining > 0) {
+  if (isLying(player)) {
     const { way, offWall } = lyingOf(player);
     if (!offWall) {
       return bodyAt(player, way, fall.head);
@@ -134,12 +153,16 @@ export function bodyOf(player: Player): Segment {
   return { from: { x, y }, to: { x, y } };
 }
 
-/** The dive ends on the floor: the body slides on and lies. */
-export function land(player: Player): void {
+/** The dive toward `direction` ends on the floor: the body slides on and lies. */
+export function land(player: Player, direction: Position): void {
   player.velocityX *= fall.slideShare;
   player.velocityY *= fall.slideShare;
-  player.lieRemaining = dive.lieTime;
-  player.lieElapsed = 0;
-  player.isKnockedDown = false;
-  player.isOnPartner = false;
+  player.pose = {
+    kind: PoseKind.Lie,
+    remaining: dive.lieTime,
+    elapsed: 0,
+    direction,
+    isKnockedDown: false,
+    isOnPartner: false,
+  };
 }

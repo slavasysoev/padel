@@ -21,14 +21,22 @@ import {
 } from '../../config/training.js';
 import { clamp, linearInterpolation } from '../../utils/math.js';
 import { randomPick } from '../../utils/random.js';
-import { yFromNet } from '../geometry.js';
+import { yFromNet } from '../courtGeometry.js';
 import { resetAbilitiesForPoint } from '../abilities/abilities.js';
 import { renewAllGlass } from '../ball/glass.js';
 import { resetForPoint } from '../players/players.js';
 import { botPower, launchBall } from '../ball/power.js';
-import { registerHit } from '../rules/rally.js';
+import { registerHit } from '../rules/registerHit.js';
 import { placeServeBall, setupServe } from '../shots/serve.js';
-import { ball, displayState, isTraining, matchState, rallyState, trainingState } from '../state.js';
+import {
+  pointOutcome,
+  ball,
+  displayState,
+  isTraining,
+  matchState,
+  rallyState,
+  trainingState,
+} from '../state.js';
 import { Phase, SwingStyle, type Ball, type PendingResult, Team } from '../types.js';
 
 export function currentChapter(): TrainingChapter {
@@ -113,9 +121,9 @@ function pause(
   matchState.pendingResult = pending;
   displayState.marks = [];
   matchState.pointPauseRemaining = duration;
-  displayState.pointHeadline = headline;
-  displayState.pointReason = reason;
-  displayState.umpireSignal = null;
+  pointOutcome.headline = headline;
+  pointOutcome.reason = reason;
+  pointOutcome.umpireSignal = null;
   for (const player of matchState.players) {
     player.isCharging = false;
   }
@@ -268,7 +276,7 @@ export function finishAttempt(mistake: string | null): void {
 
 /** The judged ball has settled and the curtain closed on the attempt: the next one. */
 export function endLanding(): void {
-  trainingState.attemptsOver++;
+  trainingState.attemptsFinished++;
   resolveAttempt();
 }
 

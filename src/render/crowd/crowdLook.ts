@@ -4,7 +4,7 @@
 import { courtLength, netY } from '../../config/court.js';
 import { linearInterpolation } from '../../utils/math.js';
 import { crowdView, stands } from '../../config/venue.js';
-import { opponentOf, yFromNet } from '../../game/geometry.js';
+import { opponentOf, yFromNet } from '../../game/courtGeometry.js';
 import { ball, displayState, matchState, rallyState, timeSinceLastHit } from '../../game/state.js';
 import { Phase } from '../../game/types.js';
 import type { CrowdLook } from './spectators.js';

@@ -11,6 +11,7 @@ import { matchState, menuState } from './game/state.js';
 import { update } from './game/match/update.js';
 import { initCanvas } from './gfx/canvas.js';
 import { picturesLoaded } from './gfx/pictures.js';
+import { readFrameInput } from './input/controls.js';
 import { endFrame, initKeyboard } from './input/keyboard.js';
 import { millisecondsPerSecond } from './utils/math.js';
 import { render } from './render/render.js';
@@ -59,7 +60,7 @@ function start(isHotUpdate: boolean): void {
       Math.min(physicsClock.maxFrameDeltaTime, (now - lastFrameTime) / millisecondsPerSecond),
     );
     lastFrameTime = now;
-    update(deltaTime);
+    update(deltaTime, readFrameInput());
     updateAudio(deltaTime);
     render();
     endFrame();

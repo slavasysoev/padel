@@ -86,9 +86,9 @@ describe('returnErrorScale', () => {
       hasPartner: false,
     });
     rallyState.lastShotAbility = Ability.Berserk;
-    rallyState.lastRage = 0;
+    rallyState.lastHitRage = 0;
     expect(returnErrorScale(player)).toBe(berserk.returnErrorScale.start);
-    rallyState.lastRage = 1;
+    rallyState.lastHitRage = 1;
     expect(returnErrorScale(player)).toBe(berserk.returnErrorScale.end);
     rallyState.lastShotAbility = null;
   });

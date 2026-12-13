@@ -1,6 +1,6 @@
 // What the match is remembered by: how its points were won and how the abilities fared, shown
 // when it is over.
-import { opponentOf } from '../geometry.js';
+import { opponentOf } from '../courtGeometry.js';
 import { rallyState } from '../state.js';
 import type { Ability, Player, Score, Team } from '../types.js';
 

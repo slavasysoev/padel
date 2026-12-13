@@ -9,6 +9,7 @@ import {
 } from '../../config/court.js';
 import { glass } from '../../config/physics.js';
 import { backPostStep, sidePostStep } from '../../config/venue.js';
+import { countDown } from '../../utils/math.js';
 import { CourtWall, type Ball, type WallHit } from '../types.js';
 import type { Position } from '../../utils/geometry.js';
 
@@ -126,7 +127,7 @@ function flyThrough(ball: Ball, wall: CourtWall, impactSpeed: number): void {
 
 export function updateGlass(deltaTime: number): void {
   for (const pane of glassPanes) {
-    pane.trembleRemaining = Math.max(0, pane.trembleRemaining - deltaTime);
+    pane.trembleRemaining = countDown(pane.trembleRemaining, deltaTime);
   }
 }
 

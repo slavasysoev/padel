@@ -1,16 +1,17 @@
 import { botBehavior } from '../../config/bots.js';
 import { selfDefenseDistance, swingRemainingAfterContact } from '../../config/players.js';
-import { rollWhiff, reachOf } from '../abilities/abilities.js';
+import { rollWhiff, reachOf } from '../abilities/status.js';
 import { botHit, botWantsBall } from '../players/botShots.js';
 import { isDiveDue, startDive } from '../players/dive.js';
 import { ball, distanceToBall, isTraining, matchState, rallyState } from '../state.js';
 import { canHit, humanHit, isBallPlayable, isClimbing, whiff } from './shots.js';
+import { isHuman } from '../types.js';
 
 /** Checks whether anyone hit the ball on this substep. */
 export function checkHits(): void {
   for (const player of matchState.players) {
     // The bot of the training only feeds the ball.
-    if (isTraining() && !player.controls) {
+    if (isTraining() && !isHuman(player)) {
       continue;
     }
     const distance = distanceToBall(player);
@@ -22,7 +23,7 @@ export function checkHits(): void {
     if (!canHit(player)) {
       continue;
     }
-    if (player.controls) {
+    if (isHuman(player)) {
       if (player.swingRemaining > 0 && !player.swingHasHit) {
         // The racket waits at the contact point for a low ball to climb, unless it flies into the player.
         if (isClimbing(ball) && distance >= selfDefenseDistance) {

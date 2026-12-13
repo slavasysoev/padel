@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flinch, netTouch } from '../../config/players.js';
-import { endPoint, touchNet } from './rally.js';
+import { touchNet } from '../players/bounds.js';
+import { checkNetTouches, endPoint } from './rally.js';
 import { buildPlayers } from '../match/roster.js';
-import { displayState, matchState, rallyState } from '../state.js';
+import { pointOutcome, displayState, matchState, rallyState } from '../state.js';
 import { PointKind } from './stats.js';
 import { GameMode, Phase, Team } from '../types.js';
 
@@ -19,13 +20,13 @@ describe('endPoint', () => {
   it('a point won off the last hitter is their own error', () => {
     rallyState.lastHitTeam = Team.First;
     endPoint(Team.Second, 'NET');
-    expect(displayState.pointIsOwnError).toBe(true);
+    expect(pointOutcome.isOwnError).toBe(true);
   });
 
   it("a point won by the last hitter is not the loser's error", () => {
     rallyState.lastHitTeam = Team.Second;
     endPoint(Team.Second, 'TWO BOUNCES');
-    expect(displayState.pointIsOwnError).toBe(false);
+    expect(pointOutcome.isOwnError).toBe(false);
   });
 });
 
@@ -47,6 +48,7 @@ describe('a player at fault with their body', () => {
   it('shows running into the net', () => {
     const [player] = matchState.players;
     touchNet(player, netTouch.minSpeed);
+    checkNetTouches();
     expect(player.netTouchRemaining).toBe(flinch.netTouchTime);
   });
 });

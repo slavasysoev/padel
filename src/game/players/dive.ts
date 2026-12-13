@@ -3,11 +3,11 @@
 import { cueSound } from '../sounds.js';
 import { dive, stamina, sweetSpot } from '../../config/players.js';
 import { SoundName } from '../../config/sounds.js';
-import { isRooted, reachOf } from '../abilities/abilities.js';
-import { shortOfNet } from './players.js';
+import { isRooted, reachOf } from '../abilities/status.js';
+import { shortOfNet } from './bounds.js';
 import { spendStamina } from './stamina.js';
-import { ball, displayState, isLeftToPartner, rallyState } from '../state.js';
-import { GameEventKind, type Ball, type Player } from '../types.js';
+import { frameOutput, ball, isLeftToPartner, rallyState } from '../state.js';
+import { GameEventKind, type Ball, type Player, isHuman, PoseKind } from '../types.js';
 import type { Position } from '../../utils/geometry.js';
 
 /** Where the ball's flight comes nearest to a point, how near, and in how many seconds. */
@@ -35,7 +35,8 @@ export function closestApproach(from: Position, flying: Ball): Approach | null {
  * covers, and soon enough for the dive to meet it.
  */
 export function isDiveDue(player: Player): boolean {
-  if (player.diveRemaining > 0 || isRooted(player) || player.bumpRemaining > 0) {
+  const { kind } = player.pose;
+  if (kind === PoseKind.Dive || kind === PoseKind.Bump || isRooted(player)) {
     return false;
   }
   if (ball.z > dive.maxZ) {
@@ -53,7 +54,7 @@ export function isDiveDue(player: Player): boolean {
 
 /** A human dives with a swing under way, a bot if it has it in mind for this point. */
 function isWilling(player: Player): boolean {
-  if (player.controls) {
+  if (isHuman(player)) {
     return player.swingRemaining > 0 && !player.swingHasHit;
   }
   return player.isDiver && rallyState.returningTeam === player.team && !isLeftToPartner(player);
@@ -75,11 +76,10 @@ export function startDive(player: Player): void {
   }
   const speed = length / dive.time;
   spendStamina(player, stamina.dive);
-  player.diveRemaining = dive.time;
-  player.velocityX = (deltaX / distance) * speed;
-  player.velocityY = (deltaY / distance) * speed;
-  player.fallDirectionX = deltaX / distance;
-  player.fallDirectionY = deltaY / distance;
-  displayState.events.push({ kind: GameEventKind.Dash, x: player.x, y: player.y, z: 0 });
+  const direction = { x: deltaX / distance, y: deltaY / distance };
+  player.pose = { kind: PoseKind.Dive, remaining: dive.time, direction };
+  player.velocityX = direction.x * speed;
+  player.velocityY = direction.y * speed;
+  frameOutput.events.push({ kind: GameEventKind.Dash, x: player.x, y: player.y, z: 0 });
   cueSound(SoundName.Dash);
 }

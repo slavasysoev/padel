@@ -1,14 +1,14 @@
 // Headless bot matches for the ability balance check (scripts/balance.mjs): no screen, no keys.
 import { Arena, arenaChoices } from '../../config/arenas.js';
 import { difficulties, partnerDifficultyIndex } from '../../config/bots.js';
-import { teams } from '../geometry.js';
+import { teams } from '../courtGeometry.js';
 import { startMatch } from './match.js';
 import { makePlayer } from '../players/players.js';
 import { setupServe } from '../shots/serve.js';
 import { setsWonBy } from '../rules/stakes.js';
 import { matchState, menuState } from '../state.js';
 import { update } from './update.js';
-import { type Ability, GameMode, Team } from '../types.js';
+import { type Ability, GameMode, Team, noInput } from '../types.js';
 
 const framesPerSecond = 60;
 const frameTime = 1 / framesPerSecond;
@@ -38,7 +38,7 @@ export function playBotSet(abilities: Ability[][]): Team {
     player.abilities = abilities[index].map((ability) => ({ ability, cooldownRemaining: 0 }));
   });
   while (matchState.setScores.length === 0) {
-    update(frameTime);
+    update(frameTime, noInput);
   }
   return setsWonBy(Team.First) > 0 ? Team.First : Team.Second;
 }

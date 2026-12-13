@@ -4,15 +4,15 @@ import { courtLength, courtWidth, netY } from '../../config/court.js';
 import { dive, netMargin, wallMargin } from '../../config/players.js';
 import { humanControls } from '../../input/controls.js';
 import { fullTurn } from '../../utils/math.js';
-import { bodyOf, lyingOf } from './fall.js';
+import { bodyOf, lyingOf, isDown, type DownPlayer } from './fall.js';
 import { makePlayer, updatePlayer } from './players.js';
 import { matchState } from '../state.js';
-import { Phase, type Player, Team } from '../types.js';
+import { Phase, Team, PoseKind } from '../types.js';
 
 const frame = 1 / 60;
 
 /** A near player dived from (x, y) toward `angle`, the dive and the slide over. */
-function fallen(x: number, y: number, angle: number): Player {
+function fallen(x: number, y: number, angle: number): DownPlayer {
   const player = makePlayer({
     team: Team.First,
     indexInTeam: 0,
@@ -22,18 +22,14 @@ function fallen(x: number, y: number, angle: number): Player {
   });
   const way = { x: Math.sin(angle), y: -Math.cos(angle) };
   const speed = dive.distance / dive.time;
-  Object.assign(player, {
-    x,
-    y,
-    diveRemaining: dive.time,
-    velocityX: way.x * speed,
-    velocityY: way.y * speed,
-    fallDirectionX: way.x,
-    fallDirectionY: way.y,
-  });
+  Object.assign(player, { x, y, velocityX: way.x * speed, velocityY: way.y * speed });
+  player.pose = { kind: PoseKind.Dive, remaining: dive.time, direction: way };
   matchState.players = [player];
   for (let time = 0; time < dive.time + dive.lieTime / 2; time += frame) {
     updatePlayer(player, frame);
+  }
+  if (!isDown(player)) {
+    throw new Error('up already');
   }
   return player;
 }

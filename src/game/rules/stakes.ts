@@ -7,7 +7,7 @@ import {
   setsToWinMatch,
   tiebreakPointsToWin,
 } from '../../config/rules.js';
-import { opponentOf, teams } from '../geometry.js';
+import { opponentOf, teams } from '../courtGeometry.js';
 import { matchState, menuState } from '../state.js';
 import { type Score, Team } from '../types.js';
 

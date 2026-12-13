@@ -54,7 +54,7 @@ export function serveBallOf(server: Player, holder: Holder): ServeBall {
     x: server.x,
     y: server.y + (freeHand.depth < 0 ? -handDepth : handDepth),
   };
-  const release = matchState.phase === Phase.Serve ? serveState.serveRelease : null;
+  const release = matchState.phase === Phase.Serve ? serveState.release : null;
   if (!release) {
     const isBouncing = matchState.phase === Phase.Serve && !server.isCharging;
     const height = isBouncing ? ball.z / serve.tossAmplitude : 1;

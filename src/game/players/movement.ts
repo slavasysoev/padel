@@ -1,5 +1,7 @@
 // How a player's velocity changes: speeding up, braking and turning with inertia.
 import { inertia } from '../../config/players.js';
+import { speedScaleOf } from '../abilities/status.js';
+import type { Player } from '../types.js';
 
 /** Velocity on the floor, m/s. */
 export type Move = { velocityX: number; velocityY: number };
@@ -36,4 +38,9 @@ export function steer(velocity: Move, target: Move, topSpeed: TopSpeed, deltaTim
 /** The fastest speed toward a spot `distance` m away at which the player can still stop on it, m/s. */
 export function arrivalSpeed(distance: number, topSpeed: number): number {
   return Math.sqrt((2 * topSpeed * distance) / inertia.brakingTime);
+}
+
+/** The player's top running speed with abilities applied, m/s: a human's across the court. */
+export function runSpeedOf(player: Player): number {
+  return player.skill.speed * speedScaleOf(player);
 }

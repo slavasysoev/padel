@@ -22,9 +22,9 @@ import {
   projectToScreen,
 } from '../../gfx/projection.js';
 import { ballSprites } from '../../gfx/sprites.js';
-import { ball, displayState, matchState, rallyState, courtEffects } from '../../game/state.js';
+import { frameOutput, ball, matchState, rallyState, courtEffects } from '../../game/state.js';
 import { alongWall, isBackWall, paneAt, type GlassPane } from '../../game/ball/glass.js';
-import { speedOf } from '../../game/geometry.js';
+import { speedOf } from '../../game/courtGeometry.js';
 import { jumpOf } from '../../game/shots/shots.js';
 import {
   Ability,
@@ -33,9 +33,10 @@ import {
   type GameEvent,
   type GameEventOf,
   type Player,
+  PoseKind,
 } from '../../game/types.js';
 import type { Position, Position3D } from '../../utils/geometry.js';
-import { itemAt, linearInterpolation } from '../../utils/math.js';
+import { countDown, itemAt, linearInterpolation } from '../../utils/math.js';
 import {
   addCast,
   addFloorFlash,
@@ -96,7 +97,7 @@ const jumpingPlayers = new WeakSet<Player>();
 
 /** Spawns the effects of this frame and moves them by `step` of game time. */
 export function updateEffects(step: number): void {
-  for (const event of displayState.events) {
+  for (const event of frameOutput.events) {
     spawnEffectsOf(event);
   }
   for (const player of matchState.players) {
@@ -114,7 +115,7 @@ export function updateEffects(step: number): void {
     }
   }
   blasts.length = kept;
-  flashRemaining = Math.max(0, flashRemaining - step);
+  flashRemaining = countDown(flashRemaining, step);
   recordTrail(matchState.time);
 }
 
@@ -129,7 +130,7 @@ function spawnBallTrails(step: number): void {
   const isTrailOn = matchState.phase === trailPhase && trail.length > 0;
   const from = isTrailOn ? trail[trail.length - 1] : ball;
   for (const { burst, rate, sway = 0 } of trails) {
-    const due = Math.floor(rate * (1 + rallyState.lastRage) * step + Math.random());
+    const due = Math.floor(rate * (1 + rallyState.lastHitRage) * step + Math.random());
     for (let index = 0; index < due; index++) {
       const along = Math.random();
       const at = {
@@ -258,7 +259,7 @@ function spawnEffectsOf(event: GameEvent): void {
   if (event.kind === GameEventKind.AbilityShot) {
     isFirstBounceOfAbility = true;
     if (rallyState.lastShotAbility) {
-      addHitFlash(rallyState.lastShotAbility, event, rallyState.lastRage);
+      addHitFlash(rallyState.lastShotAbility, event, rallyState.lastHitRage);
     }
     const sparkleColors =
       rallyState.lastShotAbility && shotAbilityColors[rallyState.lastShotAbility];
@@ -368,7 +369,7 @@ function spawnPlayerDust(player: Player, step: number): void {
     spawnBurst(effects.step, at);
   }
   strideFrameByPlayer.set(player, strideFrame);
-  const isDiving = player.diveRemaining > 0;
+  const isDiving = player.pose.kind === PoseKind.Dive;
   const isSkidding = player.isBraking && speedOf(player) >= effects.skidMinSpeed;
   if ((isSkidding || isDiving) && isSpawnDue(effects.skidRate, step)) {
     // The dust slides on the way the player was running.

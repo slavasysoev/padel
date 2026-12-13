@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { centerX, courtWidth, netY, serviceDistance } from '../../config/court.js';
 import { inServiceBox, judgeBallEvent, type RallySituation } from './judge.js';
 import { serveState } from '../state.js';
-import { CourtWall, PhysicsEventType, type Ball, type PhysicsEvent, Team } from '../types.js';
+import { CourtWall, PhysicsEventKind, type Ball, type PhysicsEvent, Team } from '../types.js';
 
 function ballAt(x: number, y: number): Ball {
   return {
@@ -25,14 +25,14 @@ function situation(overrides: Partial<RallySituation> = {}): RallySituation {
   return { lastHitTeam: Team.First, bounces: 1, isServe: false, isNetTouched: false, ...overrides };
 }
 
-function event(type: PhysicsEventType, courtHalf: Team, isMesh = false): PhysicsEvent {
-  if (type === PhysicsEventType.Wall) {
-    return { type, courtHalf, wallHit: { wall: CourtWall.Far, impactSpeed: 5 }, isMesh };
+function event(kind: PhysicsEventKind, courtHalf: Team, isMesh = false): PhysicsEvent {
+  if (kind === PhysicsEventKind.Wall) {
+    return { kind, courtHalf, wall: CourtWall.Far, impactSpeed: 5, isMesh };
   }
-  if (type === PhysicsEventType.Net) {
-    return { type, courtHalf, netImpactSpeed: 5, netDirection: 1 };
+  if (kind === PhysicsEventKind.Net) {
+    return { kind, courtHalf, impactSpeed: 5, impactDirection: 1 };
   }
-  return { type, courtHalf };
+  return { kind, courtHalf };
 }
 
 // The first team hits from the bottom half (y > netY) into the second team's half (y < netY).
@@ -40,7 +40,7 @@ const opponentHalfY = netY - 3;
 const ownHalfY = netY + 3;
 
 beforeEach(() => {
-  serveState.serveBox = { minX: 0, maxX: centerX };
+  serveState.box = { minX: 0, maxX: centerX };
 });
 
 describe('inServiceBox', () => {
@@ -64,7 +64,7 @@ describe('inServiceBox', () => {
 describe('judgeBallEvent: floor', () => {
   it('a first bounce on the opponent half is in play', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Floor, Team.Second),
+      event(PhysicsEventKind.Floor, Team.Second),
       ballAt(2, opponentHalfY),
       situation(),
     );
@@ -73,7 +73,7 @@ describe('judgeBallEvent: floor', () => {
 
   it('a second bounce gives the point to the last hitter', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Floor, Team.Second),
+      event(PhysicsEventKind.Floor, Team.Second),
       ballAt(2, opponentHalfY),
       situation({ bounces: 2 }),
     );
@@ -82,7 +82,7 @@ describe('judgeBallEvent: floor', () => {
 
   it('a second bounce after a serve is an ace', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Floor, Team.Second),
+      event(PhysicsEventKind.Floor, Team.Second),
       ballAt(2, opponentHalfY),
       situation({ bounces: 2, isServe: true }),
     );
@@ -91,7 +91,7 @@ describe('judgeBallEvent: floor', () => {
 
   it('a bounce on the hitter own half is a fault: SHORT', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Floor, Team.First),
+      event(PhysicsEventKind.Floor, Team.First),
       ballAt(2, ownHalfY),
       situation(),
     );
@@ -100,7 +100,7 @@ describe('judgeBallEvent: floor', () => {
 
   it('a bounce on the hitter own half after touching the net is a fault: NET', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Floor, Team.First),
+      event(PhysicsEventKind.Floor, Team.First),
       ballAt(2, ownHalfY),
       situation({ isNetTouched: true }),
     );
@@ -109,7 +109,7 @@ describe('judgeBallEvent: floor', () => {
 
   it('a serve outside the service box is a fault: OUT', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Floor, Team.Second),
+      event(PhysicsEventKind.Floor, Team.Second),
       ballAt(centerX + 2, opponentHalfY),
       situation({ isServe: true }),
     );
@@ -118,7 +118,7 @@ describe('judgeBallEvent: floor', () => {
 
   it('a serve inside the box is in play', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Floor, Team.Second),
+      event(PhysicsEventKind.Floor, Team.Second),
       ballAt(2, opponentHalfY),
       situation({ isServe: true }),
     );
@@ -127,7 +127,7 @@ describe('judgeBallEvent: floor', () => {
 
   it('a serve that touched the net and landed in the box is a let', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Floor, Team.Second),
+      event(PhysicsEventKind.Floor, Team.Second),
       ballAt(2, opponentHalfY),
       situation({ isServe: true, isNetTouched: true }),
     );
@@ -136,7 +136,7 @@ describe('judgeBallEvent: floor', () => {
 
   it('a serve that touched the net and landed out is a fault, not a let', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Floor, Team.Second),
+      event(PhysicsEventKind.Floor, Team.Second),
       ballAt(centerX + 2, opponentHalfY),
       situation({ isServe: true, isNetTouched: true }),
     );
@@ -147,7 +147,7 @@ describe('judgeBallEvent: floor', () => {
 describe('judgeBallEvent: wall', () => {
   it('the opponent glass before the bounce is a fault', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Wall, Team.Second),
+      event(PhysicsEventKind.Wall, Team.Second),
       ballAt(2, 0),
       situation({ bounces: 0 }),
     );
@@ -156,7 +156,7 @@ describe('judgeBallEvent: wall', () => {
 
   it('the hitter own glass before the bounce is in play', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Wall, Team.First),
+      event(PhysicsEventKind.Wall, Team.First),
       ballAt(2, 20),
       situation({ bounces: 0 }),
     );
@@ -165,7 +165,7 @@ describe('judgeBallEvent: wall', () => {
 
   it('a serve into the server own glass before the bounce is a fault', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Wall, Team.First),
+      event(PhysicsEventKind.Wall, Team.First),
       ballAt(2, 20),
       situation({ bounces: 0, isServe: true }),
     );
@@ -174,7 +174,7 @@ describe('judgeBallEvent: wall', () => {
 
   it('the opponent glass after the bounce is in play', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Wall, Team.Second),
+      event(PhysicsEventKind.Wall, Team.Second),
       ballAt(2, 0),
       situation({ bounces: 1 }),
     );
@@ -187,7 +187,7 @@ describe('judgeBallEvent: wall', () => {
     ['a serve into the mesh after the bounce', Team.Second, { bounces: 1, isServe: true }],
   ])('%s is a fault', (_, courtHalf, overrides) => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Wall, courtHalf, true),
+      event(PhysicsEventKind.Wall, courtHalf, true),
       ballAt(0, netY),
       situation(overrides),
     );
@@ -196,7 +196,7 @@ describe('judgeBallEvent: wall', () => {
 
   it('the opponent mesh after the bounce of a rally ball is in play', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Wall, Team.Second, true),
+      event(PhysicsEventKind.Wall, Team.Second, true),
       ballAt(0, opponentHalfY),
       situation(),
     );
@@ -207,7 +207,7 @@ describe('judgeBallEvent: wall', () => {
 describe('judgeBallEvent: out and net', () => {
   it('out before the bounce is a fault', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Out, Team.Second),
+      event(PhysicsEventKind.Out, Team.Second),
       ballAt(2, 0),
       situation({ bounces: 0 }),
     );
@@ -216,7 +216,7 @@ describe('judgeBallEvent: out and net', () => {
 
   it('out over the back wall after the bounce gives the point to the last hitter: por 4', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Out, Team.Second),
+      event(PhysicsEventKind.Out, Team.Second),
       ballAt(2, 0),
       situation({ bounces: 1 }),
     );
@@ -225,7 +225,7 @@ describe('judgeBallEvent: out and net', () => {
 
   it('touching the net alone keeps the ball in play', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Net, Team.First),
+      event(PhysicsEventKind.Net, Team.First),
       ballAt(2, netY),
       situation({ bounces: 0 }),
     );
@@ -238,7 +238,7 @@ describe('judgeBallEvent: beside the court', () => {
 
   it('leaving the court before the bounce is a fault: OUT', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Exit, Team.Second),
+      event(PhysicsEventKind.Exit, Team.Second),
       ballAt(courtWidth, opponentHalfY),
       situation({ bounces: 0 }),
     );
@@ -247,7 +247,7 @@ describe('judgeBallEvent: beside the court', () => {
 
   it('leaving the court after the bounce keeps the ball in play', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Exit, Team.Second),
+      event(PhysicsEventKind.Exit, Team.Second),
       ballAt(courtWidth, opponentHalfY),
       situation({ bounces: 1 }),
     );
@@ -256,7 +256,7 @@ describe('judgeBallEvent: beside the court', () => {
 
   it('a bounce beside the court after the bounce in it gives the point to the last hitter: por 3', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Floor, Team.Second),
+      event(PhysicsEventKind.Floor, Team.Second),
       ballAt(besideX, opponentHalfY),
       situation({ bounces: 2 }),
     );
@@ -265,7 +265,7 @@ describe('judgeBallEvent: beside the court', () => {
 
   it('into the stands after the bounce gives the point to the last hitter: por 3', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Stands, Team.Second),
+      event(PhysicsEventKind.Stands, Team.Second),
       ballAt(besideX, opponentHalfY),
       situation({ bounces: 1 }),
     );
@@ -274,7 +274,7 @@ describe('judgeBallEvent: beside the court', () => {
 
   it('a ball played back from beside the court landing beside it is a fault: OUT', () => {
     const judgement = judgeBallEvent(
-      event(PhysicsEventType.Floor, Team.Second),
+      event(PhysicsEventKind.Floor, Team.Second),
       ballAt(besideX, opponentHalfY),
       situation({ bounces: 1 }),
     );

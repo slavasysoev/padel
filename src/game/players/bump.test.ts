@@ -1,11 +1,11 @@
+import { distanceBetween } from '../../utils/geometry.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties } from '../../config/bots.js';
 import { bump, dive, knockDown } from '../../config/players.js';
 import { bumpShout, clipPartner, separatePartners } from './bump.js';
-import { distanceFrom } from '../geometry.js';
 import { makePlayer, updatePlayer } from './players.js';
-import { displayState, matchState } from '../state.js';
-import { GameEventKind, Phase, type Player, Team } from '../types.js';
+import { frameOutput, matchState } from '../state.js';
+import { GameEventKind, Phase, type Player, Team, PoseKind, type PoseOf } from '../types.js';
 
 /** A pair of bots of the near team, side by side at y = 15. */
 function makePair(firstX: number, secondX: number): [Player, Player] {
@@ -27,15 +27,25 @@ function makePair(firstX: number, secondX: number): [Player, Player] {
   return [first, second];
 }
 
+const upright = { kind: PoseKind.Upright };
+const staggered = { kind: PoseKind.Bump, remaining: bump.staggerTime };
+
+function lieOf(player: Player): PoseOf<typeof PoseKind.Lie> {
+  if (player.pose.kind !== PoseKind.Lie) {
+    throw new Error(`${player.pose.kind}, not lying`);
+  }
+  return player.pose;
+}
+
 describe('separatePartners', () => {
   beforeEach(() => {
-    displayState.events.length = 0;
+    frameOutput.events.length = 0;
   });
 
   it('pushes overlapping partners apart, each by half', () => {
     const [first, second] = makePair(5, 5.2);
     separatePartners(1 / 60);
-    expect(distanceFrom(first, second.x, second.y)).toBeCloseTo(bump.bodyDistance);
+    expect(distanceBetween(first, second)).toBeCloseTo(bump.bodyDistance);
     expect((first.x + second.x) / 2).toBeCloseTo(5.1);
   });
 
@@ -49,22 +59,22 @@ describe('separatePartners', () => {
     const [runner, other] = makePair(5, 5.3);
     runner.velocityX = bump.minSpeed + 1;
     separatePartners(1 / 60);
-    expect(runner.bumpRemaining).toBe(bump.staggerTime);
-    expect(other.bumpRemaining).toBe(bump.staggerTime);
+    expect(runner.pose).toEqual(staggered);
+    expect(other.pose).toEqual(staggered);
     expect(runner.shout).toBe(bumpShout);
     expect(runner.velocityX).toBeCloseTo((bump.minSpeed + 1) / 2);
     expect(other.velocityX).toBeCloseTo((bump.minSpeed + 1) / 2);
-    expect(displayState.events.map((event) => event.kind)).toEqual([GameEventKind.Bump]);
+    expect(frameOutput.events.map((event) => event.kind)).toEqual([GameEventKind.Bump]);
   });
 
   it('touching slowly only stops them running into each other', () => {
     const [runner, other] = makePair(5, 5.3);
     runner.velocityX = bump.minSpeed / 2;
     separatePartners(1 / 60);
-    expect(runner.bumpRemaining).toBe(0);
-    expect(other.bumpRemaining).toBe(0);
+    expect(runner.pose).toEqual(upright);
+    expect(other.pose).toEqual(upright);
     expect(runner.velocityX).toBeCloseTo(bump.minSpeed / 4);
-    expect(displayState.events).toEqual([]);
+    expect(frameOutput.events).toEqual([]);
   });
 });
 
@@ -73,14 +83,13 @@ describe('a dive into the partner', () => {
 
   beforeEach(() => {
     matchState.phase = Phase.Rally;
-    displayState.events.length = 0;
+    frameOutput.events.length = 0;
   });
 
   /** Dives along x, `way` 1 or −1. */
   function diveAlongX(player: Player, way: number): void {
-    const velocityX = (way * dive.distance) / dive.time;
-    const direction = { fallDirectionX: way, fallDirectionY: 0 };
-    Object.assign(player, { diveRemaining: dive.time, velocityX, ...direction });
+    player.velocityX = (way * dive.distance) / dive.time;
+    player.pose = { kind: PoseKind.Dive, remaining: dive.time, direction: { x: way, y: 0 } };
   }
 
   function play(pair: Player[], duration: number): void {
@@ -98,22 +107,21 @@ describe('a dive into the partner', () => {
     const [diver, partner] = makePair(4, 5.5);
     diveAlongX(diver, 1);
     play([diver, partner], dive.time + 2 * frame);
-    expect(partner.isKnockedDown).toBe(true);
-    expect(partner.fallDirectionX).toBe(1);
+    expect(partner.pose).toMatchObject({ isKnockedDown: true, direction: { x: 1 } });
     expect(diver.shout).toBe(bumpShout);
-    expect(diver.isOnPartner).toBe(true);
-    expect(partner.isOnPartner).toBe(false);
-    expect(partner.lieRemaining - diver.lieRemaining).toBeCloseTo(knockDown.lowerDelay);
+    expect(lieOf(diver).isOnPartner).toBe(true);
+    expect(lieOf(partner).isOnPartner).toBe(false);
+    expect(lieOf(partner).remaining - lieOf(diver).remaining).toBeCloseTo(knockDown.lowerDelay);
     play([diver, partner], 1);
-    expect([diver.lieRemaining, partner.lieRemaining]).toEqual([0, 0]);
-    expect(distanceFrom(diver, partner.x, partner.y)).toBeGreaterThan(bump.bodyDistance * 0.9);
+    expect([diver.pose, partner.pose]).toEqual([upright, upright]);
+    expect(distanceBetween(diver, partner)).toBeGreaterThan(bump.bodyDistance * 0.9);
   });
 
   it('leaves alone a partner it flies away from', () => {
     const [diver, partner] = makePair(5, 4.6);
     diveAlongX(diver, 1);
     play([diver, partner], dive.time);
-    expect(partner.lieRemaining).toBe(0);
+    expect(partner.pose.kind).not.toBe(PoseKind.Lie);
   });
 
   it('partners diving into each other end up in a heap', () => {
@@ -122,12 +130,19 @@ describe('a dive into the partner', () => {
     diveAlongX(second, -1);
     play([first, second], dive.time + 2 * frame);
     expect(first.x).toBeLessThan(second.x);
-    expect([first, second].filter((player) => player.isOnPartner)).toHaveLength(1);
+    expect([first, second].filter((player) => lieOf(player).isOnPartner)).toHaveLength(1);
   });
 
   it('keeps a running partner off the lying body', () => {
     const [lying, runner] = makePair(5, 5.5);
-    Object.assign(lying, { lieRemaining: 0.7, fallDirectionX: 1, fallDirectionY: 0 });
+    lying.pose = {
+      kind: PoseKind.Lie,
+      remaining: 0.7,
+      elapsed: 0,
+      direction: { x: 1, y: 0 },
+      isKnockedDown: false,
+      isOnPartner: false,
+    };
     Object.assign(runner, { y: 15.45, velocityY: -4 });
     separatePartners(frame);
     expect(runner.y).toBeGreaterThan(15.45);
@@ -140,14 +155,14 @@ describe('clipPartner', () => {
   it('the racket clips a partner standing too close: they stagger', () => {
     const [hitter, partner] = makePair(5, 5 + bump.racketDistance / 2);
     expect(clipPartner(hitter)).toBe(true);
-    expect(partner.bumpRemaining).toBe(bump.staggerTime);
-    expect(hitter.bumpRemaining).toBe(0);
+    expect(partner.pose).toEqual(staggered);
+    expect(hitter.pose).toEqual(upright);
     expect(hitter.shout).toBe(bumpShout);
   });
 
   it('misses a partner further away', () => {
     const [hitter, partner] = makePair(5, 5 + bump.racketDistance * 2);
     expect(clipPartner(hitter)).toBe(false);
-    expect(partner.bumpRemaining).toBe(0);
+    expect(partner.pose).toEqual(upright);
   });
 });

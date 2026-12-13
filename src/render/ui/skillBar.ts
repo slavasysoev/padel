@@ -3,14 +3,16 @@ import { manaSpec } from '../../config/abilities.js';
 import { colors } from '../../config/render.js';
 import { Align, drawText, glyphHeight, textWidth } from '../../gfx/font.js';
 import { drawPanel, drawRectangle } from '../../gfx/primitives.js';
-import {
-  areAbilitiesHeld,
-  cooldownShare,
-  hasManaFor,
-  isAbilityReady,
-} from '../../game/abilities/abilities.js';
+import { cooldownShare, hasManaFor, isAbilityReady } from '../../game/abilities/abilities.js';
+import { areAbilitiesHeld } from '../../game/abilities/status.js';
 import { matchState } from '../../game/state.js';
-import { type AbilitySlot, Phase, type Player } from '../../game/types.js';
+import {
+  type AbilitySlot,
+  type HumanPlayer,
+  isHuman,
+  Phase,
+  type Player,
+} from '../../game/types.js';
 import { blinkFrame } from '../../utils/math.js';
 import { drawAbilitySlot } from './abilityLook.js';
 import { skillBarLayout, skillSlot } from './layout.js';
@@ -20,17 +22,17 @@ export function drawSkillBars(): void {
   if (matchState.phase === Phase.GameOver) {
     return;
   }
-  const human = matchState.players.find(({ controls }) => controls);
+  const human = matchState.players.find(isHuman);
   if (human) {
     drawSkillBar(human, skillBarLayout.sideMargin);
   }
 }
 
-function drawSkillBar(player: Player, x: number): void {
+function drawSkillBar(player: HumanPlayer, x: number): void {
   const { y, width, slotStep, manaY, manaHeight } = skillBarLayout;
   player.abilities.forEach((slot, index) => {
     drawSkill(player, slot, x + index * slotStep, y);
-    drawKey(player.controls?.abilityLabels[index] ?? '', x + index * slotStep, y);
+    drawKey(player.controls.abilityLabels[index], x + index * slotStep, y);
   });
   drawPanel(x, manaY, width, manaHeight, colors.scoreBackground, colors.scoreBorder);
   const manaWidth = Math.round(((width - 2) * player.mana) / manaSpec.max);

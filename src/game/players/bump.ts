@@ -4,15 +4,21 @@
 import { cueSound } from '../sounds.js';
 import { bump, dive, knockDown } from '../../config/players.js';
 import { SoundName } from '../../config/sounds.js';
-import { directionTo, nearestOnSegment, type Segment } from '../../utils/geometry.js';
+import {
+  distanceBetween,
+  directionTo,
+  nearestOnSegment,
+  type Segment,
+} from '../../utils/geometry.js';
 import { linearInterpolation } from '../../utils/math.js';
-import { distanceFrom, teams } from '../geometry.js';
-import { bodyOf, isDown } from './fall.js';
+import { teams } from '../courtGeometry.js';
+import { bodyOf, isDiving, isDown, isLying, type DivingPlayer, type LyingPlayer } from './fall.js';
 import { helperOf } from './pairMoments.js';
-import { clampToHalf, partnerOf } from './players.js';
-import { shout } from '../rules/rally.js';
-import { displayState, teamPlayers } from '../state.js';
-import { GameEventKind, type Player } from '../types.js';
+import { frameOutput, teamPlayers } from '../state.js';
+import { clampToHalf } from './bounds.js';
+import { partnerOf } from './pair.js';
+import { shout } from './shout.js';
+import { GameEventKind, type Player, PoseKind } from '../types.js';
 
 /** What a player shouts knocking into the partner. */
 export const bumpShout = 'PERDON!';
@@ -47,8 +53,8 @@ export function separatePartners(deltaTime: number): void {
     clampToHalf(second, secondBefore);
     const { culprit, other, closingSpeed } = stopClosing(first, second);
     if (closingSpeed > bump.minSpeed) {
-      culprit.bumpRemaining = bump.staggerTime;
-      other.bumpRemaining = bump.staggerTime;
+      stagger(culprit);
+      stagger(other);
       knock(culprit, other);
     }
   }
@@ -75,11 +81,11 @@ function stopClosing(
 
 /** One of the partners is down: the other is knocked down too, lands on them or, unless helping, is kept off them. */
 function meetFallen(first: Player, second: Player, deltaTime: number): void {
-  if (first.lieRemaining > 0 && second.lieRemaining > 0) {
+  if (isLying(first) && isLying(second)) {
     pileUp(first, second);
   }
-  const areDiving = first.diveRemaining > 0 && second.diveRemaining > 0;
-  if (areDiving && distanceFrom(first, second.x, second.y) < knockDown.diversDistance) {
+  const areDiving = isDiving(first) && isDiving(second);
+  if (areDiving && distanceBetween(first, second) < knockDown.diversDistance) {
     const { culprit, other, closingSpeed } = stopClosing(first, second);
     if (closingSpeed > bump.minSpeed) {
       knock(culprit, other);
@@ -89,9 +95,9 @@ function meetFallen(first: Player, second: Player, deltaTime: number): void {
     [first, second],
     [second, first],
   ]) {
-    if (player.diveRemaining > 0 && !isDown(partner)) {
+    if (isDiving(player) && !isDown(partner)) {
       diveInto(player, partner);
-    } else if (player.lieRemaining > 0 && canStepOff(partner) && helperOf(player) !== partner) {
+    } else if (isLying(player) && canStepOff(partner) && helperOf(player) !== partner) {
       keepOff(partner, player, deltaTime);
     }
   }
@@ -99,17 +105,17 @@ function meetFallen(first: Player, second: Player, deltaTime: number): void {
 
 /** On the feet, or getting up from on top of the partner. */
 function canStepOff(player: Player): boolean {
-  return !isDown(player) || (player.isOnPartner && isRising(player));
+  return !isDown(player) || (isLying(player) && player.pose.isOnPartner && isRising(player));
 }
 
 function isRising(player: Player): boolean {
-  return player.lieRemaining > 0 && player.lieRemaining < dive.riseTime;
+  return isLying(player) && player.pose.remaining < dive.riseTime;
 }
 
 /** A diver flying into the partner fast enough takes them off their feet. */
-function diveInto(diver: Player, partner: Player): void {
+function diveInto(diver: DivingPlayer, partner: Player): void {
   const nearest = nearestOnSegment(bodyOf(diver), partner);
-  if (distanceFrom(partner, nearest.x, nearest.y) >= bump.bodyDistance) {
+  if (distanceBetween(partner, nearest) >= bump.bodyDistance) {
     return;
   }
   const toward = directionTo(diver, partner);
@@ -119,15 +125,18 @@ function diveInto(diver: Player, partner: Player): void {
   if (closingSpeed <= bump.minSpeed) {
     return;
   }
+  const { direction } = diver.pose;
   Object.assign(partner, {
-    lieRemaining: knockDown.lieTime,
-    lieElapsed: 0,
-    isKnockedDown: true,
-    isOnPartner: false,
-    fallDirectionX: diver.fallDirectionX,
-    fallDirectionY: diver.fallDirectionY,
-    velocityX: diver.fallDirectionX * knockDown.speed,
-    velocityY: diver.fallDirectionY * knockDown.speed,
+    pose: {
+      kind: PoseKind.Lie,
+      remaining: knockDown.lieTime,
+      elapsed: 0,
+      direction,
+      isKnockedDown: true,
+      isOnPartner: false,
+    },
+    velocityX: direction.x * knockDown.speed,
+    velocityY: direction.y * knockDown.speed,
     swingRemaining: 0,
     isCharging: false,
   });
@@ -136,17 +145,18 @@ function diveInto(diver: Player, partner: Player): void {
 }
 
 /** Of two bodies lying across each other the one that fell later is on top, and gets up first. */
-function pileUp(first: Player, second: Player): void {
-  const isSettled = first.isOnPartner || second.isOnPartner;
+function pileUp(first: LyingPlayer, second: LyingPlayer): void {
+  const isSettled = first.pose.isOnPartner || second.pose.isOnPartner;
   if (isSettled || [first, second].some(isRising) || !areTouching(bodyOf(first), bodyOf(second))) {
     return;
   }
-  const [upper, lower] = first.lieElapsed < second.lieElapsed ? [first, second] : [second, first];
-  upper.isOnPartner = true;
+  const isFirstLater = first.pose.elapsed < second.pose.elapsed;
+  const [upper, lower] = isFirstLater ? [first, second] : [second, first];
+  upper.pose.isOnPartner = true;
   upper.velocityX = 0;
   upper.velocityY = 0;
-  upper.lieRemaining = knockDown.upperLieTime;
-  lower.lieRemaining = knockDown.upperLieTime + knockDown.lowerDelay;
+  upper.pose.remaining = knockDown.upperLieTime;
+  lower.pose.remaining = knockDown.upperLieTime + knockDown.lowerDelay;
 }
 
 /** A body is checked against the other one at the ends of this many parts of it. */
@@ -186,19 +196,26 @@ function keepOff(player: Player, lying: Player, deltaTime: number): void {
 /** The racket meeting the ball clips a partner standing too close; returns whether it did. */
 export function clipPartner(hitter: Player): boolean {
   const partner = partnerOf(hitter);
-  if (!partner || distanceFrom(hitter, partner.x, partner.y) >= bump.racketDistance) {
+  if (!partner || distanceBetween(hitter, partner) >= bump.racketDistance) {
     return false;
   }
-  partner.bumpRemaining = bump.staggerTime;
+  stagger(partner);
   knock(hitter, partner);
   return true;
+}
+
+/** The body jolts away for `bump.staggerTime`; one on the floor stays there. */
+function stagger(player: Player): void {
+  if (!isDown(player)) {
+    player.pose = { kind: PoseKind.Bump, remaining: bump.staggerTime };
+  }
 }
 
 /** `culprit` knocks into `partner`: it clacks, the culprit apologizes. */
 function knock(culprit: Player, partner: Player): void {
   shout(culprit, bumpShout);
   cueSound(SoundName.Bump);
-  displayState.events.push({
+  frameOutput.events.push({
     kind: GameEventKind.Bump,
     x: (culprit.x + partner.x) / 2,
     y: (culprit.y + partner.y) / 2,

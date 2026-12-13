@@ -3,9 +3,18 @@
 import { dive, fall } from '../../config/players.js';
 import { fallMotion, lieDownTime } from '../../config/render.js';
 import { courtLength, courtWidth } from '../../config/court.js';
-import { isDown, lyingOf, hasRoom, type Lying } from '../../game/players/fall.js';
+import {
+  isDiving,
+  isDown,
+  isLying,
+  lyingOf,
+  hasRoom,
+  type DivingPlayer,
+  type Lying,
+  type LyingPlayer,
+} from '../../game/players/fall.js';
 import { helperOf } from '../../game/players/pairMoments.js';
-import { partnerOf } from '../../game/players/players.js';
+import { partnerOf } from '../../game/players/pair.js';
 import { type Celebration, matchState } from '../../game/state.js';
 import type { Player } from '../../game/types.js';
 import {
@@ -20,7 +29,7 @@ import { nearestOnSegment, type Position } from '../../utils/geometry.js';
 import { clamp, linearInterpolation } from '../../utils/math.js';
 import { headingAlong, wrapHeading } from './heading.js';
 import type { PlayerLook } from './playerMotion.js';
-import { blendStep, held, reactionShownOf } from './playerPose.js';
+import { blendStep, held, reactionShownOf } from './playerActs.js';
 import { gestures } from './gestures.js';
 
 const halfTurn = headingSteps / 2;
@@ -36,8 +45,8 @@ function isOntoChest(way: number, heading: number): boolean {
 }
 
 /** How far the player has got in getting up, 0..1 (0 while lying still). */
-function riseOf(player: Player): number {
-  return 1 - Math.min(1, player.lieRemaining / dive.riseTime);
+function riseOf(player: LyingPlayer): number {
+  return 1 - Math.min(1, player.pose.remaining / dive.riseTime);
 }
 
 /** How far the trunk has come up from the floor, 0..1. */
@@ -47,8 +56,8 @@ function liftedOf(rise: number): number {
 }
 
 /** How far over a body knocked down is, 0..1: the faster the further. */
-function knockedShareOf(player: Player): number {
-  return Math.min(1, player.lieElapsed / fallMotion.knockedTime) ** 2;
+function knockedShareOf(player: LyingPlayer): number {
+  return Math.min(1, player.pose.elapsed / fallMotion.knockedTime) ** 2;
 }
 
 /**
@@ -64,21 +73,22 @@ export function headingDownOf(
   if (isDown(player)) {
     const { way, offWall } = lyingOf(player);
     const lying = offWall ? headingAlong(-offWall.x, -offWall.y) : headingAlong(way.x, way.y);
-    const isForward = !player.isKnockedDown || isOntoChest(lying, heading);
+    const isKnockedDown = isLying(player) && player.pose.isKnockedDown;
+    const isForward = !isKnockedDown || isOntoChest(lying, heading);
     return isForward ? lying : wrapHeading(lying + halfTurn);
   }
   return lieDownWay && headingAlong(-lieDownWay.x, -lieDownWay.y);
 }
 
 /** Racket and legs on the floor: lying, then up over the knees, or off the back sitting up. */
-export function lyingPoseOf(player: Player, heading: number): SwingAndStance {
+export function lyingPoseOf(player: LyingPlayer, heading: number): SwingAndStance {
   const { way, offWall } = lyingOf(player);
   const rise = riseOf(player);
   if (offWall) {
     const isFacingWall = isOntoChest(headingAlong(-offWall.x, -offWall.y), heading);
     return foldedPoseOf(player, rise, isFacingWall);
   }
-  if (rise === 0 && player.isKnockedDown) {
+  if (rise === 0 && player.pose.isKnockedDown) {
     const swingBlend = blendStep(knockedShareOf(player));
     return { swing: SwingPose.Recoil, swingTo: SwingPose.Prone, swingBlend, stance: Stance.Stand };
   }
@@ -101,8 +111,8 @@ const foldingStances = {
 };
 
 /** Down the wall to the floor, and back up. */
-function foldedPoseOf(player: Player, rise: number, isFacingWall: boolean): SwingAndStance {
-  const sunk = Math.min(player.lieElapsed / fallMotion.slumpTime, (1 - rise) * 2);
+function foldedPoseOf(player: LyingPlayer, rise: number, isFacingWall: boolean): SwingAndStance {
+  const sunk = Math.min(player.pose.elapsed / fallMotion.slumpTime, (1 - rise) * 2);
   const stances = isFacingWall ? foldingStances.facing : foldingStances.backing;
   const stance = stances[Math.min(stances.length - 1, Math.floor(sunk * stances.length))];
   return held(isFacingWall ? SwingPose.WallFront : SwingPose.Dazed, stance);
@@ -115,14 +125,13 @@ function steppedOf(share: number): number {
 
 /** How the body is over from upright, if it is, in steps, so that the sprites repeat. */
 export function tumbleOf(player: Player, heading: number): Tumble | undefined {
-  if (!isDown(player)) {
-    return undefined;
+  if (isDiving(player)) {
+    return flightTumbleOf(player, heading, lyingOf(player));
   }
-  const lying = lyingOf(player);
-  if (player.diveRemaining > 0) {
-    return flightTumbleOf(player, heading, lying);
+  if (isLying(player)) {
+    return floorTumbleOf(player, heading, lyingOf(player));
   }
-  return floorTumbleOf(player, heading, lying);
+  return undefined;
 }
 
 /**
@@ -130,12 +139,13 @@ export function tumbleOf(player: Player, heading: number): Tumble | undefined {
  * a wall, only as far over as it leaves room for: the hands meet it.
  */
 function flightTumbleOf(
-  player: Player,
+  player: DivingPlayer,
   heading: number,
   { way, offWall }: Lying,
 ): Tumble | undefined {
-  const progress = 1 - player.diveRemaining / dive.time;
-  const flown = headingAlong(player.fallDirectionX, player.fallDirectionY);
+  const { remaining, direction } = player.pose;
+  const progress = 1 - remaining / dive.time;
+  const flown = headingAlong(direction.x, direction.y);
   let share = progress / fallMotion.fallShare;
   let turn = 0;
   if (offWall) {
@@ -158,23 +168,24 @@ function flightTumbleOf(
 }
 
 /** How far over, as a share of a quarter turn, a body can be before it reaches the wall. */
-function roomToTilt(player: Player, offWall: Position): number {
+function roomToTilt(player: DivingPlayer, offWall: Position): number {
   const wallX = offWall.x > 0 ? 0 : courtWidth;
   const wallY = offWall.y > 0 ? 0 : courtLength;
   const distance = offWall.x !== 0 ? Math.abs(player.x - wallX) : Math.abs(player.y - wallY);
-  const into = -(player.fallDirectionX * offWall.x + player.fallDirectionY * offWall.y);
+  const { direction } = player.pose;
+  const into = -(direction.x * offWall.x + direction.y * offWall.y);
   const reach = clamp((distance - fall.clearance) / (fall.ahead * into), 0, 1);
   return Math.asin(reach) / (Math.PI / 2);
 }
 
 /** On the floor: the feet kick up and come down; then a hand braces and the trunk comes up. */
 function floorTumbleOf(
-  player: Player,
+  player: LyingPlayer,
   heading: number,
   { way, offWall }: Lying,
 ): Tumble | undefined {
   const rise = riseOf(player);
-  const fallen = player.isKnockedDown ? knockedShareOf(player) : 1;
+  const fallen = player.pose.isKnockedDown ? knockedShareOf(player) : 1;
   const share = steppedOf(Math.min(fallen, 1 - liftedOf(rise)));
   if (offWall || share === 0) {
     return undefined;
@@ -187,9 +198,9 @@ function floorTumbleOf(
 }
 
 /** The feet of a diver go on up as the chest lands, and come down. */
-function kickOf(player: Player): number {
-  const progress = player.lieElapsed / fallMotion.kickTime;
-  if (player.isKnockedDown || progress >= 1) {
+function kickOf(player: LyingPlayer): number {
+  const progress = player.pose.elapsed / fallMotion.kickTime;
+  if (player.pose.isKnockedDown || progress >= 1) {
     return 0;
   }
   const settling = linearInterpolation(fallMotion.flightKick, 0, progress);
@@ -198,15 +209,16 @@ function kickOf(player: Player): number {
 
 /** How high the body is off the floor, sprite units: flying, bouncing as it lands, or on the partner. */
 export function fallLiftOf(player: Player, tumble: Tumble | undefined): number {
-  if (player.diveRemaining > 0) {
-    return Math.sin((1 - player.diveRemaining / dive.time) * Math.PI) * fallMotion.flightHeight;
+  if (isDiving(player)) {
+    return Math.sin((1 - player.pose.remaining / dive.time) * Math.PI) * fallMotion.flightHeight;
   }
-  if (player.lieRemaining <= 0 || !tumble) {
+  if (!isLying(player) || !tumble) {
     return 0;
   }
-  const bounced = player.isKnockedDown ? 1 : player.lieElapsed / fallMotion.bounceTime;
+  const { elapsed, isKnockedDown, isOnPartner } = player.pose;
+  const bounced = isKnockedDown ? 1 : elapsed / fallMotion.bounceTime;
   const bounce = bounced < 1 ? Math.sin(bounced * Math.PI) * fallMotion.bounceHeight : 0;
-  const onPartner = player.isOnPartner ? Math.min(1, player.lieElapsed / fallMotion.pileTime) : 0;
+  const onPartner = isOnPartner ? Math.min(1, elapsed / fallMotion.pileTime) : 0;
   return bounce + onPartner * fallMotion.pileHeight * tumble.share;
 }
 

@@ -3,7 +3,7 @@ import { courtLength } from '../../config/court.js';
 import { wallMargin, wallTouch } from '../../config/players.js';
 import { paneAt, renewAllGlass } from '../ball/glass.js';
 import { startMatch } from '../match/match.js';
-import { clampToHalf } from './players.js';
+import { clampToHalf } from './bounds.js';
 import { matchState } from '../state.js';
 import { CourtWall, GameMode, Phase, type Player } from '../types.js';
 

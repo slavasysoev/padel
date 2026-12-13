@@ -5,6 +5,11 @@ export type Position = { x: number; y: number };
 export type Position3D = Position & { z: number };
 export type Segment = { from: Position; to: Position };
 
+/** Distance on the floor between two spots, heights aside. */
+export function distanceBetween(from: Position, to: Position): number {
+  return Math.hypot(to.x - from.x, to.y - from.y);
+}
+
 /** The unit direction from one spot toward another and the distance; the same spot counts as 1 away. */
 export function directionTo(from: Position, to: Position): Position & { distance: number } {
   const deltaX = to.x - from.x;

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Arena, arenaChoices } from '../../config/arenas.js';
 import { centerX, netY } from '../../config/court.js';
 import { prediction } from '../../config/physics.js';
-import { hitMaxZ, human } from '../../config/players.js';
+import { hitMaxZ, humanPlay } from '../../config/players.js';
 import { humanAim, serve } from '../../config/shots.js';
 import {
   lessonRepeats,
@@ -15,7 +15,7 @@ import {
 } from '../../config/training.js';
 import { manaSpec } from '../../config/abilities.js';
 import { trainingCurtainTime } from '../../config/rules.js';
-import { isBesideCourt, distanceToNet, handSignOf } from '../geometry.js';
+import { isBesideCourt, distanceToNet, handSignOf } from '../courtGeometry.js';
 import { startMatch } from './match.js';
 import { canContinue } from './menu.js';
 import { stepBall } from '../ball/physics.js';
@@ -38,7 +38,7 @@ import {
   type Stray,
 } from './training.js';
 import { update } from './update.js';
-import { Ability, GameMode, Phase, PhysicsEventType, type Ball, Team } from '../types.js';
+import { Ability, GameMode, Phase, PhysicsEventKind, type Ball, Team, noInput } from '../types.js';
 
 const lessons = trainingChapters[0].lessons;
 
@@ -85,7 +85,7 @@ function canLandIn(plan: ShotPlan, target: Target | null): boolean {
     launchBall(probe, plan, step / powerSteps, 0);
     for (let time = 0; time < prediction.interceptSteps; time++) {
       const events = stepBall(probe, prediction.stepTime);
-      const floor = events.find((event) => event.type === PhysicsEventType.Floor);
+      const floor = events.find((event) => event.kind === PhysicsEventKind.Floor);
       if (floor) {
         const isOnTarget = !spot || Math.hypot(probe.x - spot.x, probe.y - spot.y) <= spot.radius;
         if (floor.courtHalf === Team.Second && isOnTarget) {
@@ -93,7 +93,7 @@ function canLandIn(plan: ShotPlan, target: Target | null): boolean {
         }
         break;
       }
-      if (events.some((event) => event.type === PhysicsEventType.Wall && probe.y < netY)) {
+      if (events.some((event) => event.kind === PhysicsEventKind.Wall && probe.y < netY)) {
         break;
       }
     }
@@ -116,13 +116,13 @@ function strokeWindow(lesson: Lesson, feed: Feed, target: Target | null): number
   let windowSteps = 0;
   for (let step = 1; step < prediction.interceptSteps && bounces < 2; step++) {
     for (const event of stepBall(probe, prediction.stepTime)) {
-      if (event.type === PhysicsEventType.Floor) {
+      if (event.kind === PhysicsEventKind.Floor) {
         bounces++;
-      } else if (event.type === PhysicsEventType.Wall && bounces > 0) {
+      } else if (event.kind === PhysicsEventKind.Wall && bounces > 0) {
         isOffBackGlass = true;
       }
     }
-    const run = human.speedX * step * prediction.stepTime + reach;
+    const run = humanPlay.speedX * step * prediction.stepTime + reach;
     const isReachable = Math.hypot(probe.x - start.x, probe.y - start.y) < run;
     if (probe.y <= netY || probe.z > hitMaxZ || !isReachable || bounces >= 2) {
       continue;
@@ -242,7 +242,7 @@ describe('the training', () => {
     const [player, bot] = matchState.players;
     const held = { x: ball.x, y: ball.y, z: ball.z };
     const placed = [player, bot].map(({ x, y }) => ({ x, y }));
-    update(0.1);
+    update(0.1, noInput);
     expect(ball).toMatchObject(held);
     expect([player, bot].map(({ x, y }) => ({ x, y }))).toEqual(placed);
     expect(ball.x).toBeCloseTo(bot.x + handSignOf(bot) * serve.holdSide);
@@ -257,22 +257,22 @@ describe('the training', () => {
     rallyState.lastShotStyle = lessons[1].style ?? 'ground';
     judgeAttempt();
     const landed = { y: ball.y };
-    const attemptsOver = trainingState.attemptsOver;
-    update(0.1);
+    const attemptsFinished = trainingState.attemptsFinished;
+    update(0.1, noInput);
     expect(matchState.pendingResult?.kind).toBe('landing');
     expect(ball.y).not.toBe(landed.y);
     let time = 0;
     while (matchState.pendingResult?.kind === 'landing' && !isBallSettled()) {
-      update(0.05);
+      update(0.05, noInput);
       time += 0.05;
     }
     // Settled before the longest wait, then the curtain closes.
     expect(time).toBeLessThan(trainingPause.landing);
     for (let closed = 0; closed <= trainingCurtainTime; closed += 0.05) {
-      update(0.05);
+      update(0.05, noInput);
     }
     expect(matchState.pendingResult?.kind).toBe('feed');
-    expect(trainingState.attemptsOver).toBe(attemptsOver + 1);
+    expect(trainingState.attemptsFinished).toBe(attemptsFinished + 1);
   });
 
   it('counts a fed ball played out on the other side, and not the feed itself', () => {

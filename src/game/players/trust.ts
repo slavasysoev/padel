@@ -3,12 +3,12 @@
 import { nerves, trust } from '../../config/bots.js';
 import { centerX } from '../../config/court.js';
 import { clamp } from '../../utils/math.js';
-import { teams } from '../geometry.js';
-import { partnerOf } from './players.js';
+import { teams } from '../courtGeometry.js';
+import { partnerOf } from './pair.js';
 import { isGamePoint, pointStake, Stake } from '../rules/stakes.js';
 import { matchState, rallyState, teamPlayers, courtEffects } from '../state.js';
 import { PointKind } from '../rules/stats.js';
-import type { Player, Team } from '../types.js';
+import { isHuman, type Player, type Team } from '../types.js';
 
 /** Changes everyone's trust after a point; `culprit` — who lost it, if it was no shot that did. */
 export function recordTrust(kind: PointKind, culprit: Player | null): void {
@@ -88,7 +88,8 @@ export function distrustedOf(players: Player[]): Player | undefined {
  */
 export function zoneShiftOf(team: Team): number {
   const distrusted = distrustedOf(teamPlayers(team));
-  if (!distrusted || partnerOf(distrusted)?.controls) {
+  const partner = distrusted && partnerOf(distrusted);
+  if (!distrusted || (partner && isHuman(partner))) {
     return 0;
   }
   const distrust = distrustOf(distrusted);

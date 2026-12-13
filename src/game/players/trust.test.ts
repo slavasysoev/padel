@@ -1,12 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { habit, nerves, trust } from '../../config/bots.js';
 import { centerX, courtWidth } from '../../config/court.js';
 import { bodyHit } from '../../config/players.js';
-import { tapped } from '../../input/keyboard.js';
 import { planReturn } from './bots.js';
-import { yFromNet } from '../geometry.js';
+import { yFromNet } from '../courtGeometry.js';
 import { updatePlayer } from './players.js';
-import { callShout, endPoint, leaveShout, registerHit, touchNet } from '../rules/rally.js';
+import { endPoint, checkNetTouches } from '../rules/rally.js';
+import { touchNet } from './bounds.js';
+import { registerHit } from '../rules/registerHit.js';
+import { callShout, leaveShout } from './shout.js';
 import { buildPlayers } from '../match/roster.js';
 import { chooseShot, type ShotOption } from './shotChoice.js';
 import { checkHits } from '../shots/hits.js';
@@ -23,13 +25,9 @@ import {
   type Player,
   StrokeKind,
   Team,
+  isHuman,
+  idleHumanInput,
 } from '../types.js';
-
-vi.mock('../../input/keyboard.js', () => ({
-  held: vi.fn(() => 0),
-  tapped: vi.fn(() => false),
-  released: vi.fn(() => false),
-}));
 
 /** The human on the high-x side, the bot partner on the low one, and the bot opponents. */
 let human: HumanPlayer;
@@ -44,18 +42,18 @@ beforeEach(() => {
   matchState.games = [0, 0];
   matchState.setScores = [];
   const [first, second] = teamPlayers(Team.First);
-  if (!first.controls) {
+  if (!isHuman(first)) {
     throw new Error('the human plays first');
   }
   [human, partner] = [first, second];
-  rivals = teamPlayers(Team.Second).filter((player) => !player.controls);
+  rivals = teamPlayers(Team.Second).filter((player) => !isHuman(player));
   Object.assign(human, { x: 7.5, homeX: 7.5, y: yFromNet(Team.First, 5.5) });
   Object.assign(partner, { x: 2.5, homeX: 2.5, y: yFromNet(Team.First, 5.5) });
   registerHit(Team.Second, false, rivals[0]);
 });
 
 afterEach(() => {
-  vi.mocked(tapped).mockReturnValue(false);
+  human.input = idleHumanInput;
 });
 
 /** A ball coming to the first team a metre into the human's side. */
@@ -91,6 +89,7 @@ describe('trust after a point', () => {
 
   it('blames the one who touched the net, not the last hitter', () => {
     touchNet(partner, 3);
+    checkNetTouches();
     expect(partner.trust).toBeCloseTo(1 + trust.error);
     expect(rivals[0].trust).toBe(1);
   });
@@ -160,7 +159,7 @@ describe('a distrusted player', () => {
   it('keeps the serve served to them', () => {
     human.trust = 0;
     registerHit(Team.Second, true, rivals[0]);
-    serveState.serveBox = { minX: centerX, maxX: courtWidth };
+    serveState.box = { minX: centerX, maxX: courtWidth };
     sendBall();
     planReturn();
     expect(rallyState.receiver).toBe(human);
@@ -199,7 +198,8 @@ describe('a distrusted player', () => {
 describe('a ball its owner is late for', () => {
   beforeEach(() => {
     sendBall();
-    Object.assign(human, { x: courtWidth - 0.5, y: yFromNet(Team.First, 9.5), speed: 0.5 });
+    Object.assign(human, { x: courtWidth - 0.5, y: yFromNet(Team.First, 9.5) });
+    human.skill.speed = 0.5;
     Object.assign(partner, { x: centerX - 0.5, y: yFromNet(Team.First, 5) });
   });
 
@@ -211,15 +211,18 @@ describe('a ball its owner is late for', () => {
   });
 
   it('stays theirs if the partner is late too', () => {
-    Object.assign(partner, { x: 0.5, y: yFromNet(Team.First, 9.5), speed: 0.5 });
+    Object.assign(partner, { x: 0.5, y: yFromNet(Team.First, 9.5) });
+    partner.skill.speed = 0.5;
     planReturn();
     expect(rallyState.receiver).toBe(human);
   });
 
   it('is not left to a human', () => {
     ball.x = centerX - 1;
-    Object.assign(partner, { x: 0.5, y: yFromNet(Team.First, 9.5), speed: 0.5 });
-    Object.assign(human, { x: centerX + 0.5, y: yFromNet(Team.First, 5), speed: 5 });
+    Object.assign(partner, { x: 0.5, y: yFromNet(Team.First, 9.5) });
+    partner.skill.speed = 0.5;
+    Object.assign(human, { x: centerX + 0.5, y: yFromNet(Team.First, 5) });
+    human.skill.speed = 5;
     planReturn();
     expect(rallyState.receiver).toBe(partner);
   });
@@ -227,9 +230,9 @@ describe('a ball its owner is late for', () => {
 
 describe('the call of a human', () => {
   function call(): void {
-    vi.mocked(tapped).mockReturnValue(true);
+    human.input = { ...idleHumanInput, isCallTapped: true };
     planReturn();
-    vi.mocked(tapped).mockReturnValue(false);
+    human.input = idleHumanInput;
   }
 
   it('leaves their ball to the partner, and takes it back', () => {

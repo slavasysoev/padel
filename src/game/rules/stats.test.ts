@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties } from '../../config/bots.js';
-import { markAbilityUsed, resetAbilitiesForPoint } from '../abilities/abilities.js';
+import { resetAbilitiesForPoint } from '../abilities/abilities.js';
+import { markAbilityUsed } from '../abilities/status.js';
 import { makePlayer } from '../players/players.js';
 import { takeShotAbility } from '../abilities/shotAbilities.js';
 import {

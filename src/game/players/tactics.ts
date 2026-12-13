@@ -1,7 +1,7 @@
 // The plan a pair of bots plays to, on top of each one's style: after a lost game they change it.
 import { Tactic } from '../../config/bots.js';
 import { randomPick } from '../../utils/random.js';
-import { opponentOf } from '../geometry.js';
+import { opponentOf } from '../courtGeometry.js';
 import { matchState } from '../state.js';
 import type { Team } from '../types.js';
 

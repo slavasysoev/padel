@@ -1,13 +1,13 @@
 import { botBehavior } from '../../config/bots.js';
 import { centerX } from '../../config/court.js';
 import { comfortZ, preparationTime, swingContact, swingTime } from '../../config/players.js';
-import { tapped } from '../../input/keyboard.js';
-import { reachOf } from '../abilities/abilities.js';
-import { distanceFrom, distanceToNet, teams } from '../geometry.js';
+import { distanceBetween } from '../../utils/geometry.js';
+import { reachOf } from '../abilities/status.js';
+import { distanceToNet, teams } from '../courtGeometry.js';
 import { botOverheadStyle, botVolleyStyle } from './botShots.js';
 import { predictIntercepts, slackOf } from './interception.js';
-import { playerOnSide } from './players.js';
-import { callShout, leaveShout, shout } from '../rules/rally.js';
+import { playerOnSide } from './pair.js';
+import { callShout, leaveShout, shout } from './shout.js';
 import { ballSeenBy } from '../abilities/shotAbilities.js';
 import { aimSwing, isOverheadHeight, isOverheadStyle } from '../shots/shots.js';
 import { isTraining, matchState, rallyState, teamPlayers, timeSinceLastHit } from '../state.js';
@@ -19,6 +19,7 @@ import {
   type BotPlayer,
   type Intercept,
   type Player,
+  isHuman,
 } from '../types.js';
 
 /**
@@ -63,7 +64,7 @@ export function planReturn(): void {
     const players = teamPlayers(team);
     for (const player of players) {
       player.chaseTarget = null;
-      if (!player.controls) {
+      if (!isHuman(player)) {
         player.botState = BotState.Home;
       }
     }
@@ -83,7 +84,7 @@ export function planReturn(): void {
     rallyState.returningTeam = team;
     // A human steps there on their own once they press hit close to it.
     for (const player of players) {
-      if (player.controls) {
+      if (isHuman(player)) {
         player.chaseTarget = chooseIntercept(player, intercepts);
       }
     }
@@ -92,10 +93,10 @@ export function planReturn(): void {
     const chaser = applyHumanCall(players, receiverOf(players, reference.x, intercepts));
     rallyState.receiver = chaser;
     // The bot of the training only feeds the ball.
-    if (chaser.controls || isTraining()) {
+    if (isHuman(chaser) || isTraining()) {
       continue;
     }
-    if (timeSinceLastHit() < chaser.reactionDelay) {
+    if (timeSinceLastHit() < chaser.skill.reactionDelay) {
       chaser.botState = BotState.Wait;
       continue;
     }
@@ -122,7 +123,7 @@ function receiverOf(players: Player[], x: number, intercepts: Intercept[]): Play
     return owner;
   }
   // A human isn't left a ball they don't expect.
-  const helper = players.find((player) => player !== owner && !player.controls);
+  const helper = players.find((player) => player !== owner && !isHuman(player));
   if (helper && (rallyState.receiver === helper || isInTime(helper, intercepts))) {
     return helper;
   }
@@ -130,7 +131,7 @@ function receiverOf(players: Player[], x: number, intercepts: Intercept[]): Play
 }
 
 function isInTime(player: Player, intercepts: Intercept[]): boolean {
-  const delay = Math.max(0, player.reactionDelay - timeSinceLastHit());
+  const delay = Math.max(0, player.skill.reactionDelay - timeSinceLastHit());
   return intercepts.some((intercept) => slackOf(player, intercept, delay) <= 0);
 }
 
@@ -139,8 +140,8 @@ function isInTime(player: Player, intercepts: Intercept[]): boolean {
  * is kept in `rallyState.calledReceiver` until the next hit. Returns who takes it now.
  */
 function applyHumanCall(players: Player[], receiver: Player): Player {
-  const caller = players.find((player) => player.controls && tapped(player.controls.call));
-  const bot = players.find((player) => !player.controls);
+  const caller = players.find((player) => isHuman(player) && player.input.isCallTapped);
+  const bot = players.find((player) => !isHuman(player));
   if (!caller || !bot || rallyState.isServe) {
     return receiver;
   }
@@ -179,7 +180,7 @@ export function plannedStyleOf(player: BotPlayer, target: Intercept): SwingStyle
   if (planned !== null && isStyleFor(planned, target)) {
     return planned;
   }
-  if (target.isContraparedBall) {
+  if (target.isIntoOwnGlass) {
     return SwingStyle.Contrapared;
   }
   if (isOverheadHeight(target.z)) {
@@ -192,7 +193,7 @@ export function plannedStyleOf(player: BotPlayer, target: Intercept): SwingStyle
 }
 
 function isStyleFor(style: SwingStyle, target: Intercept): boolean {
-  if (target.isContraparedBall) {
+  if (target.isIntoOwnGlass) {
     return style === SwingStyle.Contrapared;
   }
   if (isOverheadHeight(target.z)) {
@@ -209,7 +210,7 @@ function windUpSwing(player: BotPlayer, target: Intercept): void {
   if (player.swingRemaining > 0 || target.time > swingTime * swingContact) {
     return;
   }
-  if (distanceFrom(player, target.x, target.y) > reachOf(player)) {
+  if (distanceBetween(player, target) > reachOf(player)) {
     return;
   }
   player.swingRemaining = swingTime;

@@ -38,3 +38,8 @@ export function isBeaconOn(time: number, period: number, onShare: number): boole
 export function blinkFrame(time: number, fps: number): number {
   return Math.floor(time * fps) % 2;
 }
+
+/** A timer of `remaining` s run down by `deltaTime`, stopping at 0. */
+export function countDown(remaining: number, deltaTime: number): number {
+  return Math.max(0, remaining - deltaTime);
+}

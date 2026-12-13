@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { difficulties, weakness } from '../../config/bots.js';
 import { centerX } from '../../config/court.js';
-import { yFromNet } from '../geometry.js';
-import { endPoint, registerHit } from '../rules/rally.js';
+import { yFromNet } from '../courtGeometry.js';
+import { endPoint } from '../rules/rally.js';
+import { registerHit } from '../rules/registerHit.js';
 import { PointKind } from '../rules/stats.js';
 import { ball, matchState, rallyState } from '../state.js';
 import { Ability, Phase, type BotPlayer, type Player, StrokeKind, Team } from '../types.js';
@@ -88,9 +89,9 @@ describe('a player running', () => {
   it('is later for a ball behind them than from a standstill, and sooner for one ahead', () => {
     const behind = { x: centerX - 4, y: opponent.y, z: 1, time: 1, bounces: 1 };
     const ahead = { ...behind, x: centerX + 4 };
-    const standing = slackOf(opponent, { ...behind, isContraparedBall: false });
-    opponent.velocityX = opponent.speed;
-    expect(slackOf(opponent, { ...behind, isContraparedBall: false })).toBeGreaterThan(standing);
-    expect(slackOf(opponent, { ...ahead, isContraparedBall: false })).toBeLessThan(standing);
+    const standing = slackOf(opponent, { ...behind, isIntoOwnGlass: false });
+    opponent.velocityX = opponent.skill.speed;
+    expect(slackOf(opponent, { ...behind, isIntoOwnGlass: false })).toBeGreaterThan(standing);
+    expect(slackOf(opponent, { ...ahead, isIntoOwnGlass: false })).toBeLessThan(standing);
   });
 });

@@ -15,6 +15,7 @@ import { frame, onFrameResize } from '../gfx/frame.js';
 import { clamp, modulo } from '../utils/math.js';
 import type { Arena } from '../config/arenas.js';
 import {
+  frameOutput,
   ball,
   displayState,
   isTraining,
@@ -23,9 +24,9 @@ import {
   rallyState,
   courtEffects,
 } from '../game/state.js';
-import { isBesideCourt, teams } from '../game/geometry.js';
-import { Phase, type Player } from '../game/types.js';
-import { partnerOf } from '../game/players/players.js';
+import { isBesideCourt, teams } from '../game/courtGeometry.js';
+import { Phase, type Player, PoseKind } from '../game/types.js';
+import { partnerOf } from '../game/players/pair.js';
 import { currentLesson } from '../game/match/training.js';
 import { drawFarWall, landscapeIn, redrawBackground } from './court/background.js';
 import { crowdFrames, standShareOf } from './crowd/crowdFrames.js';
@@ -190,8 +191,9 @@ function heldBallOf(figures: readonly Figure[]): ServeBall | null {
 /** One diving over the partner on the floor, or lying on them, is drawn over them. */
 function playerDepthOf(player: Player): number {
   const partner = partnerOf(player);
-  const isOver = player.diveRemaining > 0 || (player.lieRemaining > 0 && player.isOnPartner);
-  if (!partner || partner.lieRemaining <= 0 || !isOver) {
+  const { pose } = player;
+  const isOver = pose.kind === PoseKind.Dive || (pose.kind === PoseKind.Lie && pose.isOnPartner);
+  if (partner?.pose.kind !== PoseKind.Lie || !isOver) {
     return player.y;
   }
   return Math.max(player.y, partner.y + pileDepthBias);
@@ -319,7 +321,7 @@ export function render(): void {
   lastTime = matchState.time;
   const view = updateCamera(step);
   updateEffects(step);
-  updateBallSquash(displayState.events, matchState.time);
+  updateBallSquash(frameOutput.events, matchState.time);
   updateSway(step);
   updateStruckSpectator(step);
   updateLight(themes[matchState.arena].lightCycle);

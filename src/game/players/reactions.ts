@@ -1,6 +1,6 @@
 // What each player does about the point just ended.
 import { celebration } from '../../config/players.js';
-import { displayState, rallyState, teamPlayers } from '../state.js';
+import { pointOutcome, rallyState, teamPlayers } from '../state.js';
 import { distrustOf } from './trust.js';
 import type { Player, Team } from '../types.js';
 
@@ -43,30 +43,30 @@ const pointLosses = [Reaction.Shrug, Reaction.HandsOnHips, Reaction.Despair];
  * pairMoments.ts).
  */
 export function reactionOf(player: Player, winner: Team): Reaction {
-  const moment = displayState.pairMoments.get(player);
+  const moment = pointOutcome.pairMoments.get(player);
   if (moment) {
     return moment.reaction;
   }
-  const variant = displayState.reactionVariant + player.indexInTeam;
+  const variant = pointOutcome.reactionVariant + player.indexInTeam;
   const pick = (reactions: readonly Reaction[]): Reaction => reactions[variant % reactions.length];
   if (player.team === winner) {
-    if (displayState.pointWinsGame) {
+    if (pointOutcome.winsGame) {
       return pick(gameWins);
     }
     return pick(teamPlayers(winner).length > 1 ? pairPointWins : pointWins);
   }
-  if (displayState.pointWinsGame) {
+  if (pointOutcome.winsGame) {
     return pick(gameLosses);
   }
   const hitter = rallyState.lastHitter;
-  if (displayState.pointIsOwnError && hitter?.team === player.team) {
+  if (pointOutcome.isOwnError && hitter?.team === player.team) {
     if (player === hitter) {
       return pick(ownErrors);
     }
     if (distrustOf(hitter) > 0) {
       return Reaction.HandsOnHips;
     }
-    if (displayState.reactionVariant % celebration.consoleSkipPeriod !== 0) {
+    if (pointOutcome.reactionVariant % celebration.consoleSkipPeriod !== 0) {
       return Reaction.Console;
     }
   }

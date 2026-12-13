@@ -15,7 +15,7 @@ import { hitMaxZ } from '../../config/players.js';
 import { clamp } from '../../utils/math.js';
 import { normalNoise } from '../../utils/random.js';
 import { launchBall, misjudgedPower, powerToDepth, type ShotPlan } from '../ball/power.js';
-import { distanceToNet, opponentOf } from '../geometry.js';
+import { distanceToNet, opponentOf } from '../courtGeometry.js';
 import { contactAt, kickOff, rallyPlan, shotTrajectory } from '../shots/shots.js';
 import { matchState, teamPlayers } from '../state.js';
 import type { Ball, BotPlayer, Challenge, Intercept, Player, StrokeKeys } from '../types.js';
@@ -57,7 +57,7 @@ export function chooseShot<T extends ShotOption>(
           preference +
           focusOn(opponents, aimX) +
           weaknessToShot(target, option.trait, depth) * weakness.shotValue +
-          normalNoise() * player.misjudgment;
+          normalNoise() * player.skill.misjudgment;
         if (value > bestValue) {
           bestValue = value;
           best = { option, plan, power };
@@ -114,7 +114,7 @@ function valueOf(
   let sum = 0;
   for (let sample = 0; sample < shotValue.samples; sample++) {
     const probe = { ...plan.from };
-    launchBall(probe, plan, misjudgedPower(power, player.aimError), error);
+    launchBall(probe, plan, misjudgedPower(power, player.skill.aimError), error);
     kickOff(probe, plan.trajectory);
     const intercepts = predictIntercepts(probe, opponentOf(player.team), {
       lastHitTeam: player.team,
@@ -132,7 +132,7 @@ function flightValue(opponents: Player[], intercepts: Intercept[]): number {
   let value = 1;
   for (const opponent of opponents) {
     for (const intercept of intercepts) {
-      const slack = slackOf(opponent, intercept, opponent.reactionDelay);
+      const slack = slackOf(opponent, intercept, opponent.skill.reactionDelay);
       if (slack <= 0) {
         value = Math.min(value, returnedValue(opponent, intercept, slack));
       }

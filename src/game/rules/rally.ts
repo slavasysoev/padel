@@ -1,10 +1,9 @@
 // What happens during a rally: hits, ball events, faults and the end of a point.
 import { cueCheer, cueGasp, cueSound } from '../sounds.js';
-import { netHeight, netY } from '../../config/court.js';
 import { crowd } from '../../config/crowd.js';
 import { ballRadius } from '../../config/physics.js';
 import { directionTo } from '../../utils/geometry.js';
-import { bodyHit, celebration, flinch, shoutTime, wallTouch } from '../../config/players.js';
+import { bodyHit, celebration, flinch } from '../../config/players.js';
 import {
   bounceMarkLifetime,
   matchPointSlowMotion,
@@ -15,14 +14,14 @@ import { SoundName } from '../../config/sounds.js';
 import { crowdView } from '../../config/venue.js';
 import { randomPick } from '../../utils/random.js';
 import { saveByShield } from '../abilities/abilities.js';
-import { updateFormations } from '../players/formation.js';
-import { forwardOf, opponentOf } from '../geometry.js';
-import { alongWall, isBackWall, paneAt, shakePane, strikeGlass } from '../ball/glass.js';
+import { opponentOf } from '../courtGeometry.js';
+import { alongWall, isBackWall, paneAt, strikeGlass } from '../ball/glass.js';
 import { judgeBallEvent } from './judge.js';
-import { popDecoy } from '../abilities/shotAbilities.js';
 import { isGamePoint, pointStake, Stake } from './stakes.js';
 import { PointKind, pointKindOf, recordPoint } from './stats.js';
 import {
+  frameOutput,
+  pointOutcome,
   ball,
   displayState,
   distanceToBall,
@@ -35,60 +34,25 @@ import {
 import { finishAttempt, judgeAttempt } from '../match/training.js';
 import { planPairMoments } from '../players/pairMoments.js';
 import { recordTactics } from '../players/tactics.js';
-import { creditReturn, isAgainstAbility, recordTrust } from '../players/trust.js';
-import { challengesNow, recordLoss, recordReturn } from '../players/weaknesses.js';
+import { recordTrust } from '../players/trust.js';
+import { recordLoss } from '../players/weaknesses.js';
 import {
-  type CourtWall,
   GameEventKind,
   Phase,
-  PhysicsEventType,
+  PhysicsEventKind,
   type PendingResult,
   type PhysicsEvent,
   type Player,
   Team,
   UmpireSignal,
+  isHuman,
 } from '../types.js';
-
-/** What a winner of a point or the match shouts; calling the ball, and leaving it to the partner. */
-export const winnerShout = 'VAMOS!';
-export const callShout = 'MIA!';
-export const leaveShout = 'TUYA!';
+import { winnerShout, shout } from '../players/shout.js';
 const glassBrokenReason = 'GLASS BROKEN!';
-
-/** Resets the rally counters for a new hit by `team`; a serve starts a fresh rally. */
-export function registerHit(team: Team, isServe: boolean, hitter: Player | null): void {
-  // Read off the incoming ball, before this hit takes its place.
-  if (!isServe) {
-    creditReturn();
-    recordReturn();
-  }
-  rallyState.answeredChallenges = isServe ? [] : challengesNow();
-  rallyState.challenges = [];
-  rallyState.isHardReturn = !isServe && hitter !== null && isAgainstAbility(hitter);
-  rallyState.lastHitTeam = team;
-  rallyState.lastHitter = hitter;
-  rallyState.bounces = 0;
-  rallyState.isServe = isServe;
-  rallyState.isNetTouched = false;
-  rallyState.isOffBackGlass = false;
-  rallyState.lastHitTime = matchState.time;
-  rallyState.hits = isServe ? 0 : rallyState.hits + 1;
-  rallyState.isCallDecided = false;
-  rallyState.receiver = null;
-  rallyState.calledReceiver = null;
-  rallyState.lastShotAbility = null;
-  updateFormations();
-  popDecoy();
-}
-
-export function shout(player: Player, text: string): void {
-  player.shout = text;
-  player.shoutRemaining = shoutTime;
-}
 
 /** Applause and the winner's/loser's jingle, and how the players are going to take it. */
 export function celebratePoint(winner: Team, rallyHits: number): void {
-  displayState.reactionVariant = Math.floor(Math.random() * celebration.reactionVariants);
+  pointOutcome.reactionVariant = Math.floor(Math.random() * celebration.reactionVariants);
   cueSound(winner === Team.First ? SoundName.Win : SoundName.Lose);
   cueCheer(rallyHits);
 }
@@ -101,10 +65,10 @@ function beginPointPause(
 ): void {
   matchState.phase = Phase.PointOver;
   matchState.pendingResult = result;
-  displayState.pointReason = reason;
-  displayState.pointHeadline = headline;
+  pointOutcome.reason = reason;
+  pointOutcome.headline = headline;
   matchState.pointPauseRemaining = duration;
-  displayState.umpireSignal = null;
+  pointOutcome.umpireSignal = null;
 }
 
 /** `culprit` — who lost the point, if it was no shot that did. */
@@ -135,8 +99,8 @@ export function endPoint(
     winner === Team.First ? 'YOUR POINT!' : 'OPPONENT POINT',
     timing.pointPause,
   );
-  displayState.pointIsOwnError = winner !== rallyState.lastHitTeam;
-  displayState.pointWinsGame = isGamePoint(winner);
+  pointOutcome.isOwnError = winner !== rallyState.lastHitTeam;
+  pointOutcome.winsGame = isGamePoint(winner);
   celebratePoint(winner, rallyState.hits);
   planPairMoments(winner);
   const atStake = pointStake();
@@ -167,27 +131,26 @@ function fault(team: Team, reason: string, signal: UmpireSignal | null = null): 
   // The signal is set after the pause starts, which clears it.
   if (!rallyState.isServe) {
     endPoint(opponentOf(team), reason);
-    displayState.umpireSignal = signal;
+    pointOutcome.umpireSignal = signal;
     return;
   }
   matchState.faults++;
   if (matchState.faults >= servesPerPoint) {
     endPoint(opponentOf(team), 'DOUBLE FAULT', PointKind.DoubleFault);
-    displayState.umpireSignal = signal;
+    pointOutcome.umpireSignal = signal;
     return;
   }
   beginPointPause({ kind: 'secondServe' }, 'FAULT', 'SECOND SERVE', timing.secondServePause);
-  displayState.umpireSignal = signal;
+  pointOutcome.umpireSignal = signal;
   cueSound(SoundName.Net);
   cueGasp(crowd.faultOoh);
 }
 
 /** Reaction to the ball's physical events: sound, marks and rules. */
 export function onBallEvent(event: PhysicsEvent): void {
-  const crackedPane =
-    event.type === PhysicsEventType.Wall ? strikeGlass(event.wallHit, ball) : null;
+  const crackedPane = event.kind === PhysicsEventKind.Wall ? strikeGlass(event, ball) : null;
   if (crackedPane?.isBroken) {
-    displayState.events.push({
+    frameOutput.events.push({
       kind: GameEventKind.GlassBreak,
       x: ball.x,
       y: ball.y,
@@ -196,13 +159,13 @@ export function onBallEvent(event: PhysicsEvent): void {
     });
     cueSound(SoundName.GlassBreak);
     cueGasp();
-  } else if (event.type === PhysicsEventType.Floor) {
+  } else if (event.kind === PhysicsEventKind.Floor) {
     displayState.marks.push({ x: ball.x, y: ball.y, remaining: bounceMarkLifetime });
-    displayState.events.push({ kind: GameEventKind.Floor, x: ball.x, y: ball.y, z: 0 });
+    frameOutput.events.push({ kind: GameEventKind.Floor, x: ball.x, y: ball.y, z: 0 });
     cueSound(SoundName.Bounce);
-  } else if (event.type === PhysicsEventType.Wall) {
-    const { wall, impactSpeed } = event.wallHit;
-    displayState.events.push({
+  } else if (event.kind === PhysicsEventKind.Wall) {
+    const { wall, impactSpeed } = event;
+    frameOutput.events.push({
       kind: GameEventKind.Wall,
       x: ball.x,
       y: ball.y,
@@ -215,18 +178,18 @@ export function onBallEvent(event: PhysicsEvent): void {
       sound = paneAt(wall, alongWall(wall, ball)) ? SoundName.Wall : SoundName.Mesh;
     }
     cueSound(sound);
-  } else if (event.type === PhysicsEventType.Stands) {
-    displayState.events.push({ kind: GameEventKind.Stands, x: ball.x, y: ball.y, z: ball.z });
+  } else if (event.kind === PhysicsEventKind.Stands) {
+    frameOutput.events.push({ kind: GameEventKind.Stands, x: ball.x, y: ball.y, z: ball.z });
     cueSound(SoundName.Ouch);
     cueGasp();
-  } else if (event.type === PhysicsEventType.Net) {
-    displayState.events.push({
+  } else if (event.kind === PhysicsEventKind.Net) {
+    frameOutput.events.push({
       kind: GameEventKind.Net,
       x: ball.x,
       y: ball.y,
       z: ball.z,
-      impactSpeed: event.netImpactSpeed,
-      impactDirection: event.netDirection,
+      impactSpeed: event.impactSpeed,
+      impactDirection: event.impactDirection,
     });
     cueSound(SoundName.Net);
   }
@@ -234,7 +197,7 @@ export function onBallEvent(event: PhysicsEvent): void {
   if (matchState.phase !== Phase.Rally) {
     return;
   }
-  if (event.type === PhysicsEventType.Net) {
+  if (event.kind === PhysicsEventKind.Net) {
     // The ball clipped the cable during a rally — the stands gasp.
     if (!rallyState.isNetTouched && !rallyState.isServe) {
       cueGasp();
@@ -251,14 +214,10 @@ export function onBallEvent(event: PhysicsEvent): void {
     }
     return;
   }
-  if (event.type === PhysicsEventType.Floor) {
+  if (event.kind === PhysicsEventKind.Floor) {
     rallyState.bounces++;
   }
-  if (
-    rallyState.bounces >= 1 &&
-    event.type === PhysicsEventType.Wall &&
-    isBackWall(event.wallHit.wall)
-  ) {
+  if (rallyState.bounces >= 1 && event.kind === PhysicsEventKind.Wall && isBackWall(event.wall)) {
     rallyState.isOffBackGlass = true;
   }
   const judgement = judgeBallEvent(event, ball, rallyState);
@@ -266,7 +225,7 @@ export function onBallEvent(event: PhysicsEvent): void {
     fault(rallyState.lastHitTeam, judgement.reason, judgement.signal);
   } else if (judgement.kind === 'pointForLastHitter') {
     const defender = opponentOf(rallyState.lastHitTeam);
-    const isShieldable = event.type === PhysicsEventType.Floor && event.courtHalf === defender;
+    const isShieldable = event.kind === PhysicsEventKind.Floor && event.courtHalf === defender;
     if (!(isShieldable && saveByShield(defender))) {
       endPoint(rallyState.lastHitTeam, judgement.reason);
     }
@@ -274,46 +233,26 @@ export function onBallEvent(event: PhysicsEvent): void {
     // The player's ball is judged where it first lands.
     if (judgement.kind === 'let') {
       finishAttempt('LET');
-    } else if (event.type === PhysicsEventType.Floor && rallyState.lastHitTeam === Team.First) {
+    } else if (event.kind === PhysicsEventKind.Floor && rallyState.lastHitTeam === Team.First) {
       judgeAttempt();
     }
   } else if (judgement.kind === 'let') {
     beginPointPause({ kind: 'let' }, '', 'LET', timing.secondServePause);
-    displayState.umpireSignal = UmpireSignal.Let;
+    pointOutcome.umpireSignal = UmpireSignal.Let;
   }
 }
 
-/** A player ran into the net: it shakes, and in a rally their team loses the point. */
-export function touchNet(player: Player, speed: number): void {
-  displayState.events.push({
-    kind: GameEventKind.NetTouch,
-    x: player.x,
-    y: netY,
-    z: netHeight,
-    impactSpeed: speed,
-    impactDirection: forwardOf(player.team),
-  });
-  cueSound(SoundName.Net);
-  if (matchState.phase !== Phase.Rally) {
-    return;
+/** A player who ran into the net this frame in a rally flinches, and their team loses the point. */
+export function checkNetTouches(): void {
+  for (const event of frameOutput.events) {
+    if (event.kind !== GameEventKind.NetTouch || matchState.phase !== Phase.Rally) {
+      continue;
+    }
+    const { toucher } = event;
+    toucher.netTouchRemaining = flinch.netTouchTime;
+    endPoint(opponentOf(toucher.team), 'NET TOUCH', PointKind.Error, toucher);
+    cueGasp(crowd.faultOoh);
   }
-  player.netTouchRemaining = flinch.netTouchTime;
-  endPoint(opponentOf(player.team), 'NET TOUCH', PointKind.Error, player);
-  cueGasp(crowd.faultOoh);
-}
-
-/** A player ran into a wall in a rally: they brace against it, the glass shakes. */
-export function touchWall(player: Player, wall: CourtWall, speed: number): void {
-  const pane = paneAt(wall, alongWall(wall, player));
-  if (matchState.phase !== Phase.Rally || pane?.isBroken) {
-    return;
-  }
-  player.wallTouchRemaining = wallTouch.time;
-  player.wallTouched = wall;
-  if (pane) {
-    shakePane(pane, speed);
-  }
-  cueSound(pane ? SoundName.Wall : SoundName.Mesh);
 }
 
 /** The ball bounces off the player's body instead of flying through it. */
@@ -347,7 +286,7 @@ export function checkBodyHits(): void {
     if (matchState.phase !== Phase.Rally) {
       return;
     }
-    if (isTraining() && !player.controls) {
+    if (isTraining() && !isHuman(player)) {
       judgeAttempt();
       return;
     }
