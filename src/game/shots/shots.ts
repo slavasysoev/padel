@@ -1,3 +1,4 @@
+import { cueSound } from '../sounds.js';
 import { powerShot } from '../../config/abilities.js';
 import { habit } from '../../config/bots.js';
 import { centerX, netY } from '../../config/court.js';
@@ -41,7 +42,6 @@ import {
   type Trajectory,
 } from '../../config/shots.js';
 import { SoundName } from '../../config/sounds.js';
-import { playSound } from '../../audio/effects.js';
 import { aimAxes, arcKeys, type Controls } from '../../input/controls.js';
 import { clamp } from '../../utils/math.js';
 import { normalNoise } from '../../utils/random.js';
@@ -71,12 +71,15 @@ import {
 import { ball, displayState, distanceToBall, matchState, rallyState } from '../state.js';
 import {
   Ability,
-  ImpactKind,
+  GameEventKind,
   Phase,
+  StrokeKind,
   SwingStyle,
   type Ball,
+  type HumanPlayer,
   type Intercept,
   type Player,
+  type StrokeKeys,
 } from '../types.js';
 import type { Position3D } from '../../utils/geometry.js';
 
@@ -137,12 +140,9 @@ export type Contact = {
  * A high ball come off the own back glass is hit down as a bajada. Down with slice is a dejada near
  * the net, a chiquita further back; otherwise `arc` picks a high, normal or flat drive.
  */
-export function shotTrajectory(
-  isLob: boolean,
-  arc: number,
-  isSlice: boolean,
-  contact: Contact,
-): Trajectory {
+export function shotTrajectory({ stroke, arc }: StrokeKeys, contact: Contact): Trajectory {
+  const isLob = stroke === StrokeKind.Lob;
+  const isSlice = stroke === StrokeKind.Slice;
   if (isLob && contact.isBesideCourt) {
     return outsideLob;
   }
@@ -241,19 +241,21 @@ export function isContraparedBall(player: Player, target: Intercept): boolean {
   if (!player.controls) {
     return target.isContraparedBall;
   }
-  return player.chargeIsLob && arcKeys(player.controls) < 0 && !isBesideCourt(target.x);
+  return (
+    player.chargeStroke === StrokeKind.Lob &&
+    arcKeys(player.controls) < 0 &&
+    !isBesideCourt(target.x)
+  );
 }
 
 /** The swing a charging human is going to play at `target`, by the keys held now. */
 export function chargingSwingStyle(
-  player: Player,
+  player: HumanPlayer,
   controls: Controls,
   target: Intercept,
 ): SwingStyle {
   const trajectory = shotTrajectory(
-    player.chargeIsLob,
-    arcKeys(controls),
-    player.chargeIsSlice,
+    { stroke: player.chargeStroke, arc: arcKeys(controls) },
     contactAt(target),
   );
   return swingStyleOf(trajectory, target.bounces === 0);
@@ -265,7 +267,7 @@ export function isAimingShot(player: Player): boolean {
 }
 
 /** The side last held while aiming: the shot goes there. */
-export function updateRallyAim(player: Player, controls: Controls): void {
+export function updateRallyAim(player: HumanPlayer, controls: Controls): void {
   const side = aimAxes(controls).x;
   if (side !== 0) {
     player.aimSide = side;
@@ -278,14 +280,8 @@ export function rallyAimX(side: number): number {
 }
 
 /** The shot a human plays from `from`: aimed by the side held while aiming, up/down pick the trajectory. */
-function humanPlan(
-  player: Player,
-  from: Ball,
-  isLob: boolean,
-  arc: number,
-  isSlice: boolean,
-): ShotPlan {
-  const trajectory = shotTrajectory(isLob, arc, isSlice, contactAt(from));
+function humanPlan(player: HumanPlayer, from: Ball, keys: StrokeKeys): ShotPlan {
+  const trajectory = shotTrajectory(keys, contactAt(from));
   const aimX = rallyAimX(player.aimSide);
   return rallyPlan(from, player, trajectory, aimX, humanAim.depth);
 }
@@ -304,14 +300,15 @@ export function kickOff(launched: Ball, trajectory: Trajectory): void {
  */
 export function strike(
   player: Player,
-  isLob: boolean,
+  strokeKind: StrokeKind,
   plan: ShotPlan,
   error: number,
   power: number,
 ): void {
   const style = swingStyleOf(plan.trajectory, rallyState.bounces === 0);
   // A bot keeps its armed shot (or the rage) for a drive or a smash, not a lob.
-  const shotAbility = player.controls || !isLob ? takeShotAbility(player) : null;
+  const shotAbility =
+    player.controls || strokeKind !== StrokeKind.Lob ? takeShotAbility(player) : null;
   const clipScale = clipPartner(player) ? bump.errorScale : 1;
   const rage = rageOf(player);
   const stroke = strokeWithShotAbility(
@@ -335,19 +332,18 @@ export function strike(
   // However far the swing has got, from the hit on it shows from the contact.
   player.swingRemaining = swingRemainingAfterContact;
   if (isUnprepared) {
-    player.swingIsLob = isLob;
     player.swingStyle = style;
   } else if (!(isOverheadStyle(style) && isOverheadStyle(player.swingStyle))) {
     // The swing began expecting the ball at another height or on the other side of the bounce.
     player.swingStyle = style;
   }
-  let impact: ImpactKind = isSmash(style) ? ImpactKind.Smash : ImpactKind.Hit;
+  let event: GameEventKind = isSmash(style) ? GameEventKind.Smash : GameEventKind.Hit;
   let sound: SoundName = isOverheadStyle(style) ? SoundName.Smash : SoundName.Hit;
   if (shotAbility === Ability.PowerShot) {
-    impact = ImpactKind.PowerShot;
+    event = GameEventKind.PowerShot;
     sound = SoundName.PowerShot;
   } else if (shotAbility !== null) {
-    impact = ImpactKind.AbilityShot;
+    event = GameEventKind.AbilityShot;
     sound = SoundName.AbilityShot;
   }
   displayState.hitStopRemaining = Math.max(
@@ -358,8 +354,8 @@ export function strike(
   if (call && shotAbility === null) {
     shout(player, call);
   }
-  displayState.impacts.push({ kind: impact, x: ball.x, y: ball.y, z: ball.z });
-  playSound(sound);
+  displayState.events.push({ kind: event, x: ball.x, y: ball.y, z: ball.z });
+  cueSound(sound);
 }
 
 /** How long the game stands still as the ball is hit, s: a power shot, a smash and a rulo are felt. */
@@ -453,13 +449,13 @@ export type OverheadStyle =
   | typeof SwingStyle.Gancho;
 
 /** The arrow and slice a bot "holds" for each overhead style. */
-export const overheadKeys: Record<OverheadStyle, { arc: number; isSlice: boolean }> = {
-  [SwingStyle.Smash]: { arc: 0, isSlice: false },
-  [SwingStyle.Rulo]: { arc: 1, isSlice: false },
-  [SwingStyle.Bandeja]: { arc: 0, isSlice: true },
-  [SwingStyle.Vibora]: { arc: -1, isSlice: true },
-  [SwingStyle.PorCuatro]: { arc: -1, isSlice: false },
-  [SwingStyle.Gancho]: { arc: -1, isSlice: true },
+export const overheadKeys: Record<OverheadStyle, StrokeKeys> = {
+  [SwingStyle.Smash]: { stroke: StrokeKind.Drive, arc: 0 },
+  [SwingStyle.Rulo]: { stroke: StrokeKind.Drive, arc: 1 },
+  [SwingStyle.Bandeja]: { stroke: StrokeKind.Slice, arc: 0 },
+  [SwingStyle.Vibora]: { stroke: StrokeKind.Slice, arc: -1 },
+  [SwingStyle.PorCuatro]: { stroke: StrokeKind.Drive, arc: -1 },
+  [SwingStyle.Gancho]: { stroke: StrokeKind.Slice, arc: -1 },
 };
 
 /**
@@ -499,8 +495,8 @@ export function humanHit(player: Player): void {
     staminaErrorScale(player) *
     (1 + human.angleRisk * Math.abs(player.aimSide));
   const power = Math.max(0, player.power + normalNoise() * human.powerError * situation);
-  const plan = humanPlan(player, ball, player.swingIsLob, player.swingArc, player.swingIsSlice);
-  strike(player, player.swingIsLob, plan, error, power);
+  const plan = humanPlan(player, ball, player.swingKeys);
+  strike(player, player.swingKeys.stroke, plan, error, power);
 }
 
 /** How much harder the ball is to place now: a fast incoming ball, a volley, a long rally. */
@@ -542,12 +538,9 @@ function expectedContact(player: Player): Ball {
 }
 
 /** The rally hit the player is charging, from where they will likely meet the ball. */
-export function chargingRallyPlan(player: Player, controls: Controls): ShotPlan {
-  return humanPlan(
-    player,
-    expectedContact(player),
-    player.chargeIsLob,
-    arcKeys(controls),
-    player.chargeIsSlice,
-  );
+export function chargingRallyPlan(player: HumanPlayer, controls: Controls): ShotPlan {
+  return humanPlan(player, expectedContact(player), {
+    stroke: player.chargeStroke,
+    arc: arcKeys(controls),
+  });
 }

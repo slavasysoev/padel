@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { courtWidth, netHeight } from '../../config/court.js';
 import { effects } from '../../config/render.js';
-import { ImpactKind, type Impact } from '../../game/types.js';
+import { GameEventKind, type GameEventOf } from '../../game/types.js';
 import { isNetMoving, netShiftAt, strikeNet, swingNet } from './netSwing.js';
 
 const { columns, rows, maxPixels } = effects.net;
@@ -9,9 +9,11 @@ const middle = (columns - 1) / 2;
 const top = rows - 1;
 const frame = 1 / 60;
 
-function ballImpact(overrides: Partial<Impact> = {}): Impact {
+type NetImpact = GameEventOf<typeof GameEventKind.Net | typeof GameEventKind.NetTouch>;
+
+function ballImpact(overrides: Partial<NetImpact> = {}): NetImpact {
   return {
-    kind: ImpactKind.Net,
+    kind: GameEventKind.Net,
     x: courtWidth / 2,
     y: 10,
     z: netHeight,
@@ -74,7 +76,7 @@ describe('net cloth', () => {
   });
 
   it('is dented by a player running into it more than by a ball as fast', () => {
-    const peakOf = (kind: Impact['kind']): number => {
+    const peakOf = (kind: NetImpact['kind']): number => {
       strikeNet(ballImpact({ kind, impactSpeed: 4 }));
       let peak = 0;
       swingFor(0.3, () => {
@@ -83,7 +85,7 @@ describe('net cloth', () => {
       swingFor(10);
       return peak;
     };
-    expect(peakOf(ImpactKind.NetTouch)).toBeGreaterThan(peakOf(ImpactKind.Net) * 2);
+    expect(peakOf(GameEventKind.NetTouch)).toBeGreaterThan(peakOf(GameEventKind.Net) * 2);
   });
 
   it('keeps the posts and the floor still while swinging', () => {
@@ -101,7 +103,7 @@ describe('net cloth', () => {
   });
 
   it('never moves further than the limit', () => {
-    strikeNet(ballImpact({ impactSpeed: 1000, kind: ImpactKind.NetTouch }));
+    strikeNet(ballImpact({ impactSpeed: 1000, kind: GameEventKind.NetTouch }));
     let furthest = 0;
     swingFor(2, () => {
       for (let column = 0; column < columns; column++) {

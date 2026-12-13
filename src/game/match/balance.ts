@@ -24,7 +24,12 @@ export function playBotSet(abilities: Ability[][]): Team {
   startMatch(GameMode.DoublesWithBot, true);
   if (abilities.length === teams.length) {
     matchState.players = teams.map((team) =>
-      makePlayer(team, 0, null, 0, difficulties[partnerDifficultyIndex], false),
+      makePlayer({
+        team,
+        indexInTeam: 0,
+        difficulty: difficulties[partnerDifficultyIndex],
+        hasPartner: false,
+      }),
     );
   }
   // Straight to the first serve, without the intro.

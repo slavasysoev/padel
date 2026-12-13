@@ -5,11 +5,16 @@ import { besideCourtReach, wallMargin } from '../../config/players.js';
 import { humanControls } from '../../input/controls.js';
 import { clampToHalf, makePlayer, updatePlayer } from './players.js';
 import { matchState } from '../state.js';
-import { BotState, Phase, type Player, Team } from '../types.js';
+import { BotState, type BotPlayer, Phase, type Player, Team } from '../types.js';
 
 /** A near-team bot at (x, y). */
-function playerAt(x: number, y: number): Player {
-  const player = makePlayer(Team.First, 0, null, 0, difficulties[0], false);
+function playerAt(x: number, y: number): BotPlayer {
+  const player = makePlayer({
+    team: Team.First,
+    indexInTeam: 0,
+    difficulty: difficulties[0],
+    hasPartner: false,
+  });
   Object.assign(player, { x, y });
   return player;
 }
@@ -91,7 +96,13 @@ describe('a human charging a hit close to the ball', () => {
 
   /** How far back the player has stepped on their own toward a ball to be met at height z. */
   function steppedBack(z: number): number {
-    const player = makePlayer(Team.First, 0, humanControls, 1, difficulties[0], false);
+    const player = makePlayer({
+      team: Team.First,
+      indexInTeam: 0,
+      difficulty: difficulties[0],
+      hasPartner: false,
+      human: { controls: humanControls, number: 1 },
+    });
     Object.assign(player, { x: 5, y: 14, isCharging: true });
     player.chaseTarget = { x: 5, y: 15, z, time: 0.5, bounces: 0, isContraparedBall: false };
     matchState.players = [player];

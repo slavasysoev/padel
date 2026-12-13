@@ -6,7 +6,7 @@ import { clamp } from '../../utils/math.js';
 import { teams } from '../geometry.js';
 import { partnerOf } from './players.js';
 import { isGamePoint, pointStake, Stake } from '../rules/stakes.js';
-import { matchState, rallyState, teamPlayers } from '../state.js';
+import { matchState, rallyState, teamPlayers, courtEffects } from '../state.js';
 import { PointKind } from '../rules/stats.js';
 import type { Player, Team } from '../types.js';
 
@@ -39,9 +39,11 @@ export function creditReturn(): void {
  */
 export function isAgainstAbility(player: Player): boolean {
   const isTimeSlowed =
-    rallyState.timeSlowRemaining > 0 && rallyState.timeSlowCaster?.team !== player.team;
+    courtEffects.timeSlowRemaining > 0 && courtEffects.timeSlowCaster?.team !== player.team;
   const isHampered =
-    player.stunRemaining > 0 || player.shakenRemaining > 0 || player.slowRemaining > 0;
+    player.effects.stunRemaining > 0 ||
+    player.effects.shakenRemaining > 0 ||
+    player.effects.slowRemaining > 0;
   const isSpecialBall =
     player.team !== rallyState.lastHitTeam && rallyState.lastShotAbility !== null;
   return isTimeSlowed || isHampered || isSpecialBall;

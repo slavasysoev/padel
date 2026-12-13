@@ -138,7 +138,7 @@ export function updateAbilityBlasts(step: number): void {
     }
   }
   for (const player of matchState.players) {
-    if (player.slowRemaining <= 0) {
+    if (player.effects.slowRemaining <= 0) {
       frozenSince.delete(player);
     } else if (!frozenSince.has(player)) {
       frozenSince.set(player, matchState.time);

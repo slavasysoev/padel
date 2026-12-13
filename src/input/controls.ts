@@ -1,5 +1,6 @@
 import { human } from '../config/players.js';
-import { held, heldRecently } from './keyboard.js';
+import { StrokeKind } from '../game/types.js';
+import { held, heldRecently, tapped } from './keyboard.js';
 import type { Position } from '../utils/geometry.js';
 
 export type Controls = {
@@ -75,9 +76,18 @@ export function arcKeys(controls: Controls): number {
 }
 
 /** The keys that charge the player's stroke: the one pressed to start it. */
-export function chargeKeys(controls: Controls, isLob: boolean, isSlice: boolean): string[] {
-  if (isLob) {
-    return controls.lob;
+export function chargeKeys(controls: Controls, stroke: StrokeKind): string[] {
+  return {
+    [StrokeKind.Drive]: controls.hit,
+    [StrokeKind.Slice]: controls.slice,
+    [StrokeKind.Lob]: controls.lob,
+  }[stroke];
+}
+
+/** The stroke key just pressed: with several at once a drive wins over a slice, a slice over a lob. */
+export function tappedStroke(controls: Controls): StrokeKind {
+  if (tapped(controls.hit)) {
+    return StrokeKind.Drive;
   }
-  return isSlice ? controls.slice : controls.hit;
+  return tapped(controls.slice) ? StrokeKind.Slice : StrokeKind.Lob;
 }

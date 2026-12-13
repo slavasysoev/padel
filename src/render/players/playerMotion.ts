@@ -241,7 +241,7 @@ export type Hop = { progress: number; shape: { height: number; squash: number; s
  */
 export function hopOf(player: Player, afterPoint: Celebration | null, gait: Gait): Hop | null {
   const isReeling =
-    player.bodyHitRemaining > 0 || player.netTouchRemaining > 0 || player.stunRemaining > 0;
+    player.bodyHitRemaining > 0 || player.netTouchRemaining > 0 || player.effects.stunRemaining > 0;
   if (isReeling || isDown(player)) {
     return null;
   }
@@ -258,8 +258,8 @@ export function hopOf(player: Player, afterPoint: Celebration | null, gait: Gait
     }
     return { progress: (afterPoint.elapsed % cheer.duration) / cheer.duration, shape: cheer };
   }
-  if (player.stompRemaining > 0) {
-    return { progress: 1 - player.stompRemaining / stomp.windUp, shape: hops.stomp };
+  if (player.effects.stompRemaining > 0) {
+    return { progress: 1 - player.effects.stompRemaining / stomp.windUp, shape: hops.stomp };
   }
   if (player.swingRemaining > 0) {
     const jump = jumpOf(player);

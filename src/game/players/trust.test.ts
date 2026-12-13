@@ -10,10 +10,20 @@ import { callShout, endPoint, leaveShout, registerHit, touchNet } from '../rules
 import { buildPlayers } from '../match/roster.js';
 import { chooseShot, type ShotOption } from './shotChoice.js';
 import { checkHits } from '../shots/hits.js';
-import { ball, matchState, rallyState, teamPlayers } from '../state.js';
+import { ball, matchState, rallyState, teamPlayers, serveState } from '../state.js';
 import { PointKind } from '../rules/stats.js';
 import { distrustOf, nervesScale, zoneShiftOf } from './trust.js';
-import { Ability, BotState, GameMode, Phase, type Player, Team } from '../types.js';
+import {
+  Ability,
+  BotState,
+  type BotPlayer,
+  GameMode,
+  type HumanPlayer,
+  Phase,
+  type Player,
+  StrokeKind,
+  Team,
+} from '../types.js';
 
 vi.mock('../../input/keyboard.js', () => ({
   held: vi.fn(() => 0),
@@ -22,9 +32,9 @@ vi.mock('../../input/keyboard.js', () => ({
 }));
 
 /** The human on the high-x side, the bot partner on the low one, and the bot opponents. */
-let human: Player;
+let human: HumanPlayer;
 let partner: Player;
-let rivals: Player[];
+let rivals: BotPlayer[];
 
 beforeEach(() => {
   matchState.players = buildPlayers(GameMode.DoublesWithBot, false);
@@ -33,8 +43,12 @@ beforeEach(() => {
   matchState.points = [0, 0];
   matchState.games = [0, 0];
   matchState.setScores = [];
-  [human, partner] = teamPlayers(Team.First);
-  rivals = teamPlayers(Team.Second);
+  const [first, second] = teamPlayers(Team.First);
+  if (!first.controls) {
+    throw new Error('the human plays first');
+  }
+  [human, partner] = [first, second];
+  rivals = teamPlayers(Team.Second).filter((player) => !player.controls);
   Object.assign(human, { x: 7.5, homeX: 7.5, y: yFromNet(Team.First, 5.5) });
   Object.assign(partner, { x: 2.5, homeX: 2.5, y: yFromNet(Team.First, 5.5) });
   registerHit(Team.Second, false, rivals[0]);
@@ -146,7 +160,7 @@ describe('a distrusted player', () => {
   it('keeps the serve served to them', () => {
     human.trust = 0;
     registerHit(Team.Second, true, rivals[0]);
-    rallyState.serveBox = { minX: centerX, maxX: courtWidth };
+    serveState.serveBox = { minX: centerX, maxX: courtWidth };
     sendBall();
     planReturn();
     expect(rallyState.receiver).toBe(human);
@@ -166,7 +180,7 @@ describe('a distrusted player', () => {
   });
 
   it('is aimed at by the opponents', () => {
-    const drive: ShotOption = { isLob: false, arc: 0, isSlice: false, depths: [7], trait: null };
+    const drive: ShotOption = { stroke: StrokeKind.Drive, arc: 0, depths: [7], trait: null };
     const from = { ...ball, x: centerX, y: yFromNet(Team.Second, 7), z: 1 };
     const share = (): number => {
       const rolls = 200;

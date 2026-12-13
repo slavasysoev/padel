@@ -13,7 +13,13 @@ const frame = 1 / 60;
 
 /** A near player dived from (x, y) toward `angle`, the dive and the slide over. */
 function fallen(x: number, y: number, angle: number): Player {
-  const player = makePlayer(Team.First, 0, humanControls, 1, difficulties[0], false);
+  const player = makePlayer({
+    team: Team.First,
+    indexInTeam: 0,
+    difficulty: difficulties[0],
+    hasPartner: false,
+    human: { controls: humanControls, number: 1 },
+  });
   const way = { x: Math.sin(angle), y: -Math.cos(angle) };
   const speed = dive.distance / dive.time;
   Object.assign(player, {

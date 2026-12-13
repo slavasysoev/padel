@@ -4,22 +4,36 @@ import { netY } from '../../config/court.js';
 import { netMargin, netTouch } from '../../config/players.js';
 import { makePlayer, updatePlayer } from './players.js';
 import { displayState, matchState } from '../state.js';
-import { ImpactKind, Phase, type Player, Team } from '../types.js';
+import { GameEventKind, Phase, type Player, Team } from '../types.js';
 
 const frame = 1 / 60;
 
 /** A near-team player dashing straight at the net from just short of it at `speed` m/s; an opponent across it. */
 function runAtNet(speed: number): Player {
-  const player = makePlayer(Team.First, 0, null, 0, difficulties[0], false);
-  Object.assign(player, { y: netY + netMargin + 0.01, velocityY: -speed, dashRemaining: 1 });
-  matchState.players = [player, makePlayer(Team.Second, 0, null, 0, difficulties[0], false)];
+  const player = makePlayer({
+    team: Team.First,
+    indexInTeam: 0,
+    difficulty: difficulties[0],
+    hasPartner: false,
+  });
+  Object.assign(player, { y: netY + netMargin + 0.01, velocityY: -speed });
+  player.effects.dashRemaining = 1;
+  matchState.players = [
+    player,
+    makePlayer({
+      team: Team.Second,
+      indexInTeam: 0,
+      difficulty: difficulties[0],
+      hasPartner: false,
+    }),
+  ];
   updatePlayer(player, frame);
   return player;
 }
 
 describe('touching the net', () => {
   beforeEach(() => {
-    displayState.impacts.length = 0;
+    displayState.events.length = 0;
     matchState.pendingResult = null;
     matchState.phase = Phase.Rally;
   });
@@ -27,9 +41,9 @@ describe('touching the net', () => {
   it('a player running into the net in a rally loses the point; the net shakes', () => {
     const player = runAtNet(netTouch.minSpeed + 1);
     expect(matchState.pendingResult).toEqual({ kind: 'point', winner: Team.Second });
-    expect(displayState.impacts.map((impact) => impact.kind)).toEqual([ImpactKind.NetTouch]);
+    expect(displayState.events.map((event) => event.kind)).toEqual([GameEventKind.NetTouch]);
     // The player of the near half pushes the net toward smaller y.
-    expect(displayState.impacts[0].impactDirection).toBe(-1);
+    expect(displayState.events[0]).toMatchObject({ impactDirection: -1 });
     expect(player.y).toBe(netY + netMargin);
     expect(player.velocityY).toBe(0);
   });
@@ -37,7 +51,7 @@ describe('touching the net', () => {
   it('reaching the net slowly only stops the player', () => {
     const player = runAtNet(netTouch.minSpeed / 2);
     expect(matchState.pendingResult).toBeNull();
-    expect(displayState.impacts).toEqual([]);
+    expect(displayState.events).toEqual([]);
     expect(player.y).toBe(netY + netMargin);
     expect(player.velocityY).toBe(0);
   });
@@ -46,6 +60,6 @@ describe('touching the net', () => {
     matchState.phase = Phase.PointOver;
     runAtNet(netTouch.minSpeed + 1);
     expect(matchState.pendingResult).toBeNull();
-    expect(displayState.impacts.map((impact) => impact.kind)).toEqual([ImpactKind.NetTouch]);
+    expect(displayState.events.map((event) => event.kind)).toEqual([GameEventKind.NetTouch]);
   });
 });

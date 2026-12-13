@@ -34,14 +34,25 @@ let player: Player;
 let opponent: Player;
 
 beforeEach(() => {
-  player = makePlayer(Team.First, 0, humanControls, 1, difficulties[0], false);
+  player = makePlayer({
+    team: Team.First,
+    indexInTeam: 0,
+    difficulty: difficulties[0],
+    hasPartner: false,
+    human: { controls: humanControls, number: 1 },
+  });
   player.abilities = slotsOf({
     attack: Ability.FireBall,
     defense: Ability.LongArms,
     control: Ability.ManaDrain,
   });
   player.mana = manaSpec.max;
-  opponent = makePlayer(Team.Second, 0, null, 0, difficulties[0], false);
+  opponent = makePlayer({
+    team: Team.Second,
+    indexInTeam: 0,
+    difficulty: difficulties[0],
+    hasPartner: false,
+  });
   matchState.players = [player, opponent];
   matchState.phase = Phase.Rally;
   resetAbilitiesForPoint();
@@ -130,7 +141,8 @@ describe('the bubble', () => {
 describe('the second wind', () => {
   it('makes a tired frozen player fresh and fast, for a while', () => {
     const usual = runSpeedOf(player);
-    Object.assign(player, { stamina: 0, slowRemaining: 2 });
+    player.stamina = 0;
+    player.effects.slowRemaining = 2;
     use(Ability.SecondWind);
     expect(runSpeedOf(player)).toBeCloseTo(usual * secondWind.speedScale);
     updateAbilities(secondWind.time);
@@ -140,10 +152,11 @@ describe('the second wind', () => {
 
 describe('the silence', () => {
   it('takes the armed shot and the rage, and holds back the abilities', () => {
-    Object.assign(opponent, { armedShot: Ability.FireBall, berserkRemaining: 3 });
+    opponent.armedShot = Ability.FireBall;
+    opponent.effects.berserkRemaining = 3;
     opponent.abilities[0].cooldownRemaining = silence.time + 5;
     use(Ability.Silence);
-    expect(opponent).toMatchObject({ armedShot: null, berserkRemaining: 0 });
+    expect(opponent).toMatchObject({ armedShot: null, effects: { berserkRemaining: 0 } });
     expect(opponent.abilities.map(({ cooldownRemaining }) => cooldownRemaining)).toEqual([
       silence.time + 5,
       silence.time,
@@ -152,7 +165,12 @@ describe('the silence', () => {
   });
 
   it('holds against the anthem', () => {
-    const partner = makePlayer(Team.First, 1, null, 0, difficulties[0], false);
+    const partner = makePlayer({
+      team: Team.First,
+      indexInTeam: 1,
+      difficulty: difficulties[0],
+      hasPartner: false,
+    });
     matchState.players.push(partner);
     partner.silenceRemaining = 5;
     partner.abilities[0].cooldownRemaining = 20;
@@ -161,10 +179,10 @@ describe('the silence', () => {
   });
 
   it('stops a stomp not landed yet', () => {
-    opponent.stompRemaining = stomp.windUp;
+    opponent.effects.stompRemaining = stomp.windUp;
     use(Ability.Silence);
     updateAbilities(stomp.windUp);
-    expect(player.stunRemaining).toBe(0);
+    expect(player.effects.stunRemaining).toBe(0);
   });
 });
 
@@ -176,7 +194,7 @@ describe('the gust', () => {
 
   function runGust(): void {
     use(Ability.Gust);
-    while (opponent.dashRemaining > 0) {
+    while (opponent.effects.dashRemaining > 0) {
       updatePlayer(opponent, gust.time / 2);
     }
   }
@@ -197,6 +215,6 @@ describe('the gust', () => {
   it('does not move one about to attack', () => {
     opponent.armedShot = Ability.PowerShot;
     use(Ability.Gust);
-    expect(opponent.dashRemaining).toBe(0);
+    expect(opponent.effects.dashRemaining).toBe(0);
   });
 });

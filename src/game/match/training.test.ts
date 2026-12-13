@@ -93,7 +93,7 @@ function canLandIn(plan: ShotPlan, target: Target | null): boolean {
         }
         break;
       }
-      if (events.some((event) => event.wallHit && probe.y < netY)) {
+      if (events.some((event) => event.type === PhysicsEventType.Wall && probe.y < netY)) {
         break;
       }
     }
@@ -118,7 +118,7 @@ function strokeWindow(lesson: Lesson, feed: Feed, target: Target | null): number
     for (const event of stepBall(probe, prediction.stepTime)) {
       if (event.type === PhysicsEventType.Floor) {
         bounces++;
-      } else if (event.wallHit && bounces > 0) {
+      } else if (event.type === PhysicsEventType.Wall && bounces > 0) {
         isOffBackGlass = true;
       }
     }
@@ -127,8 +127,7 @@ function strokeWindow(lesson: Lesson, feed: Feed, target: Target | null): number
     if (probe.y <= netY || probe.z > hitMaxZ || !isReachable || bounces >= 2) {
       continue;
     }
-    const { isLob, arc, isSlice } = lesson.keys;
-    const trajectory = shotTrajectory(isLob, arc, isSlice, {
+    const trajectory = shotTrajectory(lesson.keys, {
       z: probe.z,
       netDistance: distanceToNet(probe.y),
       isOffBackGlass,

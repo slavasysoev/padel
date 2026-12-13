@@ -1,19 +1,18 @@
 // Records the end of each rally and plays it back in slow motion after a long one.
 import { replay } from '../../config/camera.js';
-import { abilityEffectsOf } from '../abilities/abilities.js';
 import { type Crack, glassPanes } from '../ball/glass.js';
-import { ball, displayState, matchState, rallyState } from '../state.js';
+import { ball, displayState, matchState, rallyState, courtEffects } from '../state.js';
 import {
   type Ability,
   type AbilityEffects,
   type Ball,
-  type Impact,
+  type GameEvent,
   Phase,
   type PlayerMotion,
 } from '../types.js';
 import type { Position3D } from '../../utils/geometry.js';
 
-type PlayerFrame = PlayerMotion & AbilityEffects;
+type PlayerFrame = PlayerMotion & { effects: AbilityEffects };
 
 type ReplayFrame = {
   deltaTime: number;
@@ -23,7 +22,7 @@ type ReplayFrame = {
   /** In the order of glassPanes. */
   panes: { isBroken: boolean; crackCount: number; trembleRemaining: number }[];
   /** What the ball struck in this frame: the effects are born of it. */
-  impacts: Impact[];
+  events: GameEvent[];
   /** What the effects read of the rally: the trail, the sparkles, the fake ball. */
   shot: { ability: Ability | null; rage: number; decoy: Ball | null };
 };
@@ -43,7 +42,8 @@ let finalShot: ReplayFrame['shot'] = { ability: null, rage: 0, decoy: null };
 let finalGlass: { isBroken: boolean; cracks: Crack[]; trembleRemaining: number }[] = [];
 
 function shotOf(): ReplayFrame['shot'] {
-  const { lastShotAbility, lastRage, decoy } = rallyState;
+  const { lastShotAbility, lastRage } = rallyState;
+  const { decoy } = courtEffects;
   return { ability: lastShotAbility, rage: lastRage, decoy: decoy && { ...decoy } };
 }
 
@@ -86,14 +86,14 @@ export function recordFrame(deltaTime: number): void {
       duckRemaining: player.duckRemaining,
       isTweener: player.isTweener,
       missRemaining: player.missRemaining,
-      ...abilityEffectsOf(player),
+      effects: { ...player.effects },
     })),
     panes: glassPanes.map((pane) => ({
       isBroken: pane.isBroken,
       crackCount: pane.cracks.length,
       trembleRemaining: pane.trembleRemaining,
     })),
-    impacts: displayState.impacts.slice(),
+    events: displayState.events.slice(),
     shot: shotOf(),
   });
   recordedTime += deltaTime;
@@ -129,7 +129,7 @@ export function startReplay(): void {
     player.isCharging = false;
   }
   applyFrame(playback.frames[0]);
-  displayState.impacts.push(...playback.frames[0].impacts);
+  displayState.events.push(...playback.frames[0].events);
 }
 
 /** Advances the playback; returns true once the last frame is shown. */
@@ -141,7 +141,7 @@ export function updateReplay(deltaTime: number): boolean {
   ) {
     playback.elapsed -= playback.frames[playback.index].deltaTime;
     playback.index++;
-    displayState.impacts.push(...playback.frames[playback.index].impacts);
+    displayState.events.push(...playback.frames[playback.index].events);
   }
   applyFrame(playback.frames[playback.index]);
   return playback.index >= playback.frames.length - 1;
@@ -156,14 +156,16 @@ export function endReplay(): void {
 function applyShot({ ability, rage, decoy }: ReplayFrame['shot']): void {
   rallyState.lastShotAbility = ability;
   rallyState.lastRage = rage;
-  rallyState.decoy = decoy && { ...decoy };
+  courtEffects.decoy = decoy && { ...decoy };
 }
 
 function applyFrame(frame: ReplayFrame): void {
   applyShot(frame.shot);
   Object.assign(ball, frame.ball);
   frame.players.forEach((playerFrame, index) => {
-    Object.assign(matchState.players[index], playerFrame);
+    Object.assign(matchState.players[index], playerFrame, {
+      effects: { ...playerFrame.effects },
+    });
   });
   frame.panes.forEach(({ isBroken, crackCount, trembleRemaining }, index) => {
     Object.assign(glassPanes[index], {

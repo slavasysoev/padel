@@ -16,7 +16,7 @@ import {
   drawCross,
   drawFloorRing,
 } from '../../gfx/primitives.js';
-import { matchState, ball, rallyState, isTraining } from '../../game/state.js';
+import { matchState, ball, isTraining, serveState } from '../../game/state.js';
 import { canHit, isAimingShot, rallyAimX } from '../../game/shots/shots.js';
 import { ballRows } from './ballLook.js';
 import { ballPalette } from '../../gfx/sprites.js';
@@ -111,7 +111,7 @@ function drawBubble(x: number, bottom: number): void {
 
 /** Dashed line on the floor from a human server's ball in the aimed direction. */
 export function drawServeAim(): void {
-  if (matchState.phase !== Phase.Serve || !rallyState.server?.controls) {
+  if (matchState.phase !== Phase.Serve || !serveState.server?.controls) {
     return;
   }
   const plan = servePlan();

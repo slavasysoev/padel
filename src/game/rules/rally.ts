@@ -1,6 +1,5 @@
 // What happens during a rally: hits, ball events, faults and the end of a point.
-import { crowdReactToNet, crowdReactToPoint } from '../../audio/crowd.js';
-import { playSound } from '../../audio/effects.js';
+import { cueCheer, cueGasp, cueSound } from '../sounds.js';
 import { netHeight, netY } from '../../config/court.js';
 import { crowd } from '../../config/crowd.js';
 import { ballRadius } from '../../config/physics.js';
@@ -40,7 +39,7 @@ import { creditReturn, isAgainstAbility, recordTrust } from '../players/trust.js
 import { challengesNow, recordLoss, recordReturn } from '../players/weaknesses.js';
 import {
   type CourtWall,
-  ImpactKind,
+  GameEventKind,
   Phase,
   PhysicsEventType,
   type PendingResult,
@@ -90,8 +89,8 @@ export function shout(player: Player, text: string): void {
 /** Applause and the winner's/loser's jingle, and how the players are going to take it. */
 export function celebratePoint(winner: Team, rallyHits: number): void {
   displayState.reactionVariant = Math.floor(Math.random() * celebration.reactionVariants);
-  playSound(winner === Team.First ? SoundName.Win : SoundName.Lose);
-  crowdReactToPoint(rallyHits);
+  cueSound(winner === Team.First ? SoundName.Win : SoundName.Lose);
+  cueCheer(rallyHits);
 }
 
 function beginPointPause(
@@ -179,31 +178,32 @@ function fault(team: Team, reason: string, signal: UmpireSignal | null = null): 
   }
   beginPointPause({ kind: 'secondServe' }, 'FAULT', 'SECOND SERVE', timing.secondServePause);
   displayState.umpireSignal = signal;
-  playSound(SoundName.Net);
-  crowdReactToNet(crowd.faultOoh);
+  cueSound(SoundName.Net);
+  cueGasp(crowd.faultOoh);
 }
 
 /** Reaction to the ball's physical events: sound, marks and rules. */
 export function onBallEvent(event: PhysicsEvent): void {
-  const crackedPane = event.wallHit ? strikeGlass(event.wallHit, ball) : null;
+  const crackedPane =
+    event.type === PhysicsEventType.Wall ? strikeGlass(event.wallHit, ball) : null;
   if (crackedPane?.isBroken) {
-    displayState.impacts.push({
-      kind: ImpactKind.GlassBreak,
+    displayState.events.push({
+      kind: GameEventKind.GlassBreak,
       x: ball.x,
       y: ball.y,
       z: ball.z,
       wall: crackedPane.wall,
     });
-    playSound(SoundName.GlassBreak);
-    crowdReactToNet();
+    cueSound(SoundName.GlassBreak);
+    cueGasp();
   } else if (event.type === PhysicsEventType.Floor) {
     displayState.marks.push({ x: ball.x, y: ball.y, remaining: bounceMarkLifetime });
-    displayState.impacts.push({ kind: ImpactKind.Floor, x: ball.x, y: ball.y, z: 0 });
-    playSound(SoundName.Bounce);
-  } else if (event.wallHit) {
+    displayState.events.push({ kind: GameEventKind.Floor, x: ball.x, y: ball.y, z: 0 });
+    cueSound(SoundName.Bounce);
+  } else if (event.type === PhysicsEventType.Wall) {
     const { wall, impactSpeed } = event.wallHit;
-    displayState.impacts.push({
-      kind: ImpactKind.Wall,
+    displayState.events.push({
+      kind: GameEventKind.Wall,
       x: ball.x,
       y: ball.y,
       z: ball.z,
@@ -214,21 +214,21 @@ export function onBallEvent(event: PhysicsEvent): void {
     if (!crackedPane) {
       sound = paneAt(wall, alongWall(wall, ball)) ? SoundName.Wall : SoundName.Mesh;
     }
-    playSound(sound);
+    cueSound(sound);
   } else if (event.type === PhysicsEventType.Stands) {
-    displayState.impacts.push({ kind: ImpactKind.Stands, x: ball.x, y: ball.y, z: ball.z });
-    playSound(SoundName.Ouch);
-    crowdReactToNet();
+    displayState.events.push({ kind: GameEventKind.Stands, x: ball.x, y: ball.y, z: ball.z });
+    cueSound(SoundName.Ouch);
+    cueGasp();
   } else if (event.type === PhysicsEventType.Net) {
-    displayState.impacts.push({
-      kind: ImpactKind.Net,
+    displayState.events.push({
+      kind: GameEventKind.Net,
       x: ball.x,
       y: ball.y,
       z: ball.z,
       impactSpeed: event.netImpactSpeed,
       impactDirection: event.netDirection,
     });
-    playSound(SoundName.Net);
+    cueSound(SoundName.Net);
   }
 
   if (matchState.phase !== Phase.Rally) {
@@ -237,7 +237,7 @@ export function onBallEvent(event: PhysicsEvent): void {
   if (event.type === PhysicsEventType.Net) {
     // The ball clipped the cable during a rally — the stands gasp.
     if (!rallyState.isNetTouched && !rallyState.isServe) {
-      crowdReactToNet();
+      cueGasp();
     }
     rallyState.isNetTouched = true;
     return;
@@ -254,7 +254,11 @@ export function onBallEvent(event: PhysicsEvent): void {
   if (event.type === PhysicsEventType.Floor) {
     rallyState.bounces++;
   }
-  if (rallyState.bounces >= 1 && event.wallHit && isBackWall(event.wallHit.wall)) {
+  if (
+    rallyState.bounces >= 1 &&
+    event.type === PhysicsEventType.Wall &&
+    isBackWall(event.wallHit.wall)
+  ) {
     rallyState.isOffBackGlass = true;
   }
   const judgement = judgeBallEvent(event, ball, rallyState);
@@ -281,21 +285,21 @@ export function onBallEvent(event: PhysicsEvent): void {
 
 /** A player ran into the net: it shakes, and in a rally their team loses the point. */
 export function touchNet(player: Player, speed: number): void {
-  displayState.impacts.push({
-    kind: ImpactKind.NetTouch,
+  displayState.events.push({
+    kind: GameEventKind.NetTouch,
     x: player.x,
     y: netY,
     z: netHeight,
     impactSpeed: speed,
     impactDirection: forwardOf(player.team),
   });
-  playSound(SoundName.Net);
+  cueSound(SoundName.Net);
   if (matchState.phase !== Phase.Rally) {
     return;
   }
   player.netTouchRemaining = flinch.netTouchTime;
   endPoint(opponentOf(player.team), 'NET TOUCH', PointKind.Error, player);
-  crowdReactToNet(crowd.faultOoh);
+  cueGasp(crowd.faultOoh);
 }
 
 /** A player ran into a wall in a rally: they brace against it, the glass shakes. */
@@ -309,7 +313,7 @@ export function touchWall(player: Player, wall: CourtWall, speed: number): void 
   if (pane) {
     shakePane(pane, speed);
   }
-  playSound(pane ? SoundName.Wall : SoundName.Mesh);
+  cueSound(pane ? SoundName.Wall : SoundName.Mesh);
 }
 
 /** The ball bounces off the player's body instead of flying through it. */

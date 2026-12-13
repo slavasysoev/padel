@@ -2,7 +2,7 @@
 // and by the bots (to predict whether a flying ball can still be returned).
 import { lineTolerance, netY, serviceDistance } from '../../config/court.js';
 import { isBesideCourt } from '../geometry.js';
-import { rallyState } from '../state.js';
+import { serveState } from '../state.js';
 import {
   PhysicsEventType,
   UmpireSignal,
@@ -36,8 +36,8 @@ function out(reason = 'OUT'): Judgement {
 
 export function inServiceBox(ball: Ball): boolean {
   return (
-    ball.x >= rallyState.serveBox.minX - lineTolerance &&
-    ball.x <= rallyState.serveBox.maxX + lineTolerance &&
+    ball.x >= serveState.serveBox.minX - lineTolerance &&
+    ball.x <= serveState.serveBox.maxX + lineTolerance &&
     Math.abs(ball.y - netY) <= serviceDistance + lineTolerance
   );
 }

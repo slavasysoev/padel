@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { centerX, courtWidth, netY, serviceDistance } from '../../config/court.js';
 import { inServiceBox, judgeBallEvent, type RallySituation } from './judge.js';
-import { rallyState } from '../state.js';
-import { PhysicsEventType, type Ball, type PhysicsEvent, Team } from '../types.js';
+import { serveState } from '../state.js';
+import { CourtWall, PhysicsEventType, type Ball, type PhysicsEvent, Team } from '../types.js';
 
 function ballAt(x: number, y: number): Ball {
   return {
@@ -25,7 +25,13 @@ function situation(overrides: Partial<RallySituation> = {}): RallySituation {
   return { lastHitTeam: Team.First, bounces: 1, isServe: false, isNetTouched: false, ...overrides };
 }
 
-function event(type: PhysicsEventType, courtHalf: Team): PhysicsEvent {
+function event(type: PhysicsEventType, courtHalf: Team, isMesh = false): PhysicsEvent {
+  if (type === PhysicsEventType.Wall) {
+    return { type, courtHalf, wallHit: { wall: CourtWall.Far, impactSpeed: 5 }, isMesh };
+  }
+  if (type === PhysicsEventType.Net) {
+    return { type, courtHalf, netImpactSpeed: 5, netDirection: 1 };
+  }
   return { type, courtHalf };
 }
 
@@ -34,7 +40,7 @@ const opponentHalfY = netY - 3;
 const ownHalfY = netY + 3;
 
 beforeEach(() => {
-  rallyState.serveBox = { minX: 0, maxX: centerX };
+  serveState.serveBox = { minX: 0, maxX: centerX };
 });
 
 describe('inServiceBox', () => {
@@ -181,7 +187,7 @@ describe('judgeBallEvent: wall', () => {
     ['a serve into the mesh after the bounce', Team.Second, { bounces: 1, isServe: true }],
   ])('%s is a fault', (_, courtHalf, overrides) => {
     const judgement = judgeBallEvent(
-      { ...event(PhysicsEventType.Wall, courtHalf), isMesh: true },
+      event(PhysicsEventType.Wall, courtHalf, true),
       ballAt(0, netY),
       situation(overrides),
     );
@@ -190,7 +196,7 @@ describe('judgeBallEvent: wall', () => {
 
   it('the opponent mesh after the bounce of a rally ball is in play', () => {
     const judgement = judgeBallEvent(
-      { ...event(PhysicsEventType.Wall, Team.Second), isMesh: true },
+      event(PhysicsEventType.Wall, Team.Second, true),
       ballAt(0, opponentHalfY),
       situation(),
     );

@@ -12,7 +12,7 @@ import { formation } from '../../config/bots.js';
 import { reach } from '../../config/players.js';
 import { isAbilityReady, isFocused, isRooted, useAbility } from '../abilities/abilities.js';
 import { distanceToNet, opponentOf } from '../geometry.js';
-import { matchState, rallyState, teamPlayers } from '../state.js';
+import { matchState, rallyState, teamPlayers, courtEffects } from '../state.js';
 import { Ability, Phase, type Player } from '../types.js';
 import { slackOf } from './interception.js';
 import { partnerOf, runSpeedOf } from './players.js';
@@ -134,8 +134,8 @@ function areOpponentsDeep(player: Player): boolean {
 function isStompWorth(player: Player): boolean {
   const opponents = opponentOf(player.team);
   const isBreaking =
-    rallyState.shieldRemaining[opponents] > 0 ||
-    (rallyState.timeSlowRemaining > 0 && rallyState.timeSlowCaster?.team === opponents);
+    courtEffects.shieldRemaining[opponents] > 0 ||
+    (courtEffects.timeSlowRemaining > 0 && courtEffects.timeSlowCaster?.team === opponents);
   return isBreaking || isStunMissed();
 }
 

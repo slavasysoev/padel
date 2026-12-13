@@ -3,7 +3,7 @@
 // the spin's sign. Pure functions of the state, so they are tested without a screen.
 import { ballLook } from '../../config/render.js';
 import { ballSprites } from '../../gfx/sprites.js';
-import { ImpactKind, type Ball, type Impact } from '../../game/types.js';
+import { GameEventKind, type Ball, type GameEvent } from '../../game/types.js';
 import { modulo } from '../../utils/math.js';
 
 export const SquashAxis = {
@@ -16,23 +16,23 @@ type Squash = { axis: SquashAxis; startTime: number };
 let squash: Squash | null = null;
 
 /** The floor squeezes the ball from below, a racket or a wall from the side. */
-export function squashAxisOf(kind: ImpactKind): SquashAxis | null {
-  if (kind === ImpactKind.Floor) {
+export function squashAxisOf(kind: GameEventKind): SquashAxis | null {
+  if (kind === GameEventKind.Floor) {
     return SquashAxis.Vertical;
   }
   const isStrike =
-    kind === ImpactKind.Hit ||
-    kind === ImpactKind.Smash ||
-    kind === ImpactKind.PowerShot ||
-    kind === ImpactKind.AbilityShot ||
-    kind === ImpactKind.Wall;
+    kind === GameEventKind.Hit ||
+    kind === GameEventKind.Smash ||
+    kind === GameEventKind.PowerShot ||
+    kind === GameEventKind.AbilityShot ||
+    kind === GameEventKind.Wall;
   return isStrike ? SquashAxis.Horizontal : null;
 }
 
 /** The ball struck something this frame: it squashes from now on. */
-export function updateBallSquash(impacts: readonly Impact[], time: number): void {
-  for (const impact of impacts) {
-    const axis = squashAxisOf(impact.kind);
+export function updateBallSquash(events: readonly GameEvent[], time: number): void {
+  for (const event of events) {
+    const axis = squashAxisOf(event.kind);
     if (axis) {
       squash = { axis, startTime: time };
     }

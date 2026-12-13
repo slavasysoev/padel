@@ -3,8 +3,13 @@ import { manaSpec } from '../../config/abilities.js';
 import { colors } from '../../config/render.js';
 import { Align, drawText, glyphHeight, textWidth } from '../../gfx/font.js';
 import { drawPanel, drawRectangle } from '../../gfx/primitives.js';
-import { cooldownShare, hasManaFor, isAbilityReady } from '../../game/abilities/abilities.js';
-import { matchState, rallyState } from '../../game/state.js';
+import {
+  areAbilitiesHeld,
+  cooldownShare,
+  hasManaFor,
+  isAbilityReady,
+} from '../../game/abilities/abilities.js';
+import { matchState } from '../../game/state.js';
 import { type AbilitySlot, Phase, type Player } from '../../game/types.js';
 import { blinkFrame } from '../../utils/math.js';
 import { drawAbilitySlot } from './abilityLook.js';
@@ -15,7 +20,7 @@ export function drawSkillBars(): void {
   if (matchState.phase === Phase.GameOver) {
     return;
   }
-  const human = matchState.players.find(({ humanNumber }) => humanNumber > 0);
+  const human = matchState.players.find(({ controls }) => controls);
   if (human) {
     drawSkillBar(human, skillBarLayout.sideMargin);
   }
@@ -32,7 +37,7 @@ function drawSkillBar(player: Player, x: number): void {
   drawRectangle(x + 1, manaY + 1, manaWidth, manaHeight - 2, colors.manaBar);
 }
 
-/** Gray short of mana and until the serve is returned; on cooldown a shade drains down it under the seconds left; armed, its frame blazes. */
+/** Gray short of mana or while the abilities are held; on cooldown a shade drains down it under the seconds left; armed, its frame blazes. */
 function drawSkill(player: Player, slot: AbilitySlot, x: number, y: number): void {
   const blink = blinkFrame(matchState.time, skillBarLayout.blinkFps);
   let border = colors.scoreBorder;
@@ -41,7 +46,7 @@ function drawSkill(player: Player, slot: AbilitySlot, x: number, y: number): voi
   } else if (isAbilityReady(player, slot)) {
     border = colors.abilityReady;
   }
-  const isDim = !hasManaFor(player, slot.ability) || rallyState.isServe;
+  const isDim = !hasManaFor(player, slot.ability) || areAbilitiesHeld();
   drawAbilitySlot(slot.ability, x, y, border, isDim);
   if (slot.cooldownRemaining <= 0) {
     return;

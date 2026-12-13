@@ -1,9 +1,9 @@
+import { cueUiSound } from '../sounds.js';
 import { arenaChoices } from '../../config/arenas.js';
 import { difficulties } from '../../config/bots.js';
 import { setLengths } from '../../config/rules.js';
 import { SoundName } from '../../config/sounds.js';
 import { trainingChapters } from '../../config/training.js';
-import { playUiSound } from '../../audio/effects.js';
 import { backKeys, menuKeys } from '../../input/controls.js';
 import { tapped } from '../../input/keyboard.js';
 import { abilityChoices, abilityKinds, allowedLoadout } from '../abilities/loadout.js';
@@ -57,12 +57,12 @@ function cycle(index: number, count: number, step: number): number {
 }
 
 function cycleWithSound(index: number, count: number, step: number): number {
-  playUiSound(SoundName.Menu);
+  cueUiSound(SoundName.Menu);
   return cycle(index, count, step);
 }
 
 function continueMatch(): void {
-  playUiSound(SoundName.Menu);
+  cueUiSound(SoundName.Menu);
   menuState.isOpen = false;
   matchState.isPaused = false;
 }
@@ -90,12 +90,12 @@ export type LoadoutPick = NonNullable<typeof menuState.loadoutPick>;
 function updateLoadoutPick(pick: LoadoutPick): void {
   const { mode } = pick;
   if (tapped(backKeys)) {
-    playUiSound(SoundName.Menu);
+    cueUiSound(SoundName.Menu);
     menuState.loadoutPick = null;
     return;
   }
   if (tapped(menuKeys.confirm)) {
-    playUiSound(SoundName.Menu);
+    cueUiSound(SoundName.Menu);
     play(mode);
     return;
   }
@@ -154,7 +154,7 @@ export function updateMenu(): void {
     }
   } else if (item.kind === 'training') {
     if (tapped(menuKeys.confirm)) {
-      playUiSound(SoundName.Menu);
+      cueUiSound(SoundName.Menu);
       play(GameMode.Training);
     } else if (changesValue) {
       trainingState.chapterIndex = cycleWithSound(
@@ -168,7 +168,7 @@ export function updateMenu(): void {
       continueMatch();
     }
   } else if (tapped(menuKeys.confirm)) {
-    playUiSound(SoundName.Menu);
+    cueUiSound(SoundName.Menu);
     chooseMode(item.mode);
   }
 }

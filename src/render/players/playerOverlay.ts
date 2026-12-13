@@ -1,4 +1,4 @@
-import type { Player } from '../../game/types.js';
+import type { HumanPlayer, Player } from '../../game/types.js';
 import { drawRectangle, drawBitmap, drawCross } from '../../gfx/primitives.js';
 import { colors, effects } from '../../config/render.js';
 import { manaSpec } from '../../config/abilities.js';
@@ -95,7 +95,7 @@ export function drawShoutBubble(text: string, tailX: number, bottom: number): vo
   drawText(text, tailX, y + padding, colors.outline, 1, Align.Center, false);
 }
 
-export function drawChargeBar(player: Player, footX: number, top: number): void {
+export function drawChargeBar(player: HumanPlayer, footX: number, top: number): void {
   const fraction = chargeFraction(player);
   const x = Math.round(footX - chargeBarWidth / 2);
   const y = top - markerGap - chargeBarGap;
@@ -130,7 +130,7 @@ function chargeHintOf(player: Player): PowerRange {
   return range;
 }
 
-export function drawHumanMarker(player: Player, footX: number, top: number): void {
+export function drawHumanMarker(player: HumanPlayer, footX: number, top: number): void {
   const color = colors.humanMarker[player.humanNumber - 1];
   const bob = blinkFrame(matchState.time, markerBobFps);
   drawBitmap(markerSprite(), color, footX - 2, top - markerGap + bob);

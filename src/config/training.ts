@@ -1,5 +1,5 @@
 // The training lessons, in chapters: what stroke each one wants and the balls it is fed.
-import { Ability, type SwingStyle } from '../game/types.js';
+import { Ability, StrokeKind, type StrokeKeys, type SwingStyle } from '../game/types.js';
 
 /**
  * The ball thrown to the player: from `fromNet` m past the net, `fromAside` m along x from the
@@ -28,8 +28,8 @@ export type Lesson = {
   hint: string;
   /** The stroke that passes; null — any stroke. */
   style: SwingStyle | null;
-  /** The stroke at the hit: lob, up (1) or down (−1), slice. */
-  keys: { isLob: boolean; arc: number; isSlice: boolean };
+  /** The stroke at the hit. */
+  keys: StrokeKeys;
   /** Where the player starts, m from the net. */
   startFromNet: number;
   /** One picked at random for each ball, strayed by `feedSpread`; null — the player serves. */
@@ -67,7 +67,7 @@ export const settledBallSpeed = 0.3;
 /** A ball this far from the middle of the court, m, has been aimed to a side. */
 export const trainingSideOffset = 1.5;
 
-const flat = { isLob: false, arc: 0, isSlice: false };
+const flat = { stroke: StrokeKind.Drive, arc: 0 };
 const feedSpot = { fromNet: 5, z: 1, aside: 0.6 };
 const feeds = {
   waist: { ...feedSpot, depth: 5, angle: 20 },
@@ -130,7 +130,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD C, RELEASE',
     hint: 'HIGH OVER THE OPPONENT',
     style: 'lob',
-    keys: { isLob: true, arc: 0, isSlice: false },
+    keys: { stroke: StrokeKind.Lob, arc: 0 },
     startFromNet: 7,
     feeds: [feeds.waist],
   },
@@ -139,7 +139,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD X, RELEASE',
     hint: 'BACKSPIN',
     style: 'slice',
-    keys: { isLob: false, arc: 0, isSlice: true },
+    keys: { stroke: StrokeKind.Slice, arc: 0 },
     startFromNet: 7,
     feeds: [feeds.waist],
   },
@@ -148,7 +148,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD DOWN + X',
     hint: 'FROM THE BACK, LOW AT THE FEET',
     style: 'chiquita',
-    keys: { isLob: false, arc: -1, isSlice: true },
+    keys: { stroke: StrokeKind.Slice, arc: -1 },
     startFromNet: 7,
     feeds: [feeds.waist],
   },
@@ -157,7 +157,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD DOWN + X',
     hint: 'NEAR THE NET, SOFT JUST OVER IT',
     style: 'dejada',
-    keys: { isLob: false, arc: -1, isSlice: true },
+    keys: { stroke: StrokeKind.Slice, arc: -1 },
     startFromNet: 4,
     feeds: [feeds.short],
   },
@@ -175,7 +175,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD X, RELEASE',
     hint: 'HIGH BALL',
     style: 'bandeja',
-    keys: { isLob: false, arc: 0, isSlice: true },
+    keys: { stroke: StrokeKind.Slice, arc: 0 },
     startFromNet: 4,
     feeds: [feeds.high],
   },
@@ -184,7 +184,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD DOWN + X',
     hint: 'HIGH BALL',
     style: 'vibora',
-    keys: { isLob: false, arc: -1, isSlice: true },
+    keys: { stroke: StrokeKind.Slice, arc: -1 },
     startFromNet: 4,
     feeds: [feeds.high],
   },
@@ -193,7 +193,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD UP + Z',
     hint: 'HIGH BALL, TOPSPIN',
     style: 'rulo',
-    keys: { isLob: false, arc: 1, isSlice: false },
+    keys: { stroke: StrokeKind.Drive, arc: 1 },
     startFromNet: 4,
     feeds: [feeds.high],
   },
@@ -202,7 +202,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD DOWN + Z',
     hint: 'HIGH AT THE NET - OUT OVER THE GLASS',
     style: 'porCuatro',
-    keys: { isLob: false, arc: -1, isSlice: false },
+    keys: { stroke: StrokeKind.Drive, arc: -1 },
     startFromNet: 2.2,
     feeds: [feeds.highShort],
   },
@@ -211,7 +211,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD DOWN + X',
     hint: 'WAIST HIGH AT THE NET',
     style: 'gancho',
-    keys: { isLob: false, arc: -1, isSlice: true },
+    keys: { stroke: StrokeKind.Slice, arc: -1 },
     startFromNet: 3.5,
     feeds: [feeds.floated],
   },
@@ -229,7 +229,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD DOWN + C',
     hint: 'OFF YOUR OWN GLASS',
     style: 'contrapared',
-    keys: { isLob: true, arc: -1, isSlice: false },
+    keys: { stroke: StrokeKind.Lob, arc: -1 },
     startFromNet: 8,
     feeds: [feeds.nearGlass],
   },
@@ -238,7 +238,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD X, RELEASE',
     hint: 'THE SERVE STAYS LOW',
     style: 'serveSlice',
-    keys: { isLob: false, arc: 0, isSlice: true },
+    keys: { stroke: StrokeKind.Slice, arc: 0 },
     startFromNet: 7,
     feeds: null,
   },
@@ -247,7 +247,7 @@ const strokeLessons: readonly Lesson[] = [
     press: 'HOLD C, RELEASE',
     hint: 'THE SERVE JUMPS UP',
     style: 'serveKick',
-    keys: { isLob: true, arc: 0, isSlice: false },
+    keys: { stroke: StrokeKind.Lob, arc: 0 },
     startFromNet: 7,
     feeds: null,
   },
@@ -423,7 +423,7 @@ const targetLessons: readonly Lesson[] = [
     press: 'HOLD DOWN + X',
     hint: 'A DEJADA INTO THE RING AT THE NET',
     style: 'dejada',
-    keys: { isLob: false, arc: -1, isSlice: true },
+    keys: { stroke: StrokeKind.Slice, arc: -1 },
     startFromNet: 4,
     feeds: [feeds.short],
     targets: [{ aside: 0, depth: 2, radius: targetRadius }],
@@ -433,7 +433,7 @@ const targetLessons: readonly Lesson[] = [
     press: 'HOLD C, RELEASE',
     hint: 'DROP IT JUST BEFORE THE BACK GLASS',
     style: 'lob',
-    keys: { isLob: true, arc: 0, isSlice: false },
+    keys: { stroke: StrokeKind.Lob, arc: 0 },
     startFromNet: 7,
     feeds: [feeds.fromSide],
     targets: [{ aside: 0, depth: 7, radius: targetRadius }],

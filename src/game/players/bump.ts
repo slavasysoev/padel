@@ -1,7 +1,7 @@
 // Partners in each other's way: their bodies can't pass through each other, running into each
 // other they bump, and a racket meeting the ball clips a partner standing too close. A dive into
 // the partner knocks them down, and the bodies may end up one on the other.
-import { playSound } from '../../audio/effects.js';
+import { cueSound } from '../sounds.js';
 import { bump, dive, knockDown } from '../../config/players.js';
 import { SoundName } from '../../config/sounds.js';
 import { directionTo, nearestOnSegment, type Segment } from '../../utils/geometry.js';
@@ -12,7 +12,7 @@ import { helperOf } from './pairMoments.js';
 import { clampToHalf, partnerOf } from './players.js';
 import { shout } from '../rules/rally.js';
 import { displayState, teamPlayers } from '../state.js';
-import { ImpactKind, type Player } from '../types.js';
+import { GameEventKind, type Player } from '../types.js';
 
 /** What a player shouts knocking into the partner. */
 export const bumpShout = 'PERDON!';
@@ -130,8 +130,8 @@ function diveInto(diver: Player, partner: Player): void {
     velocityY: diver.fallDirectionY * knockDown.speed,
     swingRemaining: 0,
     isCharging: false,
-    dashRemaining: 0,
   });
+  partner.effects.dashRemaining = 0;
   knock(diver, partner);
 }
 
@@ -197,9 +197,9 @@ export function clipPartner(hitter: Player): boolean {
 /** `culprit` knocks into `partner`: it clacks, the culprit apologizes. */
 function knock(culprit: Player, partner: Player): void {
   shout(culprit, bumpShout);
-  playSound(SoundName.Bump);
-  displayState.impacts.push({
-    kind: ImpactKind.Bump,
+  cueSound(SoundName.Bump);
+  displayState.events.push({
+    kind: GameEventKind.Bump,
     x: (culprit.x + partner.x) / 2,
     y: (culprit.y + partner.y) / 2,
     z: bump.contactZ,

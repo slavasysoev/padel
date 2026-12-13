@@ -21,6 +21,7 @@ import {
   matchState,
   menuState,
   rallyState,
+  courtEffects,
 } from '../game/state.js';
 import { isBesideCourt, teams } from '../game/geometry.js';
 import { Phase, type Player } from '../game/types.js';
@@ -218,7 +219,7 @@ function depthLayers(figures: readonly Figure[], held: ServeBall | null): DepthL
       }
     },
   });
-  const decoy = rallyState.decoy;
+  const decoy = courtEffects.decoy;
   if (decoy) {
     layers.push({
       y: decoy.y + ballDepthBias,
@@ -318,7 +319,7 @@ export function render(): void {
   lastTime = matchState.time;
   const view = updateCamera(step);
   updateEffects(step);
-  updateBallSquash(displayState.impacts, matchState.time);
+  updateBallSquash(displayState.events, matchState.time);
   updateSway(step);
   updateStruckSpectator(step);
   updateLight(themes[matchState.arena].lightCycle);

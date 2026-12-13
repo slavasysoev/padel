@@ -1,6 +1,6 @@
 // Training: the player works through the lessons of a chapter, a bot feeding the ball. Nothing is
 // scored, nobody tires, and only a lesson's own ability is used.
-import { playSound } from '../../audio/effects.js';
+import { cueSound } from '../sounds.js';
 import { manaSpec } from '../../config/abilities.js';
 import { centerX, netY } from '../../config/court.js';
 import { positions, swingRemainingAfterContact } from '../../config/players.js';
@@ -211,7 +211,7 @@ export function feedAttempt(feed: Feed): void {
   matchState.pendingResult = null;
   rallyState.hits = 0;
   registerHit(bot.team, false, bot);
-  playSound(SoundName.Hit);
+  cueSound(SoundName.Hit);
 }
 
 /** Throws `thrown` as the feed says: the same every time. */
@@ -260,7 +260,7 @@ export function finishAttempt(mistake: string | null): void {
   if (mistake !== null && currentLesson().isSeries) {
     trainingState.successes = 0;
   }
-  playSound(mistake === null ? SoundName.Win : SoundName.Lose);
+  cueSound(mistake === null ? SoundName.Win : SoundName.Lose);
   pause(mistake === null ? 'GOOD!' : 'TRY AGAIN', mistake ?? '', trainingPause.landing, {
     kind: 'landing',
   });

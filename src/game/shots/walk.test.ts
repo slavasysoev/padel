@@ -5,8 +5,8 @@ import { serve } from '../../config/shots.js';
 import { distanceFrom, speedOf } from '../geometry.js';
 import { buildPlayers } from '../match/roster.js';
 import { updateWalk, walkToServe } from './serve.js';
-import { ball, displayState, matchState, rallyState, teamPlayers } from '../state.js';
-import { GameMode, ImpactKind, Phase, Team } from '../types.js';
+import { ball, displayState, matchState, teamPlayers, serveState } from '../state.js';
+import { GameMode, GameEventKind, Phase, Team } from '../types.js';
 
 const frame = 1 / 60;
 
@@ -31,20 +31,20 @@ describe('the walk to the serve', () => {
     Object.assign(ball, { x: 2, y: 4, z: 0 });
     walkToServe();
     updateWalk(frame, false);
-    const { server } = rallyState;
+    const { server } = serveState;
     expect(server && distanceFrom(server, ball.x, ball.y)).toBeLessThan(1);
     expect(ball.z).toBe(serve.holdZ);
   });
 
   it('takes everyone to their places, from beside the court too', () => {
     walkToServe();
-    for (const [player, place] of rallyState.servePlaces) {
+    for (const [player, place] of serveState.servePlaces) {
       player.x = courtWidth + 1;
       player.y = place.y;
     }
     expect(walkToTheEnd()).toBeLessThanOrEqual(serveWalk.maxTime + 2 * frame);
     expect(matchState.phase).toBe(Phase.Serve);
-    for (const [player, place] of rallyState.servePlaces) {
+    for (const [player, place] of serveState.servePlaces) {
       expect(player.x).toBeCloseTo(place.x);
       expect(player.y).toBeCloseTo(place.y);
     }
@@ -52,7 +52,7 @@ describe('the walk to the serve', () => {
 
   it.each([1, 6])('is a steady run, %d m from the places', (distance) => {
     walkToServe();
-    for (const [player, place] of rallyState.servePlaces) {
+    for (const [player, place] of serveState.servePlaces) {
       // Aslant, so that the speed is split between the axes.
       player.x = place.x + (place.x < courtWidth / 2 ? 0.6 : -0.6) * distance;
       player.y = place.y + (player.team === Team.First ? -0.1 : 0.1) * distance;
@@ -70,13 +70,13 @@ describe('the walk to the serve', () => {
 
   it('keeps the speed when the frames are uneven', () => {
     walkToServe();
-    for (const [player, place] of rallyState.servePlaces) {
+    for (const [player, place] of serveState.servePlaces) {
       player.x = place.x + (place.x < courtWidth / 2 ? 4 : -4);
       player.y = place.y;
     }
     updateWalk(frame, false);
     const speeds = matchState.players.map(speedOf);
-    for (let step = 0; rallyState.walkElapsed < serveWalk.arriveTime - 0.1; step++) {
+    for (let step = 0; serveState.walkElapsed < serveWalk.arriveTime - 0.1; step++) {
       updateWalk(frame * (step % 2 === 0 ? 0.7 : 1.3), false);
       expect(matchState.players.map(speedOf)).toEqual(speeds);
     }
@@ -85,20 +85,20 @@ describe('the walk to the serve', () => {
   it('brings the partners together for a high five, then on to their places', () => {
     walkToServe(true);
     let clapped = 0;
-    while (rallyState.highFive) {
+    while (serveState.highFive) {
       updateWalk(frame, false);
-      if (displayState.impacts.some((impact) => impact.kind === ImpactKind.HighFive)) {
+      if (displayState.events.some((event) => event.kind === GameEventKind.HighFive)) {
         const [first, second] = teamPlayers(Team.First);
         const gap = Math.abs(first.x - second.x);
         expect(Math.abs(gap - highFive.distance)).toBeLessThanOrEqual(2 * serveWalk.arriveDistance);
         clapped++;
-        displayState.impacts.length = 0;
+        displayState.events.length = 0;
       }
     }
     expect(clapped).toBe(1);
     expect(matchState.phase).toBe(Phase.Walk);
     walkToTheEnd();
-    for (const [player, place] of rallyState.servePlaces) {
+    for (const [player, place] of serveState.servePlaces) {
       expect(player.x).toBeCloseTo(place.x);
       expect(player.y).toBeCloseTo(place.y);
     }
@@ -107,10 +107,10 @@ describe('the walk to the serve', () => {
   it('has no high five for a pair that distrusts one of its own', () => {
     teamPlayers(Team.First)[0].trust = 0;
     walkToServe(true);
-    expect([...(rallyState.highFive?.spots.keys() ?? [])]).toEqual(
+    expect([...(serveState.highFive?.spots.keys() ?? [])]).toEqual(
       expect.arrayContaining(teamPlayers(Team.Second)),
     );
-    expect(rallyState.highFive?.spots.size).toBe(2);
+    expect(serveState.highFive?.spots.size).toBe(2);
   });
 
   it('can be skipped', () => {

@@ -14,7 +14,7 @@ import { drawingContext, renderOffscreen, sceneShade } from '../../gfx/canvas.js
 import { drawLine, fillPolygon } from '../../gfx/primitives.js';
 import { projectToScreen, sidePanel } from '../../gfx/projection.js';
 import { displayState } from '../../game/state.js';
-import { CourtWall, ImpactKind, type Impact } from '../../game/types.js';
+import { CourtWall, GameEventKind, type GameEventOf } from '../../game/types.js';
 import type { Point } from '../../utils/geometry.js';
 import {
   frameThickness,
@@ -89,11 +89,11 @@ function panelScreen(x: number, from: number, to: number): ScreenRectangle {
 
 /** Takes this frame's strikes into the net and the mesh, and calms both by `step` s. */
 export function updateSway(step: number): void {
-  for (const impact of displayState.impacts) {
-    if (impact.kind === ImpactKind.Net || impact.kind === ImpactKind.NetTouch) {
-      strikeNet(impact);
-    } else if (impact.kind === ImpactKind.Wall) {
-      strikeMesh(impact);
+  for (const event of displayState.events) {
+    if (event.kind === GameEventKind.Net || event.kind === GameEventKind.NetTouch) {
+      strikeNet(event);
+    } else if (event.kind === GameEventKind.Wall) {
+      strikeMesh(event);
     }
   }
   if (isNetMoving()) {
@@ -105,20 +105,20 @@ export function updateSway(step: number): void {
 }
 
 /** The panel struck trembles, by how fast the ball was, and the panels beside it a little. */
-function strikeMesh(impact: Impact): void {
-  if (impact.wall !== CourtWall.Left && impact.wall !== CourtWall.Right) {
+function strikeMesh(event: GameEventOf<typeof GameEventKind.Wall>): void {
+  if (event.wall !== CourtWall.Left && event.wall !== CourtWall.Right) {
     return;
   }
-  const x = impact.wall === CourtWall.Left ? 0 : courtWidth;
+  const x = event.wall === CourtWall.Left ? 0 : courtWidth;
   const struck = meshPanels.find(
-    (panel) => panel.x === x && impact.y >= panel.from && impact.y <= panel.to,
+    (panel) => panel.x === x && event.y >= panel.from && event.y <= panel.to,
   );
   // The glass at the ends of the side wall.
   if (!struck) {
     return;
   }
   const { amplitude, fullSpeed, duration, neighborShare } = effects.meshTremble;
-  const strength = amplitude * Math.min(1, (impact.impactSpeed ?? 0) / fullSpeed);
+  const strength = amplitude * Math.min(1, event.impactSpeed / fullSpeed);
   for (const panel of meshPanels) {
     if (panel.x !== x || panel.to < struck.from || panel.from > struck.to) {
       continue;

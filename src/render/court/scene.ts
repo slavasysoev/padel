@@ -3,7 +3,7 @@ import { type Figure, drawFigureImage, frostedOf, silhouetteOf } from '../player
 import { frostShareOf } from '../effects/abilityBlasts.js';
 import { drawingContext, drawInto, sceneShade, setSceneShade } from '../../gfx/canvas.js';
 import { isCeremony, isAtTrophy, isTrophyHolder } from '../players/playerPose.js';
-import { matchState, isTraining, displayState, ball, rallyState } from '../../game/state.js';
+import { matchState, isTraining, displayState, ball, courtEffects } from '../../game/state.js';
 import {
   drawTrophy,
   trophyHeight,
@@ -70,18 +70,18 @@ export function drawPlayer(player: Player, figure: Figure): void {
       if (!isTraining()) {
         drawManaBar(player, footX, top);
       }
-      if (player.stunRemaining > 0) {
+      if (player.effects.stunRemaining > 0) {
         drawStunStars(footX, top);
       }
       const aboveBar = top - manaBarSpace;
-      if (player.humanNumber > 0) {
+      if (player.controls) {
         drawHumanMarker(player, footX, aboveBar);
       }
-      if (player.isCharging) {
+      if (player.controls && player.isCharging) {
         drawChargeBar(player, footX, aboveBar);
       }
       if (player.shoutRemaining > 0) {
-        const markerHeight = player.humanNumber > 0 ? markerGap : 0;
+        const markerHeight = player.controls ? markerGap : 0;
         drawShoutBubble(player.shout, footX, aboveBar - markerHeight);
       }
     },
@@ -103,10 +103,10 @@ function drawFrost(figure: Figure, share: number): void {
 
 /** A frozen body is icy blue; one in a rage pulses red. */
 function bodyTintOf(player: Player): { color: string; alpha: number } | null {
-  if (player.slowRemaining > 0) {
+  if (player.effects.slowRemaining > 0) {
     return bodyTints.frozen;
   }
-  if (player.berserkRemaining > 0) {
+  if (player.effects.berserkRemaining > 0) {
     const { color, alpha, pulsesPerSecond } = bodyTints.rage;
     const pulse = (1 + Math.sin(fullTurn * pulsesPerSecond * matchState.time)) / 2;
     return { color, alpha: alpha * pulse };
@@ -133,8 +133,8 @@ export function drawGroundLayer(
       if (!isBallAway()) {
         drawBallShadow(caster, ball, heldBall);
       }
-      if (rallyState.decoy) {
-        drawBallShadow(caster, rallyState.decoy);
+      if (courtEffects.decoy) {
+        drawBallShadow(caster, courtEffects.decoy);
       }
     }
   });

@@ -11,7 +11,7 @@ import { drawFloorRing, drawLine, drawRectangle, fillScreen } from '../../gfx/pr
 import { frontPanel, projectToScreen } from '../../gfx/projection.js';
 import { reachOf, timeScale } from '../../game/abilities/abilities.js';
 import { teams, yFromBaseline } from '../../game/geometry.js';
-import { matchState, rallyState } from '../../game/state.js';
+import { matchState, courtEffects } from '../../game/state.js';
 import type { Player, Team } from '../../game/types.js';
 import type { Point, Position3D } from '../../utils/geometry.js';
 import { blinkFrame, clamp, fullTurn, modulo } from '../../utils/math.js';
@@ -48,7 +48,7 @@ export function shieldY(team: Team): number {
  * it, rings run over it where it saves a ball, and it blinks as it runs out.
  */
 export function drawShield(team: Team): void {
-  const remaining = rallyState.shieldRemaining[team];
+  const remaining = courtEffects.shieldRemaining[team];
   if (
     remaining <= 0 ||
     (remaining < shieldCurtain.blinkFrom &&
@@ -151,7 +151,7 @@ function drawRipples(team: Team): void {
 /** The shields' light on the floor; drawn above the light of the place. */
 export function drawShieldLights(): void {
   for (const team of teams) {
-    if (rallyState.shieldRemaining[team] <= 0) {
+    if (courtEffects.shieldRemaining[team] <= 0) {
       continue;
     }
     for (let pool = 0; pool < shieldPools.count; pool++) {
@@ -165,7 +165,7 @@ export function drawShieldLights(): void {
 /** A dotted ring on the floor around a player with long arms, as far as they reach. */
 export function drawReachRings(): void {
   for (const player of matchState.players) {
-    if (player.longArmsRemaining > 0) {
+    if (player.effects.longArmsRemaining > 0) {
       drawFloorRing(player.x, player.y, reachOf(player), ringPoints, reachRingPalette);
     }
   }
@@ -188,14 +188,14 @@ export function recordAfterimages(figures: readonly Figure[]): void {
 }
 
 function afterimageColorOf(player: Player): string | null {
-  if (player.dashRemaining > 0) {
+  if (player.effects.dashRemaining > 0) {
     return colors.dashAfterimage;
   }
-  if (player.secondWindRemaining > 0 && player.isMoving) {
+  if (player.effects.secondWindRemaining > 0 && player.isMoving) {
     return colors.secondWindAfterimage;
   }
   const isFastInTimeSlow =
-    rallyState.timeSlowCaster === player && timeScale() < 1 && player.isMoving;
+    courtEffects.timeSlowCaster === player && timeScale() < 1 && player.isMoving;
   return isFastInTimeSlow ? colors.timeSlowAfterimage : null;
 }
 

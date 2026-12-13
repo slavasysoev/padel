@@ -1,13 +1,14 @@
 import type { BotStyle, BotTraits } from '../config/bots.js';
+import type { SoundName } from '../config/sounds.js';
 import type { Feed } from '../config/training.js';
 import type { Controls } from '../input/controls.js';
-import type { Position } from '../utils/geometry.js';
+import type { Position, Position3D } from '../utils/geometry.js';
 
-/** 0 — the player's team (bottom), 1 — the bots (top). */
 /** The left wall is at x = 0. */
 export const WallSide = { Left: -1, Right: 1 } as const;
 export type WallSide = (typeof WallSide)[keyof typeof WallSide];
 
+/** 0 — the player's team (bottom), 1 — the bots (top). */
 export const Team = { First: 0, Second: 1 } as const;
 export type Team = (typeof Team)[keyof typeof Team];
 /** A value for each team, indexed by it. */
@@ -75,19 +76,25 @@ export type CourtWall = (typeof CourtWall)[keyof typeof CourtWall];
 /** The wall the ball struck, and its speed straight into it, m/s. */
 export type WallHit = { wall: CourtWall; impactSpeed: number };
 
-export type PhysicsEvent = {
-  type: PhysicsEventType;
-  /** Court half where the event happened. */
-  courtHalf: Team;
-  /** Only for a wall event. */
-  wallHit?: WallHit;
-  /** Only for a wall event: the ball struck the chain-link mesh, not the glass. */
-  isMesh?: boolean;
-  /** Only for a net event: the ball's speed straight into the net, m/s. */
-  netImpactSpeed?: number;
-  /** Only for a net event: which way along y the ball was going, 1 toward larger y, -1 toward smaller. */
-  netDirection?: number;
-};
+/** Court half where the event happened. */
+export type PhysicsEvent = { courtHalf: Team } & (
+  | {
+      type: typeof PhysicsEventType.Wall;
+      wallHit: WallHit;
+      /** The ball struck the chain-link mesh, not the glass. */
+      isMesh: boolean;
+    }
+  | {
+      type: typeof PhysicsEventType.Net;
+      /** The ball's speed straight into the net, m/s. */
+      netImpactSpeed: number;
+      /** Which way along y the ball was going, 1 toward larger y, -1 toward smaller. */
+      netDirection: number;
+    }
+  | {
+      type: Exclude<PhysicsEventType, typeof PhysicsEventType.Wall | typeof PhysicsEventType.Net>;
+    }
+);
 
 /** A point where the ball can be returned: position, time to reach it, and number of bounces by then. */
 export type Intercept = {
@@ -170,6 +177,16 @@ export const AbilityKind = {
 } as const;
 export type AbilityKind = (typeof AbilityKind)[keyof typeof AbilityKind];
 export type Loadout = Record<AbilityKind, Ability>;
+
+/** The stroke key a hit is charged with: a drive (a smash overhead), a slice (a bandeja), a lob. */
+export const StrokeKind = {
+  Drive: 'drive',
+  Slice: 'slice',
+  Lob: 'lob',
+} as const;
+export type StrokeKind = (typeof StrokeKind)[keyof typeof StrokeKind];
+/** The keys a stroke is played with: its key, and up (1) or down (−1) held. */
+export type StrokeKeys = { stroke: StrokeKind; arc: number };
 
 /** The kinds of serve (see `serve.kinds`). */
 export const ServeKind = {
@@ -271,74 +288,80 @@ export type AbilityEffects = {
   castAbility: Ability | null;
 };
 
-export type Player = PlayerMotion &
-  AbilityState &
-  AbilityEffects & {
+type PlayerBase = PlayerMotion &
+  AbilityState & {
+    effects: AbilityEffects;
     team: Team;
     /** Index within the pair: 0 or 1. */
     indexInTeam: number;
     homeX: number;
     homeY: number;
-    /** Human controls; null — bot. */
-    controls: Controls | null;
-    /** Human player number (1, 2) for the marker; 0 — bot. */
-    humanNumber: number;
     /** The pair's player playing on the high-x side (x > center). */
     playsHighX: boolean;
 
-    swingIsLob: boolean;
-    /** A human's stroke as hit was released, played at the contact: up (1) or down (−1), slice. */
-    swingArc: number;
-    swingIsSlice: boolean;
     /** Power of the current/last hit, 0..1. */
     power: number;
-    /** Hit is charging (key held). */
+    /** Charging a hit, the key held: only a human does. */
     isCharging: boolean;
-    /** The stroke key that started the charge: lob (`chargeIsLob`), slice (`chargeIsSlice`), otherwise a drive. */
-    chargeIsLob: boolean;
-    chargeIsSlice: boolean;
-    chargeElapsed: number;
-    /** A human's rally aim: the side (−1, 0, 1) last held since pressing hit. */
-    aimSide: number;
     /** The current swing has already hit the ball. */
     swingHasHit: boolean;
+    /** Distance to the ball on the previous step — a bot hits when the ball starts moving away. */
+    previousDistance: number;
     /** What the player shouts, shown above the head while `shoutRemaining` > 0, s. */
     shout: string;
     shoutRemaining: number;
-    /** Distance to the ball on the previous step — the bot hits when the ball starts moving away. */
-    previousDistance: number;
 
     speed: number;
     aimError: number;
-    /** How far off a bot is about what a shot is worth (see shotChoice.ts). */
-    misjudgment: number;
-    /** How often, 0 to 1, a bot has lately played each shot when it could. */
-    shotHabits: Partial<Record<Challenge, number>>;
     /** How often, 0 to 1, the player has lately failed to return each ball (see weaknesses.ts). */
     weaknesses: Partial<Record<Challenge, number>>;
     reactionDelay: number;
-    /** A bot's chance to dive in a point, and whether it has it in mind in this one. */
-    diveChance: number;
-    isDiver: boolean;
     /** Strength left, 0 to 1 (see stamina.ts). */
     stamina: number;
     /** How far the player is relied on, 0 to 1 (see trust.ts). */
     trust: number;
-    /** The side a human tends to aim at: −1 — low x, 1 — high x, 0 — neither. */
-    aimHabit: number;
-    botState: BotState;
     chaseTarget: Intercept | null;
-    /** The stroke a bot means to play as it takes the racket back; null — not decided. */
-    plannedStyle: SwingStyle | null;
-
-    /** How the bot plays; a human's is unused. */
-    botStyle: BotStyle;
 
     /** The shot ability the next hit is played with. */
     armedShot: Ability | null;
     /** Time left of a silence on the player, s: an anthem doesn't cut the cooldowns below it. */
     silenceRemaining: number;
   };
+
+/** A human at the keys: they charge, aim and play each stroke themselves. */
+export type HumanPlayer = PlayerBase & {
+  controls: Controls;
+  /** The number on the player's marker: 1, 2. */
+  humanNumber: number;
+  /** The stroke as hit was released, played at the contact. */
+  swingKeys: StrokeKeys;
+  /** The stroke key that started the charge. */
+  chargeStroke: StrokeKind;
+  chargeElapsed: number;
+  /** The rally aim: the side (−1, 0, 1) last held since pressing hit. */
+  aimSide: number;
+  /** The side the player tends to aim at: −1 — low x, 1 — high x, 0 — neither. */
+  aimHabit: number;
+};
+
+/** A bot: how it judges, chases and plays the ball. */
+export type BotPlayer = PlayerBase & {
+  controls: null;
+  /** How far off the bot is about what a shot is worth (see shotChoice.ts). */
+  misjudgment: number;
+  /** How often, 0 to 1, the bot has lately played each shot when it could. */
+  shotHabits: Partial<Record<Challenge, number>>;
+  /** The bot's chance to dive in a point, and whether it has it in mind in this one. */
+  diveChance: number;
+  isDiver: boolean;
+  botState: BotState;
+  /** The stroke the bot means to play as it takes the racket back; null — not decided. */
+  plannedStyle: SwingStyle | null;
+  botStyle: BotStyle;
+};
+
+/** A player of either kind: `controls` tells them apart. */
+export type Player = HumanPlayer | BotPlayer;
 
 /** How a pair of bots stands: keeps its home, presses at the net, or drops back to defend. */
 export const Formation = {
@@ -388,12 +411,12 @@ export type PendingResult =
   | { kind: 'feed'; feed: Feed; isPlaced: boolean };
 
 /**
- * What the ball struck: a racket (with a shot ability, an ability shot), the floor, a wall or the
+ * What happened, for the screen and the stands to show. The ball struck a racket (with a shot ability, an ability shot), the floor, a wall or the
  * net, or broke a pane, or flew into the stands; a player running into the net; a decoy vanishing;
  * where a stomp landed, a player froze, mana was drained from, a shield saved the ball, a player
  * dashed from, the anthem was sung, or partners bumped or high-fived.
  */
-export const ImpactKind = {
+export const GameEventKind = {
   Hit: 'hit',
   Smash: 'smash',
   Floor: 'floor',
@@ -415,25 +438,52 @@ export const ImpactKind = {
   HighFive: 'highFive',
   Cast: 'cast',
 } as const;
-export type ImpactKind = (typeof ImpactKind)[keyof typeof ImpactKind];
+export type GameEventKind = (typeof GameEventKind)[keyof typeof GameEventKind];
+
+/** Something that happened this frame, and where. */
+export type GameEvent = Position3D &
+  (
+    | WallImpact
+    | NetImpact
+    | { kind: typeof GameEventKind.GlassBreak; wall: CourtWall }
+    /** Drained mana flies `toward` the drainer. */
+    | { kind: typeof GameEventKind.ManaDrain; toward: Position }
+    /** The use of an ability. */
+    | { kind: typeof GameEventKind.Cast; ability: Ability }
+    | {
+        kind: Exclude<
+          GameEventKind,
+          | typeof GameEventKind.Wall
+          | typeof GameEventKind.Net
+          | typeof GameEventKind.NetTouch
+          | typeof GameEventKind.GlassBreak
+          | typeof GameEventKind.ManaDrain
+          | typeof GameEventKind.Cast
+        >;
+      }
+  );
+/** The ball struck `wall` `impactSpeed` m/s straight into it. */
+type WallImpact = { kind: typeof GameEventKind.Wall; wall: CourtWall; impactSpeed: number };
+/**
+ * The ball (or a player) struck the net `impactSpeed` m/s straight into it, going along y
+ * `impactDirection` (1 toward larger y, -1 toward smaller).
+ */
+type NetImpact = {
+  kind: typeof GameEventKind.Net | typeof GameEventKind.NetTouch;
+  impactSpeed: number;
+  impactDirection: number;
+};
+export type GameEventOf<K extends GameEventKind> = Extract<GameEvent, { kind: K }>;
 
 /**
- * Something that happened this frame, and where; drained mana flies `toward` the drainer; the
- * ball struck a wall, or broke its glass, in `wall`; it (or a player) struck a wall or the net
- * `impactSpeed` m/s straight into it, going along y `impactDirection` (1 toward larger y, -1 toward
- * smaller); the use of an ability (`Cast`) names it in `ability`.
+ * What the speakers play: a game sound (muted in the demo), an interface sound (always heard), the
+ * stands applauding a point after `rallyHits` hits, or their gasp of `strength` 0..1.
  */
-export type Impact = {
-  kind: ImpactKind;
-  x: number;
-  y: number;
-  z: number;
-  toward?: Position;
-  wall?: CourtWall;
-  impactSpeed?: number;
-  impactDirection?: number;
-  ability?: Ability;
-};
+export type SoundCue =
+  | { kind: 'game'; sound: SoundName }
+  | { kind: 'ui'; sound: SoundName }
+  | { kind: 'cheer'; rallyHits: number }
+  | { kind: 'gasp'; strength: number };
 
 /** A mark left by a bounce, fading over the `remaining` seconds. */
 export type BounceMark = { x: number; y: number; remaining: number };

@@ -38,7 +38,7 @@ export function updateCamera(step: number): CameraView {
       rallyState.lastShotAbility === Ability.PowerShot ? cameraShake.powerShot : cameraShake.hit;
     startShake(hitShake.amplitude, hitShake.duration);
   }
-  if (matchState.players.some((player) => player.shakenRemaining > 0)) {
+  if (matchState.players.some((player) => player.effects.shakenRemaining > 0)) {
     startShake(cameraShake.quake.amplitude, cameraShake.quake.duration);
   }
   if (lastPhase === Phase.Rally && matchState.phase === Phase.PointOver) {

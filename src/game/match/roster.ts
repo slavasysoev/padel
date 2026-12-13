@@ -8,7 +8,7 @@ import {
 import { humanControls, type Controls } from '../../input/controls.js';
 import { randomPick } from '../../utils/random.js';
 import { teams } from '../geometry.js';
-import { makePlayer } from '../players/players.js';
+import { makePlayer, type Human } from '../players/players.js';
 import { menuState } from '../state.js';
 import { GameMode, type Player } from '../types.js';
 
@@ -19,18 +19,14 @@ const SeatSkill = {
 type SeatSkill = (typeof SeatSkill)[keyof typeof SeatSkill];
 
 /** A place in a team. The skill of a human seat is unused: humans move and hit by their own rules. */
-type Seat = {
-  controls: Controls | null;
-  humanNumber: number;
-  skill: SeatSkill;
-};
+type Seat = { human: Human | null; skill: SeatSkill };
 
 function botSeat(skill: SeatSkill): Seat {
-  return { controls: null, humanNumber: 0, skill };
+  return { human: null, skill };
 }
 
-function humanSeat(controls: Controls, humanNumber: number): Seat {
-  return { controls, humanNumber, skill: SeatSkill.Partner };
+function humanSeat(controls: Controls, number: number): Seat {
+  return { human: { controls, number }, skill: SeatSkill.Partner };
 }
 
 /** Seats of each team, in the order of the pair. */
@@ -62,16 +58,15 @@ export function buildPlayers(mode: GameMode, isDemo: boolean): Player[] {
     roster[team].map((seat, indexInTeam) => {
       const difficultyIndex =
         seat.skill === SeatSkill.Partner ? partnerDifficultyIndex : menuState.difficultyIndex;
-      return makePlayer(
+      return makePlayer({
         team,
         indexInTeam,
-        seat.controls,
-        seat.humanNumber,
-        difficulties[difficultyIndex],
-        roster[team].length > 1,
-        seat.skill === SeatSkill.Opponent ? styles[indexInTeam] : BotStyle.Balanced,
-        seat.humanNumber > 0 ? menuState.loadout : undefined,
-      );
+        difficulty: difficulties[difficultyIndex],
+        hasPartner: roster[team].length > 1,
+        human: seat.human,
+        botStyle: seat.skill === SeatSkill.Opponent ? styles[indexInTeam] : BotStyle.Balanced,
+        loadout: seat.human ? menuState.loadout : undefined,
+      });
     }),
   );
 }

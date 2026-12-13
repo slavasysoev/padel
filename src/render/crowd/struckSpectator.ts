@@ -7,7 +7,7 @@ import { imageInLight } from '../../gfx/shade.js';
 import { characterHeight, spriteGrid } from '../../gfx/character/types.js';
 import { projectToScreen } from '../../gfx/projection.js';
 import { displayState } from '../../game/state.js';
-import { ImpactKind, type Impact } from '../../game/types.js';
+import { GameEventKind, type GameEvent } from '../../game/types.js';
 import { trembleOffset } from '../court/glass.js';
 import { drawShoutBubble } from '../players/playerOverlay.js';
 import { spectatorScale, struckSpectatorImage, type Spectator } from './spectators.js';
@@ -25,9 +25,9 @@ export function clearStruckSpectator(): void {
 
 /** The ball flown into the stands strikes a spectator there; their pain wears off by `step` s. */
 export function updateStruckSpectator(step: number): void {
-  for (const impact of displayState.impacts) {
-    if (impact.kind === ImpactKind.Stands) {
-      const spectator = nearestSpectator(impact);
+  for (const event of displayState.events) {
+    if (event.kind === GameEventKind.Stands) {
+      const spectator = nearestSpectator(event);
       if (spectator) {
         struck = {
           spectator,
@@ -46,13 +46,13 @@ export function updateStruckSpectator(step: number): void {
 }
 
 /**
- * The seated spectator on the impact's side whose chest is nearest to it on the screen; null —
+ * The seated spectator on the event's side whose chest is nearest to it on the screen; null —
  * none has come in yet. The ball stops at the first row at any height, so only the picture tells
  * which spectator it hit.
  */
-function nearestSpectator(impact: Impact): Spectator | null {
-  const facing = impact.x < centerX ? 1 : -1;
-  const [impactX, impactY] = projectToScreen(impact.x, impact.y, impact.z);
+function nearestSpectator(event: GameEvent): Spectator | null {
+  const facing = event.x < centerX ? 1 : -1;
+  const [impactX, impactY] = projectToScreen(event.x, event.y, event.z);
   const distance = (spectator: Spectator): number => {
     const [x, y] = projectToScreen(
       spectator.standX,

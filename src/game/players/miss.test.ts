@@ -10,7 +10,13 @@ const frame = 1 / 60;
 
 /** A human's swing run to its end. */
 function swung(swingHasHit: boolean): Player {
-  const player = makePlayer(Team.First, 0, humanControls, 1, difficulties[0], false);
+  const player = makePlayer({
+    team: Team.First,
+    indexInTeam: 0,
+    difficulty: difficulties[0],
+    hasPartner: false,
+    human: { controls: humanControls, number: 1 },
+  });
   Object.assign(player, { x: 5, y: 15, swingRemaining: swingTime, swingHasHit });
   matchState.players = [player];
   while (player.swingRemaining > 0) {

@@ -25,7 +25,7 @@ function choose(mode: GameMode): void {
 
 function abilitiesOf(humanNumber: number): Ability[] | undefined {
   return matchState.players
-    .find((player) => player.humanNumber === humanNumber)
+    .find((player) => player.controls && player.humanNumber === humanNumber)
     ?.abilities.map(({ ability }) => ability);
 }
 

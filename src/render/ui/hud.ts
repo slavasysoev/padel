@@ -19,10 +19,10 @@ import {
   displayState,
   matchState,
   menuState,
-  rallyState,
   isTraining,
   requireServer,
   trainingState,
+  serveState,
 } from '../../game/state.js';
 import { serveLabel } from '../../game/match/match.js';
 import { GameMode, Phase, type Player, Team } from '../../game/types.js';
@@ -194,7 +194,7 @@ export function drawServeHint(): void {
       Align.Center,
     );
     drawText(
-      `${rallyState.serveKind.toUpperCase()} SERVE (${server.controls.serveKindsLabel})`,
+      `${serveState.serveKind.toUpperCase()} SERVE (${server.controls.serveKindsLabel})`,
       middleX,
       hintY - lineHeight,
       colors.textSoft,
@@ -309,7 +309,7 @@ function drawMatchStats(top: number): void {
 }
 
 function playerName(player: Player): string {
-  if (player.humanNumber > 0) {
+  if (player.controls) {
     return 'YOU';
   }
   if (player.team === Team.First) {
@@ -380,7 +380,7 @@ export function drawGameOver(): void {
   const layout = gameOverLayout;
   const y = layout.y;
   const abilityRows = matchState.players
-    .filter(({ humanNumber }) => humanNumber > 0)
+    .filter(({ controls }) => controls)
     .flatMap((player) => player.abilities.map(({ ability }) => ({ player, ability })));
   const shift = (abilityRows.length - abilityKinds.length) * layout.statsStep;
   drawAccentPanel(middleX - layout.width / 2, y, layout.width, layout.height + shift);

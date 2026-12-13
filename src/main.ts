@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { initAudio } from './audio/context.js';
 import { updateCrowd } from './audio/crowd.js';
+import { updateAudio } from './audio/cues.js';
 import { loadMusic } from './audio/music.js';
 import { Arena, arenaChoices } from './config/arenas.js';
 import { physicsClock } from './config/physics.js';
@@ -59,6 +60,7 @@ function start(isHotUpdate: boolean): void {
     );
     lastFrameTime = now;
     update(deltaTime);
+    updateAudio(deltaTime);
     render();
     endFrame();
     frameRequest = requestAnimationFrame(frame);

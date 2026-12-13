@@ -16,12 +16,12 @@ import {
   setupServe,
   updateServe,
 } from './serve.js';
-import { matchState, menuState, rallyState } from '../state.js';
+import { matchState, menuState, serveState } from '../state.js';
 import { GameMode, PhysicsEventType, type Player, ServeKind } from '../types.js';
 
 /** The highest the ball gets between its first and second bounce, served without spread. */
 function bounceHeight(kind: ServeKind): number {
-  rallyState.serveKind = kind;
+  serveState.serveKind = kind;
   const plan = servePlan();
   const range = inCourtPowerRange(plan, serviceDistance);
   const probe = { ...plan.from };
@@ -48,7 +48,7 @@ describe('the kinds of serve', () => {
       matchState.points = [points, 0];
       setupServe();
       for (const kind of Object.values(ServeKind)) {
-        rallyState.serveKind = kind;
+        serveState.serveKind = kind;
         expect(inCourtPowerRange(servePlan(), serviceDistance), kind).not.toBeNull();
       }
     }
@@ -103,12 +103,14 @@ describe('the serve of a bot', () => {
     for (let roll = 0; roll < rolls; roll++) {
       setupServe();
       for (const player of matchState.players) {
-        player.shotHabits = {};
+        if (!player.controls) {
+          player.shotHabits = {};
+        }
         player.weaknesses = weaknesses;
       }
-      rallyState.botServeDelay = 0;
+      serveState.botServeDelay = 0;
       updateServe(0.01);
-      kicks += rallyState.serveKind === ServeKind.Kick ? 1 : 0;
+      kicks += serveState.serveKind === ServeKind.Kick ? 1 : 0;
     }
     return kicks / rolls;
   }

@@ -12,7 +12,14 @@ import { ballSeenBy } from '../abilities/shotAbilities.js';
 import { aimSwing, isOverheadHeight, isOverheadStyle } from '../shots/shots.js';
 import { isTraining, matchState, rallyState, teamPlayers, timeSinceLastHit } from '../state.js';
 import { zoneShiftOf } from './trust.js';
-import { BotState, Phase, SwingStyle, type Intercept, type Player } from '../types.js';
+import {
+  BotState,
+  Phase,
+  SwingStyle,
+  type BotPlayer,
+  type Intercept,
+  type Player,
+} from '../types.js';
 
 /**
  * The first point at a comfortable height the bot can reach in time; otherwise the first one
@@ -55,8 +62,10 @@ export function planReturn(): void {
   for (const team of teams) {
     const players = teamPlayers(team);
     for (const player of players) {
-      player.botState = BotState.Home;
       player.chaseTarget = null;
+      if (!player.controls) {
+        player.botState = BotState.Home;
+      }
     }
     if (matchState.phase !== Phase.Rally || rallyState.lastHitTeam === team) {
       continue;
@@ -158,14 +167,14 @@ function callBall(player: Player, teamSize: number, x: number): void {
 }
 
 /** The bot picks its stroke as it begins to take the racket back, so the backswing is its own. */
-function planSwing(player: Player, target: Intercept): void {
+function planSwing(player: BotPlayer, target: Intercept): void {
   if (target.time <= swingTime * swingContact + preparationTime) {
     player.plannedStyle = plannedStyleOf(player, target);
   }
 }
 
 /** The stroke already picked, if it still suits the ball; else a new pick. */
-export function plannedStyleOf(player: Player, target: Intercept): SwingStyle {
+export function plannedStyleOf(player: BotPlayer, target: Intercept): SwingStyle {
   const planned = player.plannedStyle;
   if (planned !== null && isStyleFor(planned, target)) {
     return planned;
@@ -196,7 +205,7 @@ function isStyleFor(style: SwingStyle, target: Intercept): boolean {
 }
 
 /** The bot within reach starts its swing ahead, so the racket meets the ball mid-swing. */
-function windUpSwing(player: Player, target: Intercept): void {
+function windUpSwing(player: BotPlayer, target: Intercept): void {
   if (player.swingRemaining > 0 || target.time > swingTime * swingContact) {
     return;
   }

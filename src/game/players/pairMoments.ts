@@ -6,7 +6,7 @@ import type { Position } from '../../utils/geometry.js';
 import { clamp } from '../../utils/math.js';
 import { randomPick } from '../../utils/random.js';
 import { distanceFrom, isBesideCourt, teams } from '../geometry.js';
-import { celebrationOf, displayState, teamPlayers } from '../state.js';
+import { currentCelebration, displayState, teamPlayers } from '../state.js';
 import type { Player, Team } from '../types.js';
 import { isDown, lyingOf } from './fall.js';
 import { Reaction } from './reactions.js';
@@ -73,7 +73,7 @@ function helpSpotOf(fallen: Player): Position {
 
 /** The partner come to help the player up, or on the way. */
 export function helperOf(player: Player): Player | null {
-  const partner = celebrationOf() && displayState.pairMoments.get(player)?.partner;
+  const partner = currentCelebration() && displayState.pairMoments.get(player)?.partner;
   const isHelping = partner && displayState.pairMoments.get(partner)?.reaction === Reaction.HelpUp;
   return isHelping ? partner : null;
 }
@@ -87,6 +87,6 @@ export function isAtMoment(player: Player): boolean {
 /** On the floor, the player waits for the hand of the partner on the way. */
 export function isAwaitingHelp(player: Player): boolean {
   const helper = helperOf(player);
-  const elapsed = celebrationOf()?.elapsed ?? Infinity;
+  const elapsed = currentCelebration()?.elapsed ?? Infinity;
   return helper !== null && elapsed < pairMoment.helpWait && !isAtMoment(helper);
 }

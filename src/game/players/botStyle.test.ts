@@ -16,16 +16,31 @@ import { matchState } from '../state.js';
 import { GameMode, SwingStyle, Team } from '../types.js';
 
 function botWith(style: BotStyle) {
-  return makePlayer(Team.Second, 0, null, 0, difficulties[1], false, style);
+  return makePlayer({
+    team: Team.Second,
+    indexInTeam: 0,
+    difficulty: difficulties[1],
+    hasPartner: false,
+    botStyle: style,
+  });
 }
 
 function overheadShares(style: BotStyle): Map<string, number> {
   const counts = new Map<string, number>();
   const rolls = 50;
-  matchState.players = [botWith(style), makePlayer(Team.First, 0, null, 0, difficulties[1], false)];
+  const bot = botWith(style);
+  matchState.players = [
+    bot,
+    makePlayer({
+      team: Team.First,
+      indexInTeam: 0,
+      difficulty: difficulties[1],
+      hasPartner: false,
+    }),
+  ];
   for (let roll = 0; roll < rolls; roll++) {
     const at = { x: centerX, y: yFromNet(Team.Second, 5), z: 1.4 };
-    const stroke = botOverheadStyle(matchState.players[0], at);
+    const stroke = botOverheadStyle(bot, at);
     counts.set(stroke, (counts.get(stroke) ?? 0) + 1 / rolls);
   }
   return counts;
@@ -45,15 +60,15 @@ describe('bot styles', () => {
     }
   });
 
-  it('the opponents have each their own style, the partner and the human have none', () => {
-    const players = buildPlayers(GameMode.DoublesWithBot, false);
-    const opponents = players.filter((player) => player.team === Team.Second);
+  it('the opponents have each their own style, the partner has none', () => {
+    const bots = buildPlayers(GameMode.DoublesWithBot, false).filter((player) => !player.controls);
+    const opponents = bots.filter((player) => player.team === Team.Second);
     expect(opponentStyles).toContain(opponents[0].botStyle);
     expect(opponentStyles).toContain(opponents[1].botStyle);
     expect(opponents[1].botStyle).not.toBe(opponents[0].botStyle);
     expect(
-      players.filter((player) => player.team === Team.First).map((player) => player.botStyle),
-    ).toEqual([BotStyle.Balanced, BotStyle.Balanced]);
+      bots.filter((player) => player.team === Team.First).map((player) => player.botStyle),
+    ).toEqual([BotStyle.Balanced]);
   });
 });
 

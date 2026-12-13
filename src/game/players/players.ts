@@ -21,7 +21,7 @@ import {
   wallMargin,
   wallTouch,
 } from '../../config/players.js';
-import { aimAxes, arcKeys, chargeKeys, type Controls } from '../../input/controls.js';
+import { aimAxes, arcKeys, chargeKeys, tappedStroke, type Controls } from '../../input/controls.js';
 import { tapped } from '../../input/keyboard.js';
 import { clamp } from '../../utils/math.js';
 import { isRooted, noAbilityEffects, speedScaleOf } from '../abilities/abilities.js';
@@ -56,18 +56,22 @@ import {
 } from '../shots/shots.js';
 import {
   ball,
-  celebrationOf,
+  currentCelebration,
   matchState,
   rallyState,
   teamPlayers,
   type Celebration,
+  serveState,
 } from '../state.js';
 import { zoneShiftOf } from './trust.js';
 import {
   BotState,
   CourtWall,
   Phase,
+  StrokeKind,
   SwingStyle,
+  type BotPlayer,
+  type HumanPlayer,
   type Intercept,
   type Player,
   Team,
@@ -75,33 +79,44 @@ import {
 } from '../types.js';
 import type { Position } from '../../utils/geometry.js';
 
-export function makePlayer(
-  team: Team,
-  indexInTeam: number,
-  controls: Controls | null,
-  humanNumber: number,
-  difficulty: Difficulty,
-  hasPartner: boolean,
-  botStyle: BotStyle = BotStyle.Balanced,
-  loadout: Loadout = randomLoadout(hasPartner),
-): Player {
+/** A human at the keys: their controls and the number on their marker. */
+export type Human = { controls: Controls; number: number };
+
+/** Who a new player is; with no `human` — a bot. */
+export type PlayerSetup = {
+  team: Team;
+  indexInTeam: number;
+  difficulty: Difficulty;
+  hasPartner: boolean;
+  human?: Human | null;
+  botStyle?: BotStyle;
+  loadout?: Loadout;
+};
+
+export function makePlayer(setup: PlayerSetup & { human: Human }): HumanPlayer;
+export function makePlayer(setup: PlayerSetup & { human?: null }): BotPlayer;
+export function makePlayer(setup: PlayerSetup): Player;
+export function makePlayer({
+  team,
+  indexInTeam,
+  difficulty,
+  hasPartner,
+  human: atKeys = null,
+  botStyle = BotStyle.Balanced,
+  loadout = randomLoadout(hasPartner),
+}: PlayerSetup): Player {
   const y = yFromNet(team, positions.startFromNet);
-  return {
+  const base = {
     team,
     indexInTeam,
     x: centerX,
     y,
     homeX: centerX,
     homeY: y,
-    controls,
-    humanNumber,
     playsHighX: indexInTeam === 1,
     swingRemaining: 0,
     wallTouchRemaining: 0,
     wallTouched: CourtWall.Near,
-    swingIsLob: false,
-    swingArc: 0,
-    swingIsSlice: false,
     swingStyle: SwingStyle.Ground,
     isBackhand: false,
     lungeX: 0,
@@ -111,10 +126,6 @@ export function makePlayer(
     netTouchRemaining: 0,
     power: 0.5,
     isCharging: false,
-    chargeIsLob: false,
-    chargeIsSlice: false,
-    chargeElapsed: 0,
-    aimSide: 0,
     swingHasHit: false,
     stridesRun: 0,
     isMoving: false,
@@ -125,27 +136,17 @@ export function makePlayer(
     shout: '',
     shoutRemaining: 0,
     previousDistance: Infinity,
-    // A human steps on their own only to a near ball after pressing hit, at their usual sideways speed.
-    speed: controls ? human.speedX : difficulty.speed,
     aimError: difficulty.aimError,
-    misjudgment: difficulty.misjudgment,
-    shotHabits: {},
     weaknesses: {},
     reactionDelay: difficulty.reactionDelay,
-    diveChance: difficulty.diveChance,
-    isDiver: false,
     stamina: 1,
     trust: 1,
-    aimHabit: 0,
-    botState: BotState.Home,
     chaseTarget: null,
-    plannedStyle: null,
-    botStyle,
     abilities: slotsOf(loadout),
     mana: manaSpec.max * manaSpec.startShare,
     armedShot: null,
     silenceRemaining: 0,
-    ...noAbilityEffects(),
+    effects: noAbilityEffects(),
     bumpRemaining: 0,
     diveRemaining: 0,
     lieRemaining: 0,
@@ -157,6 +158,32 @@ export function makePlayer(
     duckRemaining: 0,
     isTweener: false,
     missRemaining: 0,
+  };
+  if (atKeys) {
+    return {
+      ...base,
+      controls: atKeys.controls,
+      humanNumber: atKeys.number,
+      // A human steps on their own only to a near ball after pressing hit, at their usual sideways speed.
+      speed: human.speedX,
+      swingKeys: { stroke: StrokeKind.Drive, arc: 0 },
+      chargeStroke: StrokeKind.Drive,
+      chargeElapsed: 0,
+      aimSide: 0,
+      aimHabit: 0,
+    };
+  }
+  return {
+    ...base,
+    controls: null,
+    speed: difficulty.speed,
+    misjudgment: difficulty.misjudgment,
+    shotHabits: {},
+    diveChance: difficulty.diveChance,
+    isDiver: false,
+    botState: BotState.Home,
+    plannedStyle: null,
+    botStyle,
   };
 }
 
@@ -171,9 +198,7 @@ export function resetForPoint(player: Player): void {
   player.isBraking = false;
   player.sprintElapsed = 0;
   player.previousDistance = Infinity;
-  player.botState = BotState.Home;
   player.chaseTarget = null;
-  player.plannedStyle = null;
   player.missRemaining = 0;
   player.bumpRemaining = 0;
   player.diveRemaining = 0;
@@ -182,8 +207,12 @@ export function resetForPoint(player: Player): void {
   player.bodyHitRemaining = 0;
   player.netTouchRemaining = 0;
   player.wallTouchRemaining = 0;
-  player.isDiver = !player.controls && Math.random() < player.diveChance;
-  Object.assign(player, noAbilityEffects());
+  player.effects = noAbilityEffects();
+  if (!player.controls) {
+    player.botState = BotState.Home;
+    player.plannedStyle = null;
+    player.isDiver = Math.random() < player.diveChance;
+  }
 }
 
 export function updatePlayer(player: Player, deltaTime: number): void {
@@ -208,13 +237,13 @@ export function updatePlayer(player: Player, deltaTime: number): void {
     matchState.phase !== Phase.Serve &&
     !(pending?.kind === 'feed' && pending.isPlaced) &&
     !isRooted(player);
-  const afterPoint = celebrationOf();
-  const isDashing = player.dashRemaining > 0;
+  const afterPoint = currentCelebration();
+  const isDashing = player.effects.dashRemaining > 0;
   const isDiving = player.diveRemaining > 0;
   const previousSpeed = speedOf(player);
   // The dash keeps its velocity; a player who can't move stops dead.
   if (isDashing) {
-    player.dashRemaining = Math.max(0, player.dashRemaining - deltaTime);
+    player.effects.dashRemaining = Math.max(0, player.effects.dashRemaining - deltaTime);
   } else if (isDiving) {
     player.diveRemaining = Math.max(0, player.diveRemaining - deltaTime);
   } else if (player.lieRemaining > 0) {
@@ -240,7 +269,7 @@ export function updatePlayer(player: Player, deltaTime: number): void {
     player.stridesRun += strideRateOf(player) * deltaTime;
   }
   // The dash stops dead at its end.
-  if (isDashing && player.dashRemaining <= 0) {
+  if (isDashing && player.effects.dashRemaining <= 0) {
     Object.assign(player, standStill);
   }
   if (isDiving && player.diveRemaining <= 0) {
@@ -265,7 +294,7 @@ export function updatePlayer(player: Player, deltaTime: number): void {
 /** Toward the place for the serve, through the doorway if need be, fast enough to be there in time. */
 function walkToPlace(player: Player, deltaTime: number): Move {
   const place =
-    rallyState.highFive?.spots.get(player) ?? rallyState.servePlaces.get(player) ?? player;
+    serveState.highFive?.spots.get(player) ?? serveState.servePlaces.get(player) ?? player;
   const way = waypointTo(player, place);
   const distance = distanceFrom(player, way.x, way.y);
   if (distance < serveWalk.arriveDistance) {
@@ -273,7 +302,7 @@ function walkToPlace(player: Player, deltaTime: number): Move {
   }
   const left = distance + Math.hypot(place.x - way.x, place.y - way.y);
   // From the frame's start, as `left` is: so the speed holds however long the frames are.
-  const walkedFor = rallyState.walkElapsed - deltaTime;
+  const walkedFor = serveState.walkElapsed - deltaTime;
   const timeLeft = Math.max(deltaTime, serveWalk.arriveTime - walkedFor);
   // Not past the waypoint in one step.
   const speed = Math.min(Math.max(serveWalk.speed, left / timeLeft), distance / deltaTime);
@@ -289,7 +318,7 @@ function intendedMove(player: Player, afterPoint: Celebration | null, deltaTime:
     return celebrationMove(player, afterPoint.winner, afterPoint.elapsed, deltaTime);
   }
   if (player.controls) {
-    return humanInput(player, player.controls, deltaTime);
+    return humanInput(player, deltaTime);
   }
   return botMove(player, deltaTime);
 }
@@ -395,23 +424,20 @@ export function netOpponentOf(player: Player): Player {
   return opponents[Math.min(own.indexOf(player), opponents.length - 1)];
 }
 
-function humanInput(player: Player, controls: Controls, deltaTime: number): Move {
+function humanInput(player: HumanPlayer, deltaTime: number): Move {
+  const { controls } = player;
   if (!player.isCharging && player.swingRemaining <= 0 && tapped(controls.strokes)) {
-    // With several stroke keys pressed at once a drive wins over a slice, a slice over a lob.
-    const isDrive = tapped(controls.hit);
-    beginCharge(player, !isDrive && !tapped(controls.slice), !isDrive && tapped(controls.slice));
+    beginCharge(player, tappedStroke(controls));
     player.aimSide = 0;
   } else if (
     player.isCharging &&
-    advanceCharge(player, chargeKeys(controls, player.chargeIsLob, player.chargeIsSlice), deltaTime)
+    advanceCharge(player, chargeKeys(controls, player.chargeStroke), deltaTime)
   ) {
     // Hit on key release or at full charge.
     player.isCharging = false;
     player.power = chargeFraction(player);
     player.swingRemaining = swingTime;
-    player.swingIsLob = player.chargeIsLob;
-    player.swingArc = arcKeys(controls);
-    player.swingIsSlice = player.chargeIsSlice;
+    player.swingKeys = { stroke: player.chargeStroke, arc: arcKeys(controls) };
     // Corrected at the hit, when the real contact point is known.
     const plan = chargingRallyPlan(player, controls);
     player.swingStyle = swingStyleOf(plan.trajectory, player.chaseTarget?.bounces === 0);
@@ -440,7 +466,7 @@ function humanInput(player: Player, controls: Controls, deltaTime: number): Move
   };
 }
 
-function botMove(player: Player, deltaTime: number): Move {
+function botMove(player: BotPlayer, deltaTime: number): Move {
   if (player.botState === BotState.Chase && player.chaseTarget) {
     return moveToChaseSpot(player, player.chaseTarget, deltaTime);
   }
@@ -465,7 +491,7 @@ function botMove(player: Player, deltaTime: number): Move {
 /** How far a bot waiting for a human's shot leans along x to the side they tend to aim at, m. */
 function leanOf(player: Player): number {
   const hitter = rallyState.receiver;
-  return hitter && hitter.team !== player.team ? hitter.aimHabit * habit.maxLean : 0;
+  return hitter?.controls && hitter.team !== player.team ? hitter.aimHabit * habit.maxLean : 0;
 }
 
 /**

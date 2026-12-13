@@ -1,4 +1,3 @@
-import { setGameSoundMuted } from '../../audio/context.js';
 import { arenaChoices, arenaGravity, Arena } from '../../config/arenas.js';
 import { kitCount, teamAdjectives, teamNouns } from '../../config/opponents.js';
 import { Tactic } from '../../config/bots.js';
@@ -21,7 +20,6 @@ export function startMatch(mode: GameMode, isDemo: boolean): void {
   matchState.startTime = matchState.time;
   matchState.arena = arenaChoices[menuState.arenaIndex] ?? randomPick(Object.values(Arena));
   ball.gravityScale = arenaGravity[matchState.arena];
-  setGameSoundMuted(isDemo);
 
   matchState.players = buildPlayers(mode, isDemo);
   matchState.ownName = pickTeamName(mode);

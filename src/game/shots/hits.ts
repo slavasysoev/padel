@@ -1,6 +1,6 @@
 import { botBehavior } from '../../config/bots.js';
 import { selfDefenseDistance, swingRemainingAfterContact } from '../../config/players.js';
-import { isWhiff, reachOf } from '../abilities/abilities.js';
+import { rollWhiff, reachOf } from '../abilities/abilities.js';
 import { botHit, botWantsBall } from '../players/botShots.js';
 import { isDiveDue, startDive } from '../players/dive.js';
 import { ball, distanceToBall, isTraining, matchState, rallyState } from '../state.js';
@@ -29,7 +29,7 @@ export function checkHits(): void {
           player.swingRemaining = Math.max(player.swingRemaining, swingRemainingAfterContact);
           continue;
         }
-        if (isWhiff(player)) {
+        if (rollWhiff(player)) {
           whiff(player);
           continue;
         }
@@ -43,7 +43,7 @@ export function checkHits(): void {
       (distance < botBehavior.hitDistance || distance > previousDistance) &&
       botWantsBall(player)
     ) {
-      if (isWhiff(player)) {
+      if (rollWhiff(player)) {
         whiff(player);
         continue;
       }

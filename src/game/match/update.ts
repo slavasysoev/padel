@@ -1,5 +1,3 @@
-import { updateCrowd } from '../../audio/crowd.js';
-import { toggleMusic, updateMusic } from '../../audio/music.js';
 import { replay } from '../../config/camera.js';
 import { physicsClock } from '../../config/physics.js';
 import { ceremony } from '../../config/players.js';
@@ -9,7 +7,7 @@ import {
   timing,
   trainingCurtainTime,
 } from '../../config/rules.js';
-import { backKeys, lessonKeys, menuKeys, musicKeys, pauseKeys } from '../../input/controls.js';
+import { backKeys, lessonKeys, menuKeys, pauseKeys } from '../../input/controls.js';
 import { tapped } from '../../input/keyboard.js';
 import { timeScale, updateAbilities } from '../abilities/abilities.js';
 import { updateBotAbilities } from '../players/botAbilities.js';
@@ -18,8 +16,6 @@ import { planReturn } from '../players/bots.js';
 import { separatePartners } from '../players/bump.js';
 import { updateDucks } from '../players/duck.js';
 import { updateGlass } from '../ball/glass.js';
-import { crowdMood } from './crowdMood.js';
-import { musicCue } from './musicCue.js';
 import { updateIntro } from './intro.js';
 import { startDemo } from './match.js';
 import { canContinue, openMenu, pauseToMenu, updateMenu } from './menu.js';
@@ -51,10 +47,8 @@ import { changeLesson, isBallSettled } from './training.js';
 import { Phase } from '../types.js';
 
 export function update(rawDeltaTime: number): void {
-  displayState.impacts.length = 0;
-  if (tapped(musicKeys)) {
-    toggleMusic();
-  }
+  displayState.events.length = 0;
+  displayState.sounds.length = 0;
   if (menuState.isOpen) {
     updateMenu();
   } else {
@@ -90,8 +84,6 @@ export function update(rawDeltaTime: number): void {
       }
     }
   }
-  updateCrowd(crowdMood(), rawDeltaTime);
-  updateMusic(musicCue());
   if (matchState.isPaused) {
     return;
   }

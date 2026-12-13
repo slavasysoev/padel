@@ -12,9 +12,16 @@ import { centerX, netY } from '../../config/court.js';
 import { forwardOf } from '../geometry.js';
 import { stepBall } from '../ball/physics.js';
 import { botPower, launchBall, powerShotPlan, type ShotPlan } from '../ball/power.js';
-import { ball, displayState, rallyState, teamPlayers, timeSinceLastHit } from '../state.js';
-import { markAbilityUsed } from './abilities.js';
-import { Ability, ImpactKind, type Ball, type Player, type Team } from '../types.js';
+import {
+  ball,
+  displayState,
+  rallyState,
+  teamPlayers,
+  timeSinceLastHit,
+  courtEffects,
+} from '../state.js';
+import { areAbilitiesHeld, markAbilityUsed } from './abilities.js';
+import { Ability, GameEventKind, type Ball, type Player, type Team } from '../types.js';
 
 /** A hit about to be launched: where to, how hard, and how far it may stray. */
 export type Stroke = { plan: ShotPlan; power: number; error: number };
@@ -24,10 +31,11 @@ export type Stroke = { plan: ShotPlan; power: number; error: number };
  * The return of serve is played without: the armed shot waits for the next hit.
  */
 export function takeShotAbility(player: Player): Ability | null {
-  if (rallyState.isServe) {
+  if (areAbilitiesHeld()) {
     return null;
   }
-  const shotAbility = player.armedShot ?? (player.berserkRemaining > 0 ? Ability.Berserk : null);
+  const shotAbility =
+    player.armedShot ?? (player.effects.berserkRemaining > 0 ? Ability.Berserk : null);
   if (player.armedShot !== null) {
     markAbilityUsed(player, player.armedShot);
   }
@@ -37,7 +45,8 @@ export function takeShotAbility(player: Player): Ability | null {
 
 /** How far the rage has grown, 0 as it starts to 1 as it ends; 0 for a player not in a rage. */
 export function rageOf(player: Player): number {
-  return player.berserkRemaining > 0 ? 1 - player.berserkRemaining / berserk.time : 0;
+  const { berserkRemaining } = player.effects;
+  return berserkRemaining > 0 ? 1 - berserkRemaining / berserk.time : 0;
 }
 
 /** The value of a rage's setting at `rage`: from its start to its end. */
@@ -132,23 +141,23 @@ function launchDecoy(plan: ShotPlan, power: number): void {
   }
   const fake = { ...ball };
   launchBall(fake, { ...plan, aimX }, power, 0);
-  rallyState.decoy = fake;
-  rallyState.isDecoyFooling = Math.random() < decoy.foolChance;
+  courtEffects.decoy = fake;
+  courtEffects.isDecoyFooling = Math.random() < decoy.foolChance;
 }
 
 /** The decoy flies on until it touches anything, and vanishes then. */
 export function updateDecoy(deltaTime: number): void {
-  const fake = rallyState.decoy;
+  const fake = courtEffects.decoy;
   if (fake && stepBall(fake, deltaTime).length > 0) {
     popDecoy();
   }
 }
 
 export function popDecoy(): void {
-  const fake = rallyState.decoy;
+  const fake = courtEffects.decoy;
   if (fake) {
-    displayState.impacts.push({ kind: ImpactKind.DecoyPop, x: fake.x, y: fake.y, z: fake.z });
-    rallyState.decoy = null;
+    displayState.events.push({ kind: GameEventKind.DecoyPop, x: fake.x, y: fake.y, z: fake.z });
+    courtEffects.decoy = null;
   }
 }
 
@@ -157,10 +166,10 @@ export function popDecoy(): void {
  * them; and with no curve shot's kick, for nobody sees it coming. The bots predict from it.
  */
 export function ballSeenBy(team: Team): Ball {
-  const fake = rallyState.decoy;
+  const fake = courtEffects.decoy;
   const isFooled =
     fake !== null &&
-    rallyState.isDecoyFooling &&
+    courtEffects.isDecoyFooling &&
     team !== rallyState.lastHitTeam &&
     timeSinceLastHit() < decoy.foolTime;
   const seen = isFooled ? fake : ball;

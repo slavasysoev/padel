@@ -3,7 +3,7 @@
 import { serve } from '../../config/shots.js';
 import type { HandSpot } from '../../gfx/character/sprite.js';
 import { projectToScreen } from '../../gfx/projection.js';
-import { ball, matchState, rallyState } from '../../game/state.js';
+import { ball, matchState, serveState } from '../../game/state.js';
 import { Phase, type Player } from '../../game/types.js';
 import { linearInterpolation } from '../../utils/math.js';
 import type { Position } from '../../utils/geometry.js';
@@ -32,13 +32,13 @@ const handDepth = 0.01;
 export function isBallAway(): boolean {
   const isTrainingBallAway =
     matchState.phase === Phase.TrainingPause && matchState.pendingResult?.kind === 'attempt';
-  return matchState.phase === Phase.Intro || rallyState.highFive !== null || isTrainingBallAway;
+  return matchState.phase === Phase.Intro || serveState.highFive !== null || isTrainingBallAway;
 }
 
 /** Whether the ball is the player's to hold: going to serve (past the high five), or serving. */
 export function isHoldingBall(player: Player): boolean {
   const isBeforeServe = matchState.phase === Phase.Walk || matchState.phase === Phase.Serve;
-  return isBeforeServe && !rallyState.highFive && player === rallyState.server;
+  return isBeforeServe && !serveState.highFive && player === serveState.server;
 }
 
 /**
@@ -54,7 +54,7 @@ export function serveBallOf(server: Player, holder: Holder): ServeBall {
     x: server.x,
     y: server.y + (freeHand.depth < 0 ? -handDepth : handDepth),
   };
-  const release = matchState.phase === Phase.Serve ? rallyState.serveRelease : null;
+  const release = matchState.phase === Phase.Serve ? serveState.serveRelease : null;
   if (!release) {
     const isBouncing = matchState.phase === Phase.Serve && !server.isCharging;
     const height = isBouncing ? ball.z / serve.tossAmplitude : 1;

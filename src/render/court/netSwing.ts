@@ -4,7 +4,7 @@
 // to the posts as a wave. It calms down on the game time.
 import { courtWidth, netHeight } from '../../config/court.js';
 import { effects } from '../../config/render.js';
-import { ImpactKind, type Impact } from '../../game/types.js';
+import { GameEventKind, type GameEventOf } from '../../game/types.js';
 import { clamp, fullTurn } from '../../utils/math.js';
 
 const { columns, rows } = effects.net;
@@ -78,17 +78,18 @@ function bump(distance: number, reach: number): number {
  * of the strike, ½·m·v², as its stretch: it goes in as far as v·√m, and a harder strike goes in
  * less and less further, as a net stiffens, so that the hardest are still told apart.
  */
-export function strikeNet(impact: Impact): void {
+export function strikeNet(
+  event: GameEventOf<typeof GameEventKind.Net | typeof GameEventKind.NetTouch>,
+): void {
   const { mass, maxKick, width, height } =
-    impact.kind === ImpactKind.NetTouch ? effects.net.body : effects.net.ball;
+    event.kind === GameEventKind.NetTouch ? effects.net.body : effects.net.ball;
   const { gain } = effects.net;
-  const direction = impact.impactDirection ?? 1;
-  const stretch = gain * (impact.impactSpeed ?? 0) * Math.sqrt(mass);
-  const kick = direction * maxKick * Math.tanh(stretch / maxKick);
+  const stretch = gain * event.impactSpeed * Math.sqrt(mass);
+  const kick = event.impactDirection * maxKick * Math.tanh(stretch / maxKick);
   for (let row = 1; row < rows; row++) {
-    const reachZ = bump(Math.abs(row * rowSpacing - impact.z), height);
+    const reachZ = bump(Math.abs(row * rowSpacing - event.z), height);
     for (let column = 1; column < columns - 1; column++) {
-      const reachX = bump(Math.abs(column * netSpacing - impact.x), width);
+      const reachX = bump(Math.abs(column * netSpacing - event.x), width);
       speeds[indexOf(column, row)] += kick * reachX * reachZ;
     }
   }

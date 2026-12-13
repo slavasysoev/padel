@@ -47,24 +47,48 @@ import {
   Ability,
   GameMode,
   PhysicsEventType,
+  StrokeKind,
   SwingStyle,
   type Ball,
+  type HumanPlayer,
   type Intercept,
   type Player,
   Team,
 } from '../types.js';
 
 function playerAt(x: number, y: number, team: Team = Team.First): Player {
-  const player = makePlayer(team, 0, null, 0, difficulties[0], false);
+  const player = makePlayer({
+    team: team,
+    indexInTeam: 0,
+    difficulty: difficulties[0],
+    hasPartner: false,
+  });
   player.x = x;
   player.y = y;
   return player;
 }
 
+/** A near-team human at (x, y). */
+function humanAt(x: number, y: number): HumanPlayer {
+  const player = makePlayer({
+    team: Team.First,
+    indexInTeam: 0,
+    difficulty: difficulties[0],
+    hasPartner: false,
+    human: { controls: humanControls, number: 1 },
+  });
+  Object.assign(player, { x, y });
+  return player;
+}
+
 describe('chargingSwingStyle', () => {
-  const styleAt = (z: number, bounces: number, isLob = false): SwingStyle => {
-    const player = playerAt(centerX, netY + 5);
-    player.chargeIsLob = isLob;
+  const styleAt = (
+    z: number,
+    bounces: number,
+    stroke: StrokeKind = StrokeKind.Drive,
+  ): SwingStyle => {
+    const player = humanAt(centerX, netY + 5);
+    player.chargeStroke = stroke;
     const target = { x: centerX, y: netY + 5, z, time: 1, bounces, isContraparedBall: false };
     return chargingSwingStyle(player, humanControls, target);
   };
@@ -76,7 +100,7 @@ describe('chargingSwingStyle', () => {
   });
 
   it('charging a lob is a lob', () => {
-    expect(styleAt(1, 1, true)).toBe(SwingStyle.Lob);
+    expect(styleAt(1, 1, StrokeKind.Lob)).toBe(SwingStyle.Lob);
   });
 });
 
@@ -92,45 +116,58 @@ describe('shotTrajectory', () => {
   const offGlass: Contact = { z: 1, netDistance: 9, isOffBackGlass: true, isBesideCourt: false };
 
   it('plays a lob, a contrapared with down and a sliced lob with up', () => {
-    expect(shotTrajectory(true, 0, false, baseline)).toBe(lobSpec);
-    expect(shotTrajectory(true, -1, false, baseline)).toBe(contrapared.trajectory);
-    expect(shotTrajectory(true, 1, false, baseline)).toBe(slicedLob);
+    expect(shotTrajectory({ stroke: StrokeKind.Lob, arc: 0 }, baseline)).toBe(lobSpec);
+    expect(shotTrajectory({ stroke: StrokeKind.Lob, arc: -1 }, baseline)).toBe(
+      contrapared.trajectory,
+    );
+    expect(shotTrajectory({ stroke: StrokeKind.Lob, arc: 1 }, baseline)).toBe(slicedLob);
   });
 
   it('plays an outside lob from beside the court', () => {
-    expect(shotTrajectory(true, -1, false, { ...baseline, isBesideCourt: true })).toBe(outsideLob);
+    expect(
+      shotTrajectory({ stroke: StrokeKind.Lob, arc: -1 }, { ...baseline, isBesideCourt: true }),
+    ).toBe(outsideLob);
   });
 
   it('smashes for a por 4 with down held only close to the net', () => {
-    expect(shotTrajectory(false, -1, false, { ...overhead, netDistance: 2 })).toBe(
-      porCuatro.trajectory,
-    );
-    expect(shotTrajectory(false, -1, false, { ...overhead, netDistance: 5 })).toBe(
-      smashSpec.trajectory,
-    );
+    expect(
+      shotTrajectory({ stroke: StrokeKind.Drive, arc: -1 }, { ...overhead, netDistance: 2 }),
+    ).toBe(porCuatro.trajectory);
+    expect(
+      shotTrajectory({ stroke: StrokeKind.Drive, arc: -1 }, { ...overhead, netDistance: 5 }),
+    ).toBe(smashSpec.trajectory);
   });
 
   it('picks the overhead stroke from the arrows and slice', () => {
-    expect(shotTrajectory(false, 0, false, overhead)).toBe(smashSpec.trajectory);
-    expect(shotTrajectory(false, 1, false, overhead)).toBe(rulo);
-    expect(shotTrajectory(false, 0, true, overhead)).toBe(bandeja);
-    expect(shotTrajectory(false, -1, true, overhead)).toBe(vibora.trajectory);
+    expect(shotTrajectory({ stroke: StrokeKind.Drive, arc: 0 }, overhead)).toBe(
+      smashSpec.trajectory,
+    );
+    expect(shotTrajectory({ stroke: StrokeKind.Drive, arc: 1 }, overhead)).toBe(rulo);
+    expect(shotTrajectory({ stroke: StrokeKind.Slice, arc: 0 }, overhead)).toBe(bandeja);
+    expect(shotTrajectory({ stroke: StrokeKind.Slice, arc: -1 }, overhead)).toBe(vibora.trajectory);
   });
 
   it('plays down and slice as a gancho at the net, a dejada near it, a chiquita further back', () => {
-    expect(shotTrajectory(false, -1, true, atNet)).toBe(gancho.trajectory);
-    expect(shotTrajectory(false, -1, true, { ...atNet, z: 0.5 })).toBe(dejada);
-    expect(shotTrajectory(false, -1, true, { ...atNet, netDistance: dejadaNetDistance })).toBe(
-      chiquita,
+    expect(shotTrajectory({ stroke: StrokeKind.Slice, arc: -1 }, atNet)).toBe(gancho.trajectory);
+    expect(shotTrajectory({ stroke: StrokeKind.Slice, arc: -1 }, { ...atNet, z: 0.5 })).toBe(
+      dejada,
     );
-    expect(shotTrajectory(false, 0, false, atNet)).toBe(drive.normal);
+    expect(
+      shotTrajectory(
+        { stroke: StrokeKind.Slice, arc: -1 },
+        { ...atNet, netDistance: dejadaNetDistance },
+      ),
+    ).toBe(chiquita);
+    expect(shotTrajectory({ stroke: StrokeKind.Drive, arc: 0 }, atNet)).toBe(drive.normal);
   });
 
   it('hits a high ball come off the own back glass down as a bajada', () => {
-    expect(shotTrajectory(false, 0, false, offGlass)).toBe(bajada.trajectory);
-    expect(shotTrajectory(false, 1, false, offGlass)).toBe(bajada.trajectory);
-    expect(shotTrajectory(false, 0, false, { ...offGlass, z: 0.7 })).toBe(drive.normal);
-    expect(shotTrajectory(true, 0, false, offGlass)).toBe(lobSpec);
+    expect(shotTrajectory({ stroke: StrokeKind.Drive, arc: 0 }, offGlass)).toBe(bajada.trajectory);
+    expect(shotTrajectory({ stroke: StrokeKind.Drive, arc: 1 }, offGlass)).toBe(bajada.trajectory);
+    expect(shotTrajectory({ stroke: StrokeKind.Drive, arc: 0 }, { ...offGlass, z: 0.7 })).toBe(
+      drive.normal,
+    );
+    expect(shotTrajectory({ stroke: StrokeKind.Lob, arc: 0 }, offGlass)).toBe(lobSpec);
   });
 });
 
@@ -201,7 +238,12 @@ describe('aimSwing', () => {
 
 describe('aimSwing running back', () => {
   it('meets a low ball that got past between the legs, but not a higher one, one ahead or standing', () => {
-    const player = makePlayer(Team.First, 0, null, 0, difficulties[0], false);
+    const player = makePlayer({
+      team: Team.First,
+      indexInTeam: 0,
+      difficulty: difficulties[0],
+      hasPartner: false,
+    });
     Object.assign(player, { x: 5, y: 15, velocityY: tweener.minSpeed + 1 });
     aimSwing(player, 5.2, 15.4, 0.5);
     expect(player.isTweener).toBe(true);
@@ -247,13 +289,13 @@ describe('chargingRallyPlan', () => {
 
   it('meets a low rising ball once it has climbed to a comfortable height', () => {
     ballAt(0.05, 4);
-    const plan = chargingRallyPlan(playerAt(5, 16), humanControls);
+    const plan = chargingRallyPlan(humanAt(5, 16), humanControls);
     expect(plan.from.z).toBeGreaterThanOrEqual(comfortZ);
   });
 
   it('meets a low falling ball at once', () => {
     ballAt(0.3, -1);
-    const plan = chargingRallyPlan(playerAt(5, 16), humanControls);
+    const plan = chargingRallyPlan(humanAt(5, 16), humanControls);
     expect(plan.from.z).toBeLessThan(comfortZ);
   });
 });
@@ -271,7 +313,7 @@ describe('rallyAimX', () => {
 
 describe('updateRallyAim', () => {
   it('keeps the side when no side is held', () => {
-    const player = playerAt(5, 16);
+    const player = humanAt(5, 16);
     player.aimSide = 1;
     updateRallyAim(player, humanControls);
     expect(player.aimSide).toBe(1);
@@ -353,7 +395,10 @@ describe('humanHit', () => {
   it('plays the stroke of the keys held as hit was released, though they are let go by the contact', () => {
     startMatch(GameMode.Singles, false);
     const [player] = matchState.players;
-    Object.assign(player, { swingIsLob: false, swingArc: -1, swingIsSlice: true });
+    if (!player.controls) {
+      throw new Error('the human plays first');
+    }
+    player.swingKeys = { stroke: StrokeKind.Slice, arc: -1 };
     Object.assign(ball, { x: player.x, y: player.y, z: 0.5, velocityX: 0, velocityY: 3 });
     rallyState.bounces = 1;
     humanHit(player);

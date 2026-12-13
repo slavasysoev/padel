@@ -18,16 +18,13 @@ import { launchBall, misjudgedPower, powerToDepth, type ShotPlan } from '../ball
 import { distanceToNet, opponentOf } from '../geometry.js';
 import { contactAt, kickOff, rallyPlan, shotTrajectory } from '../shots/shots.js';
 import { matchState, teamPlayers } from '../state.js';
-import type { Ball, Challenge, Intercept, Player } from '../types.js';
+import type { Ball, BotPlayer, Challenge, Intercept, Player, StrokeKeys } from '../types.js';
 import { predictIntercepts, slackOf } from './interception.js';
 import { distrustedOf, distrustOf } from './trust.js';
 import { weaknessToShot } from './weaknesses.js';
 
 /** A shot a bot can hit: the keys it "holds", the depths to aim at and the trait that likes it. */
-export type ShotOption = {
-  isLob: boolean;
-  arc: number;
-  isSlice: boolean;
+export type ShotOption = StrokeKeys & {
   depths: readonly number[];
   trait: keyof BotTraits | null;
 };
@@ -39,7 +36,7 @@ export type ShotChoice<T extends ShotOption> = { option: T; plan: ShotPlan; powe
  * the targets across the court. The worse the player's judgement, the more it is off.
  */
 export function chooseShot<T extends ShotOption>(
-  player: Player,
+  player: BotPlayer,
   from: Ball,
   options: readonly T[],
   error: number,
@@ -48,7 +45,7 @@ export function chooseShot<T extends ShotOption>(
   let best: ShotChoice<T> | null = null;
   let bestValue = -Infinity;
   for (const option of options) {
-    const trajectory = shotTrajectory(option.isLob, option.arc, option.isSlice, contactAt(from));
+    const trajectory = shotTrajectory(option, contactAt(from));
     const preference = option.trait ? preferenceFor(player, option.trait) : 0;
     for (const aimX of botBehavior.targetsX) {
       const target = nearestTo(opponents, aimX);
@@ -85,14 +82,14 @@ function tacticOf(player: Player): (typeof tactics)[Tactic] {
 }
 
 /** What the player's style and the team's tactic add to a shot, less what playing it too often takes off. */
-function preferenceFor(player: Player, trait: keyof BotTraits): number {
+function preferenceFor(player: BotPlayer, trait: keyof BotTraits): number {
   const liking = botTraits[player.botStyle][trait] - 1 + (tacticOf(player).traits[trait] ?? 1) - 1;
   return liking * shotValue.liking - (player.shotHabits[trait] ?? 0) * shotValue.repetition;
 }
 
 /** The player has hit the shot or the serve `played`, out of the `options` it could have been. */
 export function learnHabit(
-  player: Player,
+  player: BotPlayer,
   played: { trait: Challenge | null },
   options: readonly { trait: Challenge | null }[],
 ): void {

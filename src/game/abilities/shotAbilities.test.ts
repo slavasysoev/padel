@@ -13,7 +13,7 @@ import {
   takeShotAbility,
   type Stroke,
 } from './shotAbilities.js';
-import { ball, rallyState } from '../state.js';
+import { ball, rallyState, courtEffects } from '../state.js';
 import { Ability, Team } from '../types.js';
 
 const plan: ShotPlan = {
@@ -27,7 +27,12 @@ const stroke: Stroke = { plan, power: 0.5, error: 1 };
 
 describe('takeShotAbility', () => {
   it('uses up the armed shot ability', () => {
-    const player = makePlayer(Team.First, 0, null, 0, difficulties[0], false);
+    const player = makePlayer({
+      team: Team.First,
+      indexInTeam: 0,
+      difficulty: difficulties[0],
+      hasPartner: false,
+    });
     player.armedShot = Ability.CurveShot;
     expect(takeShotAbility(player)).toBe(Ability.CurveShot);
     expect(player.armedShot).toBeNull();
@@ -35,13 +40,23 @@ describe('takeShotAbility', () => {
   });
 
   it('plays every hit of a rage as a berserk one', () => {
-    const player = makePlayer(Team.First, 0, null, 0, difficulties[0], false);
-    player.berserkRemaining = 1;
+    const player = makePlayer({
+      team: Team.First,
+      indexInTeam: 0,
+      difficulty: difficulties[0],
+      hasPartner: false,
+    });
+    player.effects.berserkRemaining = 1;
     expect(takeShotAbility(player)).toBe(Ability.Berserk);
   });
 
   it('keeps the armed shot through the return of serve', () => {
-    const player = makePlayer(Team.First, 0, null, 0, difficulties[0], false);
+    const player = makePlayer({
+      team: Team.First,
+      indexInTeam: 0,
+      difficulty: difficulties[0],
+      hasPartner: false,
+    });
     player.armedShot = Ability.CurveShot;
     rallyState.isServe = true;
     expect(takeShotAbility(player)).toBeNull();
@@ -52,14 +67,24 @@ describe('takeShotAbility', () => {
 
 describe('returnErrorScale', () => {
   it('whoever returns a curve shot goes wild', () => {
-    const player = makePlayer(Team.Second, 0, null, 0, difficulties[0], false);
+    const player = makePlayer({
+      team: Team.Second,
+      indexInTeam: 0,
+      difficulty: difficulties[0],
+      hasPartner: false,
+    });
     rallyState.lastShotAbility = Ability.CurveShot;
     expect(returnErrorScale(player)).toBe(curveShot.returnErrorScale);
     rallyState.lastShotAbility = null;
   });
 
   it('whoever returns a rage hit goes wilder as the rage grows', () => {
-    const player = makePlayer(Team.Second, 0, null, 0, difficulties[0], false);
+    const player = makePlayer({
+      team: Team.Second,
+      indexInTeam: 0,
+      difficulty: difficulties[0],
+      hasPartner: false,
+    });
     rallyState.lastShotAbility = Ability.Berserk;
     rallyState.lastRage = 0;
     expect(returnErrorScale(player)).toBe(berserk.returnErrorScale.start);
@@ -71,11 +96,16 @@ describe('returnErrorScale', () => {
 
 describe('rageOf', () => {
   it('grows from 0 as the rage starts to 1 as it ends, and is 0 outside it', () => {
-    const player = makePlayer(Team.First, 0, null, 0, difficulties[0], false);
+    const player = makePlayer({
+      team: Team.First,
+      indexInTeam: 0,
+      difficulty: difficulties[0],
+      hasPartner: false,
+    });
     expect(rageOf(player)).toBe(0);
-    player.berserkRemaining = berserk.time;
+    player.effects.berserkRemaining = berserk.time;
     expect(rageOf(player)).toBe(0);
-    player.berserkRemaining = berserk.time / 4;
+    player.effects.berserkRemaining = berserk.time / 4;
     expect(rageOf(player)).toBeCloseTo(0.75);
   });
 });
@@ -109,7 +139,7 @@ describe('strokeWithShotAbility', () => {
 describe('startShotAbilityFlight', () => {
   beforeEach(() => {
     ball.kick = 0;
-    rallyState.decoy = null;
+    courtEffects.decoy = null;
   });
 
   it('a curve shot kicks out toward the side', () => {
@@ -122,7 +152,7 @@ describe('startShotAbilityFlight', () => {
   /** Where across the court the decoy flies to at the depth of the plan's aim. */
   function decoyAimX(shotPlan: ShotPlan): number {
     startShotAbilityFlight(Ability.Decoy, shotPlan, stroke.power);
-    const fake = rallyState.decoy;
+    const fake = courtEffects.decoy;
     if (!fake) {
       return NaN;
     }

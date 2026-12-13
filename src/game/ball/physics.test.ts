@@ -120,9 +120,9 @@ describe('stepBall: walls', () => {
 
   it('a wall event tells the mesh from the glass', () => {
     const [glass] = stepBall(makeBall({ x: 0.06, y: 18, velocityX: -5 }), deltaTime);
-    expect(glass.isMesh).toBe(false);
+    expect(glass).toMatchObject({ isMesh: false });
     const [mesh] = stepBall(makeBall({ x: 0.06, y: 12, velocityX: -5 }), deltaTime);
-    expect(mesh.isMesh).toBe(true);
+    expect(mesh).toMatchObject({ isMesh: true });
   });
 
   it('an out ball does not report further bounces', () => {
@@ -208,10 +208,14 @@ describe('stepBall: net', () => {
     const ball = makeBall({ y: netY + 0.05, z: netHeight / 3, velocityY: -10 });
     const events = stepBall(ball, deltaTime);
     expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({ type: PhysicsEventType.Net, courtHalf: Team.First });
-    expect(events[0].netImpactSpeed).toBeCloseTo(10, 0);
+    const [event] = events;
+    expect(event).toMatchObject({ type: PhysicsEventType.Net, courtHalf: Team.First });
+    if (event.type !== PhysicsEventType.Net) {
+      return;
+    }
+    expect(event.netImpactSpeed).toBeCloseTo(10, 0);
     // Going toward smaller y.
-    expect(events[0].netDirection).toBe(-1);
+    expect(event.netDirection).toBe(-1);
     expect(ball.y).toBeCloseTo(netY + netHit.pushOut);
     expect(ball.velocityY).toBeGreaterThan(0);
   });
@@ -299,7 +303,11 @@ describe('stepBall: heavy and curving balls', () => {
   it('a wall event tells which wall and how hard', () => {
     const ball = makeBall({ y: courtLength - 0.04, velocityY: 5 });
     const [event] = stepBall(ball, deltaTime);
-    expect(event.wallHit?.wall).toBe(CourtWall.Near);
-    expect(event.wallHit?.impactSpeed).toBeCloseTo(5, 0);
+    expect(event.type).toBe(PhysicsEventType.Wall);
+    if (event.type !== PhysicsEventType.Wall) {
+      return;
+    }
+    expect(event.wallHit.wall).toBe(CourtWall.Near);
+    expect(event.wallHit.impactSpeed).toBeCloseTo(5, 0);
   });
 });

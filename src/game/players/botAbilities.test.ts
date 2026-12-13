@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { centerX } from '../../config/court.js';
 import { yFromNet } from '../geometry.js';
 import { buildPlayers } from '../match/roster.js';
-import { matchState, rallyState, teamPlayers } from '../state.js';
+import { matchState, rallyState, teamPlayers, courtEffects } from '../state.js';
 import { Ability, GameMode, Phase, type Player, Team } from '../types.js';
 import { botWantsAbility, updateBotAbilities } from './botAbilities.js';
 
@@ -17,7 +17,7 @@ beforeEach(() => {
   for (const player of matchState.players) {
     Object.assign(player, { x: centerX, y: yFromNet(player.team, 7), speed: 4 });
   }
-  Object.assign(rallyState, { shieldRemaining: [0, 0], timeSlowRemaining: 0 });
+  Object.assign(courtEffects, { shieldRemaining: [0, 0], timeSlowRemaining: 0 });
 });
 
 /** The ball comes to the receiver, `distance` m aside of them in `time` s. */
@@ -107,7 +107,7 @@ describe('a bot uses', () => {
 
   it('a stomp to shatter a shield', () => {
     sendTo(opponent, 1, 1);
-    rallyState.shieldRemaining[Team.Second] = 1;
+    courtEffects.shieldRemaining[Team.Second] = 1;
     expect(wants(Ability.Stomp)).toBe(true);
   });
 });

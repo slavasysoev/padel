@@ -32,7 +32,7 @@ import {
   effects,
 } from '../../config/render.js';
 import { projectToScreen } from '../../gfx/projection.js';
-import { celebrationOf, displayState, matchState, ball } from '../../game/state.js';
+import { currentCelebration, displayState, matchState, ball } from '../../game/state.js';
 import { Reaction } from '../../game/players/reactions.js';
 import {
   wantedHeadingOf,
@@ -76,7 +76,7 @@ function bodyPositionOf(player: Player): Position {
 
 /** Chest to chest the partners meet at the top of the jump; hugging, they stand close. */
 function embraceShiftOf(player: Player, hop: Hop | null): number {
-  const moment = celebrationOf() && displayState.pairMoments.get(player);
+  const moment = currentCelebration() && displayState.pairMoments.get(player);
   if (!moment?.spot || ![player, moment.partner].every(isAtMoment)) {
     return 0;
   }
@@ -129,7 +129,7 @@ export function figureOf(player: Player): Figure {
   // The near team is drawn from the big sheets, the far one from the small.
   const size = player.team === Team.First ? SheetSize.Near : SheetSize.Far;
   const scale = sheetScales[size];
-  const afterPoint = celebrationOf();
+  const afterPoint = currentCelebration();
   // A knee slide moves without stepping.
   const isSliding = reactionShownOf(player, afterPoint) === Reaction.KneeSlide;
   const gait: Gait = {
@@ -158,7 +158,7 @@ export function figureOf(player: Player): Figure {
   const shown = {
     ...pose,
     headYaw: headYawOf(player, heading, tumble),
-    armScale: player.longArmsRemaining > 0 ? longArmScale : 1,
+    armScale: player.effects.longArmsRemaining > 0 ? longArmScale : 1,
   };
   // A falling body is turned any way: only the code draws it.
   const sprite =
@@ -197,7 +197,7 @@ function headYawOf(player: Player, heading: number, tumble: Tumble | undefined):
 
 /** A frozen body shivers a pixel from side to side. */
 function shiverOf(player: Player): number {
-  if (player.slowRemaining <= 0) {
+  if (player.effects.slowRemaining <= 0) {
     return 0;
   }
   return blinkFrame(matchState.time, shiverFps) === 0 ? -1 : 1;

@@ -15,7 +15,7 @@ import { rallyState } from '../state.js';
 import { Ability, type Player, Team } from '../types.js';
 
 function player(team: Team): Player {
-  return makePlayer(team, 0, null, 0, difficulties[0], false);
+  return makePlayer({ team: team, indexInTeam: 0, difficulty: difficulties[0], hasPartner: false });
 }
 
 /** A point in which the dash of each of `users` acted. */

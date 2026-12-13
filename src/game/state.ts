@@ -12,7 +12,7 @@ import {
   type Ball,
   type BounceMark,
   type Challenge,
-  type Impact,
+  type GameEvent,
   type Loadout,
   Phase,
   ServeKind,
@@ -20,6 +20,7 @@ import {
   type PerTeam,
   type Player,
   type Score,
+  type SoundCue,
   SwingStyle,
   Team,
   type UmpireSignal,
@@ -133,7 +134,7 @@ export const matchState: {
   gameOverElapsed: 0,
 };
 
-/** The current rally and the serve that starts it. */
+/** The current rally. */
 export const rallyState: {
   lastHitTeam: Team;
   lastHitter: Player | null;
@@ -155,23 +156,6 @@ export const rallyState: {
   lastShotAbility: Ability | null;
   abilitiesUsed: Map<Player, Set<Ability>>;
   lastRage: number;
-  decoy: Ball | null;
-  isDecoyFooling: boolean;
-  shieldRemaining: PerTeam<number>;
-  timeSlowRemaining: number;
-  timeSlowCaster: Player | null;
-  server: Player | null;
-  serveElapsed: number;
-  serveKind: ServeKind;
-  botServeDelay: number;
-  serveAimAngle: number;
-  serveChallenges: Challenge[];
-  serveTurnElapsed: number;
-  serveRelease: { power: number; error: number; elapsed: number } | null;
-  serveBox: { minX: number; maxX: number };
-  servePlaces: Map<Player, Position>;
-  walkElapsed: number;
-  highFive: { spots: Map<Player, Position>; clapElapsed: number | null } | null;
 } = {
   lastHitTeam: Team.First,
   /** Who hit the ball last; null — no player did (a shield). */
@@ -207,6 +191,16 @@ export const rallyState: {
   abilitiesUsed: new Map<Player, Set<Ability>>(),
   /** How far the rage had grown at the last hit, if it was a berserk's: 0 to 1. */
   lastRage: 0,
+};
+
+/** The abilities acting on the court in this rally: a decoy, the shields, a time slow. */
+export const courtEffects: {
+  decoy: Ball | null;
+  isDecoyFooling: boolean;
+  shieldRemaining: PerTeam<number>;
+  timeSlowRemaining: number;
+  timeSlowCaster: Player | null;
+} = {
   /** The fake ball flying with a decoy shot, until it touches anything. */
   decoy: null,
   /** The opponents run for the decoy for a moment after the hit. */
@@ -216,7 +210,23 @@ export const rallyState: {
   /** Time left of the time slow, s, and who slowed it: they alone move as fast as ever. */
   timeSlowRemaining: 0,
   timeSlowCaster: null,
+};
 
+/** The walk to the places for the next serve, and the serve until the ball is struck. */
+export const serveState: {
+  server: Player | null;
+  serveElapsed: number;
+  serveKind: ServeKind;
+  botServeDelay: number;
+  serveAimAngle: number;
+  serveChallenges: Challenge[];
+  serveTurnElapsed: number;
+  serveRelease: { power: number; error: number; elapsed: number } | null;
+  serveBox: { minX: number; maxX: number };
+  servePlaces: Map<Player, Position>;
+  walkElapsed: number;
+  highFive: { spots: Map<Player, Position>; clapElapsed: number | null } | null;
+} = {
   server: null,
   serveElapsed: 0,
   /** Picked by the server's keys, or by a bot, until the ball is released. */
@@ -260,7 +270,8 @@ export const displayState: {
   banner: string;
   bannerRemaining: number;
   marks: BounceMark[];
-  impacts: Impact[];
+  events: GameEvent[];
+  sounds: SoundCue[];
   cheerRemaining: number;
   groanRemaining: number;
   waveRemaining: number;
@@ -283,8 +294,10 @@ export const displayState: {
   banner: '',
   bannerRemaining: 0,
   marks: [],
-  /** What the ball struck since the last update; emptied at the start of each update. */
-  impacts: [],
+  /** What happened since the last update; emptied at the start of each update. */
+  events: [],
+  /** What the game asked to be heard in the last update: emptied at its start, played after it. */
+  sounds: [],
   /** How many more seconds the stands cheer after a point, or groan at an error. */
   cheerRemaining: 0,
   groanRemaining: 0,
@@ -298,7 +311,7 @@ export const displayState: {
 
 /** The player serving right now; the serve phase always has one. */
 export function requireServer(): Player {
-  const server = rallyState.server;
+  const server = serveState.server;
   if (!server) {
     throw new Error('no server in the serve phase');
   }
@@ -330,7 +343,7 @@ export function timeSinceLastHit(): number {
 export type Celebration = { winner: Team; elapsed: number };
 
 /** The pause after a won point, or the end of the match. */
-export function celebrationOf(): Celebration | null {
+export function currentCelebration(): Celebration | null {
   const pending = matchState.pendingResult;
   if (matchState.phase === Phase.PointOver && pending?.kind === 'point') {
     return { winner: pending.winner, elapsed: timing.pointPause - matchState.pointPauseRemaining };

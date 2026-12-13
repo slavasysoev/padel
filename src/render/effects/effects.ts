@@ -22,11 +22,18 @@ import {
   projectToScreen,
 } from '../../gfx/projection.js';
 import { ballSprites } from '../../gfx/sprites.js';
-import { ball, displayState, matchState, rallyState } from '../../game/state.js';
+import { ball, displayState, matchState, rallyState, courtEffects } from '../../game/state.js';
 import { alongWall, isBackWall, paneAt, type GlassPane } from '../../game/ball/glass.js';
 import { speedOf } from '../../game/geometry.js';
 import { jumpOf } from '../../game/shots/shots.js';
-import { Ability, ImpactKind, Phase, type Impact, type Player } from '../../game/types.js';
+import {
+  Ability,
+  GameEventKind,
+  Phase,
+  type GameEvent,
+  type GameEventOf,
+  type Player,
+} from '../../game/types.js';
 import type { Position, Position3D } from '../../utils/geometry.js';
 import { itemAt, linearInterpolation } from '../../utils/math.js';
 import {
@@ -48,7 +55,7 @@ import { strideFrameOf } from '../players/figure.js';
  * A power shot's burst, or a stomp's shockwave; `elapsed` since it began, s; `seed` shapes
  * the burst.
  */
-type Blast = Position3D & { kind: ImpactKind; elapsed: number; seed: number };
+type Blast = Position3D & { kind: GameEventKind; elapsed: number; seed: number };
 
 /** Embers of an armed power shot rise from up to this height, m: the whole body. */
 const auraHeight = 1.7;
@@ -89,8 +96,8 @@ const jumpingPlayers = new WeakSet<Player>();
 
 /** Spawns the effects of this frame and moves them by `step` of game time. */
 export function updateEffects(step: number): void {
-  for (const impact of displayState.impacts) {
-    spawnImpact(impact);
+  for (const event of displayState.events) {
+    spawnEffectsOf(event);
   }
   for (const player of matchState.players) {
     spawnPlayerDust(player, step);
@@ -134,8 +141,8 @@ function spawnBallTrails(step: number): void {
     }
   }
   const { burst, rate } = effects.decoyTrail;
-  if (rallyState.decoy && isSpawnDue(rate, step)) {
-    spawnBurst(burst, rallyState.decoy);
+  if (courtEffects.decoy && isSpawnDue(rate, step)) {
+    spawnBurst(burst, courtEffects.decoy);
   }
 }
 
@@ -151,18 +158,18 @@ function spawnAuras(player: Player, step: number): void {
   } else {
     const auraColors = auraColorsOf(player);
     if (auraColors && isSpawnDue(effects.abilityAuraRate, step)) {
-      const look = player.berserkRemaining > 0 ? ParticleLook.Flame : ParticleLook.Sparkle;
+      const look = player.effects.berserkRemaining > 0 ? ParticleLook.Flame : ParticleLook.Sparkle;
       spawnBurst({ ...effects.powerAura, colors: auraColors, look }, auraPoint(player));
     }
   }
-  if (player.slowRemaining > 0 && isSpawnDue(effects.frostRate, step)) {
+  if (player.effects.slowRemaining > 0 && isSpawnDue(effects.frostRate, step)) {
     spawnBurst(effects.frost, {
       x: player.x + (Math.random() - 1 / 2) * frostSpread,
       y: player.y,
       z: Math.random() * effects.frostHeight,
     });
   }
-  if (player.slowRemaining > 0 && isSpawnDue(effects.mistRate, step)) {
+  if (player.effects.slowRemaining > 0 && isSpawnDue(effects.mistRate, step)) {
     spawnBurst(effects.mist, { x: player.x, y: player.y, z: 0 });
   }
 }
@@ -175,10 +182,10 @@ function auraColorsOf(player: Player): readonly string[] | null {
   if (player.armedShot) {
     return shotAbilityColors[player.armedShot] ?? null;
   }
-  if (player.berserkRemaining > 0) {
+  if (player.effects.berserkRemaining > 0) {
     return abilityColors.rage;
   }
-  return player.longArmsRemaining > 0 ? abilityColors.reach : null;
+  return player.effects.longArmsRemaining > 0 ? abilityColors.reach : null;
 }
 
 /** True `rate` times a second on average: a spawn is due this step. */
@@ -195,13 +202,13 @@ function isBallInFlight(): boolean {
 }
 
 /** The ball has bounced after a hit with a shot ability: its trick, if it has one. */
-function spawnShotAbilityBounce(impact: Impact): void {
+function spawnShotAbilityBounce(event: GameEvent): void {
   const shotAbility = rallyState.lastShotAbility;
   if (shotAbility === Ability.FireBall) {
-    spawnBurst(effects.embers, impact);
-    spawnBurst(effects.fireBounce, impact);
-    spawnBurst(effects.fireSmoke, impact);
-    addScorch(impact);
+    spawnBurst(effects.embers, event);
+    spawnBurst(effects.fireBounce, event);
+    spawnBurst(effects.fireSmoke, event);
+    addScorch(event);
   }
   if (!isFirstBounceOfAbility) {
     return;
@@ -209,91 +216,89 @@ function spawnShotAbilityBounce(impact: Impact): void {
   isFirstBounceOfAbility = false;
   if (shotAbility === Ability.CurveShot) {
     const push = Math.sign(ball.velocityX) * effects.curveKickPush;
-    spawnBurst(effects.curveKick, impact, push);
-    addFloorFlash(shotAbility, impact);
+    spawnBurst(effects.curveKick, event, push);
+    addFloorFlash(shotAbility, event);
   } else if (shotAbility === Ability.HeavyShot) {
-    spawnBurst(effects.heavyDrop, impact);
-    addFloorFlash(shotAbility, impact);
+    spawnBurst(effects.heavyDrop, event);
+    addFloorFlash(shotAbility, event);
   }
 }
 
-function spawnImpact(impact: Impact): void {
+function spawnEffectsOf(event: GameEvent): void {
   // The net only gives (see netSwing.ts); a spectator struck in the stands only yells (see stands.ts).
   if (
-    impact.kind === ImpactKind.Net ||
-    impact.kind === ImpactKind.NetTouch ||
-    impact.kind === ImpactKind.Stands
+    event.kind === GameEventKind.Net ||
+    event.kind === GameEventKind.NetTouch ||
+    event.kind === GameEventKind.Stands
   ) {
     return;
   }
-  if (impact.kind === ImpactKind.GlassBreak) {
-    spawnShards(impact);
+  if (event.kind === GameEventKind.GlassBreak) {
+    spawnShards(event);
     return;
   }
-  if (impact.kind === ImpactKind.Cast) {
-    if (impact.ability) {
-      spawnCast(impact.ability, impact);
-    }
+  if (event.kind === GameEventKind.Cast) {
+    spawnCast(event.ability, event);
     return;
   }
-  if (impact.kind === ImpactKind.ManaDrain) {
-    spawnCast(Ability.ManaDrain, impact);
-    spawnManaStream(impact);
+  if (event.kind === GameEventKind.ManaDrain) {
+    spawnCast(Ability.ManaDrain, event);
+    spawnManaStream(event);
     return;
   }
-  if (impact.kind === ImpactKind.Freeze) {
-    spawnCast(Ability.Freeze, impact);
+  if (event.kind === GameEventKind.Freeze) {
+    spawnCast(Ability.Freeze, event);
   }
-  if (impact.kind === ImpactKind.DecoyPop) {
-    addFloorFlash(Ability.Decoy, impact);
+  if (event.kind === GameEventKind.DecoyPop) {
+    addFloorFlash(Ability.Decoy, event);
   }
-  if (impact.kind === ImpactKind.Floor) {
-    spawnShotAbilityBounce(impact);
+  if (event.kind === GameEventKind.Floor) {
+    spawnShotAbilityBounce(event);
   }
-  if (impact.kind === ImpactKind.AbilityShot) {
+  if (event.kind === GameEventKind.AbilityShot) {
     isFirstBounceOfAbility = true;
     if (rallyState.lastShotAbility) {
-      addHitFlash(rallyState.lastShotAbility, impact, rallyState.lastRage);
+      addHitFlash(rallyState.lastShotAbility, event, rallyState.lastRage);
     }
     const sparkleColors =
       rallyState.lastShotAbility && shotAbilityColors[rallyState.lastShotAbility];
     spawnBurst(
       { ...effects.abilityShot, colors: sparkleColors ?? effects.abilityShot.colors },
-      impact,
+      event,
     );
     return;
   }
-  if (impact.kind === ImpactKind.Wall) {
-    const away = awayFromWall(impact);
-    spawnBurst(effects.wall, impact, away.x * effects.wallPush, away.y * effects.wallPush);
+  if (event.kind === GameEventKind.Wall) {
+    const away = awayFromWall(event);
+    spawnBurst(effects.wall, event, away.x * effects.wallPush, away.y * effects.wallPush);
     return;
   }
-  spawnBurst(effects[impact.kind], impact);
-  if (impact.kind === ImpactKind.ShieldSave) {
-    rippleShield(impact);
+  spawnBurst(effects[event.kind], event);
+  if (event.kind === GameEventKind.ShieldSave) {
+    rippleShield(event);
   }
-  if (impact.kind === ImpactKind.Stomp) {
-    spawnBurst(effects.stompDust, impact);
-    addStompCracks(impact);
+  if (event.kind === GameEventKind.Stomp) {
+    spawnBurst(effects.stompDust, event);
+    addStompCracks(event);
   }
-  if (impact.kind === ImpactKind.PowerShot || impact.kind === ImpactKind.Stomp) {
+  if (event.kind === GameEventKind.PowerShot || event.kind === GameEventKind.Stomp) {
     blasts.push({
-      x: impact.x,
-      y: impact.y,
-      z: impact.z,
-      kind: impact.kind,
+      x: event.x,
+      y: event.y,
+      z: event.z,
+      kind: event.kind,
       elapsed: 0,
       seed: Math.random() * seedRange,
     });
   }
-  if (impact.kind === ImpactKind.PowerShot) {
+  if (event.kind === GameEventKind.PowerShot) {
     flashRemaining = effects.flash.duration;
     impactFramesRemaining = effects.flash.impactFrames;
   }
 }
 
 /** An ability is used at `at`: its ring and flash, and a burst of sparks around the chest. */
-function spawnCast(ability: Ability, at: Impact): void {
+function spawnCast(ability: Ability, at: GameEvent): void {
   addCast(ability, at);
   spawnBurst(effects.cast[ability].burst, {
     x: at.x,
@@ -304,8 +309,8 @@ function spawnCast(ability: Ability, at: Impact): void {
 
 /** 0..1 over the blast's duration. */
 function blastProgress(blast: Blast): number {
-  const duration =
-    blast.kind === ImpactKind.PowerShot ? effects.powerBurst.duration : effects.shockwave.duration;
+  const isPowerShot = blast.kind === GameEventKind.PowerShot;
+  const duration = isPowerShot ? effects.powerBurst.duration : effects.shockwave.duration;
   return blast.elapsed / duration;
 }
 
@@ -321,30 +326,30 @@ function awayFromWall(point: Position3D): Position {
 }
 
 /** Mana sparkles fly from the drained player to the drainer, arriving as they fade. */
-function spawnManaStream(impact: Impact): void {
-  const toward = impact.toward ?? impact;
+function spawnManaStream(event: GameEventOf<typeof GameEventKind.ManaDrain>): void {
+  const { toward } = event;
   const { lifetime } = effects.manaDrain;
   spawnBurst(
     effects.manaDrain,
-    impact,
-    (toward.x - impact.x) / lifetime,
-    (toward.y - impact.y) / lifetime,
+    event,
+    (toward.x - event.x) / lifetime,
+    (toward.y - event.y) / lifetime,
   );
 }
 
 /** The pane the ball broke falls apart: shards from all over it, most out after the ball. */
-function spawnShards(impact: Impact): void {
-  const pane = impact.wall ? paneAt(impact.wall, alongWall(impact.wall, impact)) : null;
+function spawnShards(event: GameEventOf<typeof GameEventKind.GlassBreak>): void {
+  const pane = paneAt(event.wall, alongWall(event.wall, event));
   if (!pane) {
     return;
   }
-  const away = awayFromWall(impact);
+  const away = awayFromWall(event);
   const burst = effects.glassShards;
   const shard = { ...burst, count: 1 };
   for (let index = 0; index < burst.count; index++) {
     const direction = Math.random() < effects.glassShardsInward ? 1 : -1;
     const push = varied(effects.glassShardsPush, spread.speed) * direction;
-    spawnBurst(shard, pointOnPane(pane, impact), away.x * push, away.y * push);
+    spawnBurst(shard, pointOnPane(pane, event), away.x * push, away.y * push);
   }
 }
 
@@ -401,7 +406,7 @@ function recordTrail(now: number): void {
 export function drawShockwaves(): void {
   const { radius, colors: ringColors, strength } = effects.shockwave;
   for (const blast of blasts) {
-    if (blast.kind !== ImpactKind.Stomp) {
+    if (blast.kind !== GameEventKind.Stomp) {
       continue;
     }
     const progress = blastProgress(blast);
@@ -449,7 +454,7 @@ function drawBallLight(): void {
 function drawPowerBursts(): void {
   const { duration, glow, rays, rayLength, wave, colors: burstColors } = effects.powerBurst;
   for (const blast of blasts) {
-    if (blast.kind !== ImpactKind.PowerShot) {
+    if (blast.kind !== GameEventKind.PowerShot) {
       continue;
     }
     const progress = blastProgress(blast);

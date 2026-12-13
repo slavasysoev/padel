@@ -18,7 +18,14 @@ import {
   BotState,
   type Intercept,
 } from '../../game/types.js';
-import { type Celebration, matchState, rallyState, ball, teamPlayers } from '../../game/state.js';
+import {
+  type Celebration,
+  matchState,
+  rallyState,
+  ball,
+  teamPlayers,
+  serveState,
+} from '../../game/state.js';
 import { isTrackingLob, type PlayerLook } from './playerMotion.js';
 import { isTired } from '../../game/players/stamina.js';
 import { pointPressure } from '../../game/players/trust.js';
@@ -150,7 +157,7 @@ function waitingPoseOf(player: Player): SwingAndStance | null {
   const index = matchState.players.indexOf(player);
   const swingOf = (rate: number): number =>
     blendStep((1 + Math.sin(fullTurn * rate * matchState.time)) / 2);
-  const { server, serveElapsed } = rallyState;
+  const { server, serveElapsed } = serveState;
   if (server?.team === player.team && server !== player && serveElapsed < backSign.time) {
     return {
       swing: SwingPose.BackSign,
@@ -226,9 +233,10 @@ function actingPoseOf(player: Player, look: PlayerLook): FigurePose | null {
   if (player.duckRemaining > 0) {
     return { ...held(SwingPose.Duck, Stance.Squat), freeArm, mood: Mood.Shout, lean: 1 };
   }
-  if (player.castAbility && player.castRemaining > 0) {
-    const shown = player.stompRemaining > 0 ? stompWindUp : castPoses[player.castAbility];
-    const swingBlend = blendStep(1 - player.castRemaining / castTime);
+  if (player.effects.castAbility && player.effects.castRemaining > 0) {
+    const shown =
+      player.effects.stompRemaining > 0 ? stompWindUp : castPoses[player.effects.castAbility];
+    const swingBlend = blendStep(1 - player.effects.castRemaining / castTime);
     return { ...shown, swingBlend, freeArm, mood };
   }
   if (player.bumpRemaining > 0 && !isApologizing(player)) {
@@ -288,7 +296,7 @@ export function reelingPoseOf(player: Player): FigurePose | null {
   if (player.netTouchRemaining > 0) {
     return pose(SwingPose.Recoil, Stance.Stand, Mood.Sad, -1);
   }
-  if (player.stunRemaining > 0) {
+  if (player.effects.stunRemaining > 0) {
     const sway = Math.sin(fullTurn * swayRates.daze * matchState.time);
     return pose(SwingPose.Dazed, Stance.Crouch, Mood.Sad, Math.sign(Math.round(sway)));
   }
@@ -318,8 +326,8 @@ function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStan
     if (matchState.phase === Phase.Walk) {
       return held(SwingPose.BallHand, Stance.Stand);
     }
-    const release = rallyState.serveRelease;
-    const poses = servePoses[rallyState.serveKind];
+    const release = serveState.serveRelease;
+    const poses = servePoses[serveState.serveKind];
     if (release && release.elapsed >= serve.dropTime) {
       return held(poses.hit, Stance.Lunge);
     }
@@ -443,7 +451,7 @@ export function preparationOf(player: Player): GlassPreparation | null {
   if (
     !target ||
     matchState.phase !== Phase.Rally ||
-    !(player.isCharging || player.botState === BotState.Chase)
+    !(player.isCharging || (!player.controls && player.botState === BotState.Chase))
   ) {
     return null;
   }
@@ -551,7 +559,7 @@ export function isTrophyHolder(player: Player): boolean {
 /** The partner the player is reaching out to for a high five on the way to the serve. */
 export function highFivePartnerOf(player: Player): Player | null {
   const partner = partnerOf(player);
-  const isMeeting = matchState.phase === Phase.Walk && rallyState.highFive?.spots.has(player);
+  const isMeeting = matchState.phase === Phase.Walk && serveState.highFive?.spots.has(player);
   if (!partner || !isMeeting) {
     return null;
   }

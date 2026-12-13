@@ -5,12 +5,22 @@ import { bumpShout, clipPartner, separatePartners } from './bump.js';
 import { distanceFrom } from '../geometry.js';
 import { makePlayer, updatePlayer } from './players.js';
 import { displayState, matchState } from '../state.js';
-import { ImpactKind, Phase, type Player, Team } from '../types.js';
+import { GameEventKind, Phase, type Player, Team } from '../types.js';
 
 /** A pair of bots of the near team, side by side at y = 15. */
 function makePair(firstX: number, secondX: number): [Player, Player] {
-  const first = makePlayer(Team.First, 0, null, 0, difficulties[0], true);
-  const second = makePlayer(Team.First, 1, null, 0, difficulties[0], true);
+  const first = makePlayer({
+    team: Team.First,
+    indexInTeam: 0,
+    difficulty: difficulties[0],
+    hasPartner: true,
+  });
+  const second = makePlayer({
+    team: Team.First,
+    indexInTeam: 1,
+    difficulty: difficulties[0],
+    hasPartner: true,
+  });
   Object.assign(first, { x: firstX, y: 15 });
   Object.assign(second, { x: secondX, y: 15 });
   matchState.players = [first, second];
@@ -19,7 +29,7 @@ function makePair(firstX: number, secondX: number): [Player, Player] {
 
 describe('separatePartners', () => {
   beforeEach(() => {
-    displayState.impacts.length = 0;
+    displayState.events.length = 0;
   });
 
   it('pushes overlapping partners apart, each by half', () => {
@@ -44,7 +54,7 @@ describe('separatePartners', () => {
     expect(runner.shout).toBe(bumpShout);
     expect(runner.velocityX).toBeCloseTo((bump.minSpeed + 1) / 2);
     expect(other.velocityX).toBeCloseTo((bump.minSpeed + 1) / 2);
-    expect(displayState.impacts.map((impact) => impact.kind)).toEqual([ImpactKind.Bump]);
+    expect(displayState.events.map((event) => event.kind)).toEqual([GameEventKind.Bump]);
   });
 
   it('touching slowly only stops them running into each other', () => {
@@ -54,7 +64,7 @@ describe('separatePartners', () => {
     expect(runner.bumpRemaining).toBe(0);
     expect(other.bumpRemaining).toBe(0);
     expect(runner.velocityX).toBeCloseTo(bump.minSpeed / 4);
-    expect(displayState.impacts).toEqual([]);
+    expect(displayState.events).toEqual([]);
   });
 });
 
@@ -63,7 +73,7 @@ describe('a dive into the partner', () => {
 
   beforeEach(() => {
     matchState.phase = Phase.Rally;
-    displayState.impacts.length = 0;
+    displayState.events.length = 0;
   });
 
   /** Dives along x, `way` 1 or −1. */

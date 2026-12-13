@@ -5,17 +5,27 @@ import { yFromNet } from '../geometry.js';
 import { endPoint, registerHit } from '../rules/rally.js';
 import { PointKind } from '../rules/stats.js';
 import { ball, matchState, rallyState } from '../state.js';
-import { Ability, Phase, type Player, Team } from '../types.js';
+import { Ability, Phase, type BotPlayer, type Player, StrokeKind, Team } from '../types.js';
 import { makePlayer } from './players.js';
 import { slackOf } from './interception.js';
 import { chooseShot, type ShotOption } from './shotChoice.js';
 
-let bot: Player;
+let bot: BotPlayer;
 let opponent: Player;
 
 beforeEach(() => {
-  bot = makePlayer(Team.Second, 0, null, 0, difficulties[2], false);
-  opponent = makePlayer(Team.First, 0, null, 0, difficulties[2], false);
+  bot = makePlayer({
+    team: Team.Second,
+    indexInTeam: 0,
+    difficulty: difficulties[2],
+    hasPartner: false,
+  });
+  opponent = makePlayer({
+    team: Team.First,
+    indexInTeam: 0,
+    difficulty: difficulties[2],
+    hasPartner: false,
+  });
   matchState.players = [bot, opponent];
   matchState.phase = Phase.Rally;
   registerHit(Team.Second, false, bot);
@@ -52,13 +62,12 @@ describe('a weakness', () => {
 
   it('is played to by the bots', () => {
     const drive: ShotOption = {
-      isLob: false,
+      stroke: StrokeKind.Drive,
       arc: 0,
-      isSlice: false,
       depths: [5.5],
       trait: 'drive',
     };
-    const slice: ShotOption = { ...drive, isSlice: true, trait: 'slice' };
+    const slice: ShotOption = { ...drive, stroke: StrokeKind.Slice, trait: 'slice' };
     const from = { ...ball, x: centerX, y: yFromNet(Team.Second, 7), z: 0.8 };
     Object.assign(opponent, { x: centerX, y: yFromNet(Team.First, 7) });
     const shareOf = (option: ShotOption): number => {

@@ -3,17 +3,17 @@ import { serve } from '../../config/shots.js';
 import { projectToScreen } from '../../gfx/projection.js';
 import { buildPlayers } from '../../game/match/roster.js';
 import { updateServe, walkToServe, setupServe } from '../../game/shots/serve.js';
-import { ball, matchState, rallyState } from '../../game/state.js';
+import { ball, matchState, serveState } from '../../game/state.js';
 import { GameMode, type Player } from '../../game/types.js';
 import { serveBallOf } from './serveBall.js';
 
 const holder = { footX: 100, footY: 200, freeHand: { x: -9, y: -17, depth: -1 } };
 
 function server(): Player {
-  if (!rallyState.server) {
+  if (!serveState.server) {
     throw new Error('no server');
   }
-  return rallyState.server;
+  return serveState.server;
 }
 
 beforeEach(() => {
@@ -46,12 +46,12 @@ describe('the ball before the serve', () => {
 
   it('leaves the hand and comes to where it is struck', () => {
     setupServe();
-    rallyState.serveRelease = { power: 0.5, error: 0, elapsed: 0 };
+    serveState.serveRelease = { power: 0.5, error: 0, elapsed: 0 };
     updateServe(0);
     expect(serveBallOf(server(), holder).x).toBeCloseTo(91);
     expect(serveBallOf(server(), holder).y).toBeCloseTo(183);
 
-    rallyState.serveRelease.elapsed = serve.dropTime + serve.riseTime;
+    serveState.serveRelease.elapsed = serve.dropTime + serve.riseTime;
     ball.z = serve.height;
     const [x, y] = projectToScreen(ball.x, ball.y, serve.height);
     expect(serveBallOf(server(), holder).x).toBeCloseTo(x);

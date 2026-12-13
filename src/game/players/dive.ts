@@ -1,13 +1,13 @@
 // The dive: a ball that will pass just out of the racket's reach is met in a flying dive; the
 // player then lies on the floor for a while, unable to move or hit.
+import { cueSound } from '../sounds.js';
 import { dive, stamina, sweetSpot } from '../../config/players.js';
 import { SoundName } from '../../config/sounds.js';
-import { playSound } from '../../audio/effects.js';
 import { isRooted, reachOf } from '../abilities/abilities.js';
 import { shortOfNet } from './players.js';
 import { spendStamina } from './stamina.js';
 import { ball, displayState, isLeftToPartner, rallyState } from '../state.js';
-import { ImpactKind, type Ball, type Player } from '../types.js';
+import { GameEventKind, type Ball, type Player } from '../types.js';
 import type { Position } from '../../utils/geometry.js';
 
 /** Where the ball's flight comes nearest to a point, how near, and in how many seconds. */
@@ -80,6 +80,6 @@ export function startDive(player: Player): void {
   player.velocityY = (deltaY / distance) * speed;
   player.fallDirectionX = deltaX / distance;
   player.fallDirectionY = deltaY / distance;
-  displayState.impacts.push({ kind: ImpactKind.Dash, x: player.x, y: player.y, z: 0 });
-  playSound(SoundName.Dash);
+  displayState.events.push({ kind: GameEventKind.Dash, x: player.x, y: player.y, z: 0 });
+  cueSound(SoundName.Dash);
 }

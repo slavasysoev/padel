@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ballLook } from '../../config/render.js';
 import { ballSprites } from '../../gfx/sprites.js';
-import { ImpactKind } from '../../game/types.js';
+import { GameEventKind } from '../../game/types.js';
 import {
   ballRows,
   glintStep,
@@ -52,15 +52,15 @@ describe('squashedSprite', () => {
 
 describe('squashAxisOf', () => {
   it('the floor squeezes from below, a racket from the side, a bump not at all', () => {
-    expect(squashAxisOf(ImpactKind.Floor)).toBe(SquashAxis.Vertical);
-    expect(squashAxisOf(ImpactKind.Hit)).toBe(SquashAxis.Horizontal);
-    expect(squashAxisOf(ImpactKind.Bump)).toBeNull();
+    expect(squashAxisOf(GameEventKind.Floor)).toBe(SquashAxis.Vertical);
+    expect(squashAxisOf(GameEventKind.Hit)).toBe(SquashAxis.Horizontal);
+    expect(squashAxisOf(GameEventKind.Bump)).toBeNull();
   });
 });
 
 describe('the ball squashes for a moment after a strike', () => {
   it('shows the squashed sprite until the squash time passes', () => {
-    updateBallSquash([{ kind: ImpactKind.Floor, x: 0, y: 0, z: 0 }], 10);
+    updateBallSquash([{ kind: GameEventKind.Floor, x: 0, y: 0, z: 0 }], 10);
     expect(ballRows(ball, true, 10 + ballLook.squashTime / 2, true)).toHaveLength(
       ballSprites().big.length - 1,
     );
@@ -68,7 +68,7 @@ describe('the ball squashes for a moment after a strike', () => {
   });
 
   it('a decoy is not squashed', () => {
-    updateBallSquash([{ kind: ImpactKind.Floor, x: 0, y: 0, z: 0 }], 10);
+    updateBallSquash([{ kind: GameEventKind.Floor, x: 0, y: 0, z: 0 }], 10);
     expect(ballRows(ball, true, 10, false)).toBe(ballSprites().big);
   });
 });

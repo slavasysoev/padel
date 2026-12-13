@@ -11,7 +11,13 @@ const frame = 1 / 60;
 
 /** A human at (5, 12) with a swing under way; the ball flies along x = 5 + `offset` toward it from afar. */
 function setup(offset: number, speed = 12): Player {
-  const player = makePlayer(Team.First, 0, humanControls, 1, difficulties[0], false);
+  const player = makePlayer({
+    team: Team.First,
+    indexInTeam: 0,
+    difficulty: difficulties[0],
+    hasPartner: false,
+    human: { controls: humanControls, number: 1 },
+  });
   player.x = 5;
   player.y = 12;
   player.swingRemaining = 0.2;
@@ -76,7 +82,12 @@ describe('isDiveDue', () => {
 
   it('a bot dives only if it has it in mind for the point', () => {
     const player = setup(1.6);
-    const bot = makePlayer(Team.First, 0, null, 0, difficulties[0], false);
+    const bot = makePlayer({
+      team: Team.First,
+      indexInTeam: 0,
+      difficulty: difficulties[0],
+      hasPartner: false,
+    });
     Object.assign(bot, { x: player.x, y: player.y });
     matchState.players = [bot];
     expect(isDiveDue(bot)).toBe(false);

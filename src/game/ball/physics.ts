@@ -210,6 +210,7 @@ function collideWithBackWalls(ball: Ball): void {
     type: PhysicsEventType.Wall,
     courtHalf: courtHalfOf(ball.y),
     wallHit: { wall: ball.y < netY ? CourtWall.Far : CourtWall.Near, impactSpeed },
+    isMesh: false,
   });
 }
 
@@ -302,8 +303,7 @@ export function launchVelocity(
 export function predictBounce(ball: Ball, hitter: Team): Point | null {
   return firstBounce(
     ball,
-    (event) =>
-      event.type === PhysicsEventType.Wall && (event.courtHalf !== hitter || event.isMesh === true),
+    (event) => event.type === PhysicsEventType.Wall && (event.courtHalf !== hitter || event.isMesh),
   );
 }
 

@@ -7,7 +7,7 @@ import { colors, playerScale } from '../../config/render.js';
 import { bench, stands, umpire } from '../../config/venue.js';
 import { Held, Mood, playerAppearance, Stance, SwingPose } from '../../gfx/character/types.js';
 import { seatHeight } from '../../gfx/character/skeleton.js';
-import { celebrationOf, displayState, matchState } from '../../game/state.js';
+import { currentCelebration, displayState, matchState } from '../../game/state.js';
 import { Phase, UmpireSignal, Team, WallSide } from '../../game/types.js';
 import { drawingContext } from '../../gfx/canvas.js';
 import { aseLayers } from '../../gfx/pictures.js';
@@ -69,7 +69,7 @@ const umpirePoints = {
 /** After a rally the call, then the winners of the point; in play the umpire follows the ball. */
 export function umpireShownOf(look: CrowdLook): UmpireShown {
   const signal = matchState.phase === Phase.PointOver ? displayState.umpireSignal : null;
-  const won = celebrationOf();
+  const won = currentCelebration();
   if (won && !(signal && won.elapsed < umpire.callTime)) {
     return won.winner === Team.First ? UmpirePoint.Near : UmpirePoint.Far;
   }

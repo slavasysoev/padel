@@ -1,3 +1,4 @@
+import { cueSound } from '../sounds.js';
 import { botBehavior, botTraits, serveRepetition, weakness } from '../../config/bots.js';
 import { centerX, courtWidth, netY, serviceDistance } from '../../config/court.js';
 import {
@@ -10,7 +11,6 @@ import {
 import { timing } from '../../config/rules.js';
 import { serve } from '../../config/shots.js';
 import { SoundName } from '../../config/sounds.js';
-import { playSound } from '../../audio/effects.js';
 import type { Controls } from '../../input/controls.js';
 import { held, tapped } from '../../input/keyboard.js';
 import { clamp, degreesToRadians, radiansToDegrees } from '../../utils/math.js';
@@ -38,6 +38,7 @@ import {
   rallyState,
   requireServer,
   teamPlayers,
+  serveState,
 } from '../state.js';
 import { learnHabit } from '../players/shotChoice.js';
 import { distrustedOf, nervesScale } from '../players/trust.js';
@@ -45,9 +46,12 @@ import { weaknessTo } from '../players/weaknesses.js';
 import {
   type Challenge,
   ExtraChallenge,
-  ImpactKind,
+  type BotPlayer,
+  type HumanPlayer,
+  GameEventKind,
   Phase,
   ServeKind,
+  StrokeKind,
   SwingStyle,
   type Player,
   Team,
@@ -96,14 +100,14 @@ export function setupServe(): void {
  */
 export function walkToServe(isHighFive = false): void {
   prepareServe();
-  rallyState.highFive = isHighFive ? planHighFive() : null;
-  rallyState.walkElapsed = 0;
+  serveState.highFive = isHighFive ? planHighFive() : null;
+  serveState.walkElapsed = 0;
   matchState.phase = Phase.Walk;
 }
 
 /** One frame of the walk to the places; `isSkipped` — don't wait for the players. */
 export function updateWalk(deltaTime: number, isSkipped: boolean): void {
-  rallyState.walkElapsed += deltaTime;
+  serveState.walkElapsed += deltaTime;
   for (const player of matchState.players) {
     updatePlayer(player, deltaTime);
   }
@@ -112,27 +116,27 @@ export function updateWalk(deltaTime: number, isSkipped: boolean): void {
     startServe();
     return;
   }
-  if (rallyState.highFive) {
+  if (serveState.highFive) {
     updateHighFive(deltaTime);
     return;
   }
-  if (isWalkOver(rallyState.servePlaces)) {
+  if (isWalkOver(serveState.servePlaces)) {
     startServe();
   }
 }
 
-function isWalkOver(places: typeof rallyState.servePlaces): boolean {
+function isWalkOver(places: typeof serveState.servePlaces): boolean {
   const haveArrived = [...places].every(
     ([player, place]) => distanceFrom(player, place.x, place.y) < serveWalk.arriveDistance,
   );
-  return haveArrived || rallyState.walkElapsed >= serveWalk.maxTime;
+  return haveArrived || serveState.walkElapsed >= serveWalk.maxTime;
 }
 
 /**
  * Each pair meets side by side across the court, midway between them, unless one distrusts the
  * other; null — nobody meets.
  */
-function planHighFive(): typeof rallyState.highFive {
+function planHighFive(): typeof serveState.highFive {
   const spots = new Map<Player, Position>();
   const halfApart = highFive.distance / 2;
   const margin = wallMargin + halfApart;
@@ -152,7 +156,7 @@ function planHighFive(): typeof rallyState.highFive {
 
 /** The hands clap once everyone is there; after a moment the walk to the places begins anew. */
 function updateHighFive(deltaTime: number): void {
-  const meeting = rallyState.highFive;
+  const meeting = serveState.highFive;
   if (!meeting) {
     return;
   }
@@ -165,25 +169,25 @@ function updateHighFive(deltaTime: number): void {
   }
   meeting.clapElapsed += deltaTime;
   if (meeting.clapElapsed >= highFive.holdTime) {
-    rallyState.highFive = null;
-    rallyState.walkElapsed = 0;
+    serveState.highFive = null;
+    serveState.walkElapsed = 0;
   }
 }
 
-function clap(spots: typeof rallyState.servePlaces): void {
+function clap(spots: typeof serveState.servePlaces): void {
   for (const team of teams) {
     const pair = teamPlayers(team).filter((player) => spots.has(player));
     if (pair.length === 2) {
       const [first, second] = pair;
-      displayState.impacts.push({
-        kind: ImpactKind.HighFive,
+      displayState.events.push({
+        kind: GameEventKind.HighFive,
         x: (first.x + second.x) / 2,
         y: (first.y + second.y) / 2,
         z: highFive.contactZ,
       });
     }
   }
-  playSound(SoundName.HighFive);
+  cueSound(SoundName.HighFive);
 }
 
 /** Who serves and receives, and where everyone is to stand. */
@@ -201,7 +205,7 @@ function prepareServe(): void {
   const isReceiverOnHighX = !isServerOnHighX;
   const isDoubles = serverTeamPlayers.length > 1;
 
-  const places = rallyState.servePlaces;
+  const places = serveState.servePlaces;
   places.clear();
   places.set(server, {
     x: offsetFromCenter(isServerOnHighX, positions.serverFromCenter),
@@ -248,11 +252,11 @@ function prepareServe(): void {
   resetAbilitiesForPoint();
   resetFormations();
 
-  rallyState.server = server;
+  serveState.server = server;
   if (isReceiverOnHighX) {
-    rallyState.serveBox = { minX: centerX, maxX: courtWidth };
+    serveState.serveBox = { minX: centerX, maxX: courtWidth };
   } else {
-    rallyState.serveBox = { minX: 0, maxX: centerX };
+    serveState.serveBox = { minX: 0, maxX: centerX };
   }
   rallyState.lastHitTeam = servingTeam;
   rallyState.bounces = 0;
@@ -263,18 +267,18 @@ function prepareServe(): void {
 
 function startServe(): void {
   const server = requireServer();
-  rallyState.highFive = null;
-  for (const [player, place] of rallyState.servePlaces) {
+  serveState.highFive = null;
+  for (const [player, place] of serveState.servePlaces) {
     Object.assign(player, place, { velocityX: 0, velocityY: 0, isMoving: false });
   }
   matchState.phase = Phase.Serve;
-  rallyState.serveElapsed = 0;
-  rallyState.serveKind = ServeKind.Flat;
-  rallyState.serveRelease = null;
-  rallyState.botServeDelay = botBehavior.serveDelay + Math.random() * botBehavior.serveDelayRandom;
-  rallyState.serveAimAngle = angleTowardBox(server.x, server.y, 0);
-  rallyState.serveChallenges = [];
-  rallyState.serveTurnElapsed = 0;
+  serveState.serveElapsed = 0;
+  serveState.serveKind = ServeKind.Flat;
+  serveState.serveRelease = null;
+  serveState.botServeDelay = botBehavior.serveDelay + Math.random() * botBehavior.serveDelayRandom;
+  serveState.serveAimAngle = angleTowardBox(server.x, server.y, 0);
+  serveState.serveChallenges = [];
+  serveState.serveTurnElapsed = 0;
 }
 
 /**
@@ -282,14 +286,14 @@ function startServe(): void {
  * the dropped ball bounces and is struck below the waist, as the padel rules require.
  */
 export function updateServe(deltaTime: number): void {
-  rallyState.serveElapsed += deltaTime;
+  serveState.serveElapsed += deltaTime;
   const server = requireServer();
-  const release = rallyState.serveRelease;
+  const release = serveState.serveRelease;
   if (release) {
     release.elapsed += deltaTime;
     placeServeBall(server, droppedBallZ(release.elapsed));
   } else {
-    placeServeBall(server, server.isCharging ? serve.holdZ : bouncedBallZ(rallyState.serveElapsed));
+    placeServeBall(server, server.isCharging ? serve.holdZ : bouncedBallZ(serveState.serveElapsed));
   }
   for (const player of matchState.players) {
     updatePlayer(player, deltaTime);
@@ -300,23 +304,23 @@ export function updateServe(deltaTime: number): void {
     }
   } else if (server.controls) {
     updateHumanServe(server, server.controls, deltaTime);
-  } else if (rallyState.serveElapsed > rallyState.botServeDelay) {
+  } else if (serveState.serveElapsed > serveState.botServeDelay) {
     botServe(server);
   }
 }
 
-function updateHumanServe(server: Player, controls: Controls, deltaTime: number): void {
+function updateHumanServe(server: HumanPlayer, controls: Controls, deltaTime: number): void {
   const turn = held(controls.right) - held(controls.left);
-  rallyState.serveTurnElapsed = turn === 0 ? 0 : rallyState.serveTurnElapsed + deltaTime;
-  const step = turn * serveTurnSpeed(rallyState.serveTurnElapsed) * deltaTime;
-  rallyState.serveAimAngle = Math.max(
+  serveState.serveTurnElapsed = turn === 0 ? 0 : serveState.serveTurnElapsed + deltaTime;
+  const step = turn * serveTurnSpeed(serveState.serveTurnElapsed) * deltaTime;
+  serveState.serveAimAngle = Math.max(
     -serve.aimMaxAngle,
-    Math.min(serve.aimMaxAngle, rallyState.serveAimAngle + step),
+    Math.min(serve.aimMaxAngle, serveState.serveAimAngle + step),
   );
   if (!server.isCharging) {
-    if (rallyState.serveElapsed > timing.serveInputDelay && tapped(controls.strokes)) {
-      rallyState.serveKind = humanServeKind(controls);
-      beginCharge(server, false, false);
+    if (serveState.serveElapsed > timing.serveInputDelay && tapped(controls.strokes)) {
+      serveState.serveKind = humanServeKind(controls);
+      beginCharge(server, StrokeKind.Drive);
     }
   } else if (advanceCharge(server, controls.strokes, deltaTime)) {
     // Release on key release or at full charge.
@@ -371,7 +375,7 @@ export function droppedBallZ(elapsed: number): number {
 /** Aim angle from (fromX, fromY) toward the middle of the service box, shifted along x by offsetX. */
 function angleTowardBox(fromX: number, fromY: number, offsetX: number): number {
   const server = requireServer();
-  const boxCenter = (rallyState.serveBox.minX + rallyState.serveBox.maxX) / 2;
+  const boxCenter = (serveState.serveBox.minX + serveState.serveBox.maxX) / 2;
   const boxMiddleY = netY + (forwardOf(server.team) * serviceDistance) / 2;
   return radiansToDegrees(
     Math.atan2(boxCenter + offsetX - fromX, (boxMiddleY - fromY) * forwardOf(server.team)),
@@ -381,18 +385,18 @@ function angleTowardBox(fromX: number, fromY: number, offsetX: number): number {
 /** The serve as aimed now: from the ball at contact height along the aim angle. */
 export function servePlan(): ShotPlan {
   const server = requireServer();
-  const angle = degreesToRadians(rallyState.serveAimAngle);
+  const angle = degreesToRadians(serveState.serveAimAngle);
   return {
     from: { ...ball, z: serve.height },
     team: server.team,
     aimX: ball.x + Math.sin(angle) * serve.aimLineLength,
     aimY: ball.y + forwardOf(server.team) * Math.cos(angle) * serve.aimLineLength,
-    trajectory: serve.kinds[rallyState.serveKind].trajectory,
+    trajectory: serve.kinds[serveState.serveKind].trajectory,
   };
 }
 
 function isBoxOnHighX(): boolean {
-  return rallyState.serveBox.maxX > centerX;
+  return serveState.serveBox.maxX > centerX;
 }
 
 function serveReceiver(server: Player): Player {
@@ -402,7 +406,7 @@ function serveReceiver(server: Player): Player {
 
 /** Picks one by its usual weight, more often what the receiver is weak to, less what the server repeats. */
 function pickServe<T extends ServeOption>(
-  server: Player,
+  server: BotPlayer,
   options: readonly T[],
   usualWeightOf: (option: T) => number,
 ): T {
@@ -418,7 +422,7 @@ function pickServe<T extends ServeOption>(
   return picked;
 }
 
-function botServe(server: Player): void {
+function botServe(server: BotPlayer): void {
   const chances = botBehavior.serveChances[matchState.faults === 0 ? 'first' : 'second'];
   const { serveSlice, serveKick } = botTraits[server.botStyle];
   const liking = { flat: 1, slice: serveSlice, kick: serveKick };
@@ -428,10 +432,10 @@ function botServe(server: Player): void {
     (option) => chances[option.kind] * liking[option.kind],
   );
   const aim = pickServe(server, serveAimOptions, () => 1);
-  rallyState.serveKind = kind.kind;
-  rallyState.serveChallenges = [kind.trait, aim.trait];
+  serveState.serveKind = kind.kind;
+  serveState.serveChallenges = [kind.trait, aim.trait];
   const offsetX = isBoxOnHighX() ? aim.offset : -aim.offset;
-  rallyState.serveAimAngle = angleTowardBox(ball.x, ball.y, offsetX);
+  serveState.serveAimAngle = angleTowardBox(ball.x, ball.y, offsetX);
   const depth = serve.botDepthMin + Math.random() * serve.botDepthRandom;
   const error =
     (serve.botErrorBase + server.aimError * serve.botErrorPerSkill) * nervesScale(server);
@@ -440,8 +444,8 @@ function botServe(server: Player): void {
 
 /** The server lets the ball drop; the aim and the kind are fixed from now on. */
 function releaseServe(power: number, error: number): void {
-  const { errorScale } = serve.kinds[rallyState.serveKind];
-  rallyState.serveRelease = { power, error: error * errorScale, elapsed: 0 };
+  const { errorScale } = serve.kinds[serveState.serveKind];
+  serveState.serveRelease = { power, error: error * errorScale, elapsed: 0 };
 }
 
 function doServe(server: Player, power: number, error: number): void {
@@ -452,13 +456,12 @@ function doServe(server: Player, power: number, error: number): void {
   // Shown from the contact on.
   server.swingRemaining = swingRemainingAfterContact;
   server.contactZ = serve.height;
-  server.swingIsLob = false;
-  server.swingStyle = serveStyles[rallyState.serveKind];
+  server.swingStyle = serveStyles[serveState.serveKind];
   rallyState.lastShotStyle = server.swingStyle;
   server.swingHasHit = true;
   matchState.phase = Phase.Rally;
   registerHit(server.team, true, server);
-  rallyState.challenges = rallyState.serveChallenges;
-  displayState.impacts.push({ kind: ImpactKind.Hit, x: ball.x, y: ball.y, z: ball.z });
-  playSound(SoundName.Hit);
+  rallyState.challenges = serveState.serveChallenges;
+  displayState.events.push({ kind: GameEventKind.Hit, x: ball.x, y: ball.y, z: ball.z });
+  cueSound(SoundName.Hit);
 }
