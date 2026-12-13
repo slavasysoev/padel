@@ -19,8 +19,14 @@ import { Ability, ImpactKind, type Ball, type Player, type Team } from '../types
 /** A hit about to be launched: where to, how hard, and how far it may stray. */
 export type Stroke = { plan: ShotPlan; power: number; error: number };
 
-/** The shot ability the player's hit is played with: the armed one, used up; the rage's; or none. */
+/**
+ * The shot ability the player's hit is played with: the armed one, used up; the rage's; or none.
+ * The return of serve is played without: the armed shot waits for the next hit.
+ */
 export function takeShotAbility(player: Player): Ability | null {
+  if (rallyState.isServe) {
+    return null;
+  }
   const shotAbility = player.armedShot ?? (player.berserkRemaining > 0 ? Ability.Berserk : null);
   if (player.armedShot !== null) {
     markAbilityUsed(player, player.armedShot);

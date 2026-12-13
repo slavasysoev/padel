@@ -4,12 +4,12 @@
 // focused against control; control breaks defense; defense stops attacks.
 
 /** A player's mana: up to `max`, refilling at `regenPerSecond`; a match starts with `startShare` of it. */
-export const manaSpec = { max: 100, regenPerSecond: 1.5, startShare: 0.5 };
+export const manaSpec = { max: 100, regenPerSecond: 1.2, startShare: 0.5 };
 /** Mana an ability costs, in singles and in doubles (balanced apart: `npm run balance`). */
 export const abilityCost = {
   singles: {
     powerShot: 48,
-    stomp: 35,
+    stomp: 42,
     curveShot: 10,
     heavyShot: 48,
     fireBall: 52,
@@ -21,15 +21,15 @@ export const abilityCost = {
     shield: 27,
     longArms: 16,
     anthem: 35,
-    berserk: 14,
+    berserk: 20,
     bubble: 20,
     secondWind: 35,
     silence: 8,
-    gust: 37,
+    gust: 45,
   },
   doubles: {
     powerShot: 100,
-    stomp: 43,
+    stomp: 52,
     curveShot: 23,
     heavyShot: 25,
     fireBall: 66,
@@ -45,7 +45,7 @@ export const abilityCost = {
     bubble: 20,
     secondWind: 10,
     silence: 12,
-    gust: 38,
+    gust: 50,
   },
 };
 /** Time before an ability can be used again, s, in singles and in doubles. */
@@ -67,12 +67,12 @@ export const abilityCooldown = {
     berserk: 15,
     bubble: 18,
     secondWind: 22,
-    silence: 25,
+    silence: 15,
     gust: 18,
   },
   doubles: {
     powerShot: 30,
-    stomp: 25,
+    stomp: 35,
     curveShot: 15,
     heavyShot: 15,
     fireBall: 20,
@@ -123,7 +123,7 @@ export const powerShot = {
  * and each of their swings meanwhile misses the ball with `whiffChance`. The landing also shatters
  * the opponents' shield and ends their time slow.
  */
-export const stomp = { windUp: 0.3, stunTime: 0.6, shakeTime: 1.5, whiffChance: 0.35 };
+export const stomp = { windUp: 0.3, stunTime: 0.6, shakeTime: 1.5, whiffChance: 0.25 };
 
 /**
  * The curve shot (armed for the next hit): it flies as planned, and its first bounce kicks it out

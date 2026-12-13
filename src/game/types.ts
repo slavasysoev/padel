@@ -336,6 +336,8 @@ export type Player = PlayerMotion &
 
     /** The shot ability the next hit is played with. */
     armedShot: Ability | null;
+    /** Time left of a silence on the player, s: an anthem doesn't cut the cooldowns below it. */
+    silenceRemaining: number;
   };
 
 /** How a pair of bots stands: keeps its home, presses at the net, or drops back to defend. */

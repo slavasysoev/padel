@@ -116,13 +116,16 @@ export function hasManaFor(player: Player, ability: Ability): boolean {
   return player.mana >= abilityCostOf(player, ability);
 }
 
-/** Off cooldown, enough mana for it; an attack also waits for the shot armed already to be hit. */
+/**
+ * Off cooldown, enough mana for it, the serve returned; an attack also waits for the shot armed
+ * already to be hit.
+ */
 export function isAbilityReady(
   player: Player,
   { ability, cooldownRemaining }: AbilitySlot,
 ): boolean {
   const isWaiting = player.armedShot !== null && isOfKind(ability, AbilityKind.Attack);
-  return cooldownRemaining <= 0 && hasManaFor(player, ability) && !isWaiting;
+  return cooldownRemaining <= 0 && hasManaFor(player, ability) && !isWaiting && !rallyState.isServe;
 }
 
 /** Share of the cooldown left, 0..1; a silence may make it longer than the ability's own. */
@@ -177,6 +180,7 @@ export function updateAbilities(deltaTime: number): void {
     for (const slot of player.abilities) {
       slot.cooldownRemaining = Math.max(0, slot.cooldownRemaining - deltaTime);
     }
+    player.silenceRemaining = Math.max(0, player.silenceRemaining - deltaTime);
     player.stunRemaining = Math.max(0, player.stunRemaining - deltaTime);
     player.shakenRemaining = Math.max(0, player.shakenRemaining - deltaTime);
     player.slowRemaining = Math.max(0, player.slowRemaining - deltaTime);
@@ -342,11 +346,16 @@ function freezeOpponents(player: Player): void {
   playSound(SoundName.Freeze);
 }
 
-/** The only control that stops an attack about to come. */
+/**
+ * The only control that stops an attack about to come; a stomp not landed yet is stopped too.
+ * What has acted already plays out.
+ */
 function silenceOpponents(player: Player): void {
   for (const opponent of teamPlayers(opponentOf(player.team))) {
     opponent.armedShot = null;
     opponent.berserkRemaining = 0;
+    opponent.stompRemaining = 0;
+    opponent.silenceRemaining = silence.time;
     for (const slot of opponent.abilities) {
       slot.cooldownRemaining = Math.max(slot.cooldownRemaining, silence.time);
     }
@@ -423,8 +432,9 @@ function singAnthem(player: Player): void {
   const partner = partnerOf(player);
   if (partner) {
     partner.mana = Math.min(manaSpec.max, partner.mana + anthem.mana);
+    // A silence on the partner holds.
     for (const slot of partner.abilities) {
-      slot.cooldownRemaining = 0;
+      slot.cooldownRemaining = partner.silenceRemaining;
     }
     displayState.impacts.push({ kind: ImpactKind.Anthem, x: partner.x, y: partner.y, z: 0 });
   }

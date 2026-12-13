@@ -144,6 +144,7 @@ export function makePlayer(
     abilities: slotsOf(loadout),
     mana: manaSpec.max * manaSpec.startShare,
     armedShot: null,
+    silenceRemaining: 0,
     ...noAbilityEffects(),
     bumpRemaining: 0,
     diveRemaining: 0,

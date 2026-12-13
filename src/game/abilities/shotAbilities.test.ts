@@ -39,6 +39,15 @@ describe('takeShotAbility', () => {
     player.berserkRemaining = 1;
     expect(takeShotAbility(player)).toBe(Ability.Berserk);
   });
+
+  it('keeps the armed shot through the return of serve', () => {
+    const player = makePlayer(Team.First, 0, null, 0, difficulties[0], false);
+    player.armedShot = Ability.CurveShot;
+    rallyState.isServe = true;
+    expect(takeShotAbility(player)).toBeNull();
+    rallyState.isServe = false;
+    expect(player.armedShot).toBe(Ability.CurveShot);
+  });
 });
 
 describe('returnErrorScale', () => {

@@ -7,6 +7,7 @@ import {
   manaSpec,
   secondWind,
   silence,
+  stomp,
 } from '../../config/abilities.js';
 import { humanControls } from '../../input/controls.js';
 import { tapped } from '../../input/keyboard.js';
@@ -17,7 +18,7 @@ import { stepBall } from '../ball/physics.js';
 import { centerX, netY } from '../../config/court.js';
 import { lobSpec } from '../../config/shots.js';
 import { yFromNet } from '../geometry.js';
-import { ball, matchState } from '../state.js';
+import { ball, matchState, rallyState } from '../state.js';
 import { Ability, Phase, type Player, Team } from '../types.js';
 import {
   isAbilityReady,
@@ -76,6 +77,14 @@ describe('the abilities of a player', () => {
     expect(player.armedShot).toBe(Ability.FireBall);
     expect(isAbilityReady(player, attack)).toBe(false);
     expect(isAbilityReady(player, defense)).toBe(true);
+  });
+
+  it('wait for the serve to be returned', () => {
+    const [attack] = player.abilities;
+    rallyState.isServe = true;
+    expect(isAbilityReady(player, attack)).toBe(false);
+    rallyState.isServe = false;
+    expect(isAbilityReady(player, attack)).toBe(true);
   });
 
   it.each([0, 1, 2])('are used each by its own key: %i', (index) => {
@@ -140,6 +149,22 @@ describe('the silence', () => {
       silence.time,
       silence.time,
     ]);
+  });
+
+  it('holds against the anthem', () => {
+    const partner = makePlayer(Team.First, 1, null, 0, difficulties[0], false);
+    matchState.players.push(partner);
+    partner.silenceRemaining = 5;
+    partner.abilities[0].cooldownRemaining = 20;
+    use(Ability.Anthem);
+    expect(partner.abilities.map(({ cooldownRemaining }) => cooldownRemaining)).toEqual([5, 5, 5]);
+  });
+
+  it('stops a stomp not landed yet', () => {
+    opponent.stompRemaining = stomp.windUp;
+    use(Ability.Silence);
+    updateAbilities(stomp.windUp);
+    expect(player.stunRemaining).toBe(0);
   });
 });
 
