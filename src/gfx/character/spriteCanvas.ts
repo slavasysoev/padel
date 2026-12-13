@@ -1,6 +1,6 @@
 import type { Position } from '../../utils/geometry.js';
 import { channelsOf } from '../../utils/color.js';
-import { spriteEdges } from '../../config/palettes.js';
+import { spriteRims } from '../../config/palettes.js';
 import { opaque, pixelBytes } from '../canvas.js';
 import { spriteGrid } from './types.js';
 import { linearInterpolation } from '../../utils/math.js';
@@ -30,17 +30,13 @@ function isInGrid(x: number, y: number): boolean {
   return x >= 0 && y >= 0 && x < spriteGrid.width && y < spriteGrid.height;
 }
 
-function edgesOf(color: string): (typeof spriteEdges)[string] {
-  const edges = spriteEdges[color] as (typeof spriteEdges)[string] | undefined;
-  if (!edges) {
-    throw new Error(`${color} is not a color of the palette`);
-  }
-  return edges;
-}
-
 /** The color of a body at its edge facing the light. */
 export function litEdge(color: string): string {
-  return edgesOf(color).rim;
+  const rim = spriteRims[color] as string | undefined;
+  if (!rim) {
+    throw new Error(`${color} is not a color of the palette`);
+  }
+  return rim;
 }
 
 /** Pixel grid of colors (null — transparent) with shape helpers in sprite units. */
@@ -178,11 +174,10 @@ export class SpriteCanvas {
   }
 
   /**
-   * Every empty pixel next to a filled one becomes the outline, a darker tone of what it borders:
-   * darker below and to the right of the body than above and to the left of it, where the light
-   * comes from. The body's edge that faces the light is lit too.
+   * The body's edge that faces the light, above and to the left, is lit; every empty pixel next to
+   * a filled one becomes `color`, if any.
    */
-  outline(): void {
+  outline(color: string | null): void {
     const filled = this.pixels.slice();
     const colorAt = (x: number, y: number): string | null =>
       isInGrid(x, y) ? filled[y * spriteGrid.width + x] : null;
@@ -196,11 +191,10 @@ export class SpriteCanvas {
           }
           continue;
         }
-        const aboveOrLeft = colorAt(x - 1, y) ?? colorAt(x, y - 1);
-        const bordered = aboveOrLeft ?? colorAt(x + 1, y) ?? colorAt(x, y + 1);
-        if (bordered) {
-          const edges = edgesOf(bordered);
-          this.pixels[index] = aboveOrLeft ? edges.shaded : edges.lit;
+        const neighbor =
+          colorAt(x - 1, y) ?? colorAt(x, y - 1) ?? colorAt(x + 1, y) ?? colorAt(x, y + 1);
+        if (color && neighbor) {
+          this.pixels[index] = color;
         }
       }
     }

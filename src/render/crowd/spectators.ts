@@ -147,6 +147,7 @@ function makePalette(random: () => number): CharacterPalette {
     socks: shoes.color,
     headband: null,
     racketStrings: colors.white,
+    outline: null,
   };
 }
 

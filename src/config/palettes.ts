@@ -20,6 +20,8 @@ export type CharacterPalette = {
   /** Headband color; null — no headband. */
   headband: string | null;
   racketStrings: string;
+  /** The line around the body; null — none. */
+  outline: string | null;
 };
 
 const nearTeam = {
@@ -29,6 +31,7 @@ const nearTeam = {
   shoesShade: palette.blue[2],
   socks: palette.gray[9],
   racketStrings: palette.orange[5],
+  outline: palette.gray[0],
 };
 const farTeam = {
   shorts: palette.gray[3],
@@ -37,6 +40,7 @@ const farTeam = {
   shoesShade: palette.gray[1],
   socks: palette.gray[9],
   racketStrings: palette.green[4],
+  outline: palette.gray[0],
 };
 
 /** Ready palettes: [team][index in pair]. */
@@ -124,63 +128,57 @@ export const umpirePalette: CharacterPalette = {
   socks: palette.gray[3],
   headband: null,
   racketStrings: palette.gray[9],
+  outline: null,
 };
 
-/**
- * A sprite's edges by the color of the body there: its edge facing the light (`rim`), and the
- * outline beside it, on the side of the light (`lit`) and on the other (`shaded`).
- */
-export const spriteEdges: Readonly<Record<string, { rim: string; lit: string; shaded: string }>> = {
-  [palette.blue[0]]: { rim: palette.blue[2], lit: palette.gray[2], shaded: palette.red[0] },
-  [palette.blue[1]]: { rim: palette.gray[5], lit: palette.purple[0], shaded: palette.purple[0] },
-  [palette.blue[2]]: { rim: palette.blue[3], lit: palette.blue[1], shaded: palette.purple[0] },
-  [palette.blue[3]]: { rim: palette.blue[4], lit: palette.gray[4], shaded: palette.gray[3] },
-  [palette.blue[4]]: { rim: palette.blue[5], lit: palette.gray[5], shaded: palette.blue[1] },
-  [palette.blue[5]]: { rim: palette.blue[5], lit: palette.gray[5], shaded: palette.gray[4] },
-  [palette.green[0]]: { rim: palette.gray[5], lit: palette.gray[2], shaded: palette.red[0] },
-  [palette.green[1]]: { rim: palette.gray[5], lit: palette.green[0], shaded: palette.gray[3] },
-  [palette.green[2]]: { rim: palette.green[3], lit: palette.gray[4], shaded: palette.gray[3] },
-  [palette.green[3]]: { rim: palette.green[4], lit: palette.green[1], shaded: palette.green[0] },
-  [palette.green[4]]: { rim: palette.green[5], lit: palette.gray[5], shaded: palette.brown[0] },
-  [palette.green[5]]: { rim: palette.brown[5], lit: palette.gray[5], shaded: palette.gray[4] },
-  [palette.brown[0]]: { rim: palette.gray[5], lit: palette.orange[0], shaded: palette.orange[0] },
-  [palette.brown[1]]: { rim: palette.brown[2], lit: palette.brown[0], shaded: palette.orange[0] },
-  [palette.brown[2]]: { rim: palette.brown[3], lit: palette.brown[1], shaded: palette.brown[0] },
-  [palette.brown[3]]: { rim: palette.brown[4], lit: palette.brown[1], shaded: palette.brown[0] },
-  [palette.brown[4]]: { rim: palette.brown[4], lit: palette.brown[1], shaded: palette.brown[0] },
-  [palette.brown[5]]: { rim: palette.brown[5], lit: palette.gray[5], shaded: palette.gray[4] },
-  [palette.orange[0]]: { rim: palette.brown[1], lit: palette.orange[0], shaded: palette.red[0] },
-  [palette.orange[1]]: { rim: palette.orange[2], lit: palette.red[1], shaded: palette.orange[0] },
-  [palette.orange[2]]: { rim: palette.brown[2], lit: palette.brown[0], shaded: palette.red[1] },
-  [palette.orange[3]]: { rim: palette.brown[3], lit: palette.brown[1], shaded: palette.brown[0] },
-  [palette.orange[4]]: { rim: palette.orange[5], lit: palette.orange[2], shaded: palette.brown[0] },
-  [palette.orange[5]]: { rim: palette.brown[5], lit: palette.orange[2], shaded: palette.brown[0] },
-  [palette.red[0]]: { rim: palette.brown[1], lit: palette.red[0], shaded: palette.red[0] },
-  [palette.red[1]]: { rim: palette.brown[1], lit: palette.orange[0], shaded: palette.red[0] },
-  [palette.red[2]]: { rim: palette.brown[1], lit: palette.red[1], shaded: palette.orange[0] },
-  [palette.red[3]]: { rim: palette.red[4], lit: palette.orange[1], shaded: palette.red[1] },
-  [palette.red[4]]: { rim: palette.brown[3], lit: palette.red[2], shaded: palette.brown[0] },
-  [palette.red[5]]: { rim: palette.orange[4], lit: palette.brown[1], shaded: palette.brown[0] },
-  [palette.purple[0]]: { rim: palette.blue[2], lit: palette.red[0], shaded: palette.red[0] },
-  [palette.purple[1]]: { rim: palette.gray[5], lit: palette.red[1], shaded: palette.purple[0] },
-  [palette.purple[2]]: { rim: palette.purple[4], lit: palette.purple[1], shaded: palette.red[1] },
-  [palette.purple[3]]: { rim: palette.purple[4], lit: palette.purple[1], shaded: palette.red[1] },
-  [palette.purple[4]]: {
-    rim: palette.purple[5],
-    lit: palette.purple[2],
-    shaded: palette.purple[1],
-  },
-  [palette.purple[5]]: { rim: palette.purple[5], lit: palette.purple[2], shaded: palette.brown[0] },
-  [palette.gray[0]]: { rim: palette.gray[4], lit: palette.gray[1], shaded: palette.red[0] },
-  [palette.gray[1]]: { rim: palette.gray[4], lit: palette.red[0], shaded: palette.red[0] },
-  [palette.gray[2]]: { rim: palette.gray[4], lit: palette.gray[2], shaded: palette.red[0] },
-  [palette.gray[3]]: { rim: palette.gray[5], lit: palette.gray[3], shaded: palette.red[0] },
-  [palette.gray[4]]: { rim: palette.gray[5], lit: palette.gray[3], shaded: palette.orange[0] },
-  [palette.gray[5]]: { rim: palette.gray[6], lit: palette.gray[4], shaded: palette.gray[3] },
-  [palette.gray[6]]: { rim: palette.gray[7], lit: palette.gray[4], shaded: palette.brown[0] },
-  [palette.gray[7]]: { rim: palette.gray[8], lit: palette.gray[5], shaded: palette.gray[4] },
-  [palette.gray[8]]: { rim: palette.gray[8], lit: palette.gray[5], shaded: palette.gray[4] },
-  [palette.gray[9]]: { rim: palette.gray[9], lit: palette.gray[5], shaded: palette.gray[4] },
+/** A sprite's edge facing the light, by the color of the body there. */
+export const spriteRims: Readonly<Record<string, string>> = {
+  [palette.blue[0]]: palette.blue[2],
+  [palette.blue[1]]: palette.gray[5],
+  [palette.blue[2]]: palette.blue[3],
+  [palette.blue[3]]: palette.blue[4],
+  [palette.blue[4]]: palette.blue[5],
+  [palette.blue[5]]: palette.blue[5],
+  [palette.green[0]]: palette.gray[5],
+  [palette.green[1]]: palette.gray[5],
+  [palette.green[2]]: palette.green[3],
+  [palette.green[3]]: palette.green[4],
+  [palette.green[4]]: palette.green[5],
+  [palette.green[5]]: palette.brown[5],
+  [palette.brown[0]]: palette.gray[5],
+  [palette.brown[1]]: palette.brown[2],
+  [palette.brown[2]]: palette.brown[3],
+  [palette.brown[3]]: palette.brown[4],
+  [palette.brown[4]]: palette.brown[4],
+  [palette.brown[5]]: palette.brown[5],
+  [palette.orange[0]]: palette.brown[1],
+  [palette.orange[1]]: palette.orange[2],
+  [palette.orange[2]]: palette.brown[2],
+  [palette.orange[3]]: palette.brown[3],
+  [palette.orange[4]]: palette.orange[5],
+  [palette.orange[5]]: palette.brown[5],
+  [palette.red[0]]: palette.brown[1],
+  [palette.red[1]]: palette.brown[1],
+  [palette.red[2]]: palette.brown[1],
+  [palette.red[3]]: palette.red[4],
+  [palette.red[4]]: palette.brown[3],
+  [palette.red[5]]: palette.orange[4],
+  [palette.purple[0]]: palette.blue[2],
+  [palette.purple[1]]: palette.gray[5],
+  [palette.purple[2]]: palette.purple[4],
+  [palette.purple[3]]: palette.purple[4],
+  [palette.purple[4]]: palette.purple[5],
+  [palette.purple[5]]: palette.purple[5],
+  [palette.gray[0]]: palette.gray[4],
+  [palette.gray[1]]: palette.gray[4],
+  [palette.gray[2]]: palette.gray[4],
+  [palette.gray[3]]: palette.gray[5],
+  [palette.gray[4]]: palette.gray[5],
+  [palette.gray[5]]: palette.gray[6],
+  [palette.gray[6]]: palette.gray[7],
+  [palette.gray[7]]: palette.gray[8],
+  [palette.gray[8]]: palette.gray[8],
+  [palette.gray[9]]: palette.gray[9],
 };
 
 /**

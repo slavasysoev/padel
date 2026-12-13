@@ -94,7 +94,7 @@ export function characterBytes(
   const fall = new Fall(pose.tumble ?? upright);
   const view = new View(headingAngle(pose.heading), appearance.girth, fall);
   drawCharacter(sprite, palette, appearance, pose, skeletonOf(pose, appearance.girth, fall), view);
-  sprite.outline();
+  sprite.outline(palette.outline);
   return sprite.toBytes();
 }
 
