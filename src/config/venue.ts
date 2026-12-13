@@ -75,12 +75,6 @@ export const spectatorLooks = {
 };
 
 /**
- * The crowd comes in when the page opens: each sets off within `spread` s (later if their sprites
- * are not drawn yet) and walks at `speed` m/s, `fps` stride frames a second.
- */
-export const crowdArrival = { spread: 5, speed: 2.5, fps: 8 };
-
-/**
  * Where the ground ends behind the far back wall, m along the court, at every venue: the hedge, the
  * roof's or the deck's edge. The landscape beyond is a picture: what flies past falls out of sight.
  */

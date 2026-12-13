@@ -42,23 +42,16 @@ export const ceremony = {
 };
 /**
  * Before a demo match the players come in from beside the court, `entranceFromNet` m from the net,
- * `queueGap` m behind one another, walking at `speed` m/s. From `shakeAt` s they shake hands across
- * the net, the pairs `apart` m from each other and the opponents `handReach` m to either side; from
- * `warmUpAt` s they warm up `warmUpFromNet` m from the net, a practice swing every
- * `practiceSwingPeriod` s,
- * until `endAt` s.
+ * `queueGap` m behind one another, walking at `speed` m/s, to stand `fromNet` m from the net, the
+ * pairs `apart` m from each other, until `endAt` s.
  */
 export const intro = {
   entranceFromNet: 0.7,
   queueGap: 0.6,
   speed: 3.2,
-  shakeAt: 3,
-  warmUpAt: 4.8,
-  endAt: 8,
+  endAt: 4,
   apart: 2.4,
-  handReach: 0.4,
-  warmUpFromNet: 3,
-  practiceSwingPeriod: 1.1,
+  fromNet: 3,
 };
 /** After a swing that misses the ball the player is carried on by it, then looks at the racket, s. */
 export const missTime = 0.6;
@@ -284,5 +277,3 @@ export const pairMoment = {
   joyDistance: 0.54,
   arriveSlack: 0.2,
 };
-/** One who hit a ball called out argues with the umpire once in this many. */
-export const arguePeriod = 3;

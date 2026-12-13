@@ -1,8 +1,8 @@
 // What each player does about the point just ended.
-import { arguePeriod, celebration } from '../../config/players.js';
+import { celebration } from '../../config/players.js';
 import { displayState, rallyState, teamPlayers } from '../state.js';
 import { distrustOf } from './trust.js';
-import { type Player, type Team, UmpireSignal } from '../types.js';
+import type { Player, Team } from '../types.js';
 
 export const Reaction = {
   Raise: 'raise',
@@ -22,7 +22,6 @@ export const Reaction = {
   Sit: 'sit',
   LieDown: 'lieDown',
   Console: 'console',
-  Argue: 'argue',
   HelpUp: 'helpUp',
   ChestBump: 'chestBump',
   Hug: 'hug',
@@ -40,8 +39,8 @@ const pointLosses = [Reaction.Shrug, Reaction.HandsOnHips, Reaction.Despair];
 /**
  * A point that wins a game is felt harder. After their own error the one who hit last blames
  * themselves, and the partner mostly comes to console them, but stands hands on hips if they
- * distrust them; over a ball called out they may argue with the umpire. The partners react
- * differently, unless they have a moment together (see pairMoments.ts).
+ * distrust them. The partners react differently, unless they have a moment together (see
+ * pairMoments.ts).
  */
 export function reactionOf(player: Player, winner: Team): Reaction {
   const moment = displayState.pairMoments.get(player);
@@ -62,10 +61,6 @@ export function reactionOf(player: Player, winner: Team): Reaction {
   const hitter = rallyState.lastHitter;
   if (displayState.pointIsOwnError && hitter?.team === player.team) {
     if (player === hitter) {
-      const isCalledOut = displayState.umpireSignal === UmpireSignal.Out;
-      if (isCalledOut && displayState.reactionVariant % arguePeriod === 0) {
-        return Reaction.Argue;
-      }
       return pick(ownErrors);
     }
     if (distrustOf(hitter) > 0) {

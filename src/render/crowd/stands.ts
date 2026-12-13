@@ -16,11 +16,10 @@ import { limitedDepthScale, projectToScreen } from '../../gfx/projection.js';
 import { imageInLight } from '../../gfx/shade.js';
 import { packSheet, sheetOf, type SheetSprite, type SpriteSheet } from '../../gfx/spriteSheet.js';
 import type { Point } from '../../utils/geometry.js';
-import { paintCrowd, seatCrowd, summonCrowd, visitorsOf } from './crowdArrival.js';
+import { paintCrowd } from './crowdPainter.js';
 import {
   drawAtFeet,
   drawSpectator,
-  drawWalker,
   Gaze,
   gazes,
   gazeToward,
@@ -95,41 +94,63 @@ export type StandPalette = {
 const wallSides: readonly WallSide[] = [WallSide.Left, WallSide.Right];
 
 /**
- * The spectators by segment, then by wall side: drawn at random, they stay until `renewCrowd`.
+ * The spectators by segment, then by wall side, placed at random, with their sprites by spectator
+ * index.
  */
-let crowd: Spectator[][][] | null = null;
+type Crowd = { placed: Spectator[][][]; sheets: Map<number, SpriteSheet> };
 
-export function placedCrowd(): Spectator[][][] {
-  return (crowd ??= placeCrowd());
+/** The crowd in the stands: it stays until `renewCrowd`; null — not drawn yet. */
+let crowd: Crowd | null = null;
+
+function seatedCrowd(): Crowd {
+  if (!crowd) {
+    throw new Error('the stands are not open yet');
+  }
+  return crowd;
 }
 
-/** The crowd of the next match with its sprites, drawn in advance; null — not ready yet. */
-let nextCrowd: { placed: Spectator[][][]; sheets: Map<number, SpriteSheet> } | null = null;
+export function placedCrowd(): Spectator[][][] {
+  return seatedCrowd().placed;
+}
+
+function spectatorSheet({ index }: Spectator): SpriteSheet {
+  const sheet = seatedCrowd().sheets.get(index);
+  if (!sheet) {
+    throw new Error(`no sprites of spectator ${index}`);
+  }
+  return sheet;
+}
+
+/** The crowd of the next match, drawn in advance; null — not ready yet. */
+let nextCrowd: Crowd | null = null;
 
 function prepareNextCrowd(): void {
   const placed = placeCrowd();
-  const sheets = new Map<number, SpriteSheet>();
-  paintCrowd(
-    placed.flat(2),
-    ({ index }, sheet) => sheets.set(index, sheet),
-    () => {
-      nextCrowd = { placed, sheets };
-    },
-  );
+  void paintCrowd(placed.flat(2), false).then((sheets) => {
+    nextCrowd = { placed, sheets };
+  });
 }
 
-/** The first crowd comes to the empty stands. */
-export function openStands(): void {
-  summonCrowd(placedCrowd().flat(2), prepareNextCrowd);
+/**
+ * Seats the first crowd; resolves once it is drawn in its first pose. Its other poses are drawn
+ * after that, then the crowd of the next match.
+ */
+export async function openStands(): Promise<void> {
+  const placed = placeCrowd();
+  const first: Crowd = { placed, sheets: await paintCrowd(placed.flat(2), true) };
+  crowd = first;
+  void paintCrowd(placed.flat(2), false).then((sheets) => {
+    first.sheets = sheets;
+    prepareNextCrowd();
+  });
 }
 
-/** Other people are in the stands, already seated; the same ones stay if the others are not ready. */
+/** Other people are in the stands; the same ones stay if the others are not ready. */
 export function renewCrowd(): void {
   if (!nextCrowd) {
     return;
   }
-  crowd = nextCrowd.placed;
-  seatCrowd(nextCrowd.sheets);
+  crowd = nextCrowd;
   nextCrowd = null;
   prepareNextCrowd();
 }
@@ -184,12 +205,8 @@ export function drawSegmentCrowd(
     drawUmpire(look);
   }
   for (const sideCrowd of placedCrowd()[segmentIndex]) {
-    for (const { spectator, sheet, walk } of visitorsOf(sideCrowd)) {
-      if (walk) {
-        drawWalker(spectator, sheet, walk);
-      } else {
-        drawSpectator(spectator, sheet, mode, frame, standShare, look);
-      }
+    for (const spectator of sideCrowd) {
+      drawSpectator(spectator, spectatorSheet(spectator), mode, frame, standShare, look);
     }
   }
 }
@@ -248,7 +265,8 @@ function placeCrowd(): Spectator[][][] {
           sideCrowd.push(makeSpectator(place, Math.random));
         }
       }
-      return sideCrowd;
+      // In drawing order: far ones first, at the same depth the back (higher) rows first.
+      return sideCrowd.sort((first, second) => first.y - second.y || second.row - first.row);
     }),
   );
 }

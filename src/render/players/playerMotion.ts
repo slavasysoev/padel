@@ -1,12 +1,6 @@
 import { type Player, Team, Phase, SwingStyle } from '../../game/types.js';
 import { headingAngle } from '../../gfx/character/vector.js';
-import {
-  stepWays,
-  headingSteps,
-  quarterTurn,
-  type Motion,
-  Stride,
-} from '../../gfx/character/types.js';
+import { stepWays, headingSteps, type Motion, Stride } from '../../gfx/character/types.js';
 import { isForwardStep } from '../../gfx/character/skeleton.js';
 import { fullTurn } from '../../utils/math.js';
 import { wrapHeading, headingAlong } from './heading.js';
@@ -22,7 +16,6 @@ import {
   type Gait,
   isAtTrophy,
   reactionShownOf,
-  isShakingHands,
   highFivePartnerOf,
   consoledBy,
   swingProgressOf,
@@ -45,8 +38,6 @@ import {
   skidLook,
   trackLook,
 } from '../../config/render.js';
-import { courtWidth, netY } from '../../config/court.js';
-import { umpire } from '../../config/venue.js';
 import { stomp } from '../../config/abilities.js';
 import { jumpOf } from '../../game/shots/shots.js';
 import { isTired } from '../../game/players/stamina.js';
@@ -104,10 +95,6 @@ export function wantedHeadingOf(
     if (isStepping) {
       return headingAlong(player.velocityX, player.velocityY);
     }
-    // Shaking hands they stand in profile: the near one to the right of the far one.
-    if (isShakingHands()) {
-      return player.team === Team.First ? headingSteps - quarterTurn : quarterTurn;
-    }
     return playHeadingOf(player, false);
   }
   const highFiveWith = highFivePartnerOf(player);
@@ -144,11 +131,8 @@ export function isTrackingLob(player: Player): boolean {
   return matchState.phase === Phase.Rally && isOpponentsLob && speedBack >= trackLook.minSpeed;
 }
 
-/** Standing after a point: to the umpire argued with, to the partner pointed at or consoled, to the camera or to the net. */
+/** Standing after a point: to the partner pointed at or consoled, to the camera or to the net. */
 function reactionHeadingOf(player: Player, reaction: Reaction | null): number {
-  if (reaction === Reaction.Argue) {
-    return headingAlong(courtWidth + umpire.wallOffset - player.x, netY - player.y);
-  }
   let toward = displayState.pairMoments.get(player)?.partner ?? consoledBy(player, reaction);
   if (reaction === Reaction.PointAtPartner) {
     toward = partnerOf(player) ?? null;

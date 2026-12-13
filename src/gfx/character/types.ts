@@ -37,8 +37,8 @@ export const stepWays = 8;
  * overhead; tweener… — the stroke between the legs; back sign… — the free hand signing to the server
  * behind the back; help down and helped up — the free hand given to one on the floor, and
  * taken; chest bump — the arms thrown back;
- * hug — the arms round the partner; argue… — the arms out at the umpire, and down at the line; cap
- * touch — the free hand at the visor; racket wipe… — the racket rubbed on the shirt.
+ * hug — the arms round the partner; cap touch — the free hand at the visor; racket wipe… — the
+ * racket rubbed on the shirt.
  * Umpire far and near — the umpire's arm out toward the team at that end, up for the far one.
  * Without a racket: hold — something held up before the chest, film — a phone before the face,
  * cheer — both hands thrown up forward, so that they show side-on too, clap — hands together
@@ -107,10 +107,6 @@ export const SwingPose = {
   Prone: 'prone',
   Sprawl: 'sprawl',
   HighFive: 'highFive',
-  HandshakeNear: 'handshakeNear',
-  HandshakeNearDown: 'handshakeNearDown',
-  HandshakeFar: 'handshakeFar',
-  HandshakeFarDown: 'handshakeFarDown',
   ChestOut: 'chestOut',
   Chest: 'chest',
   Point: 'point',
@@ -174,8 +170,6 @@ export const SwingPose = {
   HelpedUp: 'helpedUp',
   ChestBump: 'chestBump',
   Hug: 'hug',
-  ArgueOut: 'argueOut',
-  ArgueLine: 'argueLine',
   CapTouch: 'capTouch',
   RacketWipe: 'racketWipe',
   RacketWipeUp: 'racketWipeUp',

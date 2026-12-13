@@ -175,19 +175,34 @@ export class SpriteCanvas {
 
   /**
    * The body's edge that faces the light, above and to the left, is lit; every empty pixel next to
-   * a filled one becomes `color`, if any.
+   * a filled one becomes `color`, if any. `rimOf` gives the lit edge of a color.
    */
-  outline(color: string | null): void {
+  outline(color: string | null, rimOf: (color: string) => string = litEdge): void {
     const filled = this.pixels.slice();
     const colorAt = (x: number, y: number): string | null =>
       isInGrid(x, y) ? filled[y * spriteGrid.width + x] : null;
-    for (let y = 0; y < spriteGrid.height; y++) {
-      for (let x = 0; x < spriteGrid.width; x++) {
+    // Only the filled pixels and those next to them can change: the rest of the grid is skipped.
+    let left = spriteGrid.width;
+    let right = -1;
+    let top = spriteGrid.height;
+    let bottom = -1;
+    filled.forEach((own, index) => {
+      if (own) {
+        const x = index % spriteGrid.width;
+        const y = Math.floor(index / spriteGrid.width);
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+    });
+    for (let y = Math.max(top - 1, 0); y <= Math.min(bottom + 1, spriteGrid.height - 1); y++) {
+      for (let x = Math.max(left - 1, 0); x <= Math.min(right + 1, spriteGrid.width - 1); x++) {
         const index = y * spriteGrid.width + x;
         const own = filled[index];
         if (own) {
           if (!colorAt(x - 1, y) || !colorAt(x, y - 1)) {
-            this.pixels[index] = litEdge(own);
+            this.pixels[index] = rimOf(own);
           }
           continue;
         }

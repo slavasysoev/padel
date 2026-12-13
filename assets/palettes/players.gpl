@@ -1,0 +1,40 @@
+GIMP Palette
+#Palette Name: Players
+#Description: the key colors of the players' sheets: a color of the player at step 0, its lit edge at 1; the outline; the anchors
+#Colors: 36
+90	58	34	hair0
+122	82	50	hair1
+138	96	64	hairLight0
+168	122	82	hairLight1
+224	168	120	skin0
+240	196	154	skin1
+184	124	86	skinShade0
+207	150	112	skinShade1
+244	204	166	skinLight0
+253	224	196	skinLight1
+58	110	200	shirt0
+90	142	224	shirt1
+92	146	230	shirtLight0
+126	174	242	shirtLight1
+42	78	150	shirtShade0
+62	102	176	shirtShade1
+42	46	112	shorts0
+64	69	142	shorts1
+28	31	82	shortsShade0
+44	48	112	shortsShade1
+232	232	240	shoes0
+248	248	255	shoes1
+168	168	188	shoesShade0
+196	196	214	shoesShade1
+240	240	224	socks0
+255	255	244	socks1
+232	106	42	headband0
+248	138	74	headband1
+240	208	64	racketStrings0
+250	224	112	racketStrings1
+200	56	56	hat0
+224	86	86	hat1
+20	12	16	outline0
+255	0	255	hip0
+0	255	255	neck0
+255	255	0	freeShoulder0

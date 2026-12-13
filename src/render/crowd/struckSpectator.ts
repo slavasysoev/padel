@@ -8,7 +8,6 @@ import { characterHeight, spriteGrid } from '../../gfx/character/types.js';
 import { projectToScreen } from '../../gfx/projection.js';
 import { displayState } from '../../game/state.js';
 import { ImpactKind, type Impact } from '../../game/types.js';
-import { visitorsOf } from './crowdArrival.js';
 import { trembleOffset } from '../court/glass.js';
 import { drawShoutBubble } from '../players/playerOverlay.js';
 import { spectatorScale, struckSpectatorImage, type Spectator } from './spectators.js';
@@ -63,9 +62,8 @@ function nearestSpectator(impact: Impact): Spectator | null {
     return Math.hypot(x - impactX, y - impactY);
   };
   let nearest: Spectator | null = null;
-  for (const { spectator, walk } of visitorsOf(placedCrowd().flat(2))) {
-    const isThere = !walk && spectator.facing === facing;
-    if (isThere && (!nearest || distance(spectator) < distance(nearest))) {
+  for (const spectator of placedCrowd().flat(2)) {
+    if (spectator.facing === facing && (!nearest || distance(spectator) < distance(nearest))) {
       nearest = spectator;
     }
   }

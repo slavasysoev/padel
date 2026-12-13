@@ -1,4 +1,4 @@
-import { type Player, Phase } from '../../game/types.js';
+import { type Player, Phase, Team } from '../../game/types.js';
 import { type Position, directionTo } from '../../utils/geometry.js';
 import { isServeStyle, isOverheadStyle } from '../../game/shots/shots.js';
 import {
@@ -19,10 +19,11 @@ import {
   spriteGrid,
 } from '../../gfx/character/types.js';
 import { headYawToward } from '../../gfx/character/skeleton.js';
+import { drawnSprite } from '../../gfx/character/drawnSprite.js';
+import { SheetSize, sheetScales } from '../../gfx/character/sheets.js';
 import { speedOf } from '../../game/geometry.js';
 import {
   playerMotion,
-  playerScale,
   longArmScale,
   embraceShift,
   fallMotion,
@@ -30,7 +31,7 @@ import {
   colors,
   effects,
 } from '../../config/render.js';
-import { projectToScreen, limitedDepthScale } from '../../gfx/projection.js';
+import { projectToScreen } from '../../gfx/projection.js';
 import { celebrationOf, displayState, matchState, ball } from '../../game/state.js';
 import { Reaction } from '../../game/players/reactions.js';
 import {
@@ -55,8 +56,6 @@ import { fillOf, keyOf } from '../../gfx/dither.js';
 import type { Paint } from '../../config/palette.js';
 import { hashPick } from '../../utils/random.js';
 import { valueNoise } from '../../utils/noise.js';
-
-const scaleStep = 10;
 
 /**
  * Where the player is drawn: a stroke below the head at a far ball leans the body toward it;
@@ -127,8 +126,9 @@ export function strideFrameOf(player: Player): number | null {
 
 /** Computed once a frame: both the shadows and the player are drawn from it. */
 export function figureOf(player: Player): Figure {
-  const depth = limitedDepthScale(player.y, playerScale);
-  const scale = Math.round(depth * scaleStep) / scaleStep;
+  // The near team is drawn from the big sheets, the far one from the small.
+  const size = player.team === Team.First ? SheetSize.Near : SheetSize.Far;
+  const scale = sheetScales[size];
   const afterPoint = celebrationOf();
   // A knee slide moves without stepping.
   const isSliding = reactionShownOf(player, afterPoint) === Reaction.KneeSlide;
@@ -154,12 +154,16 @@ export function figureOf(player: Player): Figure {
     ...bodyPoseOf(player, afterPoint, look, gait),
     tumble,
   };
-  const { palette, appearance } = playerLookOf(player);
-  const sprite = characterSprite(palette, appearance, {
+  const { palette, appearance, drawn } = playerLookOf(player);
+  const shown = {
     ...pose,
     headYaw: headYawOf(player, heading, tumble),
     armScale: player.longArmsRemaining > 0 ? longArmScale : 1,
-  });
+  };
+  // A falling body is turned any way: only the code draws it.
+  const sprite =
+    (tumble ? null : drawnSprite(drawn, shown, size)) ??
+    characterSprite(palette, appearance, shown);
   const hop = hopOf(player, afterPoint, gait);
   const position = bodyPositionOf(player);
   const [screenX, screenY] = projectToScreen(

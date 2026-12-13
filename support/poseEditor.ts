@@ -1,10 +1,11 @@
 // The pose editor: every animation of the bodies, played; a pose picked from one is edited by
 // dragging its hands and racket, or by its numbers, and saved into the source by the dev server.
+import { castTime, stomp } from '../src/config/abilities.js';
 import { playerPalettes, type CharacterPalette } from '../src/config/palettes.js';
 import { hops } from '../src/config/render.js';
 import { Reaction } from '../src/game/players/reactions.js';
 import { isOverheadStyle, isServeStyle } from '../src/game/shots/shots.js';
-import { SwingStyle } from '../src/game/types.js';
+import { Ability, SwingStyle } from '../src/game/types.js';
 import { Fall, upright } from '../src/gfx/character/fall.js';
 import { poses } from '../src/gfx/character/poses.js';
 import { skeletonOf } from '../src/gfx/character/skeleton.js';
@@ -33,8 +34,10 @@ import {
   type Vector,
 } from '../src/gfx/character/vector.js';
 import { View } from '../src/gfx/character/view.js';
+import { castPoses, casts, stompWindUp } from '../src/render/players/castPoses.js';
 import { gestures } from '../src/render/players/gestures.js';
 import { wrapHeading } from '../src/render/players/heading.js';
+import { liftOf } from '../src/render/players/playerMotion.js';
 import { gestureBlendOf } from '../src/render/players/reactions.js';
 import { strokeKeysOf } from '../src/render/players/strokes.js';
 import { clamp, fullTurn, millisecondsPerSecond } from '../src/utils/math.js';
@@ -54,6 +57,7 @@ type Animation = {
   /** The hand poses it goes through, to edit. */
   keysOf: () => SwingPose[];
   reaction?: Reaction;
+  ability?: Ability;
   /** The settings it shows best: opened beside it. */
   topic?: Topic;
 };
@@ -88,6 +92,8 @@ const strokeShare = 0.8;
 const walkRate = 1.6;
 const runRate = 2.4;
 const gesturePeriod = 1.8;
+/** A cast plays over `castTime`, then the body stands ready for the rest of this. */
+const castPeriod = 1.5;
 const fallTime = 0.6;
 const fallPeriod = 2;
 /** Running in a circle, the body turns this many headings a second. */
@@ -220,6 +226,33 @@ function gestureAnimation(reaction: Reaction): Animation {
   };
 }
 
+/** Shows a cast as the game does: render/players/playerPose.ts, and the stomp's hop in playerMotion.ts. */
+function castAnimation(ability: Ability): Animation {
+  const isStomp = ability === Ability.Stomp;
+  const shownOf = (elapsed: number) =>
+    isStomp && elapsed < stomp.windUp ? stompWindUp : castPoses[ability];
+  return {
+    name: ability,
+    ability,
+    keysOf: () => {
+      const shown = isStomp ? [stompWindUp, castPoses[ability]] : [castPoses[ability]];
+      return [...new Set(shown.flatMap(({ swing, swingTo }) => [swing, swingTo]))];
+    },
+    frameAt: (time) => {
+      const elapsed = time % castPeriod;
+      if (elapsed >= castTime) {
+        return {};
+      }
+      const isHopping = isStomp && elapsed < stomp.windUp;
+      return {
+        ...shownOf(elapsed),
+        swingBlend: stepped(elapsed / castTime),
+        hop: isHopping ? liftOf({ progress: elapsed / stomp.windUp, shape: hops.stomp }) : 0,
+      };
+    },
+  };
+}
+
 function moving(name: string, frame: Frame, rate = walkRate): Animation {
   return {
     name,
@@ -250,6 +283,7 @@ const run: Frame = { stride: Stride.Run };
 const sections: Section[] = [
   { title: 'Удары', animations: strokeAnimations() },
   { title: 'Реакции на очко', animations: Object.values(Reaction).map(gestureAnimation) },
+  { title: 'Умения', animations: Object.values(Ability).map(castAnimation) },
   {
     title: 'Перемещение',
     animations: [
@@ -318,7 +352,7 @@ const animations = sections.flatMap(({ animations: list }) => list);
 // ——— Editing ———
 
 type Branch = Record<string, unknown>;
-const roots = { poses, gestures } as const;
+const roots = { poses, gestures, casts } as const;
 type RootName = keyof typeof roots;
 type Change = { root: RootName; path: string[]; before: unknown; after: unknown; madeAt: number };
 
@@ -397,7 +431,7 @@ async function save(): Promise<void> {
   showStatus('сохраняю…', '');
   const response = await fetch(savePosesPath, {
     method: 'POST',
-    body: JSON.stringify({ poses, gestures }),
+    body: JSON.stringify({ poses, gestures, casts }),
   });
   if (!response.ok) {
     isDirty = true;
@@ -892,6 +926,14 @@ function buildPanels(): void {
   if (animation.reaction) {
     panels.append(tag('h3', `Жест: ${animation.reaction}`));
     panels.append(fields('gestures', [animation.reaction], gestures[animation.reaction]));
+  }
+  if (animation.ability) {
+    if (animation.ability === Ability.Stomp) {
+      panels.append(tag('h3', 'Замах топота'));
+      panels.append(fields('casts', ['stompWindUp'], stompWindUp));
+    }
+    panels.append(tag('h3', `Умение: ${animation.ability}`));
+    panels.append(fields('casts', ['abilities', animation.ability], castPoses[animation.ability]));
   }
   const groups = [
     { name: 'motion', title: 'Движение', isOpen: animation.topic === Topic.Motion },

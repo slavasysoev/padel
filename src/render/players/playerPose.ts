@@ -30,7 +30,6 @@ import {
   breathingRate,
   swayRates,
   playerMotion,
-  handshakeRate,
 } from '../../config/render.js';
 import { linearInterpolation, fullTurn } from '../../utils/math.js';
 import { gestures } from './gestures.js';
@@ -41,7 +40,6 @@ import { stompWindUp, castPoses } from './castPoses.js';
 import { castTime } from '../../config/abilities.js';
 import {
   missTime,
-  intro,
   lowBallZ,
   swingTime,
   swingContact,
@@ -311,7 +309,7 @@ export function held(swing: SwingPose, stance: Stance): SwingAndStance {
  */
 function swingPoseOf(player: Player, look: PlayerLook, gait: Gait): SwingAndStance {
   if (matchState.phase === Phase.Intro) {
-    return introPoseOf(player, gait);
+    return held(SwingPose.Carry, Stance.Stand);
   }
   if (highFivePartnerOf(player)) {
     return held(SwingPose.HighFive, Stance.Stand);
@@ -369,46 +367,6 @@ const servePoses: Record<ServeKind, { back: SwingPose; hit: SwingPose }> = {
   slice: { back: SwingPose.ServeSliceBack, hit: SwingPose.ServeSliceHit },
   kick: { back: SwingPose.ServeKickBack, hit: SwingPose.ServeKickHit },
 };
-
-/** In the intro before the match the player is at the net shaking hands. */
-export function isShakingHands(): boolean {
-  const { phase, introElapsed } = matchState;
-  return phase === Phase.Intro && introElapsed >= intro.shakeAt && introElapsed < intro.warmUpAt;
-}
-
-/** The practice swing of the warm-up, from the take-back to the follow-through and back. */
-const practiceSwing = [SwingPose.Carry, SwingPose.Back, SwingPose.Hit, SwingPose.Follow];
-
-/** The hands go up and down, by team: the first one is the near one. */
-const handshakePoses = [
-  { swing: SwingPose.HandshakeNear, swingTo: SwingPose.HandshakeNearDown },
-  { swing: SwingPose.HandshakeFar, swingTo: SwingPose.HandshakeFarDown },
-];
-
-/** Walking in, shaking hands, then swinging at no ball, each in their own time. */
-function introPoseOf(player: Player, gait: Gait): SwingAndStance {
-  const { introElapsed } = matchState;
-  if (gait.strideFrame !== null || introElapsed < intro.shakeAt) {
-    return held(SwingPose.Carry, Stance.Stand);
-  }
-  if (isShakingHands()) {
-    const pump = (Math.sin(fullTurn * handshakeRate * introElapsed) + 1) / 2;
-    return {
-      ...handshakePoses[player.team],
-      swingBlend: blendStep(pump),
-      stance: Stance.Stand,
-    };
-  }
-  const turn = introElapsed / intro.practiceSwingPeriod + matchState.players.indexOf(player) / 2;
-  const progress = (turn % 1) * practiceSwing.length;
-  const index = Math.floor(progress);
-  return {
-    swing: practiceSwing[index],
-    swingTo: practiceSwing[(index + 1) % practiceSwing.length],
-    swingBlend: blendStep(progress - index),
-    stance: Stance.Crouch,
-  };
-}
 
 /** The server waiting to serve: the free hand follows the ball bouncing off the floor. */
 function serveWaitPoseOf(): SwingAndStance {
@@ -542,8 +500,7 @@ function celebrationPoseOf(player: Player, afterPoint: Celebration, gait: Gait):
   const isWinner = player.team === afterPoint.winner;
   const reaction = reactionShownOf(player, afterPoint);
   let mood: Mood = isWinner ? Mood.Happy : Mood.Sad;
-  const isAngry = reaction === Reaction.RacketSlam || reaction === Reaction.Argue;
-  if (player.shoutRemaining > 0 || isAngry) {
+  if (player.shoutRemaining > 0 || reaction === Reaction.RacketSlam) {
     mood = Mood.Shout;
   }
   const pose = (swing: SwingPose, freeArm: FreeArm = FreeArm.Hang): FigurePose => ({

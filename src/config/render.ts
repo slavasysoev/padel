@@ -24,6 +24,9 @@ export const camera = {
   nearBaselineY: 345,
 };
 
+/** The spectators' sprites are drawn in this many workers at most, one per processor core. */
+export const maxCrowdPainters = 4;
+
 /** Player sprites are scaled by depth, within these limits (rounded to steps of 0.1). */
 export const playerScale = { min: 0.7, max: 1, boost: 1.05 };
 /** A ball this far behind a player, m, turns them to the back glass to follow it. */
@@ -95,19 +98,19 @@ export const colors = {
   woodShadow: palette.brown[0],
   woodEnd: palette.orange[1],
 
-  /** The spectators' shirts, with their light and shaded tones. */
+  /** The spectators' shirts. */
   crowdShirts: [
-    { color: palette.red[4], light: palette.brown[3], shade: palette.orange[2] },
-    { color: palette.blue[3], light: palette.blue[4], shade: palette.blue[2] },
-    { color: palette.orange[5], light: palette.brown[5], shade: palette.brown[2] },
-    { color: palette.gray[9], light: palette.gray[9], shade: palette.gray[7] },
-    { color: palette.green[4], light: palette.green[5], shade: palette.green[3] },
-    { color: palette.purple[4], light: palette.purple[5], shade: palette.purple[2] },
-    { color: palette.red[5], light: palette.brown[4], shade: palette.brown[2] },
-    { color: palette.purple[5], light: palette.purple[5], shade: palette.purple[3] },
-    { color: palette.gray[3], light: palette.gray[5], shade: palette.gray[2] },
-    { color: palette.blue[1], light: palette.gray[5], shade: palette.gray[3] },
-    { color: palette.green[2], light: palette.green[3], shade: palette.green[1] },
+    palette.red[4],
+    palette.blue[3],
+    palette.orange[5],
+    palette.gray[9],
+    palette.green[4],
+    palette.purple[4],
+    palette.red[5],
+    palette.purple[5],
+    palette.gray[3],
+    palette.blue[1],
+    palette.green[2],
   ],
   glasses: palette.blue[0],
   staminaBar: palette.green[4],
@@ -127,19 +130,15 @@ export const colors = {
     { color: palette.gray[6], light: palette.gray[7] },
     { color: palette.orange[2], light: palette.brown[2] },
   ],
-  /** Shorts or trousers: jeans, dark, khaki, white, brown; with their shaded tones. */
+  /** Shorts or trousers: jeans, dark, khaki, white, brown. */
   crowdBottoms: [
-    { color: palette.blue[2], shade: palette.blue[1] },
-    { color: palette.gray[3], shade: palette.gray[2] },
-    { color: palette.brown[4], shade: palette.brown[2] },
-    { color: palette.gray[9], shade: palette.gray[7] },
-    { color: palette.gray[4], shade: palette.gray[3] },
+    palette.blue[2],
+    palette.gray[3],
+    palette.brown[4],
+    palette.gray[9],
+    palette.gray[4],
   ],
-  crowdShoes: [
-    { color: palette.gray[3], shade: palette.gray[2] },
-    { color: palette.orange[1], shade: palette.brown[0] },
-    { color: palette.gray[4], shade: palette.gray[3] },
-  ],
+  crowdShoes: [palette.gray[3], palette.orange[1], palette.gray[4]],
   /** Caps and sun hats: white, red, blue, straw. */
   crowdHats: [palette.gray[9], palette.red[4], palette.blue[3], palette.brown[5]],
   phone: palette.gray[2],
@@ -471,8 +470,6 @@ export const breathingRate = 1.2;
 export const shiverFps = 20;
 /** How much longer the long arms are drawn. */
 export const longArmScale = 1.3;
-/** Shakes of the handshake a second. */
-export const handshakeRate = 2.5;
 
 /** A stunned player sways `daze` times a second. */
 export const swayRates = { daze: 1.5 };

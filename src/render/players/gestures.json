@@ -203,18 +203,6 @@
     "hasHops": false,
     "isLying": false
   },
-  "argue": {
-    "swing": "argueOut",
-    "swingTo": "argueLine",
-    "stance": "stand",
-    "freeArm": "hang",
-    "rate": 1.5,
-    "isOnce": false,
-    "lean": 0,
-    "facesCamera": false,
-    "hasHops": false,
-    "isLying": false
-  },
   "helpUp": {
     "swing": "helpDown",
     "swingTo": "helpDown",

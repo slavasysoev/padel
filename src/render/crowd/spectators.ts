@@ -14,7 +14,6 @@ import {
   quarterTurn,
   spriteGrid,
   Stance,
-  strideCycle,
   Stride,
   SwingPose,
   type Appearance,
@@ -26,7 +25,6 @@ import { limitedDepthScale, projectToScreen } from '../../gfx/projection.js';
 import { drawSheetSprite, type SheetSprite, type SpriteSheet } from '../../gfx/spriteSheet.js';
 import { degreesToRadians, linearInterpolation } from '../../utils/math.js';
 import { integerHashRandom, pickByChance, randomPick } from '../../utils/random.js';
-import { walkAt, walkFrames, type Walk } from './crowdArrival.js';
 
 export const CrowdMode = {
   Calm: 'calm',
@@ -130,21 +128,22 @@ function makePalette(random: () => number): CharacterPalette {
   const hair = randomPick(colors.crowdHair, random);
   const bottoms = randomPick(colors.crowdBottoms, random);
   const shoes = randomPick(colors.crowdShoes, random);
+  // Flat, without light and shade: a shaded crowd looks muddy.
   return {
     hair: hair.color,
-    hairLight: hair.light,
+    hairLight: hair.color,
     skin: skin.color,
-    skinShade: skin.shade,
-    skinLight: skin.light,
-    shirt: shirt.color,
-    shirtLight: shirt.light,
-    shirtShade: shirt.shade,
-    shorts: bottoms.color,
-    shortsShade: bottoms.shade,
-    shoes: shoes.color,
-    shoesShade: shoes.shade,
+    skinShade: skin.color,
+    skinLight: skin.color,
+    shirt,
+    shirtLight: shirt,
+    shirtShade: shirt,
+    shorts: bottoms,
+    shortsShade: bottoms,
+    shoes,
+    shoesShade: shoes,
     // White socks on every spectator would speckle the stands.
-    socks: shoes.color,
+    socks: shoes,
     headband: null,
     racketStrings: colors.white,
     outline: null,
@@ -289,6 +288,11 @@ function waveActionOf(spectator: Spectator): Action {
   };
 }
 
+/** The pose drawn first, to show the crowd while the rest are drawn: calm, looking straight on. */
+function firstActionOf(spectator: Spectator): Action {
+  return actionOf(spectator, CrowdMode.Calm, 0, crowdView.stand.calm, Gaze.Ahead);
+}
+
 /** Hands thrown up and clapping by turns; but the phone keeps filming, and a flag waves. */
 function cheeringSwingOf(held: Held, isUpFrame: boolean): SwingPose {
   if (held === Held.Phone) {
@@ -340,6 +344,10 @@ export function bakeWaveSprite(spectator: Spectator): SheetSprite {
   return bakeAction(spectator, waveActionOf(spectator));
 }
 
+export function bakeFirstSprite(spectator: Spectator): SheetSprite {
+  return bakeAction(spectator, firstActionOf(spectator));
+}
+
 function bakeAction(spectator: Spectator, action: Action): SheetSprite {
   return stillCharacterSprite(
     spriteNameOf(spectator, action),
@@ -378,6 +386,10 @@ export function drawSpectator(
   } else {
     action = actionOf(spectator, mode, frame, standShare, gazeAt(spectator, look));
   }
+  if (!(spriteNameOf(spectator, action) in sheet.sprites)) {
+    // The other poses are still being drawn.
+    action = firstActionOf(spectator);
+  }
   const depth = limitedDepthScale(spectator.y, playerScale);
   const x = action.isStanding ? spectator.standX : spectator.seatX;
   const [screenX, screenY] = projectToScreen(x, spectator.y, spectator.z);
@@ -387,37 +399,6 @@ export function drawSpectator(
     floorY -= seatHeight * depth * (1 - spectator.height);
   }
   drawAtFeet(sheet, spriteNameOf(spectator, action), screenX, floorY - action.lift);
-}
-
-function walkSpriteName(spectator: Spectator, strideIndex: number): string {
-  return [spectator.index, 'walk', strideIndex].join('|');
-}
-
-/** The spectator's sprite in a frame of the walk to their seat, to bake into their sheet. */
-export function bakeWalkSprite(spectator: Spectator, strideIndex: number): SheetSprite {
-  // Which way they walk is the same all the way in.
-  const heading = walkAt(spectator.y, 0)?.heading ?? 0;
-  const bytes = characterBytes(spectator.palette, spectator.appearance, {
-    ...stillPoseOf({
-      scale: spectatorScale(spectator),
-      facing: spectator.facing,
-      stance: Stance.Stand,
-      swing: SwingPose.Rest,
-      lean: 0,
-      mood: Mood.Neutral,
-      gaze: Gaze.Ahead,
-    }),
-    heading,
-    strideFrame: (strideIndex * strideCycle.frames) / walkFrames,
-  });
-  const name = walkSpriteName(spectator, strideIndex);
-  return { name, width: spriteGrid.width, height: spriteGrid.height, bytes };
-}
-
-/** The spectator on the way to their seat, along the front of their step. */
-export function drawWalker(spectator: Spectator, sheet: SpriteSheet, walk: Walk): void {
-  const [x, y] = projectToScreen(spectator.standX, walk.y, spectator.z);
-  drawAtFeet(sheet, walkSpriteName(spectator, walk.strideIndex), x, y);
 }
 
 /** A pose kept still, without stepping or swinging; `facing`: 1 — to the screen's right, −1 — to the left. */

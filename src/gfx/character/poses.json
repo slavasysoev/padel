@@ -448,34 +448,6 @@
       "twist": 0,
       "freeHand": { "x": -3, "y": 34, "z": 8 }
     },
-    "handshakeNear": {
-      "hand": { "x": 7, "y": 15, "z": 0.5 },
-      "heldDirection": { "x": 0.1, "y": -1, "z": 0.2 },
-      "face": { "x": 0, "y": 0, "z": 1 },
-      "twist": 0,
-      "freeHand": { "x": -2, "y": 28, "z": 11 }
-    },
-    "handshakeNearDown": {
-      "hand": { "x": 7, "y": 15, "z": 0.5 },
-      "heldDirection": { "x": 0.1, "y": -1, "z": 0.2 },
-      "face": { "x": 0, "y": 0, "z": 1 },
-      "twist": 0,
-      "freeHand": { "x": -2, "y": 25, "z": 11 }
-    },
-    "handshakeFar": {
-      "hand": { "x": 7, "y": 15, "z": 0.5 },
-      "heldDirection": { "x": 0.1, "y": -1, "z": 0.2 },
-      "face": { "x": 0, "y": 0, "z": 1 },
-      "twist": 0,
-      "freeHand": { "x": -2, "y": 16, "z": 11 }
-    },
-    "handshakeFarDown": {
-      "hand": { "x": 7, "y": 15, "z": 0.5 },
-      "heldDirection": { "x": 0.1, "y": -1, "z": 0.2 },
-      "face": { "x": 0, "y": 0, "z": 1 },
-      "twist": 0,
-      "freeHand": { "x": -2, "y": 13, "z": 11 }
-    },
     "chestOut": {
       "hand": { "x": 7, "y": 15, "z": 0.5 },
       "heldDirection": { "x": 0.1, "y": -1, "z": 0.2 },
@@ -911,20 +883,6 @@
       "face": { "x": 0, "y": 0, "z": 1 },
       "twist": 0,
       "freeHand": { "x": -4, "y": 21, "z": 10 }
-    },
-    "argueOut": {
-      "hand": { "x": 11, "y": 23, "z": 4 },
-      "heldDirection": { "x": 0.7, "y": 0.6, "z": 0.3 },
-      "face": { "x": 0, "y": 0, "z": 1 },
-      "twist": 0,
-      "freeHand": { "x": -10, "y": 24, "z": 6 }
-    },
-    "argueLine": {
-      "hand": { "x": 7, "y": 16, "z": 1 },
-      "heldDirection": { "x": 0.2, "y": -1, "z": 0.2 },
-      "face": { "x": 0, "y": 0, "z": 1 },
-      "twist": 0,
-      "freeHand": { "x": -6, "y": 17, "z": 9 }
     },
     "capTouch": {
       "hand": { "x": 6, "y": 17.5, "z": 4.5 },

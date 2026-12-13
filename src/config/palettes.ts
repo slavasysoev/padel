@@ -99,18 +99,6 @@ export const playerPalettes: CharacterPalette[][] = [
   ],
 ];
 
-/**
- * A player's own looks, drawn anew each match: the chances of what they wear and how stocky they
- * are (times the usual).
- */
-export const playerLooks = {
-  cap: 0.25,
-  headband: 0.35,
-  beard: 0.25,
-  glasses: 0.2,
-  girth: { min: 0.9, max: 1.15 },
-};
-
 /** The umpire: a navy shirt, dark trousers. */
 export const umpirePalette: CharacterPalette = {
   hair: palette.brown[0],

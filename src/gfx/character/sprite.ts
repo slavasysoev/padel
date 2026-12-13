@@ -108,8 +108,21 @@ export function freeHandSpot({ girth }: Appearance, pose: CharacterPose): HandSp
   return { x: x * pose.scale, y: y * pose.scale, depth };
 }
 /** The torso and the head stand just behind anything level with the body's middle. */
-const torsoDepth = -1;
-const headDepth = -0.9;
+export const torsoDepth = -1;
+export const headDepth = -0.9;
+
+/** What a part of the body is: the player sheets (scripts/playerSheets.ts) take them apart. */
+export const PartKind = {
+  Leg: 'leg',
+  Torso: 'torso',
+  Head: 'head',
+  HairTail: 'hairTail',
+  FreeArm: 'freeArm',
+  RacketArm: 'racketArm',
+  Held: 'held',
+} as const;
+export type PartKind = (typeof PartKind)[keyof typeof PartKind];
+export type KindedPart = Part & { kind: PartKind };
 
 function drawCharacter(
   sprite: SpriteCanvas,
@@ -119,49 +132,68 @@ function drawCharacter(
   skeleton: Skeleton,
   view: View,
 ): void {
+  const parts = characterParts(sprite, palette, appearance, pose, skeleton, view);
+  parts.sort((first, second) => first.depth - second.depth);
+  for (const part of parts) {
+    part.draw();
+  }
+}
+
+/** Every part of the body, to draw nearest last. */
+export function characterParts(
+  sprite: SpriteCanvas,
+  palette: CharacterPalette,
+  appearance: Appearance,
+  pose: CharacterPose,
+  skeleton: Skeleton,
+  view: View,
+): KindedPart[] {
   const legs = sides
     .map((side, index) => ({ side, leg: skeleton.legs[index] }))
     .sort(
       (first, second) => view.project(first.leg.root).depth - view.project(second.leg.root).depth,
     );
   const { isFallen } = skeleton.fall;
-  const legParts: Part[] = [];
-  for (const { side, leg } of legs) {
-    const draw = (): void => {
+  // Upright, the legs are behind the shorts: the far one first.
+  const legParts: KindedPart[] = legs.map(({ side, leg }) => ({
+    kind: PartKind.Leg,
+    depth: isFallen ? view.project(leg.joint).depth : -Number.MAX_VALUE,
+    draw: () => {
       drawLeg(sprite, view, palette, appearance.hasTrousers, leg, side);
-    };
-    if (isFallen) {
-      legParts.push({ depth: view.project(leg.joint).depth, draw });
-    } else {
-      // Upright, the legs are behind the shorts: the far one first.
-      draw();
-    }
-  }
+    },
+  }));
   const [freeArm, racketArm] = skeleton.arms;
   const headView = view.turnedBy(pose.headYaw ?? 0);
   const headLocal = headCenterOf(pose, skeleton);
   const headCenter = skeleton.fall.place(headLocal);
-  const parts: Part[] = [
+  const kinded =
+    (kind: PartKind) =>
+    (part: Part): KindedPart => ({ ...part, kind });
+  return [
     ...legParts,
     {
+      kind: PartKind.Torso,
       depth: isFallen ? view.project(fallenTorsoCenter(skeleton)).depth : torsoDepth,
       draw: () => {
         drawTorso(sprite, view, palette, skeleton);
       },
     },
     {
+      kind: PartKind.Head,
       depth: isFallen ? view.project(headCenter).depth : headDepth,
       draw: () => {
         drawHead(sprite, view, headView, palette, appearance, pose.mood, skeleton, headLocal);
       },
     },
-    ...hairTailParts(sprite, headView, palette, appearance.hairStyle, headCenter),
-    ...armParts(sprite, view, palette, freeArm, pose.freeArm === FreeArm.Up),
-    ...armParts(sprite, view, palette, racketArm, false),
-    ...heldParts(sprite, view, palette, appearance, racketArm.end, skeleton),
+    ...hairTailParts(sprite, headView, palette, appearance.hairStyle, headCenter).map(
+      kinded(PartKind.HairTail),
+    ),
+    ...armParts(sprite, view, palette, freeArm, pose.freeArm === FreeArm.Up).map(
+      kinded(PartKind.FreeArm),
+    ),
+    ...armParts(sprite, view, palette, racketArm, false).map(kinded(PartKind.RacketArm)),
+    ...heldParts(sprite, view, palette, appearance, racketArm.end, skeleton).map(
+      kinded(PartKind.Held),
+    ),
   ];
-  parts.sort((first, second) => first.depth - second.depth);
-  for (const part of parts) {
-    part.draw();
-  }
 }

@@ -2,10 +2,8 @@
 import { crowdView } from '../../config/venue.js';
 import type { SheetSprite } from '../../gfx/spriteSheet.js';
 import { linearInterpolation } from '../../utils/math.js';
-import { walkFrames } from './crowdArrival.js';
 import {
   bakeSpectatorSprite,
-  bakeWalkSprite,
   bakeWaveSprite,
   CrowdMode,
   gazes,
@@ -47,12 +45,9 @@ export function standShareOf(frame: BackgroundFrame): number {
   );
 }
 
-/** Every sprite of the spectator: walking in, on a wave and in every pose of every frame. */
+/** Every sprite of the spectator: on a wave and in every pose of every frame. */
 export function spectatorSprites(spectator: Spectator): SheetSprite[] {
   const sprites = [bakeWaveSprite(spectator)];
-  for (let strideIndex = 0; strideIndex < walkFrames; strideIndex++) {
-    sprites.push(bakeWalkSprite(spectator, strideIndex));
-  }
   const names = new Set(sprites.map((sprite) => sprite.name));
   for (const frame of allBackgroundFrames()) {
     const standShare = standShareOf(frame);

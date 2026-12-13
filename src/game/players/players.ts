@@ -356,17 +356,12 @@ function celebrationMove(player: Player, winner: Team, elapsed: number, deltaTim
   return standStill;
 }
 
-/**
- * Where the player goes in the intro before the match: to shake hands with the opponent in the
- * same lane, then to warm up.
- */
+/** Where the player stands in the intro before the match. */
 function introSpotOf(player: Player): Position {
-  const x = centerX + pairSideOf(player) * intro.apart;
-  if (matchState.introElapsed >= intro.warmUpAt) {
-    return { x, y: yFromNet(player.team, intro.warmUpFromNet) };
-  }
-  // The opponents stand to either side of the lane, so that the hands show from the camera.
-  return { x: x - forwardOf(player.team) * intro.handReach, y: yFromNet(player.team, netMargin) };
+  return {
+    x: centerX + pairSideOf(player) * intro.apart,
+    y: yFromNet(player.team, intro.fromNet),
+  };
 }
 
 /** Where a winner stands to lift the trophy: the pair side by side in the middle of their half. */

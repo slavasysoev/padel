@@ -6,13 +6,12 @@ import { Arena, arenaChoices } from './config/arenas.js';
 import { physicsClock } from './config/physics.js';
 import { startDemo } from './game/match/match.js';
 import { canContinue } from './game/match/menu.js';
-import { displayState, matchState, menuState } from './game/state.js';
+import { matchState, menuState } from './game/state.js';
 import { update } from './game/match/update.js';
 import { initCanvas } from './gfx/canvas.js';
 import { picturesLoaded } from './gfx/pictures.js';
 import { endFrame, initKeyboard } from './input/keyboard.js';
 import { millisecondsPerSecond } from './utils/math.js';
-import { isCrowdSeated } from './render/crowd/crowdArrival.js';
 import { render } from './render/render.js';
 import { openStands } from './render/crowd/stands.js';
 
@@ -21,7 +20,7 @@ import { openStands } from './render/crowd/stands.js';
  * A hot update re-runs the changed modules and the ones importing them, up to this one; a new copy of
  * any of these would lose the match or leave the old sounds playing, so the page reloads instead.
  */
-const setUpOnce = [matchState, initAudio, loadMusic, updateCrowd, openStands, isCrowdSeated];
+const setUpOnce = [matchState, initAudio, loadMusic, updateCrowd, openStands];
 
 function start(isHotUpdate: boolean): void {
   const listeners = new AbortController();
@@ -61,13 +60,10 @@ function start(isHotUpdate: boolean): void {
     lastFrameTime = now;
     update(deltaTime);
     render();
-    // The intro waits for the crowd, which only the drawing knows about.
-    displayState.isCrowdSeated = isCrowdSeated();
     endFrame();
     frameRequest = requestAnimationFrame(frame);
   }
   if (!isHotUpdate) {
-    openStands();
     void loadMusic();
     startDemo();
   }
@@ -93,7 +89,8 @@ const isHotUpdate = Array.isArray(previousSetUp);
 if (isHotUpdate && previousSetUp.some((value, index) => value !== setUpOnce[index])) {
   location.reload();
 } else {
-  void picturesLoaded().then(() => {
+  // The game shows up with the first crowd in the stands: until then — the page's background.
+  void Promise.all([picturesLoaded(), isHotUpdate ? null : openStands()]).then(() => {
     start(isHotUpdate);
   });
 }

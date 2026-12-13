@@ -35,7 +35,6 @@ import {
 } from '../state.js';
 import { finishAttempt, judgeAttempt } from '../match/training.js';
 import { planPairMoments } from '../players/pairMoments.js';
-import { Reaction, reactionOf } from '../players/reactions.js';
 import { recordTactics } from '../players/tactics.js';
 import { creditReturn, isAgainstAbility, recordTrust } from '../players/trust.js';
 import { challengesNow, recordLoss, recordReturn } from '../players/weaknesses.js';
@@ -51,11 +50,10 @@ import {
   UmpireSignal,
 } from '../types.js';
 
-/** What a winner of a point or the match shouts; calling the ball, and leaving it to the partner; arguing it was in. */
+/** What a winner of a point or the match shouts; calling the ball, and leaving it to the partner. */
 export const winnerShout = 'VAMOS!';
 export const callShout = 'MIA!';
 export const leaveShout = 'TUYA!';
-const argueShout = 'DENTRO!';
 const glassBrokenReason = 'GLASS BROKEN!';
 
 /** Resets the rally counters for a new hit by `team`; a serve starts a fresh rally. */
@@ -171,10 +169,6 @@ function fault(team: Team, reason: string, signal: UmpireSignal | null = null): 
   if (!rallyState.isServe) {
     endPoint(opponentOf(team), reason);
     displayState.umpireSignal = signal;
-    const hitter = rallyState.lastHitter;
-    if (hitter && reactionOf(hitter, opponentOf(team)) === Reaction.Argue) {
-      shout(hitter, argueShout);
-    }
     return;
   }
   matchState.faults++;

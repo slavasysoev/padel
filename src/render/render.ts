@@ -28,7 +28,6 @@ import { partnerOf } from '../game/players/players.js';
 import { currentLesson } from '../game/match/training.js';
 import { drawFarWall, landscapeIn, redrawBackground } from './court/background.js';
 import { crowdFrames, standShareOf } from './crowd/crowdFrames.js';
-import { arrivalFrame, updateCrowdArrival } from './crowd/crowdArrival.js';
 import { updateCrowdLook } from './crowd/crowdLook.js';
 import { replayCrop, updateCamera, type CameraView } from './camera.js';
 import {
@@ -146,7 +145,6 @@ function currentBackground(): HTMLCanvasElement {
   const theme = themes[matchState.arena];
   const { hit, y, stage, ballY, waveY } = look;
   const umpire = umpireShownOf(look);
-  const arrival = arrivalFrame();
   const key = [
     from,
     mode,
@@ -158,7 +156,6 @@ function currentBackground(): HTMLCanvasElement {
     ballY,
     waveY,
     umpire,
-    arrival,
     light.steps,
     light.poolSteps,
   ].join('|');
@@ -323,7 +320,6 @@ export function render(): void {
   updateEffects(step);
   updateBallSquash(displayState.impacts, matchState.time);
   updateSway(step);
-  updateCrowdArrival(step);
   updateStruckSpectator(step);
   updateLight(themes[matchState.arena].lightCycle);
   drawInto(sceneContext, () => {

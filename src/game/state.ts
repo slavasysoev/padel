@@ -250,7 +250,6 @@ export type PairMoment = { reaction: Reaction; partner: Player; spot: Position |
 
 /** What the screen shows on top of the simulation. */
 export const displayState: {
-  isCrowdSeated: boolean;
   pointReason: string;
   pointHeadline: string;
   pointIsOwnError: boolean;
@@ -268,8 +267,6 @@ export const displayState: {
   hitStopRemaining: number;
   slowMotionRemaining: number;
 } = {
-  /** Told by the frame loop: the intro waits for the crowd to take its seats. */
-  isCrowdSeated: true,
   /** Why the point ended ("NET", "TWO BOUNCES"...); empty — no reason line. */
   pointReason: '',
   pointHeadline: '',

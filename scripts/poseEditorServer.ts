@@ -1,5 +1,6 @@
-// The pose editor's saving: support/poseEditor.html posts the poses and the gestures, written here
-// into their JSON files, formatted as the rest of the code. Only while `npm start` serves.
+// The pose editor's saving: support/poseEditor.html posts the poses, the gestures and the casts,
+// written here into their JSON files, formatted as the rest of the code. Only while `npm start`
+// serves.
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { format, resolveConfig } from 'prettier';
@@ -12,6 +13,7 @@ const root = resolve(import.meta.dirname, '..');
 const files = {
   poses: 'src/gfx/character/poses.json',
   gestures: 'src/render/players/gestures.json',
+  casts: 'src/render/players/castPoses.json',
 };
 
 type Posted = Record<keyof typeof files, unknown>;

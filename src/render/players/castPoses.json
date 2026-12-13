@@ -1,0 +1,23 @@
+{
+  "abilities": {
+    "powerShot": { "swing": "raise", "swingTo": "raise", "stance": "stand", "lean": 0 },
+    "curveShot": { "swing": "raise", "swingTo": "raise", "stance": "stand", "lean": 0 },
+    "heavyShot": { "swing": "raise", "swingTo": "raise", "stance": "stand", "lean": 0 },
+    "fireBall": { "swing": "raise", "swingTo": "raise", "stance": "stand", "lean": 0 },
+    "decoy": { "swing": "raise", "swingTo": "raise", "stance": "stand", "lean": 0 },
+    "stomp": { "swing": "shrug", "swingTo": "shrug", "stance": "deepCrouch", "lean": 1 },
+    "freeze": { "swing": "chest", "swingTo": "point", "stance": "lunge", "lean": 0 },
+    "manaDrain": { "swing": "point", "swingTo": "chest", "stance": "stand", "lean": 0 },
+    "timeSlow": { "swing": "lift", "swingTo": "lift", "stance": "stand", "lean": 0 },
+    "shield": { "swing": "lift", "swingTo": "lift", "stance": "stand", "lean": 0 },
+    "anthem": { "swing": "lift", "swingTo": "lift", "stance": "stand", "lean": 0 },
+    "dash": { "swing": "carry", "swingTo": "carry", "stance": "deepLunge", "lean": 1 },
+    "longArms": { "swing": "shrug", "swingTo": "shrug", "stance": "stand", "lean": 0 },
+    "bubble": { "swing": "chest", "swingTo": "point", "stance": "stand", "lean": 0 },
+    "secondWind": { "swing": "carry", "swingTo": "carry", "stance": "lunge", "lean": 1 },
+    "silence": { "swing": "point", "swingTo": "point", "stance": "stand", "lean": 0 },
+    "gust": { "swing": "recoil", "swingTo": "point", "stance": "lunge", "lean": 0 },
+    "berserk": { "swing": "shrug", "swingTo": "shrug", "stance": "deepCrouch", "lean": -1 }
+  },
+  "stompWindUp": { "swing": "recoil", "swingTo": "recoil", "stance": "kneeUp", "lean": -1 }
+}
